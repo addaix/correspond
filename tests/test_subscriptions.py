@@ -509,6 +509,28 @@ def test_switching_de_identification_on_rewrites_the_copies_already_kept(stores)
     assert deid.batches == []  # done once
 
 
+def test_what_was_stored_while_de_identification_was_off_is_rewritten_when_it_returns(
+    stores,
+):
+    channel = ListeningFake(conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    deid = FakeDeidentifier()
+    subs.sync(stores=stores, registry=registry, deidentify=deid, process=False)
+    _post(channel, "Ada says hi (while off)", "m9", minutes=5)
+    subs.sync(stores=stores, registry=registry, deidentify=None, process=False)
+    assert any("Ada says hi" in (r.get("text") or "") for r in stores["copies"].values())
+    deid.batches.clear()
+    subs.sync(stores=stores, registry=registry, deidentify=deid, process=False)
+    assert not any("Ada" in (r.get("text") or "") for r in stores["copies"].values())
+    (rewritten,) = [
+        texts for texts, _ in deid.batches if any("while off" in t for t in texts)
+    ]
+    assert not any(
+        "##NAME_1##" in t for t in rewritten
+    )  # surrogates never go through again
+
+
 def test_a_failing_de_identifier_stores_nothing_and_keeps_the_cursor(stores):
     channel = ListeningFake(conversations=demo_channel().conversations)
     registry = {"fake": channel}

@@ -67,7 +67,15 @@ TIMEOUT_S = 300
 #: A sync this recent is not run again by the same adapter (several subscriptions, one sync).
 SYNC_REUSE_S = 300
 #: What wacli's error text says when the link is gone.
-_AUTH_WORDS = ("not authenticated", "logged out", "logged_out", "not paired", "auth")
+_AUTH_WORDS = (
+    "not authenticated",
+    "logged out",
+    "logged_out",
+    "not paired",
+    "wacli auth",
+)
+#: Above this many changed messages in one chat, a poll lists the chat instead of showing each.
+SHOW_AT_MOST = 20
 
 _PLATFORM = Authenticity(
     grade=Grade.PLATFORM,
@@ -287,28 +295,33 @@ class WhatsAppLinked:
         self, chat: str | None, *, after: datetime | None, newest: int | None = None
     ) -> list[dict]:
         """``messages list`` rows, oldest first: all after ``after``, or the newest ``newest``."""
+
+        def kept(rows):
+            return [
+                r
+                for r in rows
+                if r.get("MsgID")
+                and not r.get("ReactionToID")
+                and not r.get("deleted_at")
+            ]
+
         base = ["messages", "list"]
         if chat:
             base += ["--chat", chat]
-        if after is None:
-            data = self._call(*base, "--limit", str(newest or 50))
-            rows = list(data.get("messages") or ())[::-1]
-        else:
+        wanted = newest or 50
+        if after is not None:
             base += ["--asc", "--after", after.astimezone(timezone.utc).isoformat()]
-            rows, cursor = [], None
-            for _ in range(MAX_PAGES):
-                data = self._call(
-                    *base, "--limit", str(PAGE), *(["--cursor", cursor] if cursor else [])
-                )
-                rows += list(data.get("messages") or ())
-                cursor = (data.get("page") or {}).get("next_cursor")
-                if not cursor:
-                    break
-        return [
-            r
-            for r in rows
-            if r.get("MsgID") and not r.get("ReactionToID") and not r.get("deleted_at")
-        ]
+        rows, cursor = [], None
+        for _ in range(MAX_PAGES):
+            size = PAGE if after is not None else min(PAGE, wanted)
+            data = self._call(
+                *base, "--limit", str(size), *(["--cursor", cursor] if cursor else [])
+            )
+            rows += kept(data.get("messages") or ())
+            cursor = (data.get("page") or {}).get("next_cursor")
+            if not cursor or (after is None and len(rows) >= wanted):
+                break
+        return rows if after is not None else rows[:wanted][::-1]
 
     # ------------------------------------------------------------------ reading
 
@@ -322,7 +335,8 @@ class WhatsAppLinked:
         """The chat's messages (every chat's, for ``*``) in wacli's store, oldest first."""
         self._sync()
         chat = None if ref.id == ALL_CHATS else ref.id
-        rows = self._list(chat, after=since, newest=limit)
+        # with a limit, the newest messages (window then drops those not after since)
+        rows = self._list(chat, after=None if limit else since, newest=limit)
         return window([self._message(r) for r in rows], since=since, limit=limit)
 
     def poll(
@@ -358,10 +372,9 @@ class WhatsAppLinked:
                         change.get("new_msg_id") or old[1],
                     )
                 if operation in ("upsert", "identity_move") and all(old):
-                    when = parse_time(change.get("message_time")) or datetime.now(
-                        timezone.utc
+                    upserts.setdefault(old[0], {})[old[1]] = _when(
+                        change.get("message_time")
                     )
-                    upserts.setdefault(old[0], {})[old[1]] = when
             position = page.get("next_checkpoint") or position
             if not page.get("has_more"):
                 break
@@ -369,10 +382,8 @@ class WhatsAppLinked:
         for jid, wanted in upserts.items():
             if chat and jid != chat:
                 continue
-            after = min(wanted.values()) - timedelta(seconds=1)
-            for row in self._list(jid, after=after):
-                if row.get("MsgID") in wanted:
-                    events.append(self._event(self._message(row)))
+            for row in self._changed(jid, wanted):
+                events.append(self._event(self._message(row), changed_at=position))
         for jid, message_id in deletions:
             if chat and jid != chat:
                 continue
@@ -392,10 +403,52 @@ class WhatsAppLinked:
         events.sort(key=lambda e: e.message.sent_at.timestamp() if e.message else 0)
         return with_final_cursor(events, position if position != cursor else None)
 
-    def _event(self, message: Message) -> Event:
+    def _changed(self, jid: str, wanted: dict[str, datetime]) -> list[dict]:
+        """The current rows of the messages the journal says changed in one chat.
+
+        A few are shown one by one (``messages show``), so an old message edited in a
+        busy chat costs one call; many (a history sync) are listed from the oldest one.
+        """
+        if len(wanted) <= SHOW_AT_MOST:
+            rows = []
+            for message_id in wanted:
+                try:
+                    data = self._call(
+                        "messages", "show", "--chat", jid, "--id", message_id
+                    )
+                except ChannelError as error:
+                    if error.kind == "auth":
+                        raise
+                    continue  # gone since (purged, or moved): its deletion is in the journal
+                row = (
+                    data.get("message") if isinstance(data.get("message"), dict) else data
+                )
+                if (
+                    row.get("MsgID")
+                    and not row.get("ReactionToID")
+                    and not row.get("deleted_at")
+                ):
+                    rows.append(row)
+            return rows
+        after = min(wanted.values()) - timedelta(seconds=1)
+        return [r for r in self._list(jid, after=after) if r.get("MsgID") in wanted]
+
+    def _event(self, message: Message, *, changed_at: str | None = None) -> Event:
+        edited = bool(message.native.get("edited")) and changed_at is not None
+        key = f"{self.name}:{message.conversation.id}:{message.id}"
         return Event(
-            kind="message.created",
+            kind="message.updated" if edited else "message.created",
             channel=self.name,
-            delivery_id=f"{self.name}:{message.conversation.id}:{message.id}",
+            delivery_id=f"{key}:edited:{changed_at}" if edited else key,
             message=message,
         )
+
+
+def _when(text: Any) -> datetime:
+    """A journal ``message_time`` (ISO text or epoch seconds); now when it cannot be read."""
+    try:
+        if isinstance(text, (int, float)):
+            return datetime.fromtimestamp(float(text), tz=timezone.utc)
+        return parse_time(text) or datetime.now(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        return datetime.now(timezone.utc)

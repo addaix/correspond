@@ -65,6 +65,8 @@ class FakeWorkspace:
                 }
             )
         if name == "users.conversations":
+            if self.errors.get("list") and params["types"] != "public_channel":
+                return self._json({"ok": False, "error": self.errors["list"]})
             return self._json(
                 {
                     "ok": True,
@@ -158,6 +160,32 @@ def test_a_wrong_account_is_refused_by_what_is_wrong(config_file, toml, problem)
     config_file(toml)
     with pytest.raises(CorrespondError, match=problem):
         registry.accounts()
+
+
+def test_accounts_whose_variables_would_collide_are_refused(config_file):
+    config_file(
+        '[accounts.acme]\nchannel = "slack"\n[accounts.acme-app]\nchannel = "slack"\n'
+    )
+    with pytest.raises(CorrespondError, match="share environment variables"):
+        registry.accounts()
+    config_file(
+        '[accounts.acme-eu]\nchannel = "slack"\n[accounts.acme_eu]\nchannel = "slack"\n'
+    )
+    assert list(registry.accounts(strict=False)) == ["acme-eu"]
+
+
+def test_one_bad_account_never_stops_the_other_channels(config_file):
+    config_file(
+        '[accounts.acme]\nchannel = "github"\n[accounts.team]\nchannel = "slack"\n'
+    )
+    built = registry.build_registry()
+    assert "github" in built and "team" in built and "acme" not in built
+    from correspond import tools
+
+    listed = tools.channels()
+    assert listed["ok"] and "takes no accounts" in listed["text"]
+    report = registry.check_requirements("acme", registry=built)
+    assert not report["ok"] and "takes no accounts" in report["summary"]
 
 
 def test_no_account_no_new_channel(config_file):
@@ -268,3 +296,28 @@ def test_the_newest_minutes_wait_for_the_next_search(token):
     api = FakeWorkspace({"C0GENERAL1": [_msg(f"{NOW - 60:.6f}", "just now")]})
     built = {"slack": Slack(http=api, clock=lambda: NOW)}
     assert list(correspond.listen("slack:*", cursors={}, registry=built)) == []
+
+
+def test_a_token_that_cannot_list_every_kind_walks_the_public_channels(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    api = FakeWorkspace(CONVERSATIONS, errors={"list": "missing_scope"})
+    built = {"slack": Slack(http=api, clock=lambda: NOW)}
+    assert len(list(correspond.listen("slack:*", cursors={}, registry=built))) == 4
+    assert [p["types"] for n, p in api.calls if n == "users.conversations"] == [
+        "public_channel,private_channel,mpim,im",
+        "public_channel",
+    ]
+
+
+def test_a_busier_search_than_a_poll_pages_through_falls_back_to_the_walk(
+    token, monkeypatch
+):
+    import correspond.channels.slack as slack_module
+
+    monkeypatch.setattr(slack_module, "SEARCH_PAGE", 1)
+    monkeypatch.setattr(slack_module, "SEARCH_MAX_PAGES", 2)
+    api = FakeWorkspace(CONVERSATIONS)
+    built = {"slack": Slack(http=api, clock=lambda: NOW)}
+    events = list(correspond.listen("slack:*", cursors={}, registry=built))
+    assert len(events) == 4  # nothing lost to the page cap
+    assert "conversations.history" in {n for n, _ in api.calls}

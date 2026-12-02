@@ -625,6 +625,10 @@ def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> 
         holder[key] = text
 
 
+#: The field of a stored record that names the de-identifier that wrote it.
+DEIDENTIFIED_BY = "deidentified_by"
+
+
 def _deidentify_tag(deidentify: Callable[..., Any] | None) -> str:
     """Names the de-identifier, so switching it on or changing it rewrites the copies it touches."""
     if deidentify is None:
@@ -642,18 +646,15 @@ def _rewrite_copies(
     tag: str,
     state: dict,
 ) -> None:
-    """When de-identification is switched on, de-identify what this subscription already holds: its copies and pending items.
+    """De-identify what this subscription holds in the original: copies and pending items.
 
-    Only originals are rewritten: text another de-identifier already rewrote is never
-    passed through a second one (its originals are gone). After a change of
-    de-identifier, kept copies stay as the earlier one wrote them, and a message fetched
-    again is stored as the new one writes it.
+    Each record names the de-identifier that wrote it (``deidentified_by``); a record
+    without one holds the original and is rewritten, and a record another de-identifier
+    already rewrote is left as it is (its originals are gone, and a second pass over
+    surrogates would garble them). The subscription's state remembers the last
+    de-identifier that went over everything, so a sync with nothing to do reads no copy.
     """
-    previous = state.get("deidentified_by", "")
-    if previous == tag:
-        return
-    if previous:  # already de-identified, by another one: nothing original to rewrite
-        state["deidentified_by"] = tag
+    if state.get("deidentified_by", "") == tag:
         return
     for store, prefix, inner in (
         (stores["copies"], f"{subscription.name}/", None),
@@ -670,10 +671,13 @@ def _rewrite_copies(
                 record = store[key]
             except ValueError:
                 continue
-            records.append((key, record, record[inner] if inner else record))
-        _deidentified([r for _, _, r in records], deidentify)
-        for key, record, _ in records:
-            store[key] = record
+            message = record[inner] if inner else record
+            if not message.get(DEIDENTIFIED_BY):
+                records.append((key, record, message))
+        _deidentified([m for _, _, m in records], deidentify)
+        for key, record, message in records:
+            message[DEIDENTIFIED_BY] = tag
+            store[key] = record  # each record carries its tag: a pass cut short resumes
     state["deidentified_by"] = tag
 
 
@@ -742,6 +746,8 @@ def sync(
                 _rewrite_copies(
                     subscription, stores, deidentify, _deidentify_tag(deidentify), state
                 )
+            else:  # what is stored now is original: switching it on again rewrites it
+                state["deidentified_by"] = ""
             fetched = _fetch(subscription, state, registry=registry, limit=limit)
             result.method = fetched.method
             result.notes += fetched.notes
@@ -793,6 +799,8 @@ def _store(
         changed.append((key, message, record, earlier))
     if deidentify is not None:
         _deidentified([record for _, _, record, _ in changed], deidentify)
+        for _, _, record, _ in changed:
+            record[DEIDENTIFIED_BY] = tag
     for key, message, record, earlier in changed:
         if earlier == record:
             continue

@@ -683,8 +683,10 @@ class GuildBackend(FakeBackend):
         assert guild_id == self.GUILD
         self.listed += 1
         return [
+            {"id": "4", "name": "Dev_EN", "type": 4},  # a category of the same name
             {"id": CHANNEL, "name": "dev_en", "type": 0},
             {"id": "1", "name": "general"},
+            *getattr(self, "extra", ()),
         ]
 
 
@@ -700,3 +702,18 @@ def test_a_channel_named_on_its_server_is_read_by_its_id():
     assert backend.listed == 1  # the server's channels are listed once
     with pytest.raises(correspond.ChannelError, match="no channel named #cosmoart"):
         correspond.read(f"discord:{GuildBackend.GUILD}/#cosmoart", registry=registry)
+
+
+def test_a_named_channel_skips_categories_refuses_twins_and_finds_a_new_channel():
+    backend = GuildBackend(HISTORY)
+    registry = _registry(backend)
+    assert correspond.read(f"discord:{GuildBackend.GUILD}/#dev_en", registry=registry)
+    backend.extra = [{"id": "77", "name": "new-room", "type": 0}]
+    listed = backend.listed
+    correspond.read(f"discord:{GuildBackend.GUILD}/#new-room", registry=registry)
+    assert backend.listed == listed + 1  # a miss reads the list again, once
+    backend.extra = [{"id": "78", "name": "general", "type": 0}]
+    backend.listed = 0
+    registry = _registry(backend)
+    with pytest.raises(correspond.InvalidRef, match="2 channels named"):
+        correspond.read(f"discord:{GuildBackend.GUILD}/#general", registry=registry)

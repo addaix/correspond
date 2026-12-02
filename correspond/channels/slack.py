@@ -313,6 +313,8 @@ DELIVERIES = ("poll", "events", "socket")
 WORKSPACE = "*"
 #: The conversations a workspace walk reads (``users.conversations``).
 WALK_TYPES = "public_channel,private_channel,mpim,im"
+#: What the walk lists when the token may not list every kind of conversation.
+PUBLIC_ONLY = "public_channel"
 #: Matches per page of ``search.messages`` (its maximum).
 SEARCH_PAGE = 100
 #: Pages a workspace search reads at most in one poll (newest first).
@@ -1396,13 +1398,17 @@ class Slack:
         sweep = str(value(self.name, "sweep", run=self.run, keychain=False) or "walk")
         if sweep.strip().lower() == "search":
             try:
-                return self._search_since(token, position)
+                found = self._search_since(token, position)
             except ChannelError as error:
                 if error.kind != "permission":
                     raise
+            else:
+                if found is not None:
+                    return found
         return self._walk_since(token, position)
 
-    def _search_since(self, token: str, position: float) -> tuple[list, float]:
+    def _search_since(self, token: str, position: float) -> tuple[list, float] | None:
+        """What search finds after ``position``; None when more arrived than a poll pages through (then the walk runs)."""
         after = datetime.fromtimestamp(
             max(0.0, position - SEARCH_OVERLAP_S), tz=timezone.utc
         ).date()
@@ -1427,6 +1433,8 @@ class Slack:
             pages = int((block.get("paging") or {}).get("pages") or 1)
             if not found or float(found[-1]["ts"]) <= position or page >= pages:
                 break
+        else:  # the page cap came before the cursor: older matches would be lost
+            return None
         end = (self._server_now or self.clock()) - SEARCH_SETTLE_S
         kept = {}
         for match in matches:
@@ -1447,17 +1455,26 @@ class Slack:
     def _walk_since(self, token: str, position: float) -> tuple[list, float]:
         conversations, cursor = [], None
         self._server_now = None
+        types = WALK_TYPES
         while True:
-            data = self._api_waiting(
-                "users.conversations",
-                {
-                    "types": WALK_TYPES,
-                    "exclude_archived": "true",
-                    "limit": PAGE_SIZE,
-                    "cursor": cursor,
-                },
-                token=token,
-            )
+            try:
+                data = self._api_waiting(
+                    "users.conversations",
+                    {
+                        "types": types,
+                        "exclude_archived": "true",
+                        "limit": PAGE_SIZE,
+                        "cursor": cursor,
+                    },
+                    token=token,
+                )
+            except ChannelError as error:
+                # a token without the scopes for every kind (a bot with channels:read only)
+                # still walks the public channels
+                if error.kind != "permission" or types == PUBLIC_ONLY or cursor:
+                    raise
+                types = PUBLIC_ONLY
+                continue
             conversations += [c["id"] for c in data.get("channels") or () if c.get("id")]
             cursor = (data.get("response_metadata") or {}).get("next_cursor")
             if not cursor:
@@ -1860,7 +1877,7 @@ class Slack:
             plan["in_thread_of" if token else "paste_in_thread_of"] = draft.reply_to
         if not token and not webhook_set:
             plan["looked_up_when_sending"] = [
-                "CORRESPOND_SLACK_TOKEN (or the Keychain)",
+                f"{info(self.name).setting('token').env} (or the Keychain)",
                 f"{webhook_env(name)} (or the Keychain item {webhook_keychain_service(name)})",
             ]
         if dry_run:
@@ -1938,7 +1955,7 @@ class Slack:
                 self.name,
                 f"no Slack token and no incoming webhook for slack:{self._where(ref)[0]}",
                 fix=(
-                    f"set CORRESPOND_SLACK_TOKEN, or create an incoming webhook for the channel (Slack app settings, "
+                    f"set {info(self.name).setting('token').env}, or create an incoming webhook for the channel (Slack app settings, "
                     f"Incoming Webhooks) and set {webhook_env(self._where(ref)[0])} or the Keychain item "
                     f"{webhook_keychain_service(self._where(ref)[0])}; without either, a dry run gives the text to paste"
                 ),

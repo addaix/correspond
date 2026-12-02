@@ -113,6 +113,10 @@ _PLATFORM = Authenticity(
 
 
 _CHANNEL_NAME_RE = re.compile(r"^[^\s/#@:]{1,100}$")
+#: Discord channel types that hold messages: text, announcement, forum.
+MESSAGE_CHANNEL_TYPES = frozenset({0, 5, 15})
+#: How long a server's channel list is trusted before it is read again.
+CHANNELS_TTL_S = 3600.0
 
 
 def _snowflake(text: str, what: str) -> str:
@@ -192,7 +196,7 @@ class Discord:
         self.http = http
         self._backend = backend
         self._channel_records: dict[str, Mapping[str, Any]] = {}
-        self._guild_channels: dict[str, list[dict]] = {}
+        self._guild_channels: dict[str, tuple[float, list[dict]]] = {}
 
     @property
     def backend(self) -> Any:
@@ -271,29 +275,54 @@ class Discord:
         )
 
     def _resolved(self, ref: ConversationRef) -> ConversationRef:
-        """A named channel as its id (the server's channel list, read once per adapter)."""
+        """A named channel as its id: the server's channel list, kept for an hour and read again on a miss.
+
+        Only channels that hold messages count (text, announcement, forum): a category
+        of the same name is not a match. Two channels with the same name are refused
+        rather than guessed between.
+        """
         if ref.kind != "named":
             return ref
         guild, _, name = ref.id.partition("/#")
-        if guild not in self._guild_channels:
-            self._guild_channels[guild] = list(
-                self._call(
+
+        def listing(fresh: bool) -> list[dict]:
+            kept = self._guild_channels.get(guild)
+            if fresh or kept is None or self.clock() - kept[0] > CHANNELS_TTL_S:
+                channels = self._call(
                     f"channels of server {guild}", lambda: self.backend.channels(guild)
                 )
-                or ()
-            )
-        found = [
-            c
-            for c in self._guild_channels[guild]
-            if str(c.get("name") or "").lower() == name and c.get("id")
-        ]
+                kept = (
+                    self.clock(),
+                    [
+                        c
+                        for c in channels or ()
+                        if c.get("type", 0) in MESSAGE_CHANNEL_TYPES
+                    ],
+                )
+                self._guild_channels[guild] = kept
+            return kept[1]
+
+        def matching(channels: list[dict]) -> list[dict]:
+            return [
+                c
+                for c in channels
+                if str(c.get("name") or "").lower() == name and c.get("id")
+            ]
+
+        channels = listing(fresh=False)
+        found = matching(channels)
+        if not found:  # created or renamed since the list was read
+            channels = listing(fresh=True)
+            found = matching(channels)
         if not found:
-            names = sorted(
-                str(c.get("name")) for c in self._guild_channels[guild] if c.get("name")
-            )
+            names = sorted(str(c.get("name")) for c in channels if c.get("name"))
             raise ChannelError(
                 f"server {guild} has no channel named #{name} that the bot can see (it sees: {', '.join(names[:40]) or 'none'})",
                 kind="not_found",
+            )
+        if len(found) > 1:
+            raise InvalidRef(
+                f"server {guild} has {len(found)} channels named #{name}: use the channel's id ({', '.join(str(c['id']) for c in found)})"
             )
         return ConversationRef(channel=NAME, id=str(found[0]["id"]), kind="channel")
 

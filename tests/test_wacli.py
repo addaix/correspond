@@ -40,7 +40,7 @@ class FakeWacli:
 
     def add(self, row, operation="upsert"):
         if operation == "upsert":
-            self.rows.append(row)
+            self.rows = [r for r in self.rows if r["MsgID"] != row["MsgID"]] + [row]
         else:
             self.rows = [r for r in self.rows if r["MsgID"] != row["MsgID"]]
         self.journal.append((operation, row))
@@ -77,6 +77,18 @@ class FakeWacli:
                     "next_checkpoint": str(len(self.journal)),
                 }
             )
+        if rest[:2] == ["messages", "show"]:
+            chat, msg_id = rest[rest.index("--chat") + 1], rest[rest.index("--id") + 1]
+            found = [
+                r for r in self.rows if r["ChatJID"] == chat and r["MsgID"] == msg_id
+            ]
+            if not found:
+                return SimpleNamespace(
+                    returncode=1,
+                    stdout=json.dumps({"success": False, "error": "message not found"}),
+                    stderr="",
+                )
+            return self._ok(found[0])
         if rest[:2] == ["messages", "list"]:
             rows = self.rows
             if "--chat" in rest:
@@ -87,9 +99,10 @@ class FakeWacli:
                     r for r in rows if correspond.model.parse_time(r["Timestamp"]) > after
                 ]
             rows = sorted(rows, key=lambda r: r["Timestamp"], reverse="--asc" not in rest)
-            return self._ok(
-                {"messages": rows[: int(rest[rest.index("--limit") + 1])], "page": {}}
-            )
+            start = int(rest[rest.index("--cursor") + 1]) if "--cursor" in rest else 0
+            end = start + int(rest[rest.index("--limit") + 1])
+            page = {"next_cursor": str(end)} if end < len(rows) else {}
+            return self._ok({"messages": rows[start:end], "page": page})
         raise AssertionError(args)
 
     @staticmethod
@@ -217,3 +230,38 @@ def test_nothing_but_reads_and_the_one_shot_sync_is_ever_run():
     for call in fake.calls:
         assert call[0] == "sync" or call[:2] == ["--read-only", "--json"]
     assert correspond.capabilities("whatsapp-linked", registry=built).send == Support.NONE
+
+
+def test_an_old_message_edited_in_a_busy_chat_does_not_hide_new_ones():
+    busy = [
+        _row(
+            ADA,
+            f"B{i}",
+            f"2026-11-{1 + i // 300:02d}T{(i // 60) % 24:02d}:{i % 60:02d}:00Z",
+            f"m{i}",
+        )
+        for i in range(1200)
+    ]
+    fake = FakeWacli(busy)
+    built = _registry(fake)
+    cursors = {}
+    list(correspond.listen("whatsapp-linked:*", cursors=cursors, registry=built))
+    fake.add({**busy[0], "Text": "m0, corrected", "Edited": True})
+    fake.add(_row(ADA, "NEW", "2026-12-02T08:00:00Z", "news"))
+    events = list(correspond.listen("whatsapp-linked:*", cursors=cursors, registry=built))
+    assert sorted((e.kind, e.message.text) for e in events) == [
+        ("message.created", "news"),
+        ("message.updated", "m0, corrected"),
+    ]
+    assert events[0].delivery_id != "whatsapp-linked:" + ADA + ":B0"
+
+
+def test_a_read_with_a_limit_returns_the_newest_messages():
+    fake = FakeWacli(ROWS)
+    messages = correspond.read(
+        "whatsapp-linked:*",
+        since="2026-11-30T00:00:00Z",
+        limit=1,
+        registry=_registry(fake),
+    )
+    assert [m.id for m in messages] == ["M2"]

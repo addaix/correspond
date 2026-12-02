@@ -41,6 +41,7 @@ __all__ = [
     "Setting",
     "account_env",
     "accounts",
+    "account_problems",
     "build_registry",
     "channels",
     "check_requirements",
@@ -644,7 +645,9 @@ RESERVED_CONFIG_KEYS = frozenset(
 )
 
 
-def accounts(*, config: Mapping[str, Any] | None = None) -> dict[str, str]:
+def accounts(
+    *, config: Mapping[str, Any] | None = None, strict: bool = True
+) -> dict[str, str]:
     """The accounts the config file declares, ``{name: channel}``.
 
     An account is a channel configured again under another name, with its own settings:
@@ -652,20 +655,42 @@ def accounts(*, config: Mapping[str, Any] | None = None) -> dict[str, str]:
     conversations are ``<name>:<id>``. Its settings come from that table, its secrets from
     ``CORRESPOND_<NAME>_<KEY>`` or the Keychain item ``correspond-<name>-<key>``.
 
+    A wrong entry raises :class:`CorrespondError`; with ``strict=False`` it is left out
+    (:func:`account_problems` says why), so one bad entry never stops the other channels.
+
     >>> accounts(config={"accounts": {"acme": {"channel": "slack"}}})
     {'acme': 'slack'}
     """
-    table = (_settings.load_config() if config is None else config).get(
-        ACCOUNTS_TABLE, {}
-    )
+    found, problems = _declared_accounts(config)
+    if strict and problems:
+        raise CorrespondError(problems[0])
+    return found
+
+
+def account_problems(*, config: Mapping[str, Any] | None = None) -> list[str]:
+    """What is wrong with the accounts the config file declares (empty when nothing is)."""
+    return _declared_accounts(config)[1]
+
+
+def _declared_accounts(
+    config: Mapping[str, Any] | None,
+) -> tuple[dict[str, str], list[str]]:
+    try:
+        table = (_settings.load_config() if config is None else config).get(
+            ACCOUNTS_TABLE, {}
+        )
+    except CorrespondError as error:
+        return {}, [str(error)]
     if not isinstance(table, dict):
-        raise CorrespondError("[accounts] in the config file must be a table of tables")
-    found = {}
+        return {}, ["[accounts] in the config file must be a table of tables"]
+    found: dict[str, str] = {}
+    problems: list[str] = []
     for name, entry in table.items():
         if not isinstance(entry, dict) or not entry.get("channel"):
-            raise CorrespondError(
+            problems.append(
                 f'[accounts.{name}] in the config file needs channel = "<channel>"'
             )
+            continue
         base = str(entry["channel"])
         if (
             not _ACCOUNT_NAME_RE.match(name)
@@ -673,16 +698,39 @@ def accounts(*, config: Mapping[str, Any] | None = None) -> dict[str, str]:
             or name in RESERVED_CONFIG_KEYS
             or any(name.startswith((f"{c}-", f"{c}_")) for c in _INFO)
         ):
-            raise CorrespondError(
+            problems.append(
                 f"account name {name!r}: use 1-32 of a-z, 0-9, - and _, starting with a letter; not a built-in channel's name, nor one starting with it, nor a top-level config key ({', '.join(sorted(RESERVED_CONFIG_KEYS))})"
             )
+            continue
         if base not in _INFO or not _INFO[base].accounts:
             takes = ", ".join(c.name for c in CHANNELS if c.accounts)
-            raise CorrespondError(
+            problems.append(
                 f"[accounts.{name}]: channel {base!r} takes no accounts (those that do: {takes})"
             )
+            continue
+        # CORRESPOND_<NAME>_<KEY>: acme-eu and acme_eu, or acme and acme-app, would share variables
+        mine = _env_stem(name)
+        clash = next(
+            (
+                other
+                for other in found
+                if mine == _env_stem(other)
+                or mine.startswith(_env_stem(other) + "_")
+                or _env_stem(other).startswith(mine + "_")
+            ),
+            None,
+        )
+        if clash:
+            problems.append(
+                f"accounts {clash!r} and {name!r} would share environment variables (CORRESPOND_{_env_stem(clash)}_...): rename one so neither name begins with the other"
+            )
+            continue
         found[name] = base
-    return found
+    return found, problems
+
+
+def _env_stem(name: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "_", name.upper())
 
 
 def account_env(account: str, key: str) -> str:
@@ -700,7 +748,7 @@ def info(channel: str, *, config: Mapping[str, Any] | None = None) -> ChannelInf
         return _INFO[channel]
     except KeyError:
         pass
-    base = accounts(config=config).get(channel)
+    base = accounts(config=config, strict=False).get(channel)
     if base is None:
         raise UnknownChannel(channel, known=_INFO)
     entry = _INFO[base]
@@ -841,7 +889,7 @@ def build_registry(
             continue
         built[entry.name] = entry
         registry.register_lazy(entry.name, functools.partial(_construct, entry.factory))
-    for account, base in accounts(config=config).items():
+    for account, base in accounts(config=config, strict=False).items():
         if base in built:
             registry.register_lazy(
                 account,
@@ -899,10 +947,16 @@ def check_requirements(
         entry = None
     if entry is None:
         registered = channel in registry
+        declared_wrong = [
+            p
+            for p in account_problems(config=config)
+            if f"accounts.{channel}]" in p or repr(channel) in p
+        ]
         summary = (
             f"{channel} is registered from outside correspond; it declares no requirements"
             if registered
-            else f"unknown channel {channel!r}; built in: {', '.join(sorted(_INFO))}"
+            else "; ".join(declared_wrong)
+            or f"unknown channel {channel!r}; built in: {', '.join(sorted(_INFO))}"
         )
         return {
             "ok": registered,
