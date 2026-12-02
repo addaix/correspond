@@ -459,6 +459,8 @@ class _Workspace:
     """
 
     channel_ids: dict[str, str] = field(default_factory=dict)
+    channel_names: dict[str, str] = field(default_factory=dict)  # id: name
+    team_url: str | None = None  # https://<workspace>.slack.com/, from auth.test
     channels_listed_at: float | None = None
     channels_next: str | None = None
     users: dict[str, tuple[float, dict | None]] = field(
@@ -575,7 +577,15 @@ class Slack:
             grades=(Grade.PLATFORM, Grade.CRYPTO, Grade.FORGED),
             max_text_length=MAX_TEXT_CHARS,
             formats=("mrkdwn",),
-            native_fields=("ts", "thread_ts", "reply_count", "subtype", "bot_id"),
+            native_fields=(
+                "ts",
+                "thread_ts",
+                "channel_id",
+                "channel_name",
+                "reply_count",
+                "subtype",
+                "bot_id",
+            ),
             rate_limits=(
                 "conversations.history: about 50 requests a minute for an internal app; a commercially distributed app outside the Marketplace gets 1 a minute and 15 messages",
                 "chat.postMessage: about one message per second per channel",
@@ -822,6 +832,7 @@ class Slack:
             for channel in data.get("channels") or ():
                 if channel.get("name"):
                     known.channel_ids[channel["name"]] = channel["id"]
+                    known.channel_names[channel["id"]] = channel["name"]
             following = (data.get("response_metadata") or {}).get("next_cursor")
             known.channels_next = following or None
 
@@ -1128,6 +1139,7 @@ class Slack:
             else None
         ) or {}
         profile = user.get("profile") or {}
+        channel_id, channel_name = self._channel_label(conversation, token)
         return Message(
             id=ts,
             conversation=conversation,
@@ -1150,7 +1162,8 @@ class Slack:
             body_format="mrkdwn",
             reply_to=parent,
             thread_root=parent,
-            url=data.get("permalink") or None,
+            url=data.get("permalink")
+            or self._permalink(token, channel_id, ts, thread=parent),
             attachments=tuple(
                 Attachment(
                     ref=f"slack-file:{f.get('id')}",
@@ -1171,12 +1184,40 @@ class Slack:
             native={
                 "ts": ts,
                 "thread_ts": thread,
+                "channel_id": channel_id,
+                "channel_name": channel_name,
                 "reply_count": data.get("reply_count"),
                 "subtype": data.get("subtype"),
                 "bot_id": data.get("bot_id"),
             },
             raw=dict(data),
         )
+
+    def _channel_label(
+        self, conversation: ConversationRef, token: str
+    ) -> tuple[str | None, str | None]:
+        """The conversation's channel id and name, as far as this token has learned them (no request)."""
+        where = self._where(conversation)[0]
+        known = self._workspace(token)
+        if CHANNEL_ID_RE.match(where):
+            return where, known.channel_names.get(where)
+        return known.channel_ids.get(where), where
+
+    def _permalink(
+        self, token: str, channel_id: str | None, ts: str, *, thread: str | None
+    ) -> str | None:
+        """``https://<workspace>.slack.com/archives/<channel>/p<ts>``: the workspace's address asked once (``auth.test``)."""
+        if not channel_id:
+            return None
+        known = self._workspace(token)
+        if known.team_url is None and known.account is None:
+            self._account(token)
+        if not known.team_url:
+            return None
+        link = (
+            f"{known.team_url.rstrip('/')}/archives/{channel_id}/p{ts.replace('.', '')}"
+        )
+        return link + (f"?thread_ts={thread}&cid={channel_id}" if thread else "")
 
     # ------------------------------------------------------------------ reading
 
@@ -1475,7 +1516,12 @@ class Slack:
                     raise
                 types = PUBLIC_ONLY
                 continue
-            conversations += [c["id"] for c in data.get("channels") or () if c.get("id")]
+            listed = [c for c in data.get("channels") or () if c.get("id")]
+            conversations += [c["id"] for c in listed]
+            known = self._workspace(token)
+            for c in listed:
+                if c.get("name"):
+                    known.channel_names[c["id"]] = c["name"]
             cursor = (data.get("response_metadata") or {}).get("next_cursor")
             if not cursor:
                 break
@@ -1941,6 +1987,7 @@ class Slack:
                 data = self._api("auth.test", {}, token=token)
             except ChannelError:
                 return None
+            workspace.team_url = str(data.get("url") or "") or None
             workspace.account = Account(
                 channel=self.name,
                 id=str(data.get("user_id") or data.get("bot_id") or ""),
