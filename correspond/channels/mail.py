@@ -902,12 +902,15 @@ class Email:
                     "SINCE",
                     _imap_date(datetime.now(timezone.utc) - LISTEN_LOOKBACK),
                 ]
-            # "n:*" always includes the highest UID, even when it is below n.
-            uids = [
-                u
-                for u in self._search_scope(conn, scope, criteria)
-                if not resume or u > int(seen_uid)
-            ]
+            if resume and uidnext is not None and uidnext <= int(seen_uid) + 1:
+                uids = []  # nothing arrived since the cursor: no search to make
+            else:
+                # "n:*" always includes the highest UID, even when it is below n.
+                uids = [
+                    u
+                    for u in self._search_scope(conn, scope, criteria)
+                    if not resume or u > int(seen_uid)
+                ]
             if limit:
                 uids = uids[:limit]
             fetched = self._fetch(conn, uids)

@@ -57,7 +57,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from correspond import settings as _settings
 from correspond.channels._http import retry_after_seconds, urllib_http
@@ -82,7 +82,7 @@ from correspond.model import (
     Support,
 )
 from correspond.ops import window, with_final_cursor
-from correspond.registry import require, value
+from correspond.registry import info, require, value
 
 __all__ = ["MAX_TEXT_CHARS", "Slack", "to_mrkdwn", "webhook_env"]
 
@@ -254,6 +254,7 @@ _API_ERRORS = {
     "token_revoked": "auth",
     "token_expired": "auth",
     "missing_scope": "permission",
+    "not_allowed_token_type": "permission",
     "not_in_channel": "permission",
     "restricted_action": "permission",
     "is_archived": "permission",
@@ -308,6 +309,18 @@ THREAD_TAIL_GROWTH = 8
 MAX_WORKSPACES = 8
 #: How listen learns of new messages: by polling the Web API, from the Events API receiver, or over Socket Mode.
 DELIVERIES = ("poll", "events", "socket")
+#: The reference id of a whole workspace: every conversation the token can see.
+WORKSPACE = "*"
+#: The conversations a workspace walk reads (``users.conversations``).
+WALK_TYPES = "public_channel,private_channel,mpim,im"
+#: Matches per page of ``search.messages`` (its maximum).
+SEARCH_PAGE = 100
+#: Pages a workspace search reads at most in one poll (newest first).
+SEARCH_MAX_PAGES = 20
+#: Messages younger than this wait for the next sweep: search indexes with a lag.
+SEARCH_SETTLE_S = 600.0
+#: Slack's ``after:`` takes a day in the searcher's time zone: search from this far before the cursor.
+SEARCH_OVERLAP_S = 2 * 24 * 3600.0
 #: With delivery = socket, how many quiet seconds a listen keeps the socket open by default, and at most.
 LISTEN_WAIT_S = 5.0
 MAX_LISTEN_WAIT_S = 60.0
@@ -527,7 +540,9 @@ class Slack:
         events: MutableMapping[str, Any] | None = None,
         socket: Callable[..., list[dict]] = socket_window,
         stamps: Any = None,
+        name: str = NAME,
     ):
+        self.name = name  # another name is an account: a second workspace's settings
         self.http = http
         self.socket = socket
         self._stamps = stamps
@@ -545,7 +560,7 @@ class Slack:
     def capabilities(self) -> Capabilities:
         """With a token: read, poll, post and reply in threads; with a webhook: post; with nothing: a draft."""
         return Capabilities(
-            channel=NAME,
+            channel=self.name,
             read=Support.PARTIAL,
             listen=Support.PARTIAL,
             send=Support.FULL,
@@ -583,6 +598,8 @@ class Slack:
     def parse_ref(self, id: str) -> ConversationRef:
         """A channel's id as Slack writes it, or its name, ``#`` optional, lower-cased; ``/<thread ts>`` after it names one thread."""
         text = (id or "").strip()
+        if text == WORKSPACE:
+            return ConversationRef(channel=self.name, id=WORKSPACE, kind="workspace")
         if "/" in text:
             channel, _, thread = text.partition("/")
             if not TS_RE.match(thread):
@@ -591,17 +608,20 @@ class Slack:
                 )
             parent = self.parse_ref(channel)
             return ConversationRef(
-                channel=NAME, id=f"{parent.id}/{thread}", kind="thread", parent=parent
+                channel=self.name,
+                id=f"{parent.id}/{thread}",
+                kind="thread",
+                parent=parent,
             )
         if CHANNEL_ID_RE.match(text):
-            return ConversationRef(channel=NAME, id=text, kind="channel")
+            return ConversationRef(channel=self.name, id=text, kind="channel")
         name = text[1:] if text.startswith("#") else text
         name = name.lower()
         if not NAME_RE.match(name):
             raise InvalidRef(
                 f"slack references are slack:<channel name> (1-80 of a-z, 0-9, - and _) or slack:<channel id>, then /<thread ts> for one thread, never a webhook URL, not slack:{id}"
             )
-        return ConversationRef(channel=NAME, id=name, kind="channel")
+        return ConversationRef(channel=self.name, id=name, kind="channel")
 
     # ------------------------------------------------------------------ plumbing
 
@@ -625,7 +645,7 @@ class Slack:
 
     def _delivery(self) -> str:
         delivery = (
-            str(value(NAME, "delivery", run=self.run, keychain=False) or "poll")
+            str(value(self.name, "delivery", run=self.run, keychain=False) or "poll")
             .strip()
             .lower()
         )
@@ -634,17 +654,22 @@ class Slack:
                 f"slack delivery is one of {DELIVERIES}, not {delivery!r}",
                 kind="validation",
             )
+        if delivery != "poll" and self.name != NAME:
+            raise ChannelError(
+                f"{self.name} is an account of slack, and an account polls: events and socket delivery serve the slack channel itself",
+                kind="validation",
+            )
         return delivery
 
     def _api_base(self) -> str:
         """The Web API base the ``api_base`` setting names: commercial Slack's, or GovSlack's."""
-        return api_base(value(NAME, "api_base", run=self.run, keychain=False))
+        return api_base(value(self.name, "api_base", run=self.run, keychain=False))
 
     def _token(self, *, dry_run: bool = False) -> str | None:
         """The Web API token, or ``None``; a dry run reads only the environment."""
         if dry_run:
-            return value(NAME, "token", run=self.run, keychain=False)
-        return value(NAME, "token", run=self.run)
+            return value(self.name, "token", run=self.run, keychain=False)
+        return value(self.name, "token", run=self.run)
 
     def _api(self, method: str, params: dict[str, Any], *, token: str) -> dict:
         """One Web API call (form-encoded); ``ok: false`` and HTTP failures as correspond's error kinds."""
@@ -700,12 +725,12 @@ class Slack:
         token = self._token()
         if not token:
             raise MissingRequirement(
-                NAME,
+                self.name,
                 f"no Slack token to {what}",
                 fix=(
                     "create a Slack app installed in your workspace (internal, not distributed), give its bot "
                     "channels:history, channels:read and chat:write (groups:* for private channels), invite it to "
-                    "the channel, and set CORRESPOND_SLACK_TOKEN to its xoxb- token (or keep it in the Keychain)"
+                    f"the channel, and set {info(self.name).setting('token').env} to its xoxb- token (or keep it in the Keychain)"
                 ),
             )
         return token
@@ -1055,8 +1080,8 @@ class Slack:
             events.append(
                 Event(
                     kind="message.created",
-                    channel=NAME,
-                    delivery_id=f"slack:{channel}:{position}",
+                    channel=self.name,
+                    delivery_id=f"{self.name}:{channel}:{position}",
                     cursor=position,
                     message=self._message(ref, item, token),
                 )
@@ -1105,7 +1130,7 @@ class Slack:
             id=ts,
             conversation=conversation,
             author=ChannelIdentity(
-                channel=NAME,
+                channel=self.name,
                 native_id=str(data.get("user") or data.get("bot_id") or ""),
                 handle=user.get("name") or None,
                 display_name=(data.get("bot_profile") or {}).get("name")
@@ -1123,6 +1148,7 @@ class Slack:
             body_format="mrkdwn",
             reply_to=parent,
             thread_root=parent,
+            url=data.get("permalink") or None,
             attachments=tuple(
                 Attachment(
                     ref=f"slack-file:{f.get('id')}",
@@ -1161,6 +1187,13 @@ class Slack:
     ) -> list[Message]:
         """The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies."""
         token = self._require_token("read a channel")
+        if ref.id == WORKSPACE:
+            position = since.timestamp() if since else self.clock() - LISTEN_LOOKBACK_S
+            found = self._sweep(token, position)[0]
+            count = max(1, int(limit)) if limit else None
+            return [self._message(c, d, token) for c, d in found][
+                -count if count else 0 :
+            ]
         channel = self._channel_id(ref, token)
         oldest = f"{since.timestamp():.6f}" if since is not None else None
         count = max(1, int(limit)) if limit else READ_DEFAULT
@@ -1202,6 +1235,8 @@ class Slack:
                 f"a Slack cursor is <ts>/<width> or a message ts, not {cursor!r}",
                 kind="validation",
             )
+        if ref.id == WORKSPACE:
+            return self._poll_workspace(token, cursor, limit)
         channel = self._channel_id(ref, token)
         thread = self._where(ref)[1]
         delivery = self._delivery()
@@ -1299,8 +1334,8 @@ class Slack:
                     events.append(
                         Event(
                             kind="message.created",
-                            channel=NAME,
-                            delivery_id=f"slack:{channel}:{position}",
+                            channel=self.name,
+                            delivery_id=f"{self.name}:{channel}:{position}",
                             cursor=_cursor(position, width),
                             message=self._message(ref, item, token),
                         )
@@ -1317,6 +1352,147 @@ class Slack:
         moved = (float(position), width) != started
         return with_final_cursor(events, _cursor(position, width) if moved else None)
 
+    # ------------------------------------------------------- a whole workspace
+
+    def _poll_workspace(self, token: str, cursor: str | None, limit: int | None):
+        """New messages in every conversation the token sees, oldest first; the cursor is a ``ts``."""
+        if cursor and not TS_RE.match(str(cursor).partition("/")[0]):
+            raise ChannelError(
+                f"a Slack workspace cursor is a ts, not {cursor!r}", kind="validation"
+            )
+        position = (
+            float(str(cursor).partition("/")[0])
+            if cursor
+            else self.clock() - LISTEN_LOOKBACK_S
+        )
+        found, end = self._sweep(token, position)
+        if limit and len(found) > limit:
+            found, end = found[: max(1, int(limit))], None
+        events = []
+        for conversation, data in found:
+            ts = str(data["ts"])
+            events.append(
+                Event(
+                    kind="message.created",
+                    channel=self.name,
+                    delivery_id=f"{self.name}:{conversation.id}:{ts}",
+                    cursor=ts,
+                    message=self._message(conversation, data, token),
+                )
+            )
+        if end is None:  # cut by the limit: resume after the last one delivered
+            return with_final_cursor(events, None)
+        return with_final_cursor(events, f"{end:.6f}" if end > position else None)
+
+    def _sweep(self, token: str, position: float) -> tuple[list, float]:
+        """``([(conversation, message), ...], end)``: messages after ``position`` up to ``end``, oldest first.
+
+        With ``sweep = search`` and a token with ``search:read``: one ``search.messages``
+        request when nothing happened (thread replies and direct messages included).
+        Otherwise (the default) a walk of every conversation's history
+        (``users.conversations``, then one ``conversations.history`` each), which misses
+        thread replies not sent to the channel.
+        """
+        sweep = str(value(self.name, "sweep", run=self.run, keychain=False) or "walk")
+        if sweep.strip().lower() == "search":
+            try:
+                return self._search_since(token, position)
+            except ChannelError as error:
+                if error.kind != "permission":
+                    raise
+        return self._walk_since(token, position)
+
+    def _search_since(self, token: str, position: float) -> tuple[list, float]:
+        after = datetime.fromtimestamp(
+            max(0.0, position - SEARCH_OVERLAP_S), tz=timezone.utc
+        ).date()
+        self._server_now = None
+        matches: list[dict] = []
+        for page in range(1, SEARCH_MAX_PAGES + 1):
+            data = self._api_waiting(
+                "search.messages",
+                {
+                    "query": f"after:{after.isoformat()}",
+                    "sort": "timestamp",
+                    "sort_dir": "desc",
+                    "count": SEARCH_PAGE,
+                    "page": page,
+                    "highlight": "false",
+                },
+                token=token,
+            )
+            block = data.get("messages") or {}
+            found = list(block.get("matches") or ())
+            matches += found
+            pages = int((block.get("paging") or {}).get("pages") or 1)
+            if not found or float(found[-1]["ts"]) <= position or page >= pages:
+                break
+        end = (self._server_now or self.clock()) - SEARCH_SETTLE_S
+        kept = {}
+        for match in matches:
+            channel = (match.get("channel") or {}).get("id")
+            ts = str(match.get("ts") or "")
+            if not channel or not TS_RE.match(ts) or not position < float(ts) <= end:
+                continue
+            thread = parse_qs(urlsplit(match.get("permalink") or "").query).get(
+                "thread_ts", [None]
+            )[0]
+            kept[(channel, ts)] = {**match, "thread_ts": thread or match.get("thread_ts")}
+        ordered = sorted(kept.items(), key=lambda item: float(item[0][1]))
+        return [
+            (ConversationRef(channel=self.name, id=c, kind="channel"), d)
+            for (c, _), d in ordered
+        ], end
+
+    def _walk_since(self, token: str, position: float) -> tuple[list, float]:
+        conversations, cursor = [], None
+        self._server_now = None
+        while True:
+            data = self._api_waiting(
+                "users.conversations",
+                {
+                    "types": WALK_TYPES,
+                    "exclude_archived": "true",
+                    "limit": PAGE_SIZE,
+                    "cursor": cursor,
+                },
+                token=token,
+            )
+            conversations += [c["id"] for c in data.get("channels") or () if c.get("id")]
+            cursor = (data.get("response_metadata") or {}).get("next_cursor")
+            if not cursor:
+                break
+        end = (self._server_now or self.clock()) - CLOCK_SKEW_S
+        found = []
+        for channel in conversations:
+            for attempt in range(RATE_WAIT_TRIES + 1):
+                try:
+                    history = self._history(
+                        channel,
+                        token,
+                        oldest=f"{position:.6f}",
+                        latest=f"{end:.6f}",
+                        limit=None,
+                    )
+                    break
+                except ChannelError as error:
+                    if error.kind in ("not_found", "permission"):
+                        history = []  # gone, or not readable by this token: skipped
+                        break
+                    wait = error.retry_after or RATE_WAIT_MAX_S
+                    if error.kind != "rate_limited" or attempt == RATE_WAIT_TRIES:
+                        raise
+                    self.sleep(min(wait, RATE_WAIT_MAX_S))
+            ref = ConversationRef(channel=self.name, id=channel, kind="channel")
+            found += [
+                (ref, m)
+                for m in history
+                if m.get("subtype") in MESSAGE_SUBTYPES
+                and position < float(m["ts"]) <= end
+            ]
+        found.sort(key=lambda item: float(item[1]["ts"]))
+        return found, end
+
     def _receive_socket(self) -> int:
         """One Socket Mode window: the ``message`` events Slack pushes, stored as the Events API receiver stores them.
 
@@ -1332,13 +1508,13 @@ class Slack:
         listening processes on this machine share, so none stores an event below a cursor
         another already passed. Returns how many events were stored.
         """
-        app_token = require(NAME, "app_token", run=self.run)
+        app_token = require(self.name, "app_token", run=self.run)
         if not app_token.startswith(APP_TOKEN_PREFIX):
             raise ChannelError(
                 "slack app_token is the app-level token (xapp-...) made under Basic Information, App-Level Tokens, with connections:write; a bot or user token cannot open Socket Mode",
                 kind="validation",
             )
-        raw = value(NAME, "listen_wait_s", run=self.run, keychain=False)
+        raw = value(self.name, "listen_wait_s", run=self.run, keychain=False)
         try:
             wait = float(raw) if raw not in (None, "") else LISTEN_WAIT_S
         except ValueError:
@@ -1477,8 +1653,8 @@ class Slack:
                 return None
             return Event(
                 kind="message.deleted",
-                channel=NAME,
-                delivery_id=f"slack:{channel}:{deleted}:deleted",
+                channel=self.name,
+                delivery_id=f"{self.name}:{channel}:{deleted}:deleted",
                 payload={
                     "message_id": deleted,
                     "conversation": ref.encoded,
@@ -1505,11 +1681,11 @@ class Slack:
         edit_ts = (data.get("edited") or {}).get("ts") or event.get("event_ts")
         return Event(
             kind="message.updated" if edited else "message.created",
-            channel=NAME,
+            channel=self.name,
             delivery_id=(
-                f"slack:{channel}:{ts}:edited:{edit_ts}"
+                f"{self.name}:{channel}:{ts}:edited:{edit_ts}"
                 if edited
-                else f"slack:{channel}:{ts}"
+                else f"{self.name}:{channel}:{ts}"
             ),
             message=self._message(ref, dict(data), token),
             payload=before if edited else {},
@@ -1534,6 +1710,10 @@ class Slack:
 
     def audience(self, ref: ConversationRef, *, draft: Draft | None = None) -> Audience:
         """The channel's members, never listed; a shared channel reaches other workspaces."""
+        if ref.id == WORKSPACE:
+            raise InvalidRef(
+                f"{self.name}:* is every conversation, for reading; write to one: {self.name}:<channel>"
+            )
         return Audience(
             ref=ref.encoded,
             scope=Scope.GROUP,
@@ -1560,7 +1740,7 @@ class Slack:
         raised. Replay protection is the five-minute window only: act idempotently on an
         event's id.
         """
-        secret = require(NAME, "signing_secret", run=self.run)
+        secret = require(self.name, "signing_secret", run=self.run)
 
         def forged(reason: str) -> Authenticity:
             return Authenticity(grade=Grade.FORGED, evidence={"signature": reason})
@@ -1593,6 +1773,8 @@ class Slack:
     # ------------------------------------------------------------------ writing
 
     def _webhook(self, name: str) -> str | None:
+        if self.name != NAME:  # webhooks are named per channel of the slack channel only
+            return None
         url = os.environ.get(webhook_env(name), "").strip()
         if not url:
             url = (self._keychain or _settings.keychain_get)(
@@ -1613,10 +1795,14 @@ class Slack:
         ``draft.reply_to`` (a message's ``ts``) posts in that thread with a token; through a
         webhook, which cannot thread, it renders in a dry run for the operator to paste.
         """
+        if ref.id == WORKSPACE:
+            raise InvalidRef(
+                f"{self.name}:* is every conversation, for reading; write to one: {self.name}:<channel>"
+            )
         if draft.notify:
             raise NotSupported(
                 "notify",
-                NAME,
+                self.name,
                 alternatives=("the text cannot mention anyone; name them in it",),
             )
         name, thread = self._where(ref)
@@ -1679,7 +1865,11 @@ class Slack:
             ]
         if dry_run:
             return SendResult(
-                ok=True, channel=NAME, conversation=ref.encoded, dry_run=True, plan=plan
+                ok=True,
+                channel=self.name,
+                conversation=ref.encoded,
+                dry_run=True,
+                plan=plan,
             )
         if via_webhook:
             return self._post_webhook(ref, text, plan)
@@ -1690,7 +1880,7 @@ class Slack:
         if draft.reply_to:
             raise NotSupported(
                 "reply",
-                NAME,
+                self.name,
                 alternatives=(
                     "a webhook cannot thread: set a token, or paste the dry run's text in the thread",
                 ),
@@ -1719,7 +1909,7 @@ class Slack:
         posted = data.get("message") or {}
         return SendResult(
             ok=True,
-            channel=NAME,
+            channel=self.name,
             conversation=ref.encoded,
             message_id=str(data.get("ts") or posted.get("ts") or "") or None,
             account=self._account(token),
@@ -1735,7 +1925,7 @@ class Slack:
             except ChannelError:
                 return None
             workspace.account = Account(
-                channel=NAME,
+                channel=self.name,
                 id=str(data.get("user_id") or data.get("bot_id") or ""),
                 acts_as="bot" if data.get("bot_id") else "user",
             )
@@ -1745,7 +1935,7 @@ class Slack:
         url = self._webhook(self._where(ref)[0])
         if url is None:
             raise MissingRequirement(
-                NAME,
+                self.name,
                 f"no Slack token and no incoming webhook for slack:{self._where(ref)[0]}",
                 fix=(
                     f"set CORRESPOND_SLACK_TOKEN, or create an incoming webhook for the channel (Slack app settings, "
@@ -1779,7 +1969,7 @@ class Slack:
             )
         return SendResult(
             ok=True,
-            channel=NAME,
+            channel=self.name,
             conversation=ref.encoded,
             plan={**plan, "via": "webhook"},
         )

@@ -445,7 +445,10 @@ def test_verify_grades_a_signed_interaction_crypto(monkeypatch):
     good = correspond.verify("discord", _signed(_PING), _PING, registry=registry)
     assert good.grade.value == "crypto" and good.evidence == {"signature": "valid"}
     lower = {k.lower(): v for k, v in _signed(_PING).items()}
-    assert correspond.verify("discord", lower, _PING, registry=registry).grade.value == "crypto"
+    assert (
+        correspond.verify("discord", lower, _PING, registry=registry).grade.value
+        == "crypto"
+    )
     assert "crypto" in [g.value for g in Discord().capabilities.grades]
 
 
@@ -455,7 +458,11 @@ def test_verify_rejects_discords_invalid_signature_probes_and_replays(monkeypatc
     flipped = bytearray(bytes.fromhex(_signed(_PING)["X-Signature-Ed25519"]))
     flipped[0] ^= 1
     cases = [
-        (_signed(_PING, key=other), _PING, "mismatch"),  # Discord's probe: a valid-looking wrong signature
+        (
+            _signed(_PING, key=other),
+            _PING,
+            "mismatch",
+        ),  # Discord's probe: a valid-looking wrong signature
         ({**_signed(_PING), "X-Signature-Ed25519": flipped.hex()}, _PING, "mismatch"),
         (_signed(_PING), _PING + b" ", "mismatch"),  # body tampered
         ({**_signed(_PING), "X-Signature-Timestamp": str(_NOW + 1)}, _PING, "mismatch"),
@@ -482,7 +489,9 @@ def test_verify_without_a_usable_public_key_says_how_to_set_it(monkeypatch):
         correspond.verify("discord", _signed(_PING), _PING, registry=registry)
     for bad in ("not-hex", "ab" * 31):
         with pytest.raises(MissingRequirement, match="Public Key|64 hex"):
-            correspond.verify("discord", _signed(_PING), _PING, registry=_verifier(monkeypatch, bad))
+            correspond.verify(
+                "discord", _signed(_PING), _PING, registry=_verifier(monkeypatch, bad)
+            )
 
 
 def _no_keychain(*args, **kwargs):
@@ -502,20 +511,36 @@ def test_verify_fails_closed_on_odd_inputs(monkeypatch):
     ]
     for headers, body, reason in cases:
         verdict = correspond.verify("discord", headers, body, registry=registry)
-        assert verdict.grade.value == "forged" and reason in verdict.evidence["signature"], reason
-    assert correspond.verify("discord", _signed(_PING), bytearray(_PING), registry=registry).grade.value == "crypto"
+        assert (
+            verdict.grade.value == "forged" and reason in verdict.evidence["signature"]
+        ), reason
+    assert (
+        correspond.verify(
+            "discord", _signed(_PING), bytearray(_PING), registry=registry
+        ).grade.value
+        == "crypto"
+    )
 
 
 def test_reply_to_a_message_is_a_discord_reply():
     backend = FakeBackend()
     registry = _registry(backend)
-    planned = correspond.send(f"discord:{CHANNEL}", "agreed", reply_to="1001", dry_run=True, registry=registry)
-    assert planned.plan["action"] == "reply to a message" and planned.plan["reply_to"] == "1001"
-    sent = correspond.send(f"discord:{CHANNEL}", "agreed", reply_to="1001", registry=registry)
+    planned = correspond.send(
+        f"discord:{CHANNEL}", "agreed", reply_to="1001", dry_run=True, registry=registry
+    )
+    assert (
+        planned.plan["action"] == "reply to a message"
+        and planned.plan["reply_to"] == "1001"
+    )
+    sent = correspond.send(
+        f"discord:{CHANNEL}", "agreed", reply_to="1001", registry=registry
+    )
     assert sent.ok and backend.options[-1]["reply_to"] == "1001"
     assert Discord().capabilities.reply.value == "full"
     with pytest.raises(InvalidRef):
-        correspond.send(f"discord:{CHANNEL}", "x", reply_to="not-an-id", registry=registry)
+        correspond.send(
+            f"discord:{CHANNEL}", "x", reply_to="not-an-id", registry=registry
+        )
 
 
 def test_a_members_roles_are_its_authority():
@@ -545,7 +570,9 @@ def test_allowed_mentions_reach_discord_as_no_mass_pings():
 
 def test_more_than_100_pinged_users_is_refused():
     text = " ".join(f"<@{i}>" for i in range(1, 102))
-    result = correspond.send(f"discord:{CHANNEL}", text[:2000], registry=_registry(FakeBackend()))
+    result = correspond.send(
+        f"discord:{CHANNEL}", text[:2000], registry=_registry(FakeBackend())
+    )
     assert (result.ok, result.error_kind) == (False, "validation")
 
 
@@ -568,10 +595,17 @@ _GW_CREATE = {
 }
 _GW_UPDATE = {
     "t": "MESSAGE_UPDATE",
-    "d": {**_GW_CREATE["d"], "content": "edited", "edited_timestamp": "2026-09-11T12:05:00+00:00"},
+    "d": {
+        **_GW_CREATE["d"],
+        "content": "edited",
+        "edited_timestamp": "2026-09-11T12:05:00+00:00",
+    },
 }
 _GW_DELETE = {"t": "MESSAGE_DELETE", "d": {"id": "3001", "channel_id": CHANNEL}}
-_GW_ELSEWHERE = {"t": "MESSAGE_CREATE", "d": {**_GW_CREATE["d"], "id": "3002", "channel_id": "99"}}
+_GW_ELSEWHERE = {
+    "t": "MESSAGE_CREATE",
+    "d": {**_GW_CREATE["d"], "id": "3002", "channel_id": "99"},
+}
 
 
 class FakeGateway:
@@ -590,15 +624,29 @@ def test_gateway_listen_reports_created_edited_and_deleted_and_resumes(monkeypat
     monkeypatch.setenv("DISCORD_LISTEN_VIA", "gateway")
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "example-token")
     monkeypatch.setenv("DISCORD_LISTEN_WAIT_S", "2")
-    unfurl = {"t": "MESSAGE_UPDATE", "d": {"id": "3001", "channel_id": CHANNEL, "embeds": [{}]}}
+    unfurl = {
+        "t": "MESSAGE_UPDATE",
+        "d": {"id": "3001", "channel_id": CHANNEL, "embeds": [{}]},
+    }
     gateway = FakeGateway([_GW_CREATE, _GW_ELSEWHERE, unfurl, _GW_UPDATE, _GW_DELETE], [])
     registry = {"discord": Discord(backend=object(), gateway=gateway)}
     cursors = {}
-    events = list(correspond.listen(f"discord:{CHANNEL}", cursors=cursors, registry=registry))
-    assert [e.kind for e in events] == ["message.created", "message.updated", "message.deleted"]
+    events = list(
+        correspond.listen(f"discord:{CHANNEL}", cursors=cursors, registry=registry)
+    )
+    assert [e.kind for e in events] == [
+        "message.created",
+        "message.updated",
+        "message.deleted",
+    ]
     created, updated, deleted = events
-    assert created.delivery_id == f"discord:{CHANNEL}:3001"  # the same id a REST poll gives
-    assert created.message.reply_to == "1001" and created.message.author.authority == "roles 501"
+    assert (
+        created.delivery_id == f"discord:{CHANNEL}:3001"
+    )  # the same id a REST poll gives
+    assert (
+        created.message.reply_to == "1001"
+        and created.message.author.authority == "roles 501"
+    )
     assert created.message.url.endswith(f"/1/{CHANNEL}/3001")
     assert updated.message.text == "edited" and updated.delivery_id != created.delivery_id
     assert deleted.payload["message_id"] == "3001"
@@ -615,5 +663,40 @@ def test_gateway_listen_ignores_a_rest_cursor(monkeypatch):
     gateway = FakeGateway([])
     registry = {"discord": Discord(backend=object(), gateway=gateway)}
     cursors = {f"discord:{CHANNEL}": "1001"}
-    assert list(correspond.listen(f"discord:{CHANNEL}", cursors=cursors, registry=registry)) == []
+    assert (
+        list(correspond.listen(f"discord:{CHANNEL}", cursors=cursors, registry=registry))
+        == []
+    )
     assert gateway.calls[0][1] is None
+
+
+class GuildBackend(FakeBackend):
+    """A server whose channel list names the history's channel."""
+
+    GUILD = "987654321098765432"
+
+    def __init__(self, messages=()):
+        super().__init__(messages)
+        self.listed = 0
+
+    def channels(self, guild_id):
+        assert guild_id == self.GUILD
+        self.listed += 1
+        return [
+            {"id": CHANNEL, "name": "dev_en", "type": 0},
+            {"id": "1", "name": "general"},
+        ]
+
+
+def test_a_channel_named_on_its_server_is_read_by_its_id():
+    backend = GuildBackend(HISTORY)
+    registry = _registry(backend)
+    ref = correspond.parse_ref(f"discord:{GuildBackend.GUILD}/#Dev_En", registry=registry)
+    assert (ref.kind, ref.id) == ("named", f"{GuildBackend.GUILD}/#dev_en")
+    messages = correspond.read(f"discord:{GuildBackend.GUILD}/#dev_en", registry=registry)
+    assert messages and all(m.conversation.id == CHANNEL for m in messages)
+    assert {c["channel_id"] for c in backend.calls} == {CHANNEL}
+    correspond.read(f"discord:{GuildBackend.GUILD}/dev_en", registry=registry)
+    assert backend.listed == 1  # the server's channels are listed once
+    with pytest.raises(correspond.ChannelError, match="no channel named #cosmoart"):
+        correspond.read(f"discord:{GuildBackend.GUILD}/#cosmoart", registry=registry)

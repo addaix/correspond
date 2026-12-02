@@ -258,9 +258,12 @@ def test_listening_by_uid_and_starting_over_when_uidvalidity_changes(mailbox):
         "UID",
         "4:*",
     ) in mailbox.commands
+    searches = sum(c[0] == "SEARCH" for c in mailbox.commands)
     assert list(correspond.listen("email:", cursors=cursors, registry=registry)) == [], (
         "UID 5:* still returns UID 4"
     )
+    # nothing past the cursor (UIDNEXT says so): a quiet listen makes no search
+    assert sum(c[0] == "SEARCH" for c in mailbox.commands) == searches
     mailbox.validity = "43"
     assert len(list(correspond.listen("email:", cursors=cursors, registry=registry))) == 4
     assert len({e.delivery_id for e in first + second}) == 4

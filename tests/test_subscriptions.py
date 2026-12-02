@@ -449,3 +449,108 @@ def test_over_mcp_sync_never_runs_rule_commands():
     wrapped(no_process=False)
     assert seen == {"no_process": True}
     assert "no_process" not in inspect.signature(wrapped).parameters
+
+
+# ------------------------------------------------------------ de-identification
+
+
+class FakeDeidentifier:
+    """Replaces names with a fixed surrogate, as a keyed-hash de-identifier would: same input, same output."""
+
+    def __init__(self, fail=None):
+        self.batches, self.fail = [], fail
+
+    def __call__(self, texts, *, learn=True):
+        if self.fail:
+            raise self.fail
+        self.batches.append((list(texts), learn))
+        return [
+            t.replace("Ada", "##NAME_1##").replace("ada", "##NAME_1##") for t in texts
+        ]
+
+
+def test_copies_and_work_items_hold_de_identified_text_and_rules_match_the_original(
+    stores,
+):
+    channel = demo_channel()
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("from-ada", "Note it.", match="*?author=ada", stores=stores)
+    deid = FakeDeidentifier()
+    report = subs.sync(stores=stores, registry=registry, deidentify=deid)
+    assert report.results[0].queued == 1  # matched on the original handle
+    (item,) = subs.pending(stores=stores)
+    assert item["message"]["author"]["handle"] == "##NAME_1##"
+    assert item["message"]["author"]["display_name"] == "##NAME_1##"
+    assert stores["copies"][item["key"].split("/", 1)[1]] == item["message"]
+    # unchanged messages are not de-identified again, and compare equal
+    deid.batches.clear()
+    assert (
+        subs.sync(stores=stores, registry=registry, deidentify=deid).results[0].changed
+        == 0
+    )
+    assert deid.batches == []
+
+
+def test_switching_de_identification_on_rewrites_the_copies_already_kept(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Note it.", stores=stores)
+    subs.sync(stores=stores, registry=registry, deidentify=None, process=False)
+    assert any(r["author"]["handle"] == "ada" for r in stores["copies"].values())
+    deid = FakeDeidentifier()
+    subs.sync(stores=stores, registry=registry, deidentify=deid, process=False)
+    assert all(r["author"]["handle"] != "ada" for r in stores["copies"].values())
+    assert all(
+        i["message"]["author"]["handle"] != "ada" for i in subs.pending(stores=stores)
+    )
+    deid.batches.clear()
+    subs.sync(stores=stores, registry=registry, deidentify=deid, process=False)
+    assert deid.batches == []  # done once
+
+
+def test_a_failing_de_identifier_stores_nothing_and_keeps_the_cursor(stores):
+    channel = ListeningFake(conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    report = subs.sync(
+        stores=stores,
+        registry=registry,
+        deidentify=FakeDeidentifier(fail=RuntimeError("model down")),
+    )
+    assert not report.results[0].ok and report.results[0].retryable
+    assert dict(stores["copies"]) == {} and "cursor" not in stores["state"]["demo"]
+    report = subs.sync(stores=stores, registry=registry, deidentify=FakeDeidentifier())
+    assert report.results[0].new == 2
+
+
+def test_search_de_identifies_the_query_and_names_the_context(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe(
+        "fake:example/demo", name="demo", context="work", stores=stores, registry=registry
+    )
+    deid = FakeDeidentifier()
+    subs.sync(stores=stores, registry=registry, deidentify=deid)
+    found = subs.search("Ada", stores=stores, deidentify=deid)
+    assert found and all(r["context"] == "work" for r in found)
+    assert deid.batches[-1] == (["Ada"], False)  # the query learns nothing
+
+
+def test_the_config_names_the_de_identifier(config_file, monkeypatch, tmp_path):
+    module = tmp_path / "example_deid.py"
+    module.write_text(
+        "seen = []\n"
+        "def run(texts, *, project, learn=True):\n"
+        "    seen.append(project)\n"
+        "    return [t.upper() for t in texts]\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    config_file('deidentify = "example_deid:run"\ndeidentify_project = "mail"\n')
+    deid = subs.configured_deidentify()
+    assert deid(["ada"]) == ["ADA"]
+    import example_deid
+
+    assert example_deid.seen == ["mail"]
+    config_file('deidentify = "example_deid:missing"\n')
+    with pytest.raises(CorrespondError, match="nothing is synced"):
+        subs.configured_deidentify()

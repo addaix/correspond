@@ -45,7 +45,7 @@ from correspond.model import (
     Support,
     format_time,
 )
-from correspond.registry import CHANNELS, check_requirements
+from correspond.registry import CHANNELS, accounts, check_requirements
 from correspond.registry import channels as _registry
 
 __all__ = [
@@ -178,11 +178,16 @@ def channels() -> dict:
             }
         )
     built_in = {info.name for info in CHANNELS}
+    declared = accounts()
     rows += [
         {
             "name": name,
             "status": "available",
-            "summary": "registered from outside correspond",
+            "summary": (
+                f"an account of {declared[name]}"
+                if name in declared
+                else "registered from outside correspond"
+            ),
             "planned": None,
         }
         for name in sorted(set(registry) - built_in)
