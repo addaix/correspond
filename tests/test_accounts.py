@@ -70,7 +70,9 @@ class FakeWorkspace:
             return self._json(
                 {
                     "ok": True,
-                    "channels": [{"id": c} for c in self.conversations],
+                    "channels": [
+                        {"id": c, "name": c.lower()[2:]} for c in self.conversations
+                    ],
                     "response_metadata": {"next_cursor": ""},
                 }
             )
@@ -87,6 +89,10 @@ class FakeWorkspace:
             return self._json({"ok": True, "messages": found[::-1], "has_more": False})
         if name == "users.info":
             return self._json({"ok": False, "error": "user_not_found"})
+        if name == "auth.test":
+            return self._json(
+                {"ok": True, "url": "https://example.slack.com/", "user_id": "U0SELF"}
+            )
         raise AssertionError(name)
 
     @staticmethod
@@ -321,3 +327,16 @@ def test_a_busier_search_than_a_poll_pages_through_falls_back_to_the_walk(
     events = list(correspond.listen("slack:*", cursors={}, registry=built))
     assert len(events) == 4  # nothing lost to the page cap
     assert "conversations.history" in {n for n, _ in api.calls}
+
+
+def test_walked_messages_carry_a_permalink_and_the_channel_name(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    api = FakeWorkspace(CONVERSATIONS)
+    built = {"slack": Slack(http=api, clock=lambda: NOW)}
+    events = list(correspond.listen("slack:*", cursors={}, registry=built))
+    first = events[0].message
+    assert first.url == "https://example.slack.com/archives/C0GENERAL1/p1760000000000100"
+    assert first.native["channel_name"] == "general1"
+    reply = [e.message for e in events if e.message.text == "a reply in a thread"][0]
+    assert reply.url.endswith("?thread_ts=1760000001.000100&cid=C0THREADS1")
+    assert [n for n, _ in api.calls].count("auth.test") == 1
