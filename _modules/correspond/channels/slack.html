@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=c3e19674"></script>
+    <script src="../../../_static/documentation_options.js?v=6799126d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.58" />
+  <meta name="docsearch:version" content="0.0.59" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1179,6 +1179,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
 
     <span class="n">channel_ids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">channel_names</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>  <span class="c1"># id: name</span>
+    <span class="n">team_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># https://&lt;workspace&gt;.slack.com/, from auth.test</span>
     <span class="n">channels_listed_at</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">channels_next</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">users</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
@@ -1297,7 +1299,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">grades</span><span class="o">=</span><span class="p">(</span><span class="n">Grade</span><span class="o">.</span><span class="n">PLATFORM</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">CRYPTO</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">FORGED</span><span class="p">),</span>
             <span class="n">max_text_length</span><span class="o">=</span><span class="n">MAX_TEXT_CHARS</span><span class="p">,</span>
             <span class="n">formats</span><span class="o">=</span><span class="p">(</span><span class="s2">"mrkdwn"</span><span class="p">,),</span>
-            <span class="n">native_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">,</span> <span class="s2">"thread_ts"</span><span class="p">,</span> <span class="s2">"reply_count"</span><span class="p">,</span> <span class="s2">"subtype"</span><span class="p">,</span> <span class="s2">"bot_id"</span><span class="p">),</span>
+            <span class="n">native_fields</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"ts"</span><span class="p">,</span>
+                <span class="s2">"thread_ts"</span><span class="p">,</span>
+                <span class="s2">"channel_id"</span><span class="p">,</span>
+                <span class="s2">"channel_name"</span><span class="p">,</span>
+                <span class="s2">"reply_count"</span><span class="p">,</span>
+                <span class="s2">"subtype"</span><span class="p">,</span>
+                <span class="s2">"bot_id"</span><span class="p">,</span>
+            <span class="p">),</span>
             <span class="n">rate_limits</span><span class="o">=</span><span class="p">(</span>
                 <span class="s2">"conversations.history: about 50 requests a minute for an internal app; a commercially distributed app outside the Marketplace gets 1 a minute and 15 messages"</span><span class="p">,</span>
                 <span class="s2">"chat.postMessage: about one message per second per channel"</span><span class="p">,</span>
@@ -1547,6 +1557,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
                 <span class="k">if</span> <span class="n">channel</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
                     <span class="n">known</span><span class="o">.</span><span class="n">channel_ids</span><span class="p">[</span><span class="n">channel</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">channel</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+                    <span class="n">known</span><span class="o">.</span><span class="n">channel_names</span><span class="p">[</span><span class="n">channel</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">channel</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
             <span class="n">following</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"response_metadata"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next_cursor"</span><span class="p">)</span>
             <span class="n">known</span><span class="o">.</span><span class="n">channels_next</span> <span class="o">=</span> <span class="n">following</span> <span class="ow">or</span> <span class="kc">None</span>
 
@@ -1853,6 +1864,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="n">profile</span> <span class="o">=</span> <span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">channel_id</span><span class="p">,</span> <span class="n">channel_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channel_label</span><span class="p">(</span><span class="n">conversation</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Message</span><span class="p">(</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">ts</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
@@ -1875,7 +1887,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">body_format</span><span class="o">=</span><span class="s2">"mrkdwn"</span><span class="p">,</span>
             <span class="n">reply_to</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
             <span class="n">thread_root</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
-            <span class="n">url</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permalink"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permalink"</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_permalink</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">channel_id</span><span class="p">,</span> <span class="n">ts</span><span class="p">,</span> <span class="n">thread</span><span class="o">=</span><span class="n">parent</span><span class="p">),</span>
             <span class="n">attachments</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
                 <span class="n">Attachment</span><span class="p">(</span>
                     <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slack-file:</span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -1896,12 +1909,40 @@ window.runMermaid = runMermaid;</script>
             <span class="n">native</span><span class="o">=</span><span class="p">{</span>
                 <span class="s2">"ts"</span><span class="p">:</span> <span class="n">ts</span><span class="p">,</span>
                 <span class="s2">"thread_ts"</span><span class="p">:</span> <span class="n">thread</span><span class="p">,</span>
+                <span class="s2">"channel_id"</span><span class="p">:</span> <span class="n">channel_id</span><span class="p">,</span>
+                <span class="s2">"channel_name"</span><span class="p">:</span> <span class="n">channel_name</span><span class="p">,</span>
                 <span class="s2">"reply_count"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reply_count"</span><span class="p">),</span>
                 <span class="s2">"subtype"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">),</span>
                 <span class="s2">"bot_id"</span><span class="p">:</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">),</span>
             <span class="p">},</span>
             <span class="n">raw</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
         <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_channel_label</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">conversation</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The conversation's channel id and name, as far as this token has learned them (no request)."""</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">conversation</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">CHANNEL_ID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">where</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">where</span><span class="p">,</span> <span class="n">known</span><span class="o">.</span><span class="n">channel_names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">known</span><span class="o">.</span><span class="n">channel_ids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">where</span><span class="p">),</span> <span class="n">where</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_permalink</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ts</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">thread</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``https://&lt;workspace&gt;.slack.com/archives/&lt;channel&gt;/p&lt;ts&gt;``: the workspace's address asked once (``auth.test``)."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">channel_id</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">known</span><span class="o">.</span><span class="n">team_url</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">known</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_account</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">known</span><span class="o">.</span><span class="n">team_url</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">link</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">known</span><span class="o">.</span><span class="n">team_url</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="si">}</span><span class="s2">/archives/</span><span class="si">{</span><span class="n">channel_id</span><span class="si">}</span><span class="s2">/p</span><span class="si">{</span><span class="n">ts</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'.'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">link</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"?thread_ts=</span><span class="si">{</span><span class="n">thread</span><span class="si">}</span><span class="s2">&amp;cid=</span><span class="si">{</span><span class="n">channel_id</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">thread</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 
     <span class="c1"># ------------------------------------------------------------------ reading</span>
 
@@ -2206,7 +2247,12 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">raise</span>
                 <span class="n">types</span> <span class="o">=</span> <span class="n">PUBLIC_ONLY</span>
                 <span class="k">continue</span>
-            <span class="n">conversations</span> <span class="o">+=</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)]</span>
+            <span class="n">listed</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)]</span>
+            <span class="n">conversations</span> <span class="o">+=</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">]</span>
+            <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">listed</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">):</span>
+                    <span class="n">known</span><span class="o">.</span><span class="n">channel_names</span><span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">c</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
             <span class="n">cursor</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"response_metadata"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next_cursor"</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">cursor</span><span class="p">:</span>
                 <span class="k">break</span>
@@ -2681,6 +2727,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="s2">"auth.test"</span><span class="p">,</span> <span class="p">{},</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
             <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">workspace</span><span class="o">.</span><span class="n">team_url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="o">=</span> <span class="n">Account</span><span class="p">(</span>
                 <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="nb">id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>

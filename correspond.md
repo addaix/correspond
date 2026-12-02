@@ -1,4 +1,4 @@
-> built 2026-12-02 15:52 UTC from bb18606 (main) · correspond 0.0.58. Details: build_info.json
+> built 2026-12-02 18:04 UTC from 8ee2615 (main) · correspond 0.0.59. Details: build_info.json
 
 # index.html.md
 
@@ -6725,18 +6725,16 @@ Where a channel’s platform delivers its updates now (Telegram: none means list
 
 # About this build
 
-This documentation was built on **2026-12-02 15:52 UTC** from commit <a href="https://github.com/thorwhalen/correspond/commit/bb18606edb371c61f00fe6b12a80ea83e6604b00"><code>bb18606</code></a> on branch <code>main</code>, for **correspond 0.0.58** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 18:04 UTC** from commit <a href="https://github.com/thorwhalen/correspond/commit/8ee2615f373157c956e800236e595c2dab544b27"><code>8ee2615</code></a> on branch <code>main</code>, for **correspond 0.0.59** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.58) is behind the latest release on PyPI (0.0.59): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                              |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/correspond/commit/bb18606edb371c61f00fe6b12a80ea83e6604b00"><code>bb18606edb371c61f00fe6b12a80ea83e6604b00</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/correspond/commit/8ee2615f373157c956e800236e595c2dab544b27"><code>8ee2615f373157c956e800236e595c2dab544b27</code></a> |
 | Branch              | <code>main</code>                                                                                                                                            |
 | Tags at this commit | none                                                                                                                                                         |
 | Working tree        | clean                                                                                                                                                        |
@@ -6747,9 +6745,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                             |
 |--------------|---------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/correspond</code>                                                          |
-| Run          | <a href="https://github.com/thorwhalen/correspond/actions/runs/46919461334">46919461334</a> |
+| Run          | <a href="https://github.com/thorwhalen/correspond/actions/runs/46935456254">46935456254</a> |
 | Ref          | <code>refs/heads/main</code>                                                                |
-| Event commit | <code>bb18606edb371c61f00fe6b12a80ea83e6604b00</code> (in the history of the built commit)  |
+| Event commit | <code>8ee2615f373157c956e800236e595c2dab544b27</code> (in the history of the built commit)  |
 
 ## Tools
 
@@ -6774,13 +6772,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.59/">0.0.59</a>, newer than the documented version (0.0.58).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.59/">0.0.59</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/correspond && cd correspond
-git checkout bb18606edb371c61f00fe6b12a80ea83e6604b00
+git checkout 8ee2615f373157c956e800236e595c2dab544b27
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
