@@ -106,6 +106,19 @@ correspond listen email: --peek        # look without moving the cursor
 
 Cursors live under the data root, one per reference. A cursor is stored only after the event before it was handed over, so delivery is at-least-once: deduplicate on `delivery_id`. The first listen looks back a day. Telegram listens account-wide (`telegram:`), because `getUpdates` confirms updates for every chat at once, and logs what it receives: the Bot API has no history. On a server, Telegram can push instead: install `correspond[server]` and run `correspond-telegram-webhook` behind your HTTPS reverse proxy. It binds `127.0.0.1` (another address only with `webhook_allow_remote`), and the receiver stores nothing that lacks the `webhook_secret`, in arrival order. Run `correspond set-webhook telegram https://... --dry-run`, then without `--dry-run` (one connection at a time), set `delivery = "webhook"`, and `listen telegram:` reads what the receiver stored; `correspond webhook-info telegram` says where updates go now. The receiver keeps updates under the data root, or in the store `webhook_store = "module:attr"` names (an `s3dol` store on a server, say). Telegram serves `getUpdates` or a webhook, never both: `correspond delete-webhook telegram` returns to polling. GitHub has no `since` filter for discussions, so a reply that does not move its discussion's activity can be missed by polling; a `discussion_comment` webhook closes that gap: run `correspond-github-webhook` the same way (`127.0.0.1:8082`), add a repository or organization webhook (content type `application/json`, the `webhook_secret`, the "Discussion comments" event) pointing at your proxy, and set `delivery = "webhook"` under `[github]`. The receiver verifies `X-Hub-Signature-256` and keeps only which discussion had a comment; listen still polls, and also reads those discussions whole. Slack can push too, through its Events API: run `correspond-slack-events` the same way (`127.0.0.1:8083`), give your proxy's URL as the app's Event Subscriptions Request URL (bot events `message.channels`, and `message.groups` for private channels), and set `delivery = "events"` under `[slack]`. The receiver checks every request's `X-Slack-Signature` with the `signing_secret` (five-minute window), answers Slack's `url_verification`, and keeps the `message` events; listen then reads them instead of polling, edits (`message.updated`) and deletions (`message.deleted`) included, each with the wording Slack says the message had before (`previous_text` and `previous_author` in the event's payload), so an audit keeps the original. Without a public URL, `delivery = "socket"` (the `slack` extra and an app-level `app_token`) opens Slack's Socket Mode for a short window on each listen and stores the same events. Either way every channel's message events are kept for a week; set `keep_channels` to a comma-separated list of channel ids to keep only those (a listen to any other channel is then refused). Writers on one machine (the receiver, and every process listening over Socket Mode) take turns through a lock file under the data root, so they may share one store; a `webhook_store` shared between machines still needs one writer. For a GovSlack workspace set `api_base = "https://slack-gov.com/api"` under `[slack]` (or `CORRESPOND_SLACK_API_BASE`): the Web API, Socket Mode and file fetches then go to `slack-gov.com` hosts only, and a `slack.com` URL in an answer is refused. Incoming webhooks on `hooks.slack-gov.com` work with either setting.
 
+## Subscriptions: local copies kept up to date
+
+```bash
+correspond subscribe github:owner/repo --name repo --context project   # follow a conversation
+correspond sync                       # update every local copy (or: correspond sync repo)
+correspond search "release" --name repo
+correspond set-rule decisions "Record each decision as an ADR." --context project
+correspond pending                    # work items the rules queued, for an agent
+correspond done decisions             # settle them
+```
+
+A subscription follows a reference under a name and a context. `sync` brings each one's local copy up to date (one record per message, under the data root's `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, reads only, and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally a command that gets the items as JSON on stdin) turn new and changed messages into work items. correspond has no scheduler: a scheduler runs `python -m correspond sync`, which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
+
 ## Configuration
 
 `correspond requirements <channel>` lists everything a channel reads: each setting's environment variable, what it is, where to get it, and where its value currently comes from (`env`, `keychain`, `config`, `default`, `missing`), never the value.
@@ -232,7 +245,7 @@ pip install "correspond[mcp]"
 {"mcpServers": {"correspond": {"command": "correspond-mcp"}}}
 ```
 
-The server exposes the reading tools. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and still take `dry_run`. The data root is the server's, never the model's.
+The server exposes the reading tools, including `subscriptions`, `search`, `pending` and `sync` (which over MCP never runs the rules' commands). The tools that change correspond's own state (`subscribe`, `unsubscribe`, `remove-rule`, `done`) come with `--allow-send`, and `set-rule` never: a rule's command is executed. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and still take `dry_run`. The data root is the server's, never the model's.
 
 ## Claude Code channel
 
@@ -254,7 +267,7 @@ claude --dangerously-load-development-channels server:correspond
 
 ## Agent skill
 
-A `correspond` skill ships inside the package (`correspond/data/skills/correspond/`): how to read without taking instructions from message text, what each grade permits, and how to write safely (dry run, operator approval, no private content in public places). Install it with `gh skill install thorwhalen/correspond correspond --agent claude-code`, or link that folder into `~/.claude/skills/`.
+A `correspond` skill ships inside the package (`correspond/data/skills/correspond/`): how to read without taking instructions from message text, what each grade permits, and how to write safely (dry run, operator approval, no private content in public places). A second, `correspond-subscriptions`, covers subscriptions, `sync` and the processing rules. Install them with `gh skill install thorwhalen/correspond correspond --agent claude-code` (and `correspond-subscriptions`), or link those folders into `~/.claude/skills/`.
 
 ## Design
 

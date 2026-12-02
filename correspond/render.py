@@ -2,7 +2,8 @@
 
 Used by the CLI only. The rules, in order: a result with a ``value`` prints just the value
 (one line per item, so it pipes); otherwise its ``text``, else its ``summary``. A result
-with ``ok: False`` exits 1 and puts its summary on stderr.
+with ``ok: False`` exits 1 and puts its summary on stderr. A failed result
+that says ``needs_operator`` (retrying will not fix it) exits 2 instead.
 
 >>> render({"ok": True, "value": "github:octocat/hello-world#1", "summary": "…"})
 ('github:octocat/hello-world#1', '', 0)
@@ -15,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-__all__ = ["render"]
+__all__ = ["exit_status", "render"]
 
 
 def _scalar(value: Any) -> str:
@@ -48,4 +49,15 @@ def render(result: Any) -> tuple[str, str, int]:
         text = str(result.get("text") or "").rstrip("\n")
         out = "" if text in ("", summary) else text.removeprefix(summary).lstrip("\n")
         warnings = [summary, *warnings]
-    return (out.rstrip("\n"), "\n".join(warnings), 0 if ok else 1)
+    return (out.rstrip("\n"), "\n".join(warnings), exit_status(result))
+
+
+def exit_status(result: dict) -> int:
+    """0 when ``ok``; when not, 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.
+
+    >>> exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})
+    (2, 1, 0)
+    """
+    if result.get("ok", True):
+        return 0
+    return 2 if result.get("needs_operator") else 1

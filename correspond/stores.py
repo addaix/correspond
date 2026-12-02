@@ -36,12 +36,14 @@ from correspond import settings
 
 __all__ = [
     "ArrivalStamps",
+    "JsonFolder",
     "QuotedKeys",
     "SafeKeys",
     "SendStore",
     "arrival_stamps",
     "bytes_store",
     "cursor_store",
+    "json_folder",
     "json_store",
     "kind_dir",
     "private_dir",
@@ -209,6 +211,83 @@ def bytes_store(
 ) -> MutableMapping[str, bytes]:
     """Binary files under ``<data root>/<kind>/``."""
     return _files(kind, "Files", data_dir)
+
+
+class JsonFolder(MutableMapping):
+    """JSON records keyed by ``/``-separated plain names, each in ``<folder>/<key>.json``, written atomically.
+
+    The key is the record's logical name (``demo``, ``demo/m1``); the file suffix stays in
+    here, so the same keys work in a ``dict``. A write goes to a temporary file that
+    replaces the record in one step, so a run killed mid-write leaves the old record, never
+    half of one. A file that does not parse (written by something else) raises
+    ``ValueError`` when read, naming it.
+
+    >>> import tempfile
+    >>> records = JsonFolder(tempfile.mkdtemp())
+    >>> records["demo/m1"] = {"text": "hi"}
+    >>> list(records), records["demo/m1"]
+    (['demo/m1'], {'text': 'hi'})
+    """
+
+    suffix = ".json"
+
+    def __init__(self, folder: str | os.PathLike):
+        self.folder = Path(folder)
+
+    def _path(self, key: Any) -> Path:
+        return self.folder.joinpath(*SafeKeys.check(key).split("/")).with_name(
+            key.rsplit("/", 1)[-1] + self.suffix
+        )
+
+    def __getitem__(self, key):
+        path = self._path(key)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (FileNotFoundError, NotADirectoryError):
+            raise KeyError(key) from None
+        try:
+            return json.loads(text)
+        except ValueError as error:
+            raise ValueError(f"{path} is not valid JSON: {error}") from None
+
+    def __setitem__(self, key, value):
+        path = self._path(key)
+        path.parent.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
+        temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        with open(temporary, "w", encoding="utf-8") as file:
+            json.dump(value, file, ensure_ascii=False)
+        os.replace(temporary, path)
+
+    def __delitem__(self, key):
+        try:
+            os.remove(self._path(key))
+        except FileNotFoundError:
+            raise KeyError(key) from None
+
+    def __iter__(self) -> Iterator[str]:
+        if not self.folder.is_dir():
+            return
+        for root, dirs, names in os.walk(self.folder):
+            dirs.sort()
+            relative = Path(root).relative_to(self.folder).as_posix()
+            for name in sorted(names):
+                if name.endswith(self.suffix) and not name.startswith("."):
+                    stem = name[: -len(self.suffix)]
+                    yield stem if relative == "." else f"{relative}/{stem}"
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+    def __contains__(self, key) -> bool:
+        try:
+            return self._path(key).is_file()
+        except KeyError:
+            return False
+
+
+def json_folder(kind: str, *, data_dir: str | os.PathLike | None = None) -> JsonFolder:
+    """Atomically written JSON records under ``<data root>/<kind>/`` (keys carry no suffix)."""
+    return JsonFolder(private_dir(kind, data_dir=data_dir))
 
 
 def cursor_store(
