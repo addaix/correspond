@@ -1,6 +1,6 @@
 ---
 name: correspond-subscriptions
-description: Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel, an email folder or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on "update correspondences", "update all sources", "update <source>", "refresh our copy of", "sync the channels", "subscribe to", "follow this channel", "stop following", "what's in our copy of", "search the archived messages", "process the new messages", "what is pending from the channels", "set up a rule for". Automatic updates are registered with the scheduling package, never built here.
+description: Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel or a whole workspace (a second workspace as an account), an email folder or Gmail's Primary tab, Discord channels, WhatsApp as a linked device (through wacli), or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on "update correspondences", "update all sources", "update <source>", "refresh our copy of", "sync the channels", "subscribe to", "follow this channel", "stop following", "what's in our copy of", "search the archived messages", "process the new messages", "what is pending from the channels", "set up a rule for". Automatic updates are registered with the scheduling package, never built here.
 metadata:
   audience: users
 ---
@@ -18,6 +18,18 @@ correspond sync repo                     # "update repo" (a name, or the referen
 correspond search "release date" --name repo   # search the copies; nothing is contacted
 correspond unsubscribe repo              # the copy stays (--delete-copy removes it)
 ```
+
+**What to subscribe to.** A whole source is one subscription when its channel has a reference for it:
+
+| Source | Reference | A sync when nothing happened |
+|---|---|---|
+| a Slack workspace | `slack:*`; a second workspace is an account (`[accounts.acme]` with `channel = "slack"` in the config, token in the Keychain item `correspond-acme-token`), then `acme:*` | one request per conversation by default (measured: 34 requests, 16 s, for a 31-conversation workspace), top-level messages only; with `sweep = "search"` and the `search:read` user scope, one `search.messages` request, thread replies included |
+| a Gmail inbox's Primary tab | `'email:?folder=INBOX&gmail=category:primary'` | one IMAP login and SELECT; no search when the folder has nothing new |
+| Discord channels | `discord:<server id>/#<channel name>` each (the bot must be on the server) | one request per channel |
+| WhatsApp | `whatsapp-linked:*` (wacli installed and linked to the phone) | wacli's one-shot sync (a connection, about the idle-exit of 30 s), then a local journal read |
+| a GitHub repository | `github:owner/repo` | a few `gh api` calls (about 5 and 4 s) |
+
+A Discord bot never reads anyone's direct messages, so personal Discord chats cannot be followed.
 
 Names are lower case; a name already following another reference is refused (unsubscribe it first), so one copy never mixes two conversations. `--json` gives the full result. `--data-dir` (or `$CORRESPOND_DATA_DIR`) puts the state elsewhere than `~/.local/share/correspond`.
 
@@ -46,6 +58,10 @@ To process them as an agent:
 3. `correspond done decisions --keys <key>,<key>` for what you settled: they leave the queue (without `--keys`, every pending item of the rule).
 
 A rule can instead carry `--command`: sync then hands that rule's pending items to the command as JSON on stdin (`{"rule": {...}, "items": [...]}`), and exit status 0 settles exactly those items (one queued again meanwhile stays pending). `--no-process` skips running the commands; matching messages are still queued. Only the operator sets commands: no MCP server exposes `set-rule`, and over MCP `sync` never runs commands. A command never receives message text on its command line.
+
+## De-identification: what is stored never holds names
+
+With `deidentify = "nyms.text:pseudonymise_texts"` (and `deidentify_project = "correspond"`) at the top of the config file, sync de-identifies each new or changed message's text, title, author names and attachment names before storing it. The copies, the work items and what a rule's command receives then carry surrogates (`##NAME_…##`); links, ids and times stay in clear. Rules match the original message. `correspond search` de-identifies its query the same way, so search with the plain name. Switching it on or changing it rewrites what is already kept. If de-identification fails, nothing of that subscription is stored and its cursor stays where it was, so the next sync tries again. Restoring the originals is nyms's job (`nyms reidentify-text`), for the operator's eyes only.
 
 ## Automatic updates: the scheduling package registers the sync
 

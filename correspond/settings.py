@@ -79,10 +79,17 @@ def load_config(path: str | os.PathLike | None = None) -> dict:
 
 
 def channel_config(channel: str, *, config: Mapping[str, Any] | None = None) -> dict:
-    """The ``[channel]`` table of the config file (``{}`` when absent)."""
-    table = (load_config() if config is None else config).get(channel, {})
+    """The ``[channel]`` table of the config file, or an account's ``[accounts.<name>]`` (``{}`` when absent)."""
+    config = load_config() if config is None else config
+    declared = config.get("accounts")
+    if isinstance(declared, dict) and channel in declared:  # a declared account wins
+        return _table(declared[channel], f"accounts.{channel}")
+    return _table(config.get(channel, {}), channel)
+
+
+def _table(table: Any, where: str) -> dict:
     if not isinstance(table, dict):
-        raise CorrespondError(f"[{channel}] in the config file must be a table")
+        raise CorrespondError(f"[{where}] in the config file must be a table")
     return table
 
 

@@ -52,6 +52,8 @@ JSON records under the data root (:func:`default_stores`), a ``dict`` each in te
 from __future__ import annotations
 
 import dataclasses
+import functools
+import hashlib
 import json
 import re
 import shlex
@@ -114,6 +116,11 @@ _MAX_KEY = 150
 COMMAND_TIMEOUT_S = 600
 #: Exit statuses of a shell that could not find or run the command.
 _NOT_RUNNABLE = (126, 127)
+#: The config keys naming the de-identifier (``module:attr``) and the project it works in.
+DEIDENTIFY_KEY, DEIDENTIFY_PROJECT_KEY = "deidentify", "deidentify_project"
+DEFAULT_DEIDENTIFY_PROJECT = "correspond"
+#: Stands for "the de-identifier the config file names, if any".
+CONFIGURED = "configured"
 
 
 # ------------------------------------------------------------------------ records
@@ -486,6 +493,16 @@ class _Fetched:
     notes: list[str] = field(default_factory=list)
 
 
+def _base_channel(channel: str) -> str:
+    """The built-in channel an account is of (the channel itself otherwise)."""
+    from correspond.registry import info
+
+    try:
+        return info(channel).account_of or channel
+    except CorrespondError:
+        return channel
+
+
 def _fetch(
     subscription: Subscription,
     state: dict,
@@ -498,7 +515,7 @@ def _fetch(
     adapter = ops.get_channel(ref.channel, registry=registry)
     implemented = ops.implemented(adapter)
     fetched = _Fetched()
-    if "listen" in implemented and ref.channel not in CONSUMING_LISTEN:
+    if "listen" in implemented and _base_channel(ref.channel) not in CONSUMING_LISTEN:
         fetched.method = "listen"
         if not state.get("backfilled") and "read" in implemented:
             try:
@@ -543,6 +560,134 @@ def _latest(message: Message) -> datetime:
     return max(t for t in (message.sent_at, message.edited_at) if t is not None)
 
 
+# ------------------------------------------------------------ de-identification
+
+
+def configured_deidentify(
+    *, config: Mapping[str, Any] | None = None
+) -> Callable[..., list[str]] | None:
+    """The de-identifier the config file names (``deidentify = "module:attr"``), or ``None``.
+
+    It is called as ``deidentify(texts, project=<deidentify_project>, learn=...)`` on a
+    list of texts and returns them de-identified, in order, or raises (then nothing is
+    stored). The same text gives the same surrogates every time, so a copy compares equal
+    from one sync to the next and a search query can be de-identified to match.
+    """
+    from correspond.settings import load_config
+
+    config = load_config() if config is None else config
+    reference = config.get(DEIDENTIFY_KEY)
+    if not reference:
+        return None
+    project = str(config.get(DEIDENTIFY_PROJECT_KEY) or DEFAULT_DEIDENTIFY_PROJECT)
+    try:
+        from correspond.registry import load_factory
+
+        function = load_factory(str(reference))
+    except (ImportError, AttributeError, ValueError) as error:
+        raise CorrespondError(
+            f"{DEIDENTIFY_KEY} = {reference!r} in the config file does not load ({error}); nothing is synced until it does"
+        ) from None
+    return functools.partial(function, project=project)
+
+
+def _deidentifier(deidentify: Any) -> Callable[..., list[str]] | None:
+    return configured_deidentify() if deidentify == CONFIGURED else deidentify
+
+
+def _text_slots(record: dict) -> list[tuple[dict, str]]:
+    """Where a stored record holds text that may name people: what is de-identified."""
+    slots = [(record, "text"), (record, "body")]
+    native, author = record.get("native"), record.get("author")
+    if isinstance(native, dict):
+        slots += [(native, "title"), (native, "subject")]
+    if isinstance(author, dict):
+        slots += [(author, "handle"), (author, "display_name"), (author, "address")]
+    slots += [(a, "name") for a in record.get("attachments") or () if isinstance(a, dict)]
+    return [
+        (holder, key)
+        for holder, key in slots
+        if isinstance(holder.get(key), str) and holder[key]
+    ]
+
+
+def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
+    """De-identify the text of ``records`` in place, in one batch."""
+    slots = [slot for record in records for slot in _text_slots(record)]
+    if not slots:
+        return
+    texts = deidentify([holder[key] for holder, key in slots], learn=True)
+    if not isinstance(texts, list) or len(texts) != len(slots):
+        raise CorrespondError(
+            f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
+        )
+    for (holder, key), text in zip(slots, texts):
+        holder[key] = text
+
+
+#: The field of a stored record that names the de-identifier that wrote it.
+DEIDENTIFIED_BY = "deidentified_by"
+
+
+def _deidentify_tag(deidentify: Callable[..., Any] | None) -> str:
+    """Names the de-identifier, so switching it on or changing it rewrites the copies it touches."""
+    if deidentify is None:
+        return ""
+    function = getattr(deidentify, "func", deidentify)
+    keywords = sorted((getattr(deidentify, "keywords", None) or {}).items())
+    version = getattr(deidentify, "version", None) or getattr(function, "version", "")
+    return f"{getattr(function, '__module__', '')}:{getattr(function, '__qualname__', type(function).__name__)}:{version}:{keywords}"
+
+
+def _rewrite_copies(
+    subscription: Subscription,
+    stores: Mapping[str, MutableMapping],
+    deidentify: Callable[..., list[str]],
+    tag: str,
+    state: dict,
+) -> None:
+    """De-identify what this subscription holds in the original: copies and pending items.
+
+    Each record names the de-identifier that wrote it (``deidentified_by``); a record
+    without one holds the original and is rewritten, and a record another de-identifier
+    already rewrote is left as it is (its originals are gone, and a second pass over
+    surrogates would garble them). The subscription's state remembers the last
+    de-identifier that went over everything, so a sync with nothing to do reads no copy.
+    """
+    if state.get("deidentified_by", "") == tag:
+        return
+    for store, prefix, inner in (
+        (stores["copies"], f"{subscription.name}/", None),
+        (stores["queue"], "", "message"),
+    ):
+        keys = [
+            k
+            for k in _prefixed(store, prefix)
+            if inner is None or k.split("/", 2)[1:2] == [subscription.name]
+        ]
+        records = []
+        for key in keys:
+            try:
+                record = store[key]
+            except ValueError:
+                continue
+            message = record[inner] if inner else record
+            if not message.get(DEIDENTIFIED_BY):
+                records.append((key, record, message))
+        _deidentified([m for _, _, m in records], deidentify)
+        for key, record, message in records:
+            message[DEIDENTIFIED_BY] = tag
+            store[key] = record  # each record carries its tag: a pass cut short resumes
+    state["deidentified_by"] = tag
+
+
+def _digest(record: Mapping[str, Any], tag: str = "") -> str:
+    """Of the original message and the de-identifier: equal means nothing to redo."""
+    return hashlib.sha256(
+        (tag + json.dumps(record, sort_keys=True, default=str)).encode("utf-8")
+    ).hexdigest()
+
+
 def _content(record: Mapping[str, Any]) -> tuple:
     """What makes a message worth processing again when it changes (not labels, state or signed URLs)."""
     return (
@@ -564,6 +709,7 @@ def sync(
     stores: Mapping[str, MutableMapping] | None = None,
     registry: Mapping[str, Any] | None = None,
     run: Callable[..., Any] = subprocess.run,
+    deidentify: Callable[..., list[str]] | None | str = CONFIGURED,
 ) -> SyncReport:
     """Bring the local copy of every subscription (or those named) up to date; idempotent.
 
@@ -572,8 +718,13 @@ def sync(
     is queued; with ``process``, each rule with a command is then run on its pending
     items (``run`` starts it: ``subprocess.run`` by default). ``limit`` caps the events
     one listen takes. The caller serialises runs over the same stores.
+
+    ``deidentify`` (default: what the config file names, else nothing) rewrites the text
+    of each new or changed message before it is stored, so the copies, the queue and
+    what a rule's command receives never hold the original; rules match the original.
     """
     stores = _stores(stores)
+    deidentify = _deidentifier(deidentify)
     report = SyncReport()
     found, report.problems = _records(
         stores["subscriptions"], Subscription, "subscription"
@@ -591,10 +742,16 @@ def sync(
                 f"{subscription.name}: its sync state was reset ({error})"
             )
         try:
+            if deidentify is not None:
+                _rewrite_copies(
+                    subscription, stores, deidentify, _deidentify_tag(deidentify), state
+                )
+            else:  # what is stored now is original: switching it on again rewrites it
+                state["deidentified_by"] = ""
             fetched = _fetch(subscription, state, registry=registry, limit=limit)
             result.method = fetched.method
             result.notes += fetched.notes
-            _store(subscription, fetched, result, state, stores, active_rules)
+            _store(subscription, fetched, result, state, stores, active_rules, deidentify)
         except Exception as error:  # one subscription's failure never stops the others
             result.ok, result.error = False, str(error) or type(error).__name__
             result.error_kind, result.retryable = _error_kind(error)
@@ -620,10 +777,13 @@ def _store(
     state: dict,
     stores: Mapping[str, MutableMapping],
     active_rules: list[Rule],
+    deidentify: Callable[..., list[str]] | None = None,
 ) -> None:
     copies, queue = stores["copies"], stores["queue"]
     seen: set[str] = set()
     count = int(state.get("count") or 0)
+    changed = []
+    tag = _deidentify_tag(deidentify)
     for message in fetched.messages:
         key = f"{subscription.name}/{_key_of(message)}"
         if key in seen:
@@ -632,13 +792,22 @@ def _store(
         result.seen += 1
         # as the store will give it back, so an unchanged message compares equal
         record = json.loads(json.dumps(message.to_dict(), default=str))
+        record["digest"] = _digest(record, tag)  # unchanged: no new pass
         earlier = _get(copies, key)
+        if earlier is not None and earlier.get("digest") == record["digest"]:
+            continue
+        changed.append((key, message, record, earlier))
+    if deidentify is not None:
+        _deidentified([record for _, _, record, _ in changed], deidentify)
+        for _, _, record, _ in changed:
+            record[DEIDENTIFIED_BY] = tag
+    for key, message, record, earlier in changed:
         if earlier == record:
             continue
         fresh = earlier is None or _content(earlier) != _content(record)
         if fresh:  # queued before the copy is written: a crash in between loses nothing
             for rule in active_rules:
-                if rule.applies(subscription, message):
+                if rule.applies(subscription, message):  # the original message
                     queue[f"{rule.name}/{subscription.name}/{_key_of(message)}"] = {
                         "rule": rule.name,
                         "subscription": subscription.name,
@@ -738,16 +907,27 @@ def search(
     since: str | None = None,
     limit: int | None = 20,
     stores: Mapping[str, MutableMapping] | None = None,
+    deidentify: Callable[..., list[str]] | None | str = CONFIGURED,
 ) -> list[dict]:
     """Messages of the local copies whose text, title or author has every word of ``query``; newest first.
 
     An empty query lists the newest messages. ``name`` keeps one subscription's copy;
-    ``since`` keeps messages sent or edited at or after that time.
+    ``since`` keeps messages sent or edited at or after that time. With a de-identifier
+    (see :func:`sync`) the query is de-identified the same way first, learning nothing,
+    so a name finds the messages that hold its surrogate. Each result carries its
+    ``subscription`` and that subscription's ``context``.
     """
     # seam candidate: a semantic index (ir over ef/vd) behind search=, when one is wanted
     stores = _stores(stores)
     copies = stores["copies"]
     prefix = f"{find(name, stores=stores).name}/" if name else ""
+    deidentify = _deidentifier(deidentify)
+    if deidentify is not None and query.strip():
+        query = deidentify([query], learn=False)[0]
+    contexts = {
+        s.name: s.context
+        for s in _records(stores["subscriptions"], Subscription, "subscription")[0]
+    }
     words = [w.casefold() for w in query.split()]
     after = parse_time(since)
     found: list[dict] = []
@@ -761,7 +941,10 @@ def search(
             continue
         haystack = searchable_text(record).casefold()
         if all(w in haystack for w in words):
-            found.append({**record, "subscription": key.split("/", 1)[0]})
+            owner = key.split("/", 1)[0]
+            found.append(
+                {**record, "subscription": owner, "context": contexts.get(owner)}
+            )
     found.sort(key=lambda r: r.get("sent_at") or "", reverse=True)
     return found[:limit] if limit else found
 

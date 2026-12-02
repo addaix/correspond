@@ -168,7 +168,6 @@ def planned_channel(monkeypatch):
     return entry
 
 
-
 def test_a_planned_channel_says_it_is_planned_and_where(planned_channel):
     found = ops.audience("pigeon:example-channel")
     _assert_defaulted(found, "pigeon:example-channel", "pigeon is planned, not built")
@@ -194,6 +193,7 @@ AUDIENCE_GRADES = {
     "slack": "partial",
     "signal": "partial",
     "whatsapp": "partial",
+    "whatsapp-linked": "partial",
 }
 
 

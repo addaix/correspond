@@ -45,7 +45,7 @@ from correspond.model import (
     Support,
     format_time,
 )
-from correspond.registry import CHANNELS, check_requirements
+from correspond.registry import CHANNELS, account_problems, accounts, check_requirements
 from correspond.registry import channels as _registry
 
 __all__ = [
@@ -178,11 +178,17 @@ def channels() -> dict:
             }
         )
     built_in = {info.name for info in CHANNELS}
+    declared = accounts(strict=False)
+    problems = account_problems()
     rows += [
         {
             "name": name,
             "status": "available",
-            "summary": "registered from outside correspond",
+            "summary": (
+                f"an account of {declared[name]}"
+                if name in declared
+                else "registered from outside correspond"
+            ),
             "planned": None,
         }
         for name in sorted(set(registry) - built_in)
@@ -194,10 +200,13 @@ def channels() -> dict:
     )
     available = sum(r["status"] == "available" for r in rows)
     planned = sum(r["status"] == "planned" for r in rows)
+    text += "".join(f"\nconfig problem: {p}" for p in problems)
     return {
         "ok": True,
         "channels": rows,
-        "summary": f"{available} channel(s) available, {planned} planned",
+        "problems": problems,
+        "summary": f"{available} channel(s) available, {planned} planned"
+        + (f", {len(problems)} config problem(s)" if problems else ""),
         "text": text,
     }
 

@@ -112,6 +112,13 @@ _PLATFORM = Authenticity(
 )
 
 
+_CHANNEL_NAME_RE = re.compile(r"^[^\s/#@:]{1,100}$")
+#: Discord channel types that hold messages: text, announcement, forum.
+MESSAGE_CHANNEL_TYPES = frozenset({0, 5, 15})
+#: How long a server's channel list is trusted before it is read again.
+CHANNELS_TTL_S = 3600.0
+
+
 def _snowflake(text: str, what: str) -> str:
     value = str(text or "").strip()
     if (
@@ -189,6 +196,7 @@ class Discord:
         self.http = http
         self._backend = backend
         self._channel_records: dict[str, Mapping[str, Any]] = {}
+        self._guild_channels: dict[str, tuple[float, list[dict]]] = {}
 
     @property
     def backend(self) -> Any:
@@ -250,8 +258,73 @@ class Discord:
         )
 
     def parse_ref(self, id: str) -> ConversationRef:
-        """A channel or thread id."""
-        return ConversationRef(channel=NAME, id=_snowflake(id, "channel"), kind="channel")
+        """A channel or thread id, or ``<guild id>/#<channel name>`` (looked up when first used)."""
+        text = str(id or "").strip()
+        if "/" in text:
+            guild, _, name = text.partition("/")
+            name = name.lstrip("#").strip().lower()
+            if not _CHANNEL_NAME_RE.match(name):
+                raise InvalidRef(
+                    f"a Discord channel by name is discord:<server id>/#<channel name>, not discord:{id}"
+                )
+            return ConversationRef(
+                channel=NAME, id=f"{_snowflake(guild, 'server')}/#{name}", kind="named"
+            )
+        return ConversationRef(
+            channel=NAME, id=_snowflake(text, "channel"), kind="channel"
+        )
+
+    def _resolved(self, ref: ConversationRef) -> ConversationRef:
+        """A named channel as its id: the server's channel list, kept for an hour and read again on a miss.
+
+        Only channels that hold messages count (text, announcement, forum): a category
+        of the same name is not a match. Two channels with the same name are refused
+        rather than guessed between.
+        """
+        if ref.kind != "named":
+            return ref
+        guild, _, name = ref.id.partition("/#")
+
+        def listing(fresh: bool) -> list[dict]:
+            kept = self._guild_channels.get(guild)
+            if fresh or kept is None or self.clock() - kept[0] > CHANNELS_TTL_S:
+                channels = self._call(
+                    f"channels of server {guild}", lambda: self.backend.channels(guild)
+                )
+                kept = (
+                    self.clock(),
+                    [
+                        c
+                        for c in channels or ()
+                        if c.get("type", 0) in MESSAGE_CHANNEL_TYPES
+                    ],
+                )
+                self._guild_channels[guild] = kept
+            return kept[1]
+
+        def matching(channels: list[dict]) -> list[dict]:
+            return [
+                c
+                for c in channels
+                if str(c.get("name") or "").lower() == name and c.get("id")
+            ]
+
+        channels = listing(fresh=False)
+        found = matching(channels)
+        if not found:  # created or renamed since the list was read
+            channels = listing(fresh=True)
+            found = matching(channels)
+        if not found:
+            names = sorted(str(c.get("name")) for c in channels if c.get("name"))
+            raise ChannelError(
+                f"server {guild} has no channel named #{name} that the bot can see (it sees: {', '.join(names[:40]) or 'none'})",
+                kind="not_found",
+            )
+        if len(found) > 1:
+            raise InvalidRef(
+                f"server {guild} has {len(found)} channels named #{name}: use the channel's id ({', '.join(str(c['id']) for c in found)})"
+            )
+        return ConversationRef(channel=NAME, id=str(found[0]["id"]), kind="channel")
 
     # ------------------------------------------------------------------ plumbing
 
@@ -351,6 +424,7 @@ class Discord:
         limit: int | None = None,
     ) -> list[Message]:
         """The channel's latest messages (``limit``, else 50), oldest first; with ``since``, only those after it."""
+        ref = self._resolved(ref)
         count = max(1, int(limit)) if limit else READ_DEFAULT
         found = self._call(
             f"history of channel {ref.id}",
@@ -369,6 +443,7 @@ class Discord:
 
         With ``listen_via = "gateway"``, one gateway window instead (see the module docstring).
         """
+        ref = self._resolved(ref)
         if (
             value(NAME, "listen_via", run=self.run) or "rest"
         ).strip().lower() == "gateway":
@@ -468,6 +543,7 @@ class Discord:
         The channel is looked up once per reference. When it cannot be (no lookup in
         this backend, or Discord refused), the answer is the wider server group.
         """
+        ref = self._resolved(ref)
         evidence: list[str] = []
         try:
             if not callable(getattr(self.backend, "channel", None)):
@@ -609,6 +685,7 @@ class Discord:
         self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False
     ) -> SendResult:
         """Post ``draft.text`` (the title, if any, prepended in bold) to the channel."""
+        ref = self._resolved(ref)
         reply_to = _snowflake(draft.reply_to, "message") if draft.reply_to else None
         if draft.notify:
             raise NotSupported(

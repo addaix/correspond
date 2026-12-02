@@ -68,8 +68,14 @@ PLACEHOLDER_DOMAINS = {"example.org", "example.com", "example.net"}
 RESERVED_TLDS = (".example", ".invalid", ".test", ".localhost")
 #: git's SSH user in remote URLs; not mailboxes.
 ALLOWED_ADDRESSES = {"git" + "@" + "github.com"}
+#: WhatsApp JIDs (chat ids written like addresses) on the fictional 555 numbers, and a made-up group id.
+ALLOWED_ADDRESSES |= {f"1555000000{n}" + "@" + "s.whatsapp.net" for n in range(10)} | {
+    "120363000000000001" + "@" + "g.us"
+}
 #: Fictional placeholders and this project's own GitHub owners.
 ALLOWED_OWNERS = {"example", "example-org", "octocat", "owner", "thorwhalen", "i2mint"}
+#: Third-party projects the code points users at (their repositories, not people).
+ALLOWED_OWNERS |= {"openclaw"}
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9_.+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 HOME_PATH_RE = re.compile(
@@ -94,7 +100,9 @@ SECRET_RES = {
         r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_" + r"pat_[A-Za-z0-9_]{22,})"
     ),
     "a Telegram bot token": re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b"),
-    "a Slack token": re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}|\bxapp-[A-Za-z0-9-]{10,}"),
+    "a Slack token": re.compile(
+        r"\bxox[abprs]-[A-Za-z0-9-]{10,}|\bxapp-[A-Za-z0-9-]{10,}"
+    ),
     "a PyPI token": re.compile(r"\bpypi-[A-Za-z0-9_-]{40,}"),
     "a private key": re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"),
     "a phone number": re.compile(r"(?<![\w/+])\+\d{10,15}\b"),

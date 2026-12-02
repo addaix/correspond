@@ -18,10 +18,12 @@ is missing, without printing a secret.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import importlib
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,12 +32,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from correspond import settings as _settings
-from correspond.errors import MissingRequirement, UnknownChannel
+from correspond.errors import CorrespondError, MissingRequirement, UnknownChannel
 
 __all__ = [
+    "ACCOUNTS_TABLE",
     "CHANNELS",
     "ChannelInfo",
     "Setting",
+    "account_env",
+    "accounts",
+    "account_problems",
     "build_registry",
     "channels",
     "check_requirements",
@@ -83,6 +89,12 @@ class ChannelInfo:
     notes: tuple[str, ...] = ()
     check: str = ""
     planned: str | None = None
+    #: The channel can be configured again under other names (accounts): a second workspace.
+    accounts: bool = False
+    #: For an account: the built-in channel it is an account of.
+    account_of: str | None = None
+    #: What an account of this channel does differently from the channel itself.
+    account_notes: tuple[str, ...] = ()
 
     def setting(self, key: str) -> Setting:
         """The setting named ``key``."""
@@ -414,6 +426,10 @@ CHANNELS: tuple[ChannelInfo, ...] = (
     ),
     ChannelInfo(
         name="slack",
+        accounts=True,
+        account_notes=(
+            "an account polls (delivery = poll) and sends with its token: push delivery and incoming webhooks serve the slack channel itself",
+        ),
         summary="Slack: drafts in Slack's own formatting (mrkdwn); reading, polling and posting with a token over the Web API, or posting through an incoming webhook",
         factory="correspond.channels.slack:Slack",
         settings=(
@@ -455,6 +471,12 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 env="CORRESPOND_SLACK_LISTEN_WAIT_S",
                 what="with delivery = socket, how many quiet seconds a listen keeps Socket Mode open before it returns (at most 60; a window closes after 60 s in all)",
                 default="5",
+            ),
+            Setting(
+                key="sweep",
+                env="CORRESPOND_SLACK_SWEEP",
+                what="how slack:* finds what is new in the workspace: walk (one conversations.history request per conversation; top-level messages) or search (one search.messages request when nothing happened, thread replies included; a user token with search:read)",
+                default="walk",
             ),
             Setting(
                 key="keep_channels",
@@ -533,6 +555,44 @@ CHANNELS: tuple[ChannelInfo, ...] = (
         ),
     ),
     ChannelInfo(
+        name="whatsapp-linked",
+        accounts=True,
+        summary="WhatsApp, live and read only, as a device linked to the phone, through the wacli program: every chat, or one chat by its JID",
+        factory="correspond.channels.wacli:WhatsAppLinked",
+        binaries=(("wacli",),),
+        settings=(
+            Setting(
+                key="binary",
+                env="CORRESPOND_WHATSAPP_LINKED_BINARY",
+                what="the wacli executable",
+                where="brew install openclaw/tap/wacli (https://github.com/openclaw/wacli), then link it to the phone once: wacli auth",
+                default="wacli",
+            ),
+            Setting(
+                key="account",
+                env="CORRESPOND_WHATSAPP_LINKED_ACCOUNT",
+                what="a wacli account name (wacli --account), when wacli holds several",
+            ),
+            Setting(
+                key="sync",
+                env="CORRESPOND_WHATSAPP_LINKED_SYNC",
+                what="true to run `wacli sync --once` before each read or poll; false when a `wacli sync --follow` keeps the store current",
+                default="true",
+            ),
+            Setting(
+                key="idle_exit",
+                env="CORRESPOND_WHATSAPP_LINKED_IDLE_EXIT",
+                what="how long the one-shot sync waits with nothing arriving before it exits (wacli --idle-exit)",
+                default="30s",
+            ),
+        ),
+        notes=(
+            "whatsapp-linked:* follows every chat, whatsapp-linked:<jid> one; correspond runs wacli with --read-only --json (only its sync writes, to wacli's own store) and never sends",
+            "an unofficial client is against WhatsApp's terms of service (no reverse engineering), read-only use included: the account can be disabled",
+            "the phone must open WhatsApp at least every 14 days or the link is logged out",
+        ),
+    ),
+    ChannelInfo(
         name="gdrive",
         summary="A Google Drive folder, read only: the files a conversation announces, each as a message with the file attached",
         factory="correspond.channels.gdrive:GoogleDrive",
@@ -576,12 +636,138 @@ CHANNELS: tuple[ChannelInfo, ...] = (
 _INFO: dict[str, ChannelInfo] = {c.name: c for c in CHANNELS}
 
 
-def info(channel: str) -> ChannelInfo:
-    """The table entry for a built-in channel."""
+#: The config table that declares accounts: ``[accounts.<name>]`` with ``channel = "<channel>"``.
+ACCOUNTS_TABLE = "accounts"
+_ACCOUNT_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+#: Top-level keys of the config file that are not channel tables: never account names.
+RESERVED_CONFIG_KEYS = frozenset(
+    {"accounts", "before_send", "data_dir", "deidentify", "deidentify_project"}
+)
+
+
+def accounts(
+    *, config: Mapping[str, Any] | None = None, strict: bool = True
+) -> dict[str, str]:
+    """The accounts the config file declares, ``{name: channel}``.
+
+    An account is a channel configured again under another name, with its own settings:
+    a second Slack workspace is ``[accounts.<name>]`` with ``channel = "slack"``, and its
+    conversations are ``<name>:<id>``. Its settings come from that table, its secrets from
+    ``CORRESPOND_<NAME>_<KEY>`` or the Keychain item ``correspond-<name>-<key>``.
+
+    A wrong entry raises :class:`CorrespondError`; with ``strict=False`` it is left out
+    (:func:`account_problems` says why), so one bad entry never stops the other channels.
+
+    >>> accounts(config={"accounts": {"acme": {"channel": "slack"}}})
+    {'acme': 'slack'}
+    """
+    found, problems = _declared_accounts(config)
+    if strict and problems:
+        raise CorrespondError(problems[0])
+    return found
+
+
+def account_problems(*, config: Mapping[str, Any] | None = None) -> list[str]:
+    """What is wrong with the accounts the config file declares (empty when nothing is)."""
+    return _declared_accounts(config)[1]
+
+
+def _declared_accounts(
+    config: Mapping[str, Any] | None,
+) -> tuple[dict[str, str], list[str]]:
+    try:
+        table = (_settings.load_config() if config is None else config).get(
+            ACCOUNTS_TABLE, {}
+        )
+    except CorrespondError as error:
+        return {}, [str(error)]
+    if not isinstance(table, dict):
+        return {}, ["[accounts] in the config file must be a table of tables"]
+    found: dict[str, str] = {}
+    problems: list[str] = []
+    for name, entry in table.items():
+        if not isinstance(entry, dict) or not entry.get("channel"):
+            problems.append(
+                f'[accounts.{name}] in the config file needs channel = "<channel>"'
+            )
+            continue
+        base = str(entry["channel"])
+        if (
+            not _ACCOUNT_NAME_RE.match(name)
+            or name in _INFO
+            or name in RESERVED_CONFIG_KEYS
+            or any(name.startswith((f"{c}-", f"{c}_")) for c in _INFO)
+        ):
+            problems.append(
+                f"account name {name!r}: use 1-32 of a-z, 0-9, - and _, starting with a letter; not a built-in channel's name, nor one starting with it, nor a top-level config key ({', '.join(sorted(RESERVED_CONFIG_KEYS))})"
+            )
+            continue
+        if base not in _INFO or not _INFO[base].accounts:
+            takes = ", ".join(c.name for c in CHANNELS if c.accounts)
+            problems.append(
+                f"[accounts.{name}]: channel {base!r} takes no accounts (those that do: {takes})"
+            )
+            continue
+        # CORRESPOND_<NAME>_<KEY>: acme-eu and acme_eu, or acme and acme-app, would share variables
+        mine = _env_stem(name)
+        clash = next(
+            (
+                other
+                for other in found
+                if mine == _env_stem(other)
+                or mine.startswith(_env_stem(other) + "_")
+                or _env_stem(other).startswith(mine + "_")
+            ),
+            None,
+        )
+        if clash:
+            problems.append(
+                f"accounts {clash!r} and {name!r} would share environment variables (CORRESPOND_{_env_stem(clash)}_...): rename one so neither name begins with the other"
+            )
+            continue
+        found[name] = base
+    return found, problems
+
+
+def _env_stem(name: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "_", name.upper())
+
+
+def account_env(account: str, key: str) -> str:
+    """The environment variable of an account's setting.
+
+    >>> account_env("acme-eu", "token")
+    'CORRESPOND_ACME_EU_TOKEN'
+    """
+    return f"CORRESPOND_{account.upper().replace('-', '_')}_{key.upper()}"
+
+
+def info(channel: str, *, config: Mapping[str, Any] | None = None) -> ChannelInfo:
+    """The table entry for a built-in channel, or for an account the config declares."""
     try:
         return _INFO[channel]
     except KeyError:
-        raise UnknownChannel(channel, known=_INFO) from None
+        pass
+    base = accounts(config=config, strict=False).get(channel)
+    if base is None:
+        raise UnknownChannel(channel, known=_INFO)
+    entry = _INFO[base]
+    return dataclasses.replace(
+        entry,
+        name=channel,
+        account_of=base,
+        accounts=False,
+        summary=f"an account of {base}: {entry.summary}",
+        settings=tuple(
+            dataclasses.replace(s, env=account_env(channel, s.key))
+            for s in entry.settings
+        ),
+        notes=(
+            f"{channel} is {base} under its own settings ([accounts.{channel}] in the config file, secrets in {account_env(channel, '<key>')} or the Keychain item correspond-{channel}-<key>); its conversations are {channel}:<id>",
+            *entry.account_notes,
+        ),
+        account_notes=(),
+    )
 
 
 # ------------------------------------------------------------------------ settings
@@ -642,7 +828,11 @@ def value(
 ) -> str | None:
     """A channel setting's value, or ``None`` when it is not set and has no default (``keychain=False``: skip the Keychain)."""
     return resolve(
-        channel, info(channel).setting(key), config=config, run=run, keychain=keychain
+        channel,
+        info(channel, config=config).setting(key),
+        config=config,
+        run=run,
+        keychain=keychain,
     )[0]
 
 
@@ -654,7 +844,7 @@ def require(
     run: Callable[..., Any] = subprocess.run,
 ) -> str:
     """A channel setting's value, or :class:`~correspond.errors.MissingRequirement` saying how to set it."""
-    setting = info(channel).setting(key)
+    setting = info(channel, config=config).setting(key)
     found = resolve(channel, setting, config=config, run=run)[0]
     if found is None:
         raise MissingRequirement(
@@ -675,8 +865,8 @@ def load_factory(ref: str) -> Any:
     return getattr(importlib.import_module(module_name), attribute)
 
 
-def _construct(ref: str) -> Any:
-    return load_factory(ref)()
+def _construct(ref: str, **kwargs: Any) -> Any:
+    return load_factory(ref)(**kwargs)
 
 
 def _importable(info_: ChannelInfo) -> bool:
@@ -684,16 +874,27 @@ def _importable(info_: ChannelInfo) -> bool:
 
 
 def build_registry(
-    infos: Iterable[ChannelInfo] = CHANNELS, *, name: str = "correspond channels"
+    infos: Iterable[ChannelInfo] = CHANNELS,
+    *,
+    name: str = "correspond channels",
+    config: Mapping[str, Any] | None = None,
 ) -> MutableMapping[str, Any]:
-    """A fresh ``xdol.Registry`` with a lazy entry for every built channel whose optional modules import."""
+    """A fresh ``xdol.Registry`` with a lazy entry for every built channel whose optional modules import, and for every account the config declares on one of them."""
     from xdol import Registry
 
     registry = Registry(name=name)
+    built = {}
     for entry in infos:
         if entry.planned or not entry.factory or not _importable(entry):
             continue
+        built[entry.name] = entry
         registry.register_lazy(entry.name, functools.partial(_construct, entry.factory))
+    for account, base in accounts(config=config, strict=False).items():
+        if base in built:
+            registry.register_lazy(
+                account,
+                functools.partial(_construct, built[base].factory, name=account),
+            )
     return registry
 
 
@@ -740,12 +941,22 @@ def check_requirements(
 ) -> dict:
     """What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value."""
     registry = channels() if registry is None else registry
-    if channel not in _INFO:
+    try:
+        entry = info(channel, config=config)
+    except UnknownChannel:
+        entry = None
+    if entry is None:
         registered = channel in registry
+        declared_wrong = [
+            p
+            for p in account_problems(config=config)
+            if f"accounts.{channel}]" in p or repr(channel) in p
+        ]
         summary = (
             f"{channel} is registered from outside correspond; it declares no requirements"
             if registered
-            else f"unknown channel {channel!r}; built in: {', '.join(sorted(_INFO))}"
+            else "; ".join(declared_wrong)
+            or f"unknown channel {channel!r}; built in: {', '.join(sorted(_INFO))}"
         )
         return {
             "ok": registered,
@@ -756,7 +967,6 @@ def check_requirements(
             "summary": summary,
             "text": summary,
         }
-    entry = _INFO[channel]
     if entry.planned:
         summary = f"{channel} is not built yet; it is tracked at {entry.planned}"
         return {
