@@ -4,7 +4,8 @@ Turning a tool’s result into terminal output: `(stdout, stderr, exit code)`.
 
 Used by the CLI only. The rules, in order: a result with a `value` prints just the value
 (one line per item, so it pipes); otherwise its `text`, else its `summary`. A result
-with `ok: False` exits 1 and puts its summary on stderr.
+with `ok: False` exits 1 and puts its summary on stderr. A failed result
+that says `needs_operator` (retrying will not fix it) exits 2 instead.
 
 ```pycon
 >>> render({"ok": True, "value": "github:octocat/hello-world#1", "summary": "…"})
@@ -15,8 +16,21 @@ with `ok: False` exits 1 and puts its summary on stderr.
 
 ### Functions
 
-| [`render`](#correspond.render.render)(result)   | `(stdout, stderr, exit_code)` for one tool result.   |
-|-------------------------------------------------------------------|------------------------------------------------------|
+| [`exit_status`](#correspond.render.exit_status)(result)   | 0 when `ok`; when not, 2 if the result says it `needs_operator` (a retry will not fix it), else 1.   |
+|------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`render`](#correspond.render.render)(result)        | `(stdout, stderr, exit_code)` for one tool result.                                                   |
+
+### correspond.render.exit_status(result)
+
+0 when `ok`; when not, 2 if the result says it `needs_operator` (a retry will not fix it), else 1.
+
+```pycon
+>>> exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})
+(2, 1, 0)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### correspond.render.render(result)
 

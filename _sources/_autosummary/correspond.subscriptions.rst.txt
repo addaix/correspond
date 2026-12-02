@@ -1,0 +1,45 @@
+correspond.subscriptions
+========================
+
+.. automodule:: correspond.subscriptions
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STORE_KINDS
+      CONSUMING_LISTEN
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      default_name
+      default_stores
+      done
+      find
+      memory_stores
+      message_key
+      pending
+      remove_rule
+      rules
+      search
+      searchable_text
+      set_rule
+      status
+      subscribe
+      subscriptions
+      sync
+      unsubscribe
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      CommandResult
+      Rule
+      Subscription
+      SyncReport
+      SyncResult
+   

@@ -8,5 +8,6 @@ correspond.render
 
    .. autosummary::
    
+      exit_status
       render
    

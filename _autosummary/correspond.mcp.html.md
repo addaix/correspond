@@ -5,9 +5,12 @@ MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.
 Run `correspond-mcp` (install the extra first: `pip install "correspond[mcp]"`). Tools
 are named by `correspond.tools:<name>` reference, so the core never imports an MCP
 library. By default the server exposes only the tools that read (`channels`,
-`requirements`, `capabilities`, `ref`, `read`, `listen`, `audience`). The writes (`send`,
-`edit`, `react`, `label`, `unlabel`, `close`, `reopen`) are exposed only when the operator starts it with
-`--allow-send`, and every write still takes `dry_run`.
+`requirements`, `capabilities`, `ref`, `read`, `listen`, `audience`, and the
+subscriptions’ `subscriptions`, `sync`, `search`, `rules`, `pending`; `sync` never
+runs the rules’ commands here). The writes (`send`, `edit`, `react`, `label`,
+`unlabel`, `close`, `reopen`) and the changes to correspond’s own state (`subscribe`,
+`unsubscribe`, `remove_rule`, `done`) are exposed only when the operator starts it with
+`--allow-send`, and every write still takes `dry_run`. `set_rule` is never exposed.
 
 The data root and the check requirement are the server’s, never the model’s: `data_dir`
 and `require_check` are removed from every tool’s schema. Point the server elsewhere with
@@ -18,12 +21,23 @@ and `require_check` are removed from every tool’s schema. Point the server els
 {"mcpServers": {"correspond": {"command": "correspond-mcp"}}}
 ```
 
+### Module Attributes
+
+| [`SEND_EFFECTS`](#correspond.mcp.SEND_EFFECTS)   | `--allow-send` adds the writes and the changes to correspond's own state (subscriptions, rules removed, work items settled).   |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`main`](#correspond.mcp.main)([argv])                              | Serve the tools over stdio; `--allow-send` also exposes the writes (send, edit, react, label, unlabel, close, reopen).   |
 |--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
 | [`mk_server`](#correspond.mcp.mk_server)(\*[, allow_send, instructions]) | A FastMCP server over the exposed tools, with `data_dir` hidden (not started).                                           |
 | [`refs`](#correspond.mcp.refs)(\*[, allow_send])                    | `correspond.tools:<name>` references for the tools the server exposes.                                                   |
+
+### correspond.mcp.SEND_EFFECTS *= ('external', 'local')*
+
+`--allow-send` adds the writes and the changes to correspond’s own state (subscriptions,
+rules removed, work items settled). `local-exec` (setting a rule’s command) is never
+exposed: the operator sets rules on the command line.
 
 ### correspond.mcp.main(argv=None)
 

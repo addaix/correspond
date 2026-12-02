@@ -11,6 +11,7 @@ correspond.stores
       arrival_stamps
       bytes_store
       cursor_store
+      json_folder
       json_store
       kind_dir
       private_dir
@@ -22,6 +23,7 @@ correspond.stores
    .. autosummary::
    
       ArrivalStamps
+      JsonFolder
       QuotedKeys
       SafeKeys
       SendStore

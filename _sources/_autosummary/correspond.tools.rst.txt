@@ -22,16 +22,26 @@ correspond.tools
       channels
       close
       edit
+      done
       import_export
       label
       listen
+      pending
       react
       read
       ref
+      remove_rule
       reopen
       requirements
+      rules
+      search
       send
+      set_rule
+      subscribe
+      subscriptions
+      sync
       unlabel
+      unsubscribe
       upload
       webhook_info
       set_webhook

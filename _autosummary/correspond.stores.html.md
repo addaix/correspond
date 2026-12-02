@@ -27,6 +27,7 @@ KeyError: "store key '../elsewhere' must be /-separated names of letters, digits
 |-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`bytes_store`](#correspond.stores.bytes_store)(kind, \*[, data_dir])      | Binary files under `<data root>/<kind>/`.                                                                                                        |
 | [`cursor_store`](#correspond.stores.cursor_store)(\*[, data_dir, kind])     | Listen cursors, keyed by encoded conversation reference, under `<data root>/<kind>/`.                                                            |
+| [`json_folder`](#correspond.stores.json_folder)(kind, \*[, data_dir])      | Atomically written JSON records under `<data root>/<kind>/` (keys carry no suffix).                                                              |
 | [`json_store`](#correspond.stores.json_store)(kind, \*[, data_dir])       | JSON files under `<data root>/<kind>/` (keys end in `.json`).                                                                                    |
 | [`kind_dir`](#correspond.stores.kind_dir)(kind, \*[, data_dir])         | The folder for one kind of state under the data root.                                                                                            |
 | [`private_dir`](#correspond.stores.private_dir)(kind, \*[, data_dir])      | The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.                                                 |
@@ -37,6 +38,7 @@ KeyError: "store key '../elsewhere' must be /-separated names of letters, digits
 
 | [`ArrivalStamps`](#correspond.stores.ArrivalStamps)(path)             | Strictly increasing arrival stamps (nanoseconds) shared by every process that opens one file.                   |
 |----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`JsonFolder`](#correspond.stores.JsonFolder)(folder)              | JSON records keyed by `/`-separated plain names, each in `<folder>/<key>.json`, written atomically.             |
 | [`QuotedKeys`](#correspond.stores.QuotedKeys)(store, \*[, suffix]) | Any string key, kept under a percent-encoded file-safe name (plus `suffix`) in a flat mapping.                  |
 | [`SafeKeys`](#correspond.stores.SafeKeys)(store)                 | A mapping whose keys must be relative paths of plain names (no `..`, no absolute paths).                        |
 | [`SendStore`](#correspond.stores.SendStore)(folder)               | Idempotency records keyed by any key, each in `<folder>/<sha256 of the key>.json`, with an exclusive `claim()`. |
@@ -83,6 +85,26 @@ Hold the lock and yield a stamp above `now_ns - 1`, `floor` and every stamp issu
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### *class* correspond.stores.JsonFolder(folder)
+
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+JSON records keyed by `/`-separated plain names, each in `<folder>/<key>.json`, written atomically.
+
+The key is the record’s logical name (`demo`, `demo/m1`); the file suffix stays in
+here, so the same keys work in a `dict`. A write goes to a temporary file that
+replaces the record in one step, so a run killed mid-write leaves the old record, never
+half of one. A file that does not parse (written by something else) raises
+`ValueError` when read, naming it.
+
+```pycon
+>>> import tempfile
+>>> records = JsonFolder(tempfile.mkdtemp())
+>>> records["demo/m1"] = {"text": "hi"}
+>>> list(records), records["demo/m1"]
+(['demo/m1'], {'text': 'hi'})
+```
 
 ### *class* correspond.stores.QuotedKeys(store, , suffix='')
 
@@ -164,6 +186,13 @@ to manual `correspond listen` calls) keeps its own `kind`.
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### correspond.stores.json_folder(kind, , data_dir=None)
+
+Atomically written JSON records under `<data root>/<kind>/` (keys carry no suffix).
+
+* **Return type:**
+  [`JsonFolder`](#correspond.stores.JsonFolder)
 
 ### correspond.stores.json_store(kind, , data_dir=None)
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=8f83b1af"></script>
+    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.56" />
+  <meta name="docsearch:version" content="0.0.57" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -351,6 +351,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.stores.html">correspond.stores</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.subscriptions.html">correspond.subscriptions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.testing.html">correspond.testing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.tools.html">correspond.tools</a></li>
 </ul>
@@ -423,7 +424,8 @@
 <p>Turning a tool’s result into terminal output: <code class="docutils literal notranslate"><span class="pre">(stdout,</span> <span class="pre">stderr,</span> <span class="pre">exit</span> <span class="pre">code)</span></code>.</p>
 <p>Used by the CLI only. The rules, in order: a result with a <code class="docutils literal notranslate"><span class="pre">value</span></code> prints just the value
 (one line per item, so it pipes); otherwise its <code class="docutils literal notranslate"><span class="pre">text</span></code>, else its <code class="docutils literal notranslate"><span class="pre">summary</span></code>. A result
-with <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">False</span></code> exits 1 and puts its summary on stderr.</p>
+with <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">False</span></code> exits 1 and puts its summary on stderr. A failed result
+that says <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (retrying will not fix it) exits 2 instead.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">render</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"github:octocat/hello-world#1"</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"…"</span><span class="p">})</span>
 <span class="go">('github:octocat/hello-world#1', '', 0)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">render</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"ntfy does not support react"</span><span class="p">})</span>
@@ -433,12 +435,30 @@ with <code class="docutils literal notranslate"><span class="pre">ok:</span> <sp
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.render.render" title="correspond.render.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(result)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.render.exit_status" title="correspond.render.exit_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exit_status</span></code></a>(result)</p></td>
+<td><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.render.render" title="correspond.render.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(result)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(stdout,</span> <span class="pre">stderr,</span> <span class="pre">exit_code)</span></code> for one tool result.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.render.exit_status">
+<span class="sig-prename descclassname"><span class="pre">correspond.render.</span></span><span class="sig-name descname"><span class="pre">exit_status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/render.html#exit_status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.render.exit_status" title="Link to this definition">#</a></dt>
+<dd><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"needs_operator"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}),</span> <span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}),</span> <span class="n">exit_status</span><span class="p">({})</span>
+<span class="go">(2, 1, 0)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.render.render">
 <span class="sig-prename descclassname"><span class="pre">correspond.render.</span></span><span class="sig-name descname"><span class="pre">render</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/render.html#render"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.render.render" title="Link to this definition">#</a></dt>
@@ -499,6 +519,7 @@ with <code class="docutils literal notranslate"><span class="pre">ok:</span> <sp
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.render.exit_status"><code class="docutils literal notranslate"><span class="pre">exit_status()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.render.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
 </ul>
   </nav></div>

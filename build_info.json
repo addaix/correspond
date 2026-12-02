@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-26T15:26:48Z",
+  "built_at": "2026-12-02T10:19:07Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.56",
+    "version": "0.0.57",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "34c154e80843a2c9f0ab800b23d84f43cfe712e8",
-    "short_commit": "34c154e",
+    "commit": "0353ecce2923452a16598677e4b7a50757ef3a40",
+    "short_commit": "0353ecc",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/correspond",
-    "commit_url": "https://github.com/thorwhalen/correspond/commit/34c154e80843a2c9f0ab800b23d84f43cfe712e8",
+    "commit_url": "https://github.com/thorwhalen/correspond/commit/0353ecce2923452a16598677e4b7a50757ef3a40",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/correspond",
-    "sha": "34c154e80843a2c9f0ab800b23d84f43cfe712e8",
+    "sha": "0353ecce2923452a16598677e4b7a50757ef3a40",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "45848855098",
-    "run_url": "https://github.com/thorwhalen/correspond/actions/runs/45848855098",
+    "run_id": "46859592387",
+    "run_url": "https://github.com/thorwhalen/correspond/actions/runs/46859592387",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,21 +55,21 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 32,
-    "objects_documented": 502
+    "modules_documented": 33,
+    "objects_documented": 542
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.57",
+    "latest": "0.0.58",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/correspond && cd correspond\ngit checkout 34c154e80843a2c9f0ab800b23d84f43cfe712e8\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/correspond && cd correspond\ngit checkout 0353ecce2923452a16598677e4b7a50757ef3a40\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.56) is behind the latest release on PyPI (0.0.57): `pip install correspond` gives newer code than these docs describe."
+      "The documented version (0.0.57) is behind the latest release on PyPI (0.0.58): `pip install correspond` gives newer code than these docs describe."
     ]
   }
 }

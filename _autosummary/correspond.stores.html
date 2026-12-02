@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=8f83b1af"></script>
+    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="correspond.testing" href="correspond.testing.html" />
+    <link rel="next" title="correspond.subscriptions" href="correspond.subscriptions.html" />
     <link rel="prev" title="correspond.settings" href="correspond.settings.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.56" />
+  <meta name="docsearch:version" content="0.0.57" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -351,6 +351,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.stores</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.subscriptions.html">correspond.subscriptions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.testing.html">correspond.testing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.tools.html">correspond.tools</a></li>
 </ul>
@@ -449,19 +450,22 @@ outside the store’s folder:</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.cursor_store" title="correspond.stores.cursor_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cursor_store</span></code></a>(*[, data_dir, kind])</p></td>
 <td><p>Listen cursors, keyed by encoded conversation reference, under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.json_store" title="correspond.stores.json_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">json_store</span></code></a>(kind, *[, data_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.json_folder" title="correspond.stores.json_folder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">json_folder</span></code></a>(kind, *[, data_dir])</p></td>
+<td><p>Atomically written JSON records under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code> (keys carry no suffix).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.json_store" title="correspond.stores.json_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">json_store</span></code></a>(kind, *[, data_dir])</p></td>
 <td><p>JSON files under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code> (keys end in <code class="docutils literal notranslate"><span class="pre">.json</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.kind_dir" title="correspond.stores.kind_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kind_dir</span></code></a>(kind, *[, data_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.kind_dir" title="correspond.stores.kind_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kind_dir</span></code></a>(kind, *[, data_dir])</p></td>
 <td><p>The folder for one kind of state under the data root.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.private_dir" title="correspond.stores.private_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_dir</span></code></a>(kind, *[, data_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.private_dir" title="correspond.stores.private_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_dir</span></code></a>(kind, *[, data_dir])</p></td>
 <td><p>The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.send_store" title="correspond.stores.send_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_store</span></code></a>(*[, data_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.send_store" title="correspond.stores.send_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_store</span></code></a>(*[, data_dir])</p></td>
 <td><p>What each idempotency key of <a class="reference internal" href="correspond.html#correspond.send" title="correspond.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.send()</span></code></a> did, under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/sends/</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.text_store" title="correspond.stores.text_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_store</span></code></a>(kind, *[, data_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.text_store" title="correspond.stores.text_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_store</span></code></a>(kind, *[, data_dir])</p></td>
 <td><p>Text files under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code>.</p></td>
 </tr>
 </tbody>
@@ -473,13 +477,16 @@ outside the store’s folder:</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.ArrivalStamps" title="correspond.stores.ArrivalStamps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ArrivalStamps</span></code></a>(path)</p></td>
 <td><p>Strictly increasing arrival stamps (nanoseconds) shared by every process that opens one file.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.QuotedKeys" title="correspond.stores.QuotedKeys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuotedKeys</span></code></a>(store, *[, suffix])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.JsonFolder" title="correspond.stores.JsonFolder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JsonFolder</span></code></a>(folder)</p></td>
+<td><p>JSON records keyed by <code class="docutils literal notranslate"><span class="pre">/</span></code>-separated plain names, each in <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;/&lt;key&gt;.json</span></code>, written atomically.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.QuotedKeys" title="correspond.stores.QuotedKeys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QuotedKeys</span></code></a>(store, *[, suffix])</p></td>
 <td><p>Any string key, kept under a percent-encoded file-safe name (plus <code class="docutils literal notranslate"><span class="pre">suffix</span></code>) in a flat mapping.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.SafeKeys" title="correspond.stores.SafeKeys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SafeKeys</span></code></a>(store)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.SafeKeys" title="correspond.stores.SafeKeys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SafeKeys</span></code></a>(store)</p></td>
 <td><p>A mapping whose keys must be relative paths of plain names (no <code class="docutils literal notranslate"><span class="pre">..</span></code>, no absolute paths).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.SendStore" title="correspond.stores.SendStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SendStore</span></code></a>(folder)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.SendStore" title="correspond.stores.SendStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SendStore</span></code></a>(folder)</p></td>
 <td><p>Idempotency records keyed by any key, each in <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;/&lt;sha256</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">key&gt;.json</span></code>, with an exclusive <code class="xref py py-meth docutils literal notranslate"><span class="pre">claim()</span></code>.</p></td>
 </tr>
 </tbody>
@@ -535,6 +542,27 @@ shared between machines.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.stores.JsonFolder">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.stores.</span></span><span class="sig-name descname"><span class="pre">JsonFolder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/stores.html#JsonFolder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.stores.JsonFolder" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a></p>
+<p>JSON records keyed by <code class="docutils literal notranslate"><span class="pre">/</span></code>-separated plain names, each in <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;/&lt;key&gt;.json</span></code>, written atomically.</p>
+<p>The key is the record’s logical name (<code class="docutils literal notranslate"><span class="pre">demo</span></code>, <code class="docutils literal notranslate"><span class="pre">demo/m1</span></code>); the file suffix stays in
+here, so the same keys work in a <code class="docutils literal notranslate"><span class="pre">dict</span></code>. A write goes to a temporary file that
+replaces the record in one step, so a run killed mid-write leaves the old record, never
+half of one. A file that does not parse (written by something else) raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when read, naming it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">records</span> <span class="o">=</span> <span class="n">JsonFolder</span><span class="p">(</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">records</span><span class="p">[</span><span class="s2">"demo/m1"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"hi"</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="n">records</span><span class="p">[</span><span class="s2">"demo/m1"</span><span class="p">]</span>
+<span class="go">(['demo/m1'], {'text': 'hi'})</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py class">
@@ -648,6 +676,17 @@ to manual <code class="docutils literal notranslate"><span class="pre">correspon
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.stores.json_folder">
+<span class="sig-prename descclassname"><span class="pre">correspond.stores.</span></span><span class="sig-name descname"><span class="pre">json_folder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/stores.html#json_folder"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.stores.json_folder" title="Link to this definition">#</a></dt>
+<dd><p>Atomically written JSON records under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code> (keys carry no suffix).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.stores.JsonFolder" title="correspond.stores.JsonFolder"><code class="xref py py-class docutils literal notranslate"><span class="pre">JsonFolder</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.stores.json_store">
 <span class="sig-prename descclassname"><span class="pre">correspond.stores.</span></span><span class="sig-name descname"><span class="pre">json_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/stores.html#json_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.stores.json_store" title="Link to this definition">#</a></dt>
 <dd><p>JSON files under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code> (keys end in <code class="docutils literal notranslate"><span class="pre">.json</span></code>).</p>
@@ -726,11 +765,11 @@ nothing changes there.)</p>
       </div>
     </a>
     <a class="right-next"
-       href="correspond.testing.html"
+       href="correspond.subscriptions.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">correspond.testing</p>
+        <p class="prev-next-title">correspond.subscriptions</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -758,6 +797,7 @@ nothing changes there.)</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.ArrivalStamps.issue"><code class="docutils literal notranslate"><span class="pre">ArrivalStamps.issue()</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.JsonFolder"><code class="docutils literal notranslate"><span class="pre">JsonFolder</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.QuotedKeys"><code class="docutils literal notranslate"><span class="pre">QuotedKeys</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.SafeKeys"><code class="docutils literal notranslate"><span class="pre">SafeKeys</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.SafeKeys.check"><code class="docutils literal notranslate"><span class="pre">SafeKeys.check()</span></code></a></li>
@@ -771,6 +811,7 @@ nothing changes there.)</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.arrival_stamps"><code class="docutils literal notranslate"><span class="pre">arrival_stamps()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.bytes_store"><code class="docutils literal notranslate"><span class="pre">bytes_store()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.cursor_store"><code class="docutils literal notranslate"><span class="pre">cursor_store()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.json_folder"><code class="docutils literal notranslate"><span class="pre">json_folder()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.json_store"><code class="docutils literal notranslate"><span class="pre">json_store()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.kind_dir"><code class="docutils literal notranslate"><span class="pre">kind_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.private_dir"><code class="docutils literal notranslate"><span class="pre">private_dir()</span></code></a></li>

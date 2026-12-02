@@ -21,6 +21,16 @@ gh skill install thorwhalen/correspond correspond --agent claude-code
 
 Source: [`correspond/data/skills/correspond`](https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond) (bundled with the pip package).
 
+### `correspond-subscriptions`
+
+Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel, an email folder or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on "update correspondences", "update all sources", "update <source>", "refresh our copy of", "sync the channels", "subscribe to", "follow this channel", "stop following", "what's in our copy of", "search the archived messages", "process the new messages", "what is pending from the channels", "set up a rule for". Automatic updates are registered with the scheduling package, never built here.
+
+```bash
+gh skill install thorwhalen/correspond correspond-subscriptions --agent claude-code
+```
+
+Source: [`correspond/data/skills/correspond-subscriptions`](https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond-subscriptions) (bundled with the pip package).
+
 The bundled skills are also on disk after `pip install correspond`, under the package's `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
 

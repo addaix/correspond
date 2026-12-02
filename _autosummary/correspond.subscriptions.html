@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="alternate" type="text/markdown" href="correspond.subscriptions.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+<link rel="alternate" type="text/markdown" href="correspond.subscriptions.html.md">
+<link rel="describedby" href="llms.txt">
+    <title>correspond.subscriptions &#8212; correspond</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=c6155191" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_autosummary/correspond.subscriptions';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="correspond.testing" href="correspond.testing.html" />
+    <link rel="prev" title="correspond.stores" href="correspond.stores.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.0.57" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">correspond</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/thorwhalen/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/thorwhalen/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="correspond.html">correspond</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="correspond.authored.html">correspond.authored</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.channel.html">correspond.channel</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="correspond.channels.html">correspond.channels</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.apprise.html">correspond.channels.apprise</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.discord.html">correspond.channels.discord</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gdrive.html">correspond.channels.gdrive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.mail.html">correspond.channels.mail</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.ntfy.html">correspond.channels.ntfy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.signal.html">correspond.channels.signal</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack.html">correspond.channels.slack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack_events.html">correspond.channels.slack_events</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.telegram.html">correspond.channels.telegram</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.webinbox.html">correspond.channels.webinbox</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp.html">correspond.channels.whatsapp</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.ops.html">correspond.ops</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.stores.html">correspond.stores</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.subscriptions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.testing.html">correspond.testing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.tools.html">correspond.tools</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="correspond.html" class="nav-link">correspond</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">correspond.subscriptions</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-correspond.subscriptions">
+<span id="correspond-subscriptions"></span><h1>correspond.subscriptions<a class="headerlink" href="#module-correspond.subscriptions" title="Link to this heading">#</a></h1>
+<p>Subscriptions: the conversations you follow, kept as a local copy that <code class="docutils literal notranslate"><span class="pre">sync</span></code> brings up to date.</p>
+<p>A <strong>subscription</strong> names a conversation reference to follow (<code class="docutils literal notranslate"><span class="pre">github:example/app</span></code>,
+<code class="docutils literal notranslate"><span class="pre">slack:dev</span></code>, <code class="docutils literal notranslate"><span class="pre">email:?folder=Lists</span></code>), under a short <code class="docutils literal notranslate"><span class="pre">name</span></code> and an optional
+<code class="docutils literal notranslate"><span class="pre">context</span></code> (<code class="docutils literal notranslate"><span class="pre">cosmograph</span></code>, <code class="docutils literal notranslate"><span class="pre">billing</span></code>) that groups subscriptions for the processing
+rules. <a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-func docutils literal notranslate"><span class="pre">sync()</span></code></a> brings each one’s <strong>local copy</strong> up to date: one record per message,
+keyed by the message, so running it twice stores each message once, and an edited message
+replaces its earlier copy. It reads only: nothing is sent anywhere.</p>
+<p>How a subscription is brought up to date depends on what its channel can do:</p>
+<ul class="simple">
+<li><p>a channel that <strong>listens</strong> is polled from the subscription’s own cursor, apart from
+<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">listen</span></code>’s; until a first read of the conversation (from the subscription’s
+<code class="docutils literal notranslate"><span class="pre">since</span></code>) has worked, each sync tries it again. A message the channel reports deleted
+keeps its copy, marked <code class="docutils literal notranslate"><span class="pre">native[&quot;deleted&quot;]</span></code>.</p></li>
+<li><p>a channel that only <strong>reads</strong>, or whose listen hands each message to one consumer only
+(<a class="reference internal" href="#correspond.subscriptions.CONSUMING_LISTEN" title="correspond.subscriptions.CONSUMING_LISTEN"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONSUMING_LISTEN</span></code></a>: Signal, Telegram’s <code class="docutils literal notranslate"><span class="pre">getUpdates</span></code>; polling them here would
+take messages from <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">listen</span></code>), is read from the newest time already copied.
+A channel that caps a read (keeping the newest N) can leave a gap when more than N
+messages arrive between two syncs: sync often enough.</p></li>
+</ul>
+<p><strong>Processing rules</strong> say what should happen to new messages of a context: a rule has
+English <code class="docutils literal notranslate"><span class="pre">instructions</span></code> (what to extract, which artifact to update), a <code class="docutils literal notranslate"><span class="pre">context</span></code> glob,
+a <code class="docutils literal notranslate"><span class="pre">match</span></code> pattern in the routing grammar (<code class="docutils literal notranslate"><span class="pre">*?author=github:ada</span></code>, see
+<a class="reference internal" href="correspond.routing.html#module-correspond.routing" title="correspond.routing"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.routing</span></code></a>) and, optionally, a shell <code class="docutils literal notranslate"><span class="pre">command</span></code>. Every new message, and
+every message whose content changed, that a rule matches becomes a <strong>work item</strong> (queued
+before the copy is written, so a crash between the two loses nothing). With <code class="docutils literal notranslate"><span class="pre">process</span></code>,
+a rule’s command is then run on its pending items, as JSON on stdin (the messages are data,
+never pasted into the command line); exit status 0 settles exactly the items it was given.
+Without a command, an agent takes them with <a class="reference internal" href="#correspond.subscriptions.pending" title="correspond.subscriptions.pending"><code class="xref py py-func docutils literal notranslate"><span class="pre">pending()</span></code></a> and settles them with
+<a class="reference internal" href="#correspond.subscriptions.done" title="correspond.subscriptions.done"><code class="xref py py-func docutils literal notranslate"><span class="pre">done()</span></code></a>.</p>
+<p><strong>No scheduler lives here, and no lock</strong>: the caller that owns the stores serialises runs
+(<a class="reference internal" href="correspond.tools.html#correspond.tools.sync" title="correspond.tools.sync"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.tools.sync()</span></code></a> holds a lock under the data root for the whole run).</p>
+<p>The state is a mall of stores (<code class="docutils literal notranslate"><span class="pre">stores=</span></code>): <code class="docutils literal notranslate"><span class="pre">subscriptions</span></code>, <code class="docutils literal notranslate"><span class="pre">rules</span></code>, <code class="docutils literal notranslate"><span class="pre">copies</span></code>,
+<code class="docutils literal notranslate"><span class="pre">state</span></code> and <code class="docutils literal notranslate"><span class="pre">queue</span></code>, keyed by logical names (<code class="docutils literal notranslate"><span class="pre">demo</span></code>, <code class="docutils literal notranslate"><span class="pre">demo/&lt;message&gt;</span></code>); by default
+JSON records under the data root (<a class="reference internal" href="#correspond.subscriptions.default_stores" title="correspond.subscriptions.default_stores"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_stores()</span></code></a>), a <code class="docutils literal notranslate"><span class="pre">dict</span></code> each in tests.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">correspond.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">demo_channel</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">registry</span><span class="p">,</span> <span class="n">stores</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"fake"</span><span class="p">:</span> <span class="n">demo_channel</span><span class="p">()},</span> <span class="n">memory_stores</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">subscribe</span><span class="p">(</span><span class="s2">"fake:example/demo"</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="s2">"demo"</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
+<span class="go">'fake-example-demo'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">new</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">sync</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span><span class="o">.</span><span class="n">results</span><span class="p">]</span>
+<span class="go">[2]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">new</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">sync</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span><span class="o">.</span><span class="n">results</span><span class="p">]</span>  <span class="c1"># idempotent</span>
+<span class="go">[0]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">search</span><span class="p">(</span><span class="s2">"csv"</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)]</span>
+<span class="go">['m2']</span>
+</pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.STORE_KINDS" title="correspond.subscriptions.STORE_KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STORE_KINDS</span></code></a></p></td>
+<td><p>The stores of the mall, and the data-root folder each lives in by default.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.CONSUMING_LISTEN" title="correspond.subscriptions.CONSUMING_LISTEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONSUMING_LISTEN</span></code></a></p></td>
+<td><p>sync reads them instead.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.default_name" title="correspond.subscriptions.default_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_name</span></code></a>(ref)</p></td>
+<td><p>A subscription name made from a reference.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.default_stores" title="correspond.subscriptions.default_stores"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_stores</span></code></a>(*[, data_dir])</p></td>
+<td><p>Atomically written JSON records under the data root, one folder per store (see <a class="reference internal" href="#correspond.subscriptions.STORE_KINDS" title="correspond.subscriptions.STORE_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STORE_KINDS</span></code></a>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.done" title="correspond.subscriptions.done"><code class="xref py py-obj docutils literal notranslate"><span class="pre">done</span></code></a>(rule[, keys, expected, stores])</p></td>
+<td><p>Settle work items (<code class="docutils literal notranslate"><span class="pre">keys</span></code>, or every pending item of <code class="docutils literal notranslate"><span class="pre">rule</span></code>): they leave the queue.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.find" title="correspond.subscriptions.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a>(name_or_ref, *[, stores])</p></td>
+<td><p>The subscription with this name, else the one following this reference.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.memory_stores" title="correspond.subscriptions.memory_stores"><code class="xref py py-obj docutils literal notranslate"><span class="pre">memory_stores</span></code></a>()</p></td>
+<td><p>Plain dicts: for tests and for a sync that keeps nothing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.message_key" title="correspond.subscriptions.message_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">message_key</span></code></a>(conversation, message_id)</p></td>
+<td><p>The name of a message within a copy: its conversation and its id.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.pending" title="correspond.subscriptions.pending"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pending</span></code></a>([rule, limit, stores])</p></td>
+<td><p>The pending work items (of one rule, or all), oldest message first, each with its <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.remove_rule" title="correspond.subscriptions.remove_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_rule</span></code></a>(name, *[, stores])</p></td>
+<td><p>Delete a processing rule (its pending work items stay).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.rules" title="correspond.subscriptions.rules"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rules</span></code></a>(*[, stores])</p></td>
+<td><p>Every processing rule that can be read, by name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.search" title="correspond.subscriptions.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>([query, name, since, limit, stores])</p></td>
+<td><p>Messages of the local copies whose text, title or author has every word of <code class="docutils literal notranslate"><span class="pre">query</span></code>; newest first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.searchable_text" title="correspond.subscriptions.searchable_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">searchable_text</span></code></a>(record)</p></td>
+<td><p>The text a search looks in: the message, its title or subject, its author's names.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.set_rule" title="correspond.subscriptions.set_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_rule</span></code></a>(name, instructions, *[, context, ...])</p></td>
+<td><p>Add or replace a processing rule; a <code class="docutils literal notranslate"><span class="pre">match</span></code> that could never match is refused.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.status" title="correspond.subscriptions.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, stores])</p></td>
+<td><p>Each subscription with its sync state: messages copied, last sync, newest message, last error.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.subscribe" title="correspond.subscriptions.subscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscribe</span></code></a>(ref, *[, name, context, since, ...])</p></td>
+<td><p>Follow <code class="docutils literal notranslate"><span class="pre">ref</span></code> (stored in its canonical form) under <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.subscriptions" title="correspond.subscriptions.subscriptions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscriptions</span></code></a>(*[, stores])</p></td>
+<td><p>Every subscription that can be read, by name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([names, process, limit, stores, ...])</p></td>
+<td><p>Bring the local copy of every subscription (or those named) up to date; idempotent.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.unsubscribe" title="correspond.subscriptions.unsubscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsubscribe</span></code></a>(name_or_ref, *[, keep_copy, stores])</p></td>
+<td><p>Stop following a subscription; its local copy stays unless <code class="docutils literal notranslate"><span class="pre">keep_copy</span></code> is false.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.CommandResult" title="correspond.subscriptions.CommandResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CommandResult</span></code></a>(*, rule, items, ok[, ...])</p></td>
+<td><p>What one rule's command did with the items it was given.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.Rule" title="correspond.subscriptions.Rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rule</span></code></a>(*, name, instructions[, context, ...])</p></td>
+<td><p>What to do with the new messages of a context that match a pattern.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Subscription</span></code></a>(*, name, ref[, context, since, ...])</p></td>
+<td><p>A conversation followed under a name, in a context, from a time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.SyncReport" title="correspond.subscriptions.SyncReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SyncReport</span></code></a>(*[, results, commands, problems])</p></td>
+<td><p>Every subscription's result, every rule command's result, and unreadable records.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.SyncResult" title="correspond.subscriptions.SyncResult"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SyncResult</span></code></a>(*, name, ref[, ok, new, changed, ...])</p></td>
+<td><p>What one subscription's sync did (or why it failed).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.subscriptions.CONSUMING_LISTEN">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">CONSUMING_LISTEN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'signal',</span> <span class="pre">'telegram'})</span></span><a class="headerlink" href="#correspond.subscriptions.CONSUMING_LISTEN" title="Link to this definition">#</a></dt>
+<dd><p>sync reads them instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Channels whose listen hands each message to one consumer only</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.subscriptions.CommandResult">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">CommandResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ok</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retryable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">note</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#CommandResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.CommandResult" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What one rule’s command did with the items it was given.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.subscriptions.Rule">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">Rule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instructions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#Rule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.Rule" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What to do with the new messages of a context that match a pattern.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.subscriptions.Rule.applies">
+<span class="sig-name descname"><span class="pre">applies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subscription</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#Rule.applies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.Rule.applies" title="Link to this definition">#</a></dt>
+<dd><p>Whether this rule takes <code class="docutils literal notranslate"><span class="pre">message</span></code> of <code class="docutils literal notranslate"><span class="pre">subscription</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.subscriptions.STORE_KINDS">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">STORE_KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'copies':</span> <span class="pre">'copies',</span> <span class="pre">'queue':</span> <span class="pre">'queue',</span> <span class="pre">'rules':</span> <span class="pre">'rules',</span> <span class="pre">'state':</span> <span class="pre">'sync-state',</span> <span class="pre">'subscriptions':</span> <span class="pre">'subscriptions'}</span></span><a class="headerlink" href="#correspond.subscriptions.STORE_KINDS" title="Link to this definition">#</a></dt>
+<dd><p>The stores of the mall, and the data-root folder each lives in by default.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.subscriptions.Subscription">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">Subscription</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">added_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#Subscription"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.Subscription" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A conversation followed under a name, in a context, from a time.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.subscriptions.SyncReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">SyncReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problems</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#SyncReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.SyncReport" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Every subscription’s result, every rule command’s result, and unreadable records.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="correspond.subscriptions.SyncReport.needs_operator">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">needs_operator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#correspond.subscriptions.SyncReport.needs_operator" title="Link to this definition">#</a></dt>
+<dd><p>Whether something failed that retrying will not fix.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.subscriptions.SyncResult">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">SyncResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ok</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deleted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seen</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">total</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queued</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">error_kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retryable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#SyncResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.SyncResult" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What one subscription’s sync did (or why it failed).</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.default_name">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">default_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#default_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.default_name" title="Link to this definition">#</a></dt>
+<dd><p>A subscription name made from a reference.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">default_name</span><span class="p">(</span><span class="s2">"github:example/App#12"</span><span class="p">)</span>
+<span class="go">'github-example-app-12'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.default_stores">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">default_stores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#default_stores"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.default_stores" title="Link to this definition">#</a></dt>
+<dd><p>Atomically written JSON records under the data root, one folder per store (see <a class="reference internal" href="#correspond.subscriptions.STORE_KINDS" title="correspond.subscriptions.STORE_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STORE_KINDS</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.done">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">expected</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#done"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.done" title="Link to this definition">#</a></dt>
+<dd><p>Settle work items (<code class="docutils literal notranslate"><span class="pre">keys</span></code>, or every pending item of <code class="docutils literal notranslate"><span class="pre">rule</span></code>): they leave the queue. How many did.</p>
+<p><code class="docutils literal notranslate"><span class="pre">expected</span></code> maps a key to the <code class="docutils literal notranslate"><span class="pre">queued_at</span></code> its handler was given: an item queued
+again since (its message changed) stays pending.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.find">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name_or_ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#find"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.find" title="Link to this definition">#</a></dt>
+<dd><p>The subscription with this name, else the one following this reference.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.memory_stores">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">memory_stores</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#memory_stores"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.memory_stores" title="Link to this definition">#</a></dt>
+<dd><p>Plain dicts: for tests and for a sync that keeps nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.message_key">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">message_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conversation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#message_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.message_key" title="Link to this definition">#</a></dt>
+<dd><p>The name of a message within a copy: its conversation and its id.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.pending">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">pending</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#pending"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.pending" title="Link to this definition">#</a></dt>
+<dd><p>The pending work items (of one rule, or all), oldest message first, each with its <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.remove_rule">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">remove_rule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#remove_rule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.remove_rule" title="Link to this definition">#</a></dt>
+<dd><p>Delete a processing rule (its pending work items stay).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Rule" title="correspond.subscriptions.Rule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rule</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.rules">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">rules</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#rules"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.rules" title="Link to this definition">#</a></dt>
+<dd><p>Every processing rule that can be read, by name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#correspond.subscriptions.Rule" title="correspond.subscriptions.Rule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rule</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.search">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">search</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">20</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#search"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.search" title="Link to this definition">#</a></dt>
+<dd><p>Messages of the local copies whose text, title or author has every word of <code class="docutils literal notranslate"><span class="pre">query</span></code>; newest first.</p>
+<p>An empty query lists the newest messages. <code class="docutils literal notranslate"><span class="pre">name</span></code> keeps one subscription’s copy;
+<code class="docutils literal notranslate"><span class="pre">since</span></code> keeps messages sent or edited at or after that time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.searchable_text">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">searchable_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#searchable_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.searchable_text" title="Link to this definition">#</a></dt>
+<dd><p>The text a search looks in: the message, its title or subject, its author’s names.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.set_rule">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">set_rule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instructions</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">context</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'*'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">command</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#set_rule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.set_rule" title="Link to this definition">#</a></dt>
+<dd><p>Add or replace a processing rule; a <code class="docutils literal notranslate"><span class="pre">match</span></code> that could never match is refused.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Rule" title="correspond.subscriptions.Rule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rule</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.status">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.status" title="Link to this definition">#</a></dt>
+<dd><p>Each subscription with its sync state: messages copied, last sync, newest message, last error.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.subscribe">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">subscribe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#subscribe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.subscribe" title="Link to this definition">#</a></dt>
+<dd><p>Follow <code class="docutils literal notranslate"><span class="pre">ref</span></code> (stored in its canonical form) under <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p>
+<p>Subscribing again under a name changes its context or <code class="docutils literal notranslate"><span class="pre">since</span></code>; a name already
+following another reference is refused (unsubscribe it first), so one copy never
+mixes two conversations.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.subscriptions">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">subscriptions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#subscriptions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.subscriptions" title="Link to this definition">#</a></dt>
+<dd><p>Every subscription that can be read, by name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.sync">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">sync</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#sync"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.sync" title="Link to this definition">#</a></dt>
+<dd><p>Bring the local copy of every subscription (or those named) up to date; idempotent.</p>
+<p>A subscription that fails is reported in its result (<code class="docutils literal notranslate"><span class="pre">ok</span></code> false, <code class="docutils literal notranslate"><span class="pre">error_kind</span></code>,
+<code class="docutils literal notranslate"><span class="pre">retryable</span></code>) and the others still sync. Every new or changed message a rule matches
+is queued; with <code class="docutils literal notranslate"><span class="pre">process</span></code>, each rule with a command is then run on its pending
+items (<code class="docutils literal notranslate"><span class="pre">run</span></code> starts it: <code class="docutils literal notranslate"><span class="pre">subprocess.run</span></code> by default). <code class="docutils literal notranslate"><span class="pre">limit</span></code> caps the events
+one listen takes. The caller serialises runs over the same stores.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.SyncReport" title="correspond.subscriptions.SyncReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">SyncReport</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.unsubscribe">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">unsubscribe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name_or_ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#unsubscribe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.unsubscribe" title="Link to this definition">#</a></dt>
+<dd><p>Stop following a subscription; its local copy stays unless <code class="docutils literal notranslate"><span class="pre">keep_copy</span></code> is false.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="correspond.stores.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">correspond.stores</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="correspond.testing.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">correspond.testing</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.CONSUMING_LISTEN"><code class="docutils literal notranslate"><span class="pre">CONSUMING_LISTEN</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.CommandResult"><code class="docutils literal notranslate"><span class="pre">CommandResult</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.Rule"><code class="docutils literal notranslate"><span class="pre">Rule</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.Rule.applies"><code class="docutils literal notranslate"><span class="pre">Rule.applies()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.STORE_KINDS"><code class="docutils literal notranslate"><span class="pre">STORE_KINDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.Subscription"><code class="docutils literal notranslate"><span class="pre">Subscription</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.SyncReport"><code class="docutils literal notranslate"><span class="pre">SyncReport</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.SyncReport.needs_operator"><code class="docutils literal notranslate"><span class="pre">SyncReport.needs_operator</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.SyncResult"><code class="docutils literal notranslate"><span class="pre">SyncResult</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.default_name"><code class="docutils literal notranslate"><span class="pre">default_name()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.default_stores"><code class="docutils literal notranslate"><span class="pre">default_stores()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.done"><code class="docutils literal notranslate"><span class="pre">done()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.find"><code class="docutils literal notranslate"><span class="pre">find()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.memory_stores"><code class="docutils literal notranslate"><span class="pre">memory_stores()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.message_key"><code class="docutils literal notranslate"><span class="pre">message_key()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.pending"><code class="docutils literal notranslate"><span class="pre">pending()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.remove_rule"><code class="docutils literal notranslate"><span class="pre">remove_rule()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.rules"><code class="docutils literal notranslate"><span class="pre">rules()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.searchable_text"><code class="docutils literal notranslate"><span class="pre">searchable_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.set_rule"><code class="docutils literal notranslate"><span class="pre">set_rule()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.subscribe"><code class="docutils literal notranslate"><span class="pre">subscribe()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.subscriptions"><code class="docutils literal notranslate"><span class="pre">subscriptions()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.unsubscribe"><code class="docutils literal notranslate"><span class="pre">unsubscribe()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/_autosummary/correspond.subscriptions.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

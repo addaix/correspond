@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
+    <script src="../../_static/documentation_options.js?v=2bfb35b6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.56" />
+  <meta name="docsearch:version" content="0.0.57" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,9 +717,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Run ``correspond-mcp`` (install the extra first: ``pip install "correspond[mcp]"``). Tools</span>
 <span class="sd">are named by ``correspond.tools:&lt;name&gt;`` reference, so the core never imports an MCP</span>
 <span class="sd">library. By default the server exposes only the tools that read (``channels``,</span>
-<span class="sd">``requirements``, ``capabilities``, ``ref``, ``read``, ``listen``, ``audience``). The writes (``send``,</span>
-<span class="sd">``edit``, ``react``, ``label``, ``unlabel``, ``close``, ``reopen``) are exposed only when the operator starts it with</span>
-<span class="sd">``--allow-send``, and every write still takes ``dry_run``.</span>
+<span class="sd">``requirements``, ``capabilities``, ``ref``, ``read``, ``listen``, ``audience``, and the</span>
+<span class="sd">subscriptions' ``subscriptions``, ``sync``, ``search``, ``rules``, ``pending``; ``sync`` never</span>
+<span class="sd">runs the rules' commands here). The writes (``send``, ``edit``, ``react``, ``label``,</span>
+<span class="sd">``unlabel``, ``close``, ``reopen``) and the changes to correspond's own state (``subscribe``,</span>
+<span class="sd">``unsubscribe``, ``remove_rule``, ``done``) are exposed only when the operator starts it with</span>
+<span class="sd">``--allow-send``, and every write still takes ``dry_run``. ``set_rule`` is never exposed.</span>
 
 <span class="sd">The data root and the check requirement are the server's, never the model's: ``data_dir``</span>
 <span class="sd">and ``require_check`` are removed from every tool's schema. Point the server elsewhere with</span>
@@ -750,7 +753,13 @@ window.runMermaid = runMermaid;</script>
 <span class="p">]</span>
 
 <span class="n">DEFAULT_EFFECTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"external-read"</span><span class="p">)</span>
-<span class="n">SEND_EFFECTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"external"</span><span class="p">,)</span>
+<span class="c1">#: ``--allow-send`` adds the writes and the changes to correspond's own state (subscriptions,</span>
+<span class="c1">#: rules removed, work items settled). ``local-exec`` (setting a rule's command) is never</span>
+<span class="c1">#: exposed: the operator sets rules on the command line.</span>
+<span class="n">SEND_EFFECTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"external"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">)</span>
+<span class="c1">#: Arguments a client may not choose: over MCP, ``sync`` never runs the rules' commands</span>
+<span class="c1">#: (it still queues their work items), whatever a model reading message text asks for.</span>
+<span class="n">FIXED_ARGUMENTS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sync"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"no_process"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}}</span>
 <span class="n">HIDDEN_PARAMETERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"data_dir"</span><span class="p">,</span> <span class="s2">"require_check"</span><span class="p">)</span>
 <span class="n">INSTRUCTIONS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"Read and write messages on the user's channels (GitHub, email, ntfy, macOS notifications, Telegram, a web inbox) "</span>
@@ -787,13 +796,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_without</span><span class="p">(</span><span class="n">func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">hidden</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">HIDDEN_PARAMETERS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The same tool with ``hidden`` parameters removed from its signature (and so from its MCP schema)."""</span>
-    <span class="n">hidden</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">hidden</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""The same tool with ``hidden`` parameters removed from its signature (and so from its MCP schema), and its :data:`FIXED_ARGUMENTS` imposed."""</span>
+    <span class="n">fixed</span> <span class="o">=</span> <span class="n">FIXED_ARGUMENTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">func</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">hidden</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">hidden</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">fixed</span><span class="p">)</span>
     <span class="n">signature</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
 
     <span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">tool</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="o">**</span><span class="n">fixed</span><span class="p">})</span>
 
     <span class="n">tool</span><span class="o">.</span><span class="n">__signature__</span> <span class="o">=</span> <span class="n">signature</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">signature</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">hidden</span><span class="p">]</span>

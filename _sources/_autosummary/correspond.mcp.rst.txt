@@ -4,6 +4,12 @@ correspond.mcp
 .. automodule:: correspond.mcp
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SEND_EFFECTS
+   
    .. rubric:: Functions
 
    .. autosummary::
