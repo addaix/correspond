@@ -75,8 +75,8 @@ Check what a run would see with the same environment the job will have, e.g. `en
 ```python
 from correspond import tools
 
-tools.sync()                    # every subscription; the same dict --json prints
-tools.sync("repo", no_process=True)   # copy and queue, run no commands
+tools.sync()  # every subscription; the same dict --json prints
+tools.sync("repo", no_process=True)  # copy and queue, run no commands
 tools.search("release", name="repo")
 ```
 
