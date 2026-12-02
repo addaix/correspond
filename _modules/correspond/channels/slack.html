@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../../../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -771,7 +771,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">parsedate_to_datetime</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlencode</span><span class="p">,</span> <span class="n">urlsplit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_qs</span><span class="p">,</span> <span class="n">urlencode</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">retry_after_seconds</span><span class="p">,</span> <span class="n">urllib_http</span>
@@ -796,7 +796,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">Support</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">require</span><span class="p">,</span> <span class="n">value</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">info</span><span class="p">,</span> <span class="n">require</span><span class="p">,</span> <span class="n">value</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"MAX_TEXT_CHARS"</span><span class="p">,</span> <span class="s2">"Slack"</span><span class="p">,</span> <span class="s2">"to_mrkdwn"</span><span class="p">,</span> <span class="s2">"webhook_env"</span><span class="p">]</span>
 
@@ -974,6 +974,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"token_revoked"</span><span class="p">:</span> <span class="s2">"auth"</span><span class="p">,</span>
     <span class="s2">"token_expired"</span><span class="p">:</span> <span class="s2">"auth"</span><span class="p">,</span>
     <span class="s2">"missing_scope"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
+    <span class="s2">"not_allowed_token_type"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
     <span class="s2">"not_in_channel"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
     <span class="s2">"restricted_action"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
     <span class="s2">"is_archived"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
@@ -1028,6 +1029,20 @@ window.runMermaid = runMermaid;</script>
 <span class="n">MAX_WORKSPACES</span> <span class="o">=</span> <span class="mi">8</span>
 <span class="c1">#: How listen learns of new messages: by polling the Web API, from the Events API receiver, or over Socket Mode.</span>
 <span class="n">DELIVERIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"poll"</span><span class="p">,</span> <span class="s2">"events"</span><span class="p">,</span> <span class="s2">"socket"</span><span class="p">)</span>
+<span class="c1">#: The reference id of a whole workspace: every conversation the token can see.</span>
+<span class="n">WORKSPACE</span> <span class="o">=</span> <span class="s2">"*"</span>
+<span class="c1">#: The conversations a workspace walk reads (``users.conversations``).</span>
+<span class="n">WALK_TYPES</span> <span class="o">=</span> <span class="s2">"public_channel,private_channel,mpim,im"</span>
+<span class="c1">#: What the walk lists when the token may not list every kind of conversation.</span>
+<span class="n">PUBLIC_ONLY</span> <span class="o">=</span> <span class="s2">"public_channel"</span>
+<span class="c1">#: Matches per page of ``search.messages`` (its maximum).</span>
+<span class="n">SEARCH_PAGE</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="c1">#: Pages a workspace search reads at most in one poll (newest first).</span>
+<span class="n">SEARCH_MAX_PAGES</span> <span class="o">=</span> <span class="mi">20</span>
+<span class="c1">#: Messages younger than this wait for the next sweep: search indexes with a lag.</span>
+<span class="n">SEARCH_SETTLE_S</span> <span class="o">=</span> <span class="mf">600.0</span>
+<span class="c1">#: Slack's ``after:`` takes a day in the searcher's time zone: search from this far before the cursor.</span>
+<span class="n">SEARCH_OVERLAP_S</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">24</span> <span class="o">*</span> <span class="mf">3600.0</span>
 <span class="c1">#: With delivery = socket, how many quiet seconds a listen keeps the socket open by default, and at most.</span>
 <span class="n">LISTEN_WAIT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
 <span class="n">MAX_LISTEN_WAIT_S</span> <span class="o">=</span> <span class="mf">60.0</span>
@@ -1249,7 +1264,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">events</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">socket</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="n">socket_window</span><span class="p">,</span>
         <span class="n">stamps</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">NAME</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>  <span class="c1"># another name is an account: a second workspace's settings</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">http</span> <span class="o">=</span> <span class="n">http</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">socket</span> <span class="o">=</span> <span class="n">socket</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_stamps</span> <span class="o">=</span> <span class="n">stamps</span>
@@ -1267,7 +1284,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">capabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Capabilities</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""With a token: read, poll, post and reply in threads; with a webhook: post; with nothing: a draft."""</span>
         <span class="k">return</span> <span class="n">Capabilities</span><span class="p">(</span>
-            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">read</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">PARTIAL</span><span class="p">,</span>
             <span class="n">listen</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">PARTIAL</span><span class="p">,</span>
             <span class="n">send</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
@@ -1307,6 +1324,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A channel's id as Slack writes it, or its name, ``#`` optional, lower-cased; ``/&lt;thread ts&gt;`` after it names one thread."""</span>
         <span class="n">text</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">WORKSPACE</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"workspace"</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
             <span class="n">channel</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">thread</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">TS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">thread</span><span class="p">):</span>
@@ -1315,17 +1334,20 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="n">parent</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">thread</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"thread"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">parent</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parent</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">thread</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"thread"</span><span class="p">,</span>
+                <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">CHANNEL_ID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"slack references are slack:&lt;channel name&gt; (1-80 of a-z, 0-9, - and _) or slack:&lt;channel id&gt;, then /&lt;thread ts&gt; for one thread, never a webhook URL, not slack:</span><span class="si">{</span><span class="nb">id</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------ plumbing</span>
@@ -1350,7 +1372,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_delivery</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">delivery</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"delivery"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"poll"</span><span class="p">)</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"delivery"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"poll"</span><span class="p">)</span>
             <span class="o">.</span><span class="n">strip</span><span class="p">()</span>
             <span class="o">.</span><span class="n">lower</span><span class="p">()</span>
         <span class="p">)</span>
@@ -1359,17 +1381,22 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"slack delivery is one of </span><span class="si">{</span><span class="n">DELIVERIES</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">delivery</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="n">delivery</span> <span class="o">!=</span> <span class="s2">"poll"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">NAME</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> is an account of slack, and an account polls: events and socket delivery serve the slack channel itself"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">delivery</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_api_base</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The Web API base the ``api_base`` setting names: commercial Slack's, or GovSlack's."""</span>
-        <span class="k">return</span> <span class="n">api_base</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"api_base"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">api_base</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"api_base"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_token</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The Web API token, or ``None``; a dry run reads only the environment."""</span>
         <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_api</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""One Web API call (form-encoded); ``ok: false`` and HTTP failures as correspond's error kinds."""</span>
@@ -1425,12 +1452,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">token</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_token</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
-                <span class="n">NAME</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="sa">f</span><span class="s2">"no Slack token to </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">fix</span><span class="o">=</span><span class="p">(</span>
                     <span class="s2">"create a Slack app installed in your workspace (internal, not distributed), give its bot "</span>
                     <span class="s2">"channels:history, channels:read and chat:write (groups:* for private channels), invite it to "</span>
-                    <span class="s2">"the channel, and set CORRESPOND_SLACK_TOKEN to its xoxb- token (or keep it in the Keychain)"</span>
+                    <span class="sa">f</span><span class="s2">"the channel, and set </span><span class="si">{</span><span class="n">info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="s1">'token'</span><span class="p">)</span><span class="o">.</span><span class="n">env</span><span class="si">}</span><span class="s2"> to its xoxb- token (or keep it in the Keychain)"</span>
                 <span class="p">),</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">token</span>
@@ -1780,8 +1807,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">Event</span><span class="p">(</span>
                     <span class="n">kind</span><span class="o">=</span><span class="s2">"message.created"</span><span class="p">,</span>
-                    <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
-                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slack:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">cursor</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
                     <span class="n">message</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">token</span><span class="p">),</span>
                 <span class="p">)</span>
@@ -1830,7 +1857,7 @@ window.runMermaid = runMermaid;</script>
             <span class="nb">id</span><span class="o">=</span><span class="n">ts</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
             <span class="n">author</span><span class="o">=</span><span class="n">ChannelIdentity</span><span class="p">(</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">native_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">handle</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="n">display_name</span><span class="o">=</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_profile"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
@@ -1848,6 +1875,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">body_format</span><span class="o">=</span><span class="s2">"mrkdwn"</span><span class="p">,</span>
             <span class="n">reply_to</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
             <span class="n">thread_root</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
+            <span class="n">url</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permalink"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">attachments</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
                 <span class="n">Attachment</span><span class="p">(</span>
                     <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slack-file:</span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -1888,6 +1916,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies."""</span>
         <span class="n">token</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_require_token</span><span class="p">(</span><span class="s2">"read a channel"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
+            <span class="n">position</span> <span class="o">=</span> <span class="n">since</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK_S</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sweep</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">position</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">limit</span><span class="p">))</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">found</span><span class="p">][</span>
+                <span class="o">-</span><span class="n">count</span> <span class="k">if</span> <span class="n">count</span> <span class="k">else</span> <span class="mi">0</span> <span class="p">:</span>
+            <span class="p">]</span>
         <span class="n">channel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channel_id</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span>
         <span class="n">oldest</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">since</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">limit</span><span class="p">))</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">READ_DEFAULT</span>
@@ -1932,6 +1967,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"a Slack cursor is &lt;ts&gt;/&lt;width&gt; or a message ts, not </span><span class="si">{</span><span class="n">cursor</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_poll_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">cursor</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
         <span class="n">channel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channel_id</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span>
         <span class="n">thread</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">delivery</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_delivery</span><span class="p">()</span>
@@ -2029,8 +2066,8 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                         <span class="n">Event</span><span class="p">(</span>
                             <span class="n">kind</span><span class="o">=</span><span class="s2">"message.created"</span><span class="p">,</span>
-                            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
-                            <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slack:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                            <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                             <span class="n">cursor</span><span class="o">=</span><span class="n">_cursor</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">width</span><span class="p">),</span>
                             <span class="n">message</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">token</span><span class="p">),</span>
                         <span class="p">)</span>
@@ -2048,6 +2085,162 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">_cursor</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">width</span><span class="p">)</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
+    <span class="c1"># ------------------------------------------------------- a whole workspace</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_poll_workspace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""New messages in every conversation the token sees, oldest first; the cursor is a ``ts``."""</span>
+        <span class="k">if</span> <span class="n">cursor</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">TS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]):</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"a Slack workspace cursor is a ts, not </span><span class="si">{</span><span class="n">cursor</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
+            <span class="p">)</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">float</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">cursor</span>
+            <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK_S</span>
+        <span class="p">)</span>
+        <span class="n">found</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sweep</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">limit</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">found</span><span class="p">[:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">limit</span><span class="p">))],</span> <span class="kc">None</span>
+        <span class="n">events</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">conversation</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">ts</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"ts"</span><span class="p">])</span>
+            <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Event</span><span class="p">(</span>
+                    <span class="n">kind</span><span class="o">=</span><span class="s2">"message.created"</span><span class="p">,</span>
+                    <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">conversation</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">cursor</span><span class="o">=</span><span class="n">ts</span><span class="p">,</span>
+                    <span class="n">message</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">conversation</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">token</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">end</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># cut by the limit: resume after the last one delivered</span>
+            <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">end</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">end</span> <span class="o">&gt;</span> <span class="n">position</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sweep</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""``([(conversation, message), ...], end)``: messages after ``position`` up to ``end``, oldest first.</span>
+
+<span class="sd">        With ``sweep = search`` and a token with ``search:read``: one ``search.messages``</span>
+<span class="sd">        request when nothing happened (thread replies and direct messages included).</span>
+<span class="sd">        Otherwise (the default) a walk of every conversation's history</span>
+<span class="sd">        (``users.conversations``, then one ``conversations.history`` each), which misses</span>
+<span class="sd">        thread replies not sent to the channel.</span>
+<span class="sd">        """</span>
+        <span class="n">sweep</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"sweep"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"walk"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sweep</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"search"</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_since</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"permission"</span><span class="p">:</span>
+                    <span class="k">raise</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">found</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_walk_since</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_search_since</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""What search finds after ``position``; None when more arrived than a poll pages through (then the walk runs)."""</span>
+        <span class="n">after</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span>
+            <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">position</span> <span class="o">-</span> <span class="n">SEARCH_OVERLAP_S</span><span class="p">),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_server_now</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">matches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">page</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">SEARCH_MAX_PAGES</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api_waiting</span><span class="p">(</span>
+                <span class="s2">"search.messages"</span><span class="p">,</span>
+                <span class="p">{</span>
+                    <span class="s2">"query"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"after:</span><span class="si">{</span><span class="n">after</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="s2">"sort"</span><span class="p">:</span> <span class="s2">"timestamp"</span><span class="p">,</span>
+                    <span class="s2">"sort_dir"</span><span class="p">:</span> <span class="s2">"desc"</span><span class="p">,</span>
+                    <span class="s2">"count"</span><span class="p">:</span> <span class="n">SEARCH_PAGE</span><span class="p">,</span>
+                    <span class="s2">"page"</span><span class="p">:</span> <span class="n">page</span><span class="p">,</span>
+                    <span class="s2">"highlight"</span><span class="p">:</span> <span class="s2">"false"</span><span class="p">,</span>
+                <span class="p">},</span>
+                <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">block</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"messages"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"matches"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+            <span class="n">matches</span> <span class="o">+=</span> <span class="n">found</span>
+            <span class="n">pages</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"paging"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pages"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span> <span class="ow">or</span> <span class="nb">float</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">"ts"</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">position</span> <span class="ow">or</span> <span class="n">page</span> <span class="o">&gt;=</span> <span class="n">pages</span><span class="p">:</span>
+                <span class="k">break</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># the page cap came before the cursor: older matches would be lost</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_server_now</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">())</span> <span class="o">-</span> <span class="n">SEARCH_SETTLE_S</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">matches</span><span class="p">:</span>
+            <span class="n">channel</span> <span class="o">=</span> <span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channel"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+            <span class="n">ts</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">channel</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">TS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">end</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">thread</span> <span class="o">=</span> <span class="n">parse_qs</span><span class="p">(</span><span class="n">urlsplit</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permalink"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">query</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="s2">"thread_ts"</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span>
+            <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">kept</span><span class="p">[(</span><span class="n">channel</span><span class="p">,</span> <span class="n">ts</span><span class="p">)]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">match</span><span class="p">,</span> <span class="s2">"thread_ts"</span><span class="p">:</span> <span class="n">thread</span> <span class="ow">or</span> <span class="n">match</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thread_ts"</span><span class="p">)}</span>
+        <span class="n">ordered</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">kept</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]))</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="p">(</span><span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">c</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">),</span> <span class="n">d</span><span class="p">)</span>
+            <span class="k">for</span> <span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">_</span><span class="p">),</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">ordered</span>
+        <span class="p">],</span> <span class="n">end</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_walk_since</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+        <span class="n">conversations</span><span class="p">,</span> <span class="n">cursor</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_server_now</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">types</span> <span class="o">=</span> <span class="n">WALK_TYPES</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api_waiting</span><span class="p">(</span>
+                    <span class="s2">"users.conversations"</span><span class="p">,</span>
+                    <span class="p">{</span>
+                        <span class="s2">"types"</span><span class="p">:</span> <span class="n">types</span><span class="p">,</span>
+                        <span class="s2">"exclude_archived"</span><span class="p">:</span> <span class="s2">"true"</span><span class="p">,</span>
+                        <span class="s2">"limit"</span><span class="p">:</span> <span class="n">PAGE_SIZE</span><span class="p">,</span>
+                        <span class="s2">"cursor"</span><span class="p">:</span> <span class="n">cursor</span><span class="p">,</span>
+                    <span class="p">},</span>
+                    <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="c1"># a token without the scopes for every kind (a bot with channels:read only)</span>
+                <span class="c1"># still walks the public channels</span>
+                <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"permission"</span> <span class="ow">or</span> <span class="n">types</span> <span class="o">==</span> <span class="n">PUBLIC_ONLY</span> <span class="ow">or</span> <span class="n">cursor</span><span class="p">:</span>
+                    <span class="k">raise</span>
+                <span class="n">types</span> <span class="o">=</span> <span class="n">PUBLIC_ONLY</span>
+                <span class="k">continue</span>
+            <span class="n">conversations</span> <span class="o">+=</span> <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)]</span>
+            <span class="n">cursor</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"response_metadata"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next_cursor"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">cursor</span><span class="p">:</span>
+                <span class="k">break</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_server_now</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">())</span> <span class="o">-</span> <span class="n">CLOCK_SKEW_S</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">conversations</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">RATE_WAIT_TRIES</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">history</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_history</span><span class="p">(</span>
+                        <span class="n">channel</span><span class="p">,</span>
+                        <span class="n">token</span><span class="p">,</span>
+                        <span class="n">oldest</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">position</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">latest</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">end</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="n">limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                    <span class="p">)</span>
+                    <span class="k">break</span>
+                <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"not_found"</span><span class="p">,</span> <span class="s2">"permission"</span><span class="p">):</span>
+                        <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># gone, or not readable by this token: skipped</span>
+                        <span class="k">break</span>
+                    <span class="n">wait</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">retry_after</span> <span class="ow">or</span> <span class="n">RATE_WAIT_MAX_S</span>
+                    <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"rate_limited"</span> <span class="ow">or</span> <span class="n">attempt</span> <span class="o">==</span> <span class="n">RATE_WAIT_TRIES</span><span class="p">:</span>
+                        <span class="k">raise</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">wait</span><span class="p">,</span> <span class="n">RATE_WAIT_MAX_S</span><span class="p">))</span>
+            <span class="n">ref</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">channel</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span>
+            <span class="n">found</span> <span class="o">+=</span> <span class="p">[</span>
+                <span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">history</span>
+                <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">MESSAGE_SUBTYPES</span>
+                <span class="ow">and</span> <span class="n">position</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"ts"</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">end</span>
+            <span class="p">]</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="s2">"ts"</span><span class="p">]))</span>
+        <span class="k">return</span> <span class="n">found</span><span class="p">,</span> <span class="n">end</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_receive_socket</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""One Socket Mode window: the ``message`` events Slack pushes, stored as the Events API receiver stores them.</span>
 
@@ -2063,13 +2256,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        listening processes on this machine share, so none stores an event below a cursor</span>
 <span class="sd">        another already passed. Returns how many events were stored.</span>
 <span class="sd">        """</span>
-        <span class="n">app_token</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"app_token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
+        <span class="n">app_token</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"app_token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">app_token</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">APP_TOKEN_PREFIX</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
                 <span class="s2">"slack app_token is the app-level token (xapp-...) made under Basic Information, App-Level Tokens, with connections:write; a bot or user token cannot open Socket Mode"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">raw</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"listen_wait_s"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"listen_wait_s"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">wait</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="k">if</span> <span class="n">raw</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">else</span> <span class="n">LISTEN_WAIT_S</span>
         <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -2208,8 +2401,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="k">return</span> <span class="n">Event</span><span class="p">(</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"message.deleted"</span><span class="p">,</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
-                <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slack:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">deleted</span><span class="si">}</span><span class="s2">:deleted"</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">deleted</span><span class="si">}</span><span class="s2">:deleted"</span><span class="p">,</span>
                 <span class="n">payload</span><span class="o">=</span><span class="p">{</span>
                     <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">deleted</span><span class="p">,</span>
                     <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
@@ -2236,11 +2429,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">edit_ts</span> <span class="o">=</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event_ts"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Event</span><span class="p">(</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"message.updated"</span> <span class="k">if</span> <span class="n">edited</span> <span class="k">else</span> <span class="s2">"message.created"</span><span class="p">,</span>
-            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">delivery_id</span><span class="o">=</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"slack:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">:edited:</span><span class="si">{</span><span class="n">edit_ts</span><span class="si">}</span><span class="s2">"</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">:edited:</span><span class="si">{</span><span class="n">edit_ts</span><span class="si">}</span><span class="s2">"</span>
                 <span class="k">if</span> <span class="n">edited</span>
-                <span class="k">else</span> <span class="sa">f</span><span class="s2">"slack:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">"</span>
+                <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ts</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">),</span>
             <span class="n">message</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">token</span><span class="p">),</span>
             <span class="n">payload</span><span class="o">=</span><span class="n">before</span> <span class="k">if</span> <span class="n">edited</span> <span class="k">else</span> <span class="p">{},</span>
@@ -2267,6 +2460,10 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.slack.html#correspond.channels.slack.Slack.audience">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">audience</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">draft</span><span class="p">:</span> <span class="n">Draft</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Audience</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The channel's members, never listed; a shared channel reaches other workspaces."""</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:* is every conversation, for reading; write to one: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:&lt;channel&gt;"</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">Audience</span><span class="p">(</span>
             <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
             <span class="n">scope</span><span class="o">=</span><span class="n">Scope</span><span class="o">.</span><span class="n">GROUP</span><span class="p">,</span>
@@ -2296,7 +2493,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        raised. Replay protection is the five-minute window only: act idempotently on an</span>
 <span class="sd">        event's id.</span>
 <span class="sd">        """</span>
-        <span class="n">secret</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"signing_secret"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
+        <span class="n">secret</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"signing_secret"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">forged</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Authenticity</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Authenticity</span><span class="p">(</span><span class="n">grade</span><span class="o">=</span><span class="n">Grade</span><span class="o">.</span><span class="n">FORGED</span><span class="p">,</span> <span class="n">evidence</span><span class="o">=</span><span class="p">{</span><span class="s2">"signature"</span><span class="p">:</span> <span class="n">reason</span><span class="p">})</span>
@@ -2330,6 +2527,8 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># ------------------------------------------------------------------ writing</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_webhook</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">NAME</span><span class="p">:</span>  <span class="c1"># webhooks are named per channel of the slack channel only</span>
+            <span class="k">return</span> <span class="kc">None</span>
         <span class="n">url</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">webhook_env</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
             <span class="n">url</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_keychain</span> <span class="ow">or</span> <span class="n">_settings</span><span class="o">.</span><span class="n">keychain_get</span><span class="p">)(</span>
@@ -2352,10 +2551,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``draft.reply_to`` (a message's ``ts``) posts in that thread with a token; through a</span>
 <span class="sd">        webhook, which cannot thread, it renders in a dry run for the operator to paste.</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:* is every conversation, for reading; write to one: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:&lt;channel&gt;"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">notify</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>
                 <span class="s2">"notify"</span><span class="p">,</span>
-                <span class="n">NAME</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">alternatives</span><span class="o">=</span><span class="p">(</span><span class="s2">"the text cannot mention anyone; name them in it"</span><span class="p">,),</span>
             <span class="p">)</span>
         <span class="n">name</span><span class="p">,</span> <span class="n">thread</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
@@ -2413,12 +2616,16 @@ window.runMermaid = runMermaid;</script>
             <span class="n">plan</span><span class="p">[</span><span class="s2">"in_thread_of"</span> <span class="k">if</span> <span class="n">token</span> <span class="k">else</span> <span class="s2">"paste_in_thread_of"</span><span class="p">]</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">reply_to</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">token</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">webhook_set</span><span class="p">:</span>
             <span class="n">plan</span><span class="p">[</span><span class="s2">"looked_up_when_sending"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="s2">"CORRESPOND_SLACK_TOKEN (or the Keychain)"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="s1">'token'</span><span class="p">)</span><span class="o">.</span><span class="n">env</span><span class="si">}</span><span class="s2"> (or the Keychain)"</span><span class="p">,</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">webhook_env</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> (or the Keychain item </span><span class="si">{</span><span class="n">webhook_keychain_service</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
             <span class="p">]</span>
         <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
-                <span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span>
+                <span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+                <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="n">via_webhook</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_post_webhook</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">plan</span><span class="p">)</span>
@@ -2429,7 +2636,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">reply_to</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>
                 <span class="s2">"reply"</span><span class="p">,</span>
-                <span class="n">NAME</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">alternatives</span><span class="o">=</span><span class="p">(</span>
                     <span class="s2">"a webhook cannot thread: set a token, or paste the dry run's text in the thread"</span><span class="p">,</span>
                 <span class="p">),</span>
@@ -2459,7 +2666,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">posted</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
             <span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
             <span class="n">message_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">posted</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ts"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">account</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_account</span><span class="p">(</span><span class="n">token</span><span class="p">),</span>
@@ -2475,7 +2682,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="o">=</span> <span class="n">Account</span><span class="p">(</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="nb">id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">acts_as</span><span class="o">=</span><span class="s2">"bot"</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"user"</span><span class="p">,</span>
             <span class="p">)</span>
@@ -2485,10 +2692,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">url</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_webhook</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
         <span class="k">if</span> <span class="n">url</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
-                <span class="n">NAME</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="sa">f</span><span class="s2">"no Slack token and no incoming webhook for slack:</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">fix</span><span class="o">=</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"set CORRESPOND_SLACK_TOKEN, or create an incoming webhook for the channel (Slack app settings, "</span>
+                    <span class="sa">f</span><span class="s2">"set </span><span class="si">{</span><span class="n">info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="s1">'token'</span><span class="p">)</span><span class="o">.</span><span class="n">env</span><span class="si">}</span><span class="s2">, or create an incoming webhook for the channel (Slack app settings, "</span>
                     <span class="sa">f</span><span class="s2">"Incoming Webhooks) and set </span><span class="si">{</span><span class="n">webhook_env</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> or the Keychain item "</span>
                     <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">webhook_keychain_service</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_where</span><span class="p">(</span><span class="n">ref</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2">; without either, a dry run gives the text to paste"</span>
                 <span class="p">),</span>
@@ -2519,7 +2726,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
             <span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
             <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"via"</span><span class="p">:</span> <span class="s2">"webhook"</span><span class="p">},</span>
         <span class="p">)</span></div>

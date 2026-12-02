@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -732,10 +732,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib.util</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
@@ -744,12 +746,16 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">MissingRequirement</span><span class="p">,</span> <span class="n">UnknownChannel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span><span class="p">,</span> <span class="n">MissingRequirement</span><span class="p">,</span> <span class="n">UnknownChannel</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"ACCOUNTS_TABLE"</span><span class="p">,</span>
     <span class="s2">"CHANNELS"</span><span class="p">,</span>
     <span class="s2">"ChannelInfo"</span><span class="p">,</span>
     <span class="s2">"Setting"</span><span class="p">,</span>
+    <span class="s2">"account_env"</span><span class="p">,</span>
+    <span class="s2">"accounts"</span><span class="p">,</span>
+    <span class="s2">"account_problems"</span><span class="p">,</span>
     <span class="s2">"build_registry"</span><span class="p">,</span>
     <span class="s2">"channels"</span><span class="p">,</span>
     <span class="s2">"check_requirements"</span><span class="p">,</span>
@@ -802,6 +808,12 @@ window.runMermaid = runMermaid;</script>
     <span class="n">notes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">check</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">planned</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: The channel can be configured again under other names (accounts): a second workspace.</span>
+    <span class="n">accounts</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: For an account: the built-in channel it is an account of.</span>
+    <span class="n">account_of</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: What an account of this channel does differently from the channel itself.</span>
+    <span class="n">account_notes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
 <div class="viewcode-block" id="ChannelInfo.setting">
 <a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.ChannelInfo.setting">[docs]</a>
@@ -1137,6 +1149,10 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="s2">"slack"</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">account_notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"an account polls (delivery = poll) and sends with its token: push delivery and incoming webhooks serve the slack channel itself"</span><span class="p">,</span>
+        <span class="p">),</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"Slack: drafts in Slack's own formatting (mrkdwn); reading, polling and posting with a token over the Web API, or posting through an incoming webhook"</span><span class="p">,</span>
         <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.slack:Slack"</span><span class="p">,</span>
         <span class="n">settings</span><span class="o">=</span><span class="p">(</span>
@@ -1178,6 +1194,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_LISTEN_WAIT_S"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"with delivery = socket, how many quiet seconds a listen keeps Socket Mode open before it returns (at most 60; a window closes after 60 s in all)"</span><span class="p">,</span>
                 <span class="n">default</span><span class="o">=</span><span class="s2">"5"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"sweep"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_SWEEP"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"how slack:* finds what is new in the workspace: walk (one conversations.history request per conversation; top-level messages) or search (one search.messages request when nothing happened, thread replies included; a user token with search:read)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"walk"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"keep_channels"</span><span class="p">,</span>
@@ -1256,6 +1278,44 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"whatsapp-linked"</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"WhatsApp, live and read only, as a device linked to the phone, through the wacli program: every chat, or one chat by its JID"</span><span class="p">,</span>
+        <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.wacli:WhatsAppLinked"</span><span class="p">,</span>
+        <span class="n">binaries</span><span class="o">=</span><span class="p">((</span><span class="s2">"wacli"</span><span class="p">,),),</span>
+        <span class="n">settings</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"binary"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_LINKED_BINARY"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the wacli executable"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"brew install openclaw/tap/wacli (https://github.com/openclaw/wacli), then link it to the phone once: wacli auth"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"wacli"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"account"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_LINKED_ACCOUNT"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"a wacli account name (wacli --account), when wacli holds several"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"sync"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_LINKED_SYNC"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"true to run `wacli sync --once` before each read or poll; false when a `wacli sync --follow` keeps the store current"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"idle_exit"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_LINKED_IDLE_EXIT"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"how long the one-shot sync waits with nothing arriving before it exits (wacli --idle-exit)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"30s"</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"whatsapp-linked:* follows every chat, whatsapp-linked:&lt;jid&gt; one; correspond runs wacli with --read-only --json (only its sync writes, to wacli's own store) and never sends"</span><span class="p">,</span>
+            <span class="s2">"an unofficial client is against WhatsApp's terms of service (no reverse engineering), read-only use included: the account can be disabled"</span><span class="p">,</span>
+            <span class="s2">"the phone must open WhatsApp at least every 14 days or the link is logged out"</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="n">ChannelInfo</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="s2">"gdrive"</span><span class="p">,</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"A Google Drive folder, read only: the files a conversation announces, each as a message with the file attached"</span><span class="p">,</span>
         <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.gdrive:GoogleDrive"</span><span class="p">,</span>
@@ -1299,14 +1359,149 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_INFO</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ChannelInfo</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">CHANNELS</span><span class="p">}</span>
 
 
+<span class="c1">#: The config table that declares accounts: ``[accounts.&lt;name&gt;]`` with ``channel = "&lt;channel&gt;"``.</span>
+<span class="n">ACCOUNTS_TABLE</span> <span class="o">=</span> <span class="s2">"accounts"</span>
+<span class="n">_ACCOUNT_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[a-z][a-z0-9_-]{0,31}$"</span><span class="p">)</span>
+<span class="c1">#: Top-level keys of the config file that are not channel tables: never account names.</span>
+<span class="n">RESERVED_CONFIG_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"accounts"</span><span class="p">,</span> <span class="s2">"before_send"</span><span class="p">,</span> <span class="s2">"data_dir"</span><span class="p">,</span> <span class="s2">"deidentify"</span><span class="p">,</span> <span class="s2">"deidentify_project"</span><span class="p">}</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="accounts">
+<a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.accounts">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">accounts</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The accounts the config file declares, ``{name: channel}``.</span>
+
+<span class="sd">    An account is a channel configured again under another name, with its own settings:</span>
+<span class="sd">    a second Slack workspace is ``[accounts.&lt;name&gt;]`` with ``channel = "slack"``, and its</span>
+<span class="sd">    conversations are ``&lt;name&gt;:&lt;id&gt;``. Its settings come from that table, its secrets from</span>
+<span class="sd">    ``CORRESPOND_&lt;NAME&gt;_&lt;KEY&gt;`` or the Keychain item ``correspond-&lt;name&gt;-&lt;key&gt;``.</span>
+
+<span class="sd">    A wrong entry raises :class:`CorrespondError`; with ``strict=False`` it is left out</span>
+<span class="sd">    (:func:`account_problems` says why), so one bad entry never stops the other channels.</span>
+
+<span class="sd">    &gt;&gt;&gt; accounts(config={"accounts": {"acme": {"channel": "slack"}}})</span>
+<span class="sd">    {'acme': 'slack'}</span>
+<span class="sd">    """</span>
+    <span class="n">found</span><span class="p">,</span> <span class="n">problems</span> <span class="o">=</span> <span class="n">_declared_accounts</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">strict</span> <span class="ow">and</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="n">problems</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">found</span></div>
+
+
+
+<div class="viewcode-block" id="account_problems">
+<a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.account_problems">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">account_problems</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What is wrong with the accounts the config file declares (empty when nothing is)."""</span>
+    <span class="k">return</span> <span class="n">_declared_accounts</span><span class="p">(</span><span class="n">config</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_declared_accounts</span><span class="p">(</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="p">(</span><span class="n">_settings</span><span class="o">.</span><span class="n">load_config</span><span class="p">()</span> <span class="k">if</span> <span class="n">config</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+            <span class="n">ACCOUNTS_TABLE</span><span class="p">,</span> <span class="p">{}</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">CorrespondError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{},</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{},</span> <span class="p">[</span><span class="s2">"[accounts] in the config file must be a table of tables"</span><span class="p">]</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channel"</span><span class="p">):</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'[accounts.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">] in the config file needs channel = "&lt;channel&gt;"'</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"channel"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">_ACCOUNT_NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_INFO</span>
+            <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">RESERVED_CONFIG_KEYS</span>
+            <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">-"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">c</span><span class="si">}</span><span class="s2">_"</span><span class="p">))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_INFO</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"account name </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: use 1-32 of a-z, 0-9, - and _, starting with a letter; not a built-in channel's name, nor one starting with it, nor a top-level config key (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">RESERVED_CONFIG_KEYS</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_INFO</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_INFO</span><span class="p">[</span><span class="n">base</span><span class="p">]</span><span class="o">.</span><span class="n">accounts</span><span class="p">:</span>
+            <span class="n">takes</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">CHANNELS</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">accounts</span><span class="p">)</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[accounts.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">]: channel </span><span class="si">{</span><span class="n">base</span><span class="si">!r}</span><span class="s2"> takes no accounts (those that do: </span><span class="si">{</span><span class="n">takes</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="c1"># CORRESPOND_&lt;NAME&gt;_&lt;KEY&gt;: acme-eu and acme_eu, or acme and acme-app, would share variables</span>
+        <span class="n">mine</span> <span class="o">=</span> <span class="n">_env_stem</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">clash</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span>
+                <span class="n">other</span>
+                <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">found</span>
+                <span class="k">if</span> <span class="n">mine</span> <span class="o">==</span> <span class="n">_env_stem</span><span class="p">(</span><span class="n">other</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">mine</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_env_stem</span><span class="p">(</span><span class="n">other</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"_"</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">_env_stem</span><span class="p">(</span><span class="n">other</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">mine</span> <span class="o">+</span> <span class="s2">"_"</span><span class="p">)</span>
+            <span class="p">),</span>
+            <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">clash</span><span class="p">:</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"accounts </span><span class="si">{</span><span class="n">clash</span><span class="si">!r}</span><span class="s2"> and </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> would share environment variables (CORRESPOND_</span><span class="si">{</span><span class="n">_env_stem</span><span class="p">(</span><span class="n">clash</span><span class="p">)</span><span class="si">}</span><span class="s2">_...): rename one so neither name begins with the other"</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">found</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">base</span>
+    <span class="k">return</span> <span class="n">found</span><span class="p">,</span> <span class="n">problems</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_env_stem</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^A-Z0-9]"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">,</span> <span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
+
+
+<div class="viewcode-block" id="account_env">
+<a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.account_env">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">account_env</span><span class="p">(</span><span class="n">account</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The environment variable of an account's setting.</span>
+
+<span class="sd">    &gt;&gt;&gt; account_env("acme-eu", "token")</span>
+<span class="sd">    'CORRESPOND_ACME_EU_TOKEN'</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"CORRESPOND_</span><span class="si">{</span><span class="n">account</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'-'</span><span class="p">,</span><span class="w"> </span><span class="s1">'_'</span><span class="p">)</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">key</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
 <div class="viewcode-block" id="info">
 <a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.info">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">info</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelInfo</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The table entry for a built-in channel."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">info</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelInfo</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The table entry for a built-in channel, or for an account the config declares."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_INFO</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
     <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="n">UnknownChannel</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">known</span><span class="o">=</span><span class="n">_INFO</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span></div>
+        <span class="k">pass</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">accounts</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">base</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">UnknownChannel</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">known</span><span class="o">=</span><span class="n">_INFO</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">_INFO</span><span class="p">[</span><span class="n">base</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+        <span class="n">entry</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">channel</span><span class="p">,</span>
+        <span class="n">account_of</span><span class="o">=</span><span class="n">base</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">summary</span><span class="o">=</span><span class="sa">f</span><span class="s2">"an account of </span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">summary</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">account_env</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">key</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">settings</span>
+        <span class="p">),</span>
+        <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2"> under its own settings ([accounts.</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">] in the config file, secrets in </span><span class="si">{</span><span class="n">account_env</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span><span class="w"> </span><span class="s1">'&lt;key&gt;'</span><span class="p">)</span><span class="si">}</span><span class="s2"> or the Keychain item correspond-</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">-&lt;key&gt;); its conversations are </span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:&lt;id&gt;"</span><span class="p">,</span>
+            <span class="o">*</span><span class="n">entry</span><span class="o">.</span><span class="n">account_notes</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">account_notes</span><span class="o">=</span><span class="p">(),</span>
+    <span class="p">)</span></div>
 
 
 
@@ -1373,7 +1568,11 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A channel setting's value, or ``None`` when it is not set and has no default (``keychain=False``: skip the Keychain)."""</span>
     <span class="k">return</span> <span class="n">resolve</span><span class="p">(</span>
-        <span class="n">channel</span><span class="p">,</span> <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="n">keychain</span>
+        <span class="n">channel</span><span class="p">,</span>
+        <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
+        <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+        <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span>
+        <span class="n">keychain</span><span class="o">=</span><span class="n">keychain</span><span class="p">,</span>
     <span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
@@ -1388,7 +1587,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A channel setting's value, or :class:`~correspond.errors.MissingRequirement` saying how to set it."""</span>
-    <span class="n">setting</span> <span class="o">=</span> <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">setting</span> <span class="o">=</span> <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">setting</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
@@ -1413,8 +1612,8 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_construct</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">load_factory</span><span class="p">(</span><span class="n">ref</span><span class="p">)()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_construct</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">load_factory</span><span class="p">(</span><span class="n">ref</span><span class="p">)(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_importable</span><span class="p">(</span><span class="n">info_</span><span class="p">:</span> <span class="n">ChannelInfo</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1424,16 +1623,27 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="build_registry">
 <a class="viewcode-back" href="../../_autosummary/correspond.registry.html#correspond.build_registry">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">build_registry</span><span class="p">(</span>
-    <span class="n">infos</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ChannelInfo</span><span class="p">]</span> <span class="o">=</span> <span class="n">CHANNELS</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"correspond channels"</span>
+    <span class="n">infos</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ChannelInfo</span><span class="p">]</span> <span class="o">=</span> <span class="n">CHANNELS</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"correspond channels"</span><span class="p">,</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""A fresh ``xdol.Registry`` with a lazy entry for every built channel whose optional modules import."""</span>
+<span class="w">    </span><span class="sd">"""A fresh ``xdol.Registry`` with a lazy entry for every built channel whose optional modules import, and for every account the config declares on one of them."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">xdol</span><span class="w"> </span><span class="kn">import</span> <span class="n">Registry</span>
 
     <span class="n">registry</span> <span class="o">=</span> <span class="n">Registry</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+    <span class="n">built</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">infos</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">planned</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">entry</span><span class="o">.</span><span class="n">factory</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_importable</span><span class="p">(</span><span class="n">entry</span><span class="p">):</span>
             <span class="k">continue</span>
+        <span class="n">built</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
         <span class="n">registry</span><span class="o">.</span><span class="n">register_lazy</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_construct</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">factory</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">account</span><span class="p">,</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">accounts</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">built</span><span class="p">:</span>
+            <span class="n">registry</span><span class="o">.</span><span class="n">register_lazy</span><span class="p">(</span>
+                <span class="n">account</span><span class="p">,</span>
+                <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_construct</span><span class="p">,</span> <span class="n">built</span><span class="p">[</span><span class="n">base</span><span class="p">]</span><span class="o">.</span><span class="n">factory</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">account</span><span class="p">),</span>
+            <span class="p">)</span>
     <span class="k">return</span> <span class="n">registry</span></div>
 
 
@@ -1492,12 +1702,22 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value."""</span>
     <span class="n">registry</span> <span class="o">=</span> <span class="n">channels</span><span class="p">()</span> <span class="k">if</span> <span class="n">registry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">registry</span>
-    <span class="k">if</span> <span class="n">channel</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_INFO</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">UnknownChannel</span><span class="p">:</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">registered</span> <span class="o">=</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">registry</span>
+        <span class="n">declared_wrong</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">p</span>
+            <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">account_problems</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+            <span class="k">if</span> <span class="sa">f</span><span class="s2">"accounts.</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">]"</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">or</span> <span class="nb">repr</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span> <span class="ow">in</span> <span class="n">p</span>
+        <span class="p">]</span>
         <span class="n">summary</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2"> is registered from outside correspond; it declares no requirements"</span>
             <span class="k">if</span> <span class="n">registered</span>
-            <span class="k">else</span> <span class="sa">f</span><span class="s2">"unknown channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">; built in: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_INFO</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">else</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">declared_wrong</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="sa">f</span><span class="s2">"unknown channel </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s2">; built in: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_INFO</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"ok"</span><span class="p">:</span> <span class="n">registered</span><span class="p">,</span>
@@ -1508,7 +1728,6 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
             <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
         <span class="p">}</span>
-    <span class="n">entry</span> <span class="o">=</span> <span class="n">_INFO</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">planned</span><span class="p">:</span>
         <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2"> is not built yet; it is tracked at </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">planned</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="p">{</span>

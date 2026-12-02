@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../../../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -826,6 +826,13 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<span class="n">_CHANNEL_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[^\s/#@:]{1,100}$"</span><span class="p">)</span>
+<span class="c1">#: Discord channel types that hold messages: text, announcement, forum.</span>
+<span class="n">MESSAGE_CHANNEL_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">15</span><span class="p">})</span>
+<span class="c1">#: How long a server's channel list is trusted before it is read again.</span>
+<span class="n">CHANNELS_TTL_S</span> <span class="o">=</span> <span class="mf">3600.0</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_snowflake</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="n">value</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -905,6 +912,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">http</span> <span class="o">=</span> <span class="n">http</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span> <span class="o">=</span> <span class="n">backend</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_channel_records</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_guild_channels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">backend</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -968,9 +976,74 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="Discord.parse_ref">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.discord.html#correspond.channels.discord.Discord.parse_ref">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""A channel or thread id."""</span>
-        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">_snowflake</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span></div>
+<span class="w">        </span><span class="sd">"""A channel or thread id, or ``&lt;guild id&gt;/#&lt;channel name&gt;`` (looked up when first used)."""</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s2">"/"</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+            <span class="n">guild</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+            <span class="n">name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_CHANNEL_NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"a Discord channel by name is discord:&lt;server id&gt;/#&lt;channel name&gt;, not discord:</span><span class="si">{</span><span class="nb">id</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
+                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_snowflake</span><span class="p">(</span><span class="n">guild</span><span class="p">,</span><span class="w"> </span><span class="s1">'server'</span><span class="p">)</span><span class="si">}</span><span class="s2">/#</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"named"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">_snowflake</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span>
+        <span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_resolved</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A named channel as its id: the server's channel list, kept for an hour and read again on a miss.</span>
+
+<span class="sd">        Only channels that hold messages count (text, announcement, forum): a category</span>
+<span class="sd">        of the same name is not a match. Two channels with the same name are refused</span>
+<span class="sd">        rather than guessed between.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"named"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ref</span>
+        <span class="n">guild</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/#"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">listing</span><span class="p">(</span><span class="n">fresh</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_guild_channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">guild</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">fresh</span> <span class="ow">or</span> <span class="n">kept</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">kept</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">CHANNELS_TTL_S</span><span class="p">:</span>
+                <span class="n">channels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"channels of server </span><span class="si">{</span><span class="n">guild</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="o">.</span><span class="n">channels</span><span class="p">(</span><span class="n">guild</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">kept</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">(),</span>
+                    <span class="p">[</span>
+                        <span class="n">c</span>
+                        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">channels</span> <span class="ow">or</span> <span class="p">()</span>
+                        <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">in</span> <span class="n">MESSAGE_CHANNEL_TYPES</span>
+                    <span class="p">],</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_guild_channels</span><span class="p">[</span><span class="n">guild</span><span class="p">]</span> <span class="o">=</span> <span class="n">kept</span>
+            <span class="k">return</span> <span class="n">kept</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">matching</span><span class="p">(</span><span class="n">channels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="n">c</span>
+                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">channels</span>
+                <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">name</span> <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+            <span class="p">]</span>
+
+        <span class="n">channels</span> <span class="o">=</span> <span class="n">listing</span><span class="p">(</span><span class="n">fresh</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">matching</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>  <span class="c1"># created or renamed since the list was read</span>
+            <span class="n">channels</span> <span class="o">=</span> <span class="n">listing</span><span class="p">(</span><span class="n">fresh</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">matching</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">channels</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">))</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"server </span><span class="si">{</span><span class="n">guild</span><span class="si">}</span><span class="s2"> has no channel named #</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> that the bot can see (it sees: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">[:</span><span class="mi">40</span><span class="p">])</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"not_found"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"server </span><span class="si">{</span><span class="n">guild</span><span class="si">}</span><span class="s2"> has </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> channels named #</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: use the channel's id (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s1">'id'</span><span class="p">])</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"channel"</span><span class="p">)</span>
 
     <span class="c1"># ------------------------------------------------------------------ plumbing</span>
 
@@ -1072,6 +1145,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The channel's latest messages (``limit``, else 50), oldest first; with ``since``, only those after it."""</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">limit</span><span class="p">))</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">READ_DEFAULT</span>
         <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"history of channel </span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -1093,6 +1167,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        With ``listen_via = "gateway"``, one gateway window instead (see the module docstring).</span>
 <span class="sd">        """</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"listen_via"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"rest"</span>
         <span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"gateway"</span><span class="p">:</span>
@@ -1195,6 +1270,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        The channel is looked up once per reference. When it cannot be (no lookup in</span>
 <span class="sd">        this backend, or Discord refused), the answer is the wider server group.</span>
 <span class="sd">        """</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">evidence</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="p">,</span> <span class="s2">"channel"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
@@ -1342,6 +1418,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">draft</span><span class="p">:</span> <span class="n">Draft</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Post ``draft.text`` (the title, if any, prepended in bold) to the channel."""</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
         <span class="n">reply_to</span> <span class="o">=</span> <span class="n">_snowflake</span><span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">reply_to</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">)</span> <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">reply_to</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">notify</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>

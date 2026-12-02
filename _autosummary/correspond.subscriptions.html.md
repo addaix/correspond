@@ -70,7 +70,7 @@ JSON records under the data root ([`default_stores()`](#correspond.subscriptions
 | [`pending`](#correspond.subscriptions.pending)([rule, limit, stores])                    | The pending work items (of one rule, or all), oldest message first, each with its `key`.                                                      |
 | [`remove_rule`](#correspond.subscriptions.remove_rule)(name, \*[, stores])                   | Delete a processing rule (its pending work items stay).                                                                                       |
 | [`rules`](#correspond.subscriptions.rules)(\*[, stores])                               | Every processing rule that can be read, by name.                                                                                              |
-| [`search`](#correspond.subscriptions.search)([query, name, since, limit, stores])       | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                             |
+| [`search`](#correspond.subscriptions.search)([query, name, since, limit, stores, ...])  | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                             |
 | [`searchable_text`](#correspond.subscriptions.searchable_text)(record)                           | The text a search looks in: the message, its title or subject, its author's names.                                                            |
 | [`set_rule`](#correspond.subscriptions.set_rule)(name, instructions, \*[, context, ...])  | Add or replace a processing rule; a `match` that could never match is refused.                                                                |
 | [`status`](#correspond.subscriptions.status)(\*[, stores])                              | Each subscription with its sync state: messages copied, last sync, newest message, last error.                                                |
@@ -211,12 +211,15 @@ Every processing rule that can be read, by name.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Rule`](#correspond.subscriptions.Rule)]
 
-### correspond.subscriptions.search(query='', , name=None, since=None, limit=20, stores=None)
+### correspond.subscriptions.search(query='', , name=None, since=None, limit=20, stores=None, deidentify='configured')
 
 Messages of the local copies whose text, title or author has every word of `query`; newest first.
 
 An empty query lists the newest messages. `name` keeps one subscription’s copy;
-`since` keeps messages sent or edited at or after that time.
+`since` keeps messages sent or edited at or after that time. With a de-identifier
+(see [`sync()`](#correspond.subscriptions.sync)) the query is de-identified the same way first, learning nothing,
+so a name finds the messages that hold its surrogate. Each result carries its
+`subscription` and that subscription’s `context`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -260,7 +263,7 @@ Every subscription that can be read, by name.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Subscription`](#correspond.subscriptions.Subscription)]
 
-### correspond.subscriptions.sync(names=None, \*, process=True, limit=None, stores=None, registry=None, run=<function run>)
+### correspond.subscriptions.sync(names=None, \*, process=True, limit=None, stores=None, registry=None, run=<function run>, deidentify='configured')
 
 Bring the local copy of every subscription (or those named) up to date; idempotent.
 
@@ -269,6 +272,10 @@ A subscription that fails is reported in its result (`ok` false, `error_kind`,
 is queued; with `process`, each rule with a command is then run on its pending
 items (`run` starts it: `subprocess.run` by default). `limit` caps the events
 one listen takes. The caller serialises runs over the same stores.
+
+`deidentify` (default: what the config file names, else nothing) rewrites the text
+of each new or changed message before it is stored, so the copies, the queue and
+what a rule’s command receives never hold the original; rules match the original.
 
 * **Return type:**
   [`SyncReport`](#correspond.subscriptions.SyncReport)

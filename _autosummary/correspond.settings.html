@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -335,6 +335,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack.html">correspond.channels.slack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack_events.html">correspond.channels.slack_events</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.telegram.html">correspond.channels.telegram</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.wacli.html">correspond.channels.wacli</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.webinbox.html">correspond.channels.webinbox</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp.html">correspond.channels.whatsapp</a></li>
 </ul>
@@ -445,7 +446,7 @@ its environment variable, else (on macOS) a Keychain item whose service name is
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.settings.channel_config" title="correspond.settings.channel_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">channel_config</span></code></a>(channel, *[, config])</p></td>
-<td><p>The <code class="docutils literal notranslate"><span class="pre">[channel]</span></code> table of the config file (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when absent).</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">[channel]</span></code> table of the config file, or an account's <code class="docutils literal notranslate"><span class="pre">[accounts.&lt;name&gt;]</span></code> (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when absent).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.settings.config_path" title="correspond.settings.config_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">config_path</span></code></a>()</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">$CORRESPOND_CONFIG</span></code>, else <code class="docutils literal notranslate"><span class="pre">~/.config/correspond/config.toml</span></code>.</p></td>
@@ -474,7 +475,7 @@ its environment variable, else (on macOS) a Keychain item whose service name is
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.settings.channel_config">
 <span class="sig-prename descclassname"><span class="pre">correspond.settings.</span></span><span class="sig-name descname"><span class="pre">channel_config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/settings.html#channel_config"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.settings.channel_config" title="Link to this definition">#</a></dt>
-<dd><p>The <code class="docutils literal notranslate"><span class="pre">[channel]</span></code> table of the config file (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when absent).</p>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">[channel]</span></code> table of the config file, or an account’s <code class="docutils literal notranslate"><span class="pre">[accounts.&lt;name&gt;]</span></code> (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when absent).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../../../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1629,12 +1629,15 @@ window.runMermaid = runMermaid;</script>
                     <span class="s2">"SINCE"</span><span class="p">,</span>
                     <span class="n">_imap_date</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span><span class="p">),</span>
                 <span class="p">]</span>
-            <span class="c1"># "n:*" always includes the highest UID, even when it is below n.</span>
-            <span class="n">uids</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">u</span>
-                <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_scope</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">criteria</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">resume</span> <span class="ow">or</span> <span class="n">u</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">seen_uid</span><span class="p">)</span>
-            <span class="p">]</span>
+            <span class="k">if</span> <span class="n">resume</span> <span class="ow">and</span> <span class="n">uidnext</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">uidnext</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seen_uid</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">uids</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># nothing arrived since the cursor: no search to make</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="c1"># "n:*" always includes the highest UID, even when it is below n.</span>
+                <span class="n">uids</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="n">u</span>
+                    <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_scope</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">scope</span><span class="p">,</span> <span class="n">criteria</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">resume</span> <span class="ow">or</span> <span class="n">u</span> <span class="o">&gt;</span> <span class="nb">int</span><span class="p">(</span><span class="n">seen_uid</span><span class="p">)</span>
+                <span class="p">]</span>
             <span class="k">if</span> <span class="n">limit</span><span class="p">:</span>
                 <span class="n">uids</span> <span class="o">=</span> <span class="n">uids</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span>
             <span class="n">fetched</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">uids</span><span class="p">)</span>

@@ -22,7 +22,7 @@ Nothing here prints or logs a value; [`mask()`](#correspond.settings.mask) is fo
 
 ### Functions
 
-| [`channel_config`](#correspond.settings.channel_config)(channel, \*[, config])        | The `[channel]` table of the config file (`{}` when absent).                                                               |
+| [`channel_config`](#correspond.settings.channel_config)(channel, \*[, config])        | The `[channel]` table of the config file, or an account's `[accounts.<name>]` (`{}` when absent).                          |
 |-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
 | [`config_path`](#correspond.settings.config_path)()                                | `$CORRESPOND_CONFIG`, else `~/.config/correspond/config.toml`.                                                             |
 | [`data_dir`](#correspond.settings.data_dir)([data_dir])                         | The data root: the argument, else `$CORRESPOND_DATA_DIR`, else `data_dir` in the config, else `~/.local/share/correspond`. |
@@ -34,7 +34,7 @@ Nothing here prints or logs a value; [`mask()`](#correspond.settings.mask) is fo
 
 ### correspond.settings.channel_config(channel, , config=None)
 
-The `[channel]` table of the config file (`{}` when absent).
+The `[channel]` table of the config file, or an account’s `[accounts.<name>]` (`{}` when absent).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -22,5 +22,6 @@ correspond.channels
    slack
    slack_events
    telegram
+   wacli
    webinbox
    whatsapp

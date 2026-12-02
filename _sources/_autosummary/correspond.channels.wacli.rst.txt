@@ -1,0 +1,12 @@
+correspond.channels.wacli
+=========================
+
+.. automodule:: correspond.channels.wacli
+
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      WhatsAppLinked
+   

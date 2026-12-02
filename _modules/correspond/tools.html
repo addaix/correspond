@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -759,7 +759,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">Support</span><span class="p">,</span>
     <span class="n">format_time</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">CHANNELS</span><span class="p">,</span> <span class="n">check_requirements</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">CHANNELS</span><span class="p">,</span> <span class="n">account_problems</span><span class="p">,</span> <span class="n">accounts</span><span class="p">,</span> <span class="n">check_requirements</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">channels</span> <span class="k">as</span> <span class="n">_registry</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -894,11 +894,17 @@ window.runMermaid = runMermaid;</script>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="n">built_in</span> <span class="o">=</span> <span class="p">{</span><span class="n">info</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">CHANNELS</span><span class="p">}</span>
+    <span class="n">declared</span> <span class="o">=</span> <span class="n">accounts</span><span class="p">(</span><span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">account_problems</span><span class="p">()</span>
     <span class="n">rows</span> <span class="o">+=</span> <span class="p">[</span>
         <span class="p">{</span>
             <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
             <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"available"</span><span class="p">,</span>
-            <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"registered from outside correspond"</span><span class="p">,</span>
+            <span class="s2">"summary"</span><span class="p">:</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"an account of </span><span class="si">{</span><span class="n">declared</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">declared</span>
+                <span class="k">else</span> <span class="s2">"registered from outside correspond"</span>
+            <span class="p">),</span>
             <span class="s2">"planned"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">registry</span><span class="p">)</span> <span class="o">-</span> <span class="n">built_in</span><span class="p">)</span>
@@ -910,10 +916,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="n">available</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"available"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
     <span class="n">planned</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"planned"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">+=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">config problem: </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">problems</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="s2">"channels"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span>
-        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">available</span><span class="si">}</span><span class="s2"> channel(s) available, </span><span class="si">{</span><span class="n">planned</span><span class="si">}</span><span class="s2"> planned"</span><span class="p">,</span>
+        <span class="s2">"problems"</span><span class="p">:</span> <span class="n">problems</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">available</span><span class="si">}</span><span class="s2"> channel(s) available, </span><span class="si">{</span><span class="n">planned</span><span class="si">}</span><span class="s2"> planned"</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">", </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span><span class="si">}</span><span class="s2"> config problem(s)"</span> <span class="k">if</span> <span class="n">problems</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
         <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
     <span class="p">}</span></div>
 

@@ -4,10 +4,19 @@ correspond.registry
 .. automodule:: correspond.registry
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ACCOUNTS_TABLE
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      account_env
+      accounts
+      account_problems
       build_registry
       channels
       check_requirements

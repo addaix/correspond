@@ -68,7 +68,7 @@ A bot’s view of Discord, over REST.
 
 #### parse_ref(id)
 
-A channel or thread id.
+A channel or thread id, or `<guild id>/#<channel name>` (looked up when first used).
 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)

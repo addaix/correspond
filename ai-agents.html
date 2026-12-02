@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="_static/documentation_options.js?v=c3e19674"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -392,7 +392,7 @@ machine-readable copies of this documentation.</p>
 </section>
 <section id="correspond-subscriptions">
 <h3><code class="docutils literal notranslate"><span class="pre">correspond-subscriptions</span></code><a class="headerlink" href="#correspond-subscriptions" title="Link to this heading">#</a></h3>
-<p>Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel, an email folder or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on “update correspondences”, “update all sources”, “update <source>”, “refresh our copy of”, “sync the channels”, “subscribe to”, “follow this channel”, “stop following”, “what’s in our copy of”, “search the archived messages”, “process the new messages”, “what is pending from the channels”, “set up a rule for”. Automatic updates are registered with the scheduling package, never built here.</p>
+<p>Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel or a whole workspace (a second workspace as an account), an email folder or Gmail’s Primary tab, Discord channels, WhatsApp as a linked device (through wacli), or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on “update correspondences”, “update all sources”, “update <source>”, “refresh our copy of”, “sync the channels”, “subscribe to”, “follow this channel”, “stop following”, “what’s in our copy of”, “search the archived messages”, “process the new messages”, “what is pending from the channels”, “set up a rule for”. Automatic updates are registered with the scheduling package, never built here.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/correspond<span class="w"> </span>correspond-subscriptions<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
