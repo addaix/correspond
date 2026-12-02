@@ -209,7 +209,7 @@ def test_mcp_exposes_reads_by_default_and_writes_only_when_allowed():
     assert default == [
         name
         for name in TOOL_NAMES
-        if tools.SIDE_EFFECTS[name] not in ("external", "local-exec")
+        if tools.SIDE_EFFECTS[name] not in ("external", "local", "local-exec")
     ]
     assert [ref.split(":", 1)[1] for ref in refs(allow_send=True)] == [
         name for name in TOOL_NAMES if tools.SIDE_EFFECTS[name] != "local-exec"

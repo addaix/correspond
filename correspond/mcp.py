@@ -3,9 +3,12 @@
 Run ``correspond-mcp`` (install the extra first: ``pip install "correspond[mcp]"``). Tools
 are named by ``correspond.tools:<name>`` reference, so the core never imports an MCP
 library. By default the server exposes only the tools that read (``channels``,
-``requirements``, ``capabilities``, ``ref``, ``read``, ``listen``, ``audience``). The writes (``send``,
-``edit``, ``react``, ``label``, ``unlabel``, ``close``, ``reopen``) are exposed only when the operator starts it with
-``--allow-send``, and every write still takes ``dry_run``.
+``requirements``, ``capabilities``, ``ref``, ``read``, ``listen``, ``audience``, and the
+subscriptions' ``subscriptions``, ``sync``, ``search``, ``rules``, ``pending``; ``sync`` never
+runs the rules' commands here). The writes (``send``, ``edit``, ``react``, ``label``,
+``unlabel``, ``close``, ``reopen``) and the changes to correspond's own state (``subscribe``,
+``unsubscribe``, ``remove_rule``, ``done``) are exposed only when the operator starts it with
+``--allow-send``, and every write still takes ``dry_run``. ``set_rule`` is never exposed.
 
 The data root and the check requirement are the server's, never the model's: ``data_dir``
 and ``require_check`` are removed from every tool's schema. Point the server elsewhere with
@@ -35,9 +38,14 @@ __all__ = [
     "refs",
 ]
 
-#: ``local-exec`` (a processing rule's command) is never exposed: the operator sets rules on the command line.
-DEFAULT_EFFECTS = ("read", "external-read", "local")
-SEND_EFFECTS = ("external",)
+DEFAULT_EFFECTS = ("read", "external-read")
+#: ``--allow-send`` adds the writes and the changes to correspond's own state (subscriptions,
+#: rules removed, work items settled). ``local-exec`` (setting a rule's command) is never
+#: exposed: the operator sets rules on the command line.
+SEND_EFFECTS = ("external", "local")
+#: Arguments a client may not choose: over MCP, ``sync`` never runs the rules' commands
+#: (it still queues their work items), whatever a model reading message text asks for.
+FIXED_ARGUMENTS = {"sync": {"no_process": True}}
 HIDDEN_PARAMETERS = ("data_dir", "require_check")
 INSTRUCTIONS = (
     "Read and write messages on the user's channels (GitHub, email, ntfy, macOS notifications, Telegram, a web inbox) "
@@ -71,13 +79,14 @@ def _resolve(ref: str) -> Callable:
 
 
 def _without(func: Callable, hidden: Iterable[str] = HIDDEN_PARAMETERS) -> Callable:
-    """The same tool with ``hidden`` parameters removed from its signature (and so from its MCP schema)."""
-    hidden = set(hidden)
+    """The same tool with ``hidden`` parameters removed from its signature (and so from its MCP schema), and its :data:`FIXED_ARGUMENTS` imposed."""
+    fixed = FIXED_ARGUMENTS.get(func.__name__, {})
+    hidden = set(hidden) | set(fixed)
     signature = inspect.signature(func)
 
     @functools.wraps(func)
     def tool(*args, **kwargs):
-        return func(*args, **kwargs)
+        return func(*args, **{**kwargs, **fixed})
 
     tool.__signature__ = signature.replace(
         parameters=[p for p in signature.parameters.values() if p.name not in hidden]

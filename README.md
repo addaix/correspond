@@ -117,7 +117,7 @@ correspond pending                    # work items the rules queued, for an agen
 correspond done decisions             # settle them
 ```
 
-A subscription follows a reference under a name and a context. `sync` brings each one's local copy up to date (one record per message, under the data root's `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read; it is idempotent and reads only. Processing rules (a context glob, a routing pattern, instructions in words, and optionally a command that gets the items as JSON on stdin) turn the new messages into work items. correspond has no scheduler: a scheduler runs `python -m correspond sync`, which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
+A subscription follows a reference under a name and a context. `sync` brings each one's local copy up to date (one record per message, under the data root's `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, reads only, and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally a command that gets the items as JSON on stdin) turn new and changed messages into work items. correspond has no scheduler: a scheduler runs `python -m correspond sync`, which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
 
 ## Configuration
 
@@ -245,7 +245,7 @@ pip install "correspond[mcp]"
 {"mcpServers": {"correspond": {"command": "correspond-mcp"}}}
 ```
 
-The server exposes the reading tools, and the subscription tools that change only correspond's own state (`subscribe`, `unsubscribe`, `remove-rule`, `done`); never `set-rule`, since a rule's command is executed. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and still take `dry_run`. The data root is the server's, never the model's.
+The server exposes the reading tools, including `subscriptions`, `search`, `pending` and `sync` (which over MCP never runs the rules' commands). The tools that change correspond's own state (`subscribe`, `unsubscribe`, `remove-rule`, `done`) come with `--allow-send`, and `set-rule` never: a rule's command is executed. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and still take `dry_run`. The data root is the server's, never the model's.
 
 ## Claude Code channel
 

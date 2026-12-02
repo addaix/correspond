@@ -1,6 +1,7 @@
 """Subscriptions, sync into a local copy, search, processing rules: offline, against fakes."""
 
 import dataclasses
+import inspect
 import json
 import os
 import subprocess
@@ -20,15 +21,20 @@ from correspond.testing import FakeChannel, demo_channel, demo_message
 class ListeningFake(FakeChannel):
     """A fake that also listens: events after the cursor (the index of the last one seen)."""
 
-    def __init__(self, *args, fail=False, **kwargs):
+    def __init__(self, *args, fail=None, read_fails=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fail = fail
-        self.polls = []
+        self.fail, self.read_fails = fail, read_fails
+        self.polls, self.events = [], []
+
+    def read(self, ref, *, since=None, limit=None):
+        if self.read_fails:
+            raise self.read_fails
+        return super().read(ref, since=since, limit=limit)
 
     def poll(self, ref, *, cursor=None, limit=None):
         self.polls.append(cursor)
         if self.fail:
-            raise ChannelError("the service is down", kind="unavailable", retryable=True)
+            raise self.fail
         messages = self.conversations.get(ref.id, [])
         start = int(cursor) if cursor else 0
         for i, message in enumerate(messages[start:], start + 1):
@@ -39,21 +45,31 @@ class ListeningFake(FakeChannel):
                 cursor=str(i),
                 message=message,
             )
+        yield from self.events
+        self.events = []
 
 
-def _post(channel, text, message_id, *, minutes, **kwargs):
+class EditAwareFake(FakeChannel):
+    """Reads as real adapters do (``ops.window``): a message edited since counts."""
+
+    def read(self, ref, *, since=None, limit=None):
+        return window(self.conversations[ref.id], since=since, limit=limit)
+
+
+def _post(channel, text, message_id, *, minutes):
     thread = channel.conversations.setdefault("example/demo", [])
     message = demo_message(
         conversation=f"{channel.name}:example/demo",
         text=text,
         message_id=message_id,
-        sent_at=thread[0].sent_at + timedelta(minutes=minutes)
-        if thread
-        else demo_message().sent_at,
-        **kwargs,
+        sent_at=thread[0].sent_at + timedelta(minutes=minutes),
     )
     thread.append(message)
     return message
+
+
+def _sync(stores, registry, **kwargs):
+    return subs.sync(stores=stores, registry=registry, **kwargs).results
 
 
 @pytest.fixture
@@ -65,60 +81,129 @@ def test_read_only_channel_syncs_from_its_watermark_and_is_idempotent(stores):
     channel = demo_channel()
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
-    first = subs.sync(stores=stores, registry=registry)
+    first = _sync(stores, registry)
     assert [(r.ok, r.new, r.method, r.total) for r in first] == [(True, 2, "read", 2)]
-    assert [(r.new, r.changed) for r in subs.sync(stores=stores, registry=registry)] == [
-        (0, 0)
-    ]
+    assert [(r.new, r.changed) for r in _sync(stores, registry)] == [(0, 0)]
     _post(channel, "A third one", "m3", minutes=30)
-    again = subs.sync(stores=stores, registry=registry)
-    assert [(r.new, r.total) for r in again] == [(1, 3)]
+    assert [(r.new, r.total) for r in _sync(stores, registry)] == [(1, 3)]
+    assert sorted(stores["copies"]) == [
+        f"demo/{subs.message_key('fake:example/demo', m)}" for m in ("m1", "m2", "m3")
+    ]
 
 
 def test_listening_channel_uses_its_own_cursor_and_reads_once_first(stores):
     channel = ListeningFake(conversations=demo_channel().conversations)
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", stores=stores, registry=registry)
-    (first,) = subs.sync(stores=stores, registry=registry)
+    (first,) = _sync(stores, registry)
     # the first read and the first poll both see m1 and m2: stored once each
     assert (first.method, first.new, first.seen, first.total) == ("listen", 2, 2, 2)
     _post(channel, "news", "m3", minutes=10)
-    (second,) = subs.sync(stores=stores, registry=registry)
+    (second,) = _sync(stores, registry)
     assert (second.new, second.total) == (1, 3)
     assert channel.polls == [None, "2"]
-    state = stores["state"]["fake-example-demo.json"]
-    assert state["cursor"] == "3" and state["count"] == 3
+    state = stores["state"]["fake-example-demo"]
+    assert state["cursor"] == "3" and state["count"] == 3 and state["backfilled"]
 
 
-class EditAwareFake(FakeChannel):
-    """Reads as real adapters do (``ops.window``): a message edited since counts."""
+def test_a_retryable_first_read_failure_fails_the_sync_and_is_tried_again(stores):
+    channel = ListeningFake(
+        conversations=demo_channel().conversations,
+        read_fails=ChannelError("slow down", kind="rate_limited", retryable=True),
+    )
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
+    (first,) = _sync(stores, registry)
+    assert (first.ok, first.retryable, channel.polls) == (False, True, [])
+    channel.read_fails = None
+    (second,) = _sync(stores, registry)
+    assert (second.ok, second.new) == (True, 2)
 
-    def read(self, ref, *, since=None, limit=None):
-        return window(self.conversations[ref.id], since=since, limit=limit)
+
+def test_a_deletion_without_a_message_marks_the_copy(stores):
+    channel = ListeningFake(conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    channel.events = [
+        Event(
+            kind="message.deleted",
+            channel="fake",
+            delivery_id="d1",
+            payload={"message_id": "m1", "conversation": "fake:example/demo"},
+        )
+    ]
+    (result,) = _sync(stores, registry)
+    assert result.deleted == 1
+    record = stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'm1')}"]
+    assert (
+        record["native"]["deleted"] and record["text"] == "The export drops the last row."
+    )
 
 
-def test_an_edited_message_replaces_its_copy(stores):
+def test_channels_that_hand_a_message_to_one_consumer_are_read_not_polled(stores):
+    channel = ListeningFake("signal", conversations={"example/demo": []})
+    registry = {"signal": channel}
+    subs.subscribe("signal:example/demo", stores=stores, registry=registry)
+    (result,) = _sync(stores, registry)
+    assert result.method == "read" and channel.polls == []
+
+
+def test_an_edited_message_replaces_its_copy_and_is_queued_again(stores):
     channel = EditAwareFake(conversations=demo_channel().conversations)
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", stores=stores, registry=registry)
-    subs.sync(stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    _sync(stores, registry)
+    subs.done("all", stores=stores)
     thread = channel.conversations["example/demo"]
     thread[0] = dataclasses.replace(
         thread[0], text="edited", edited_at=thread[-1].sent_at + timedelta(hours=1)
     )
-    (result,) = subs.sync(stores=stores, registry=registry)
-    assert (result.new, result.changed, result.total) == (0, 1, 2)
+    (result,) = _sync(stores, registry)
+    assert (result.new, result.changed, result.total, result.queued) == (0, 1, 2, 1)
     assert [m["text"] for m in subs.search("edited", stores=stores)] == ["edited"]
 
 
+def test_metadata_changes_are_stored_but_not_queued(stores):
+    channel = EditAwareFake(conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    _sync(stores, registry)
+    subs.done("all", stores=stores)
+    thread = channel.conversations["example/demo"]
+    thread[0] = dataclasses.replace(thread[0], native={"labels": ["closed"]})
+    stores["state"]["fake-example-demo"].pop("watermark")  # read it all again
+    (result,) = _sync(stores, registry)
+    assert (result.changed, result.queued) == (0, 0)
+    assert subs.search("export row", stores=stores)[0]["native"] == {"labels": ["closed"]}
+
+
+def test_native_tuples_do_not_read_as_a_change(stores):
+    channel = demo_channel()
+    thread = channel.conversations["example/demo"]
+    thread[0] = dataclasses.replace(thread[0], native={"labels": ("a", "b")})
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    stores["state"]["fake-example-demo"].pop("watermark")
+    (again,) = _sync(stores, registry)
+    assert (again.seen, again.new, again.changed) == (2, 0, 0)
+
+
 def test_one_failing_subscription_does_not_stop_the_others(stores):
-    registry = {"fake": demo_channel(), "down": ListeningFake("down", fail=True)}
+    down = ListeningFake(
+        "down", fail=ChannelError("down", kind="unavailable", retryable=True)
+    )
+    registry = {"fake": demo_channel(), "down": down}
     subs.subscribe("fake:example/demo", name="ok", stores=stores, registry=registry)
     subs.subscribe("down:example/demo", name="bad", stores=stores, registry=registry)
-    results = {r.name: r for r in subs.sync(stores=stores, registry=registry)}
+    report = subs.sync(stores=stores, registry=registry)
+    results = {r.name: r for r in report.results}
     assert results["ok"].ok and results["ok"].new == 2
-    assert not results["bad"].ok
     assert (results["bad"].error_kind, results["bad"].retryable) == ("unavailable", True)
+    assert not report.ok and not report.needs_operator
     status = {s["name"]: s for s in subs.status(stores=stores)}
     assert "down" in status["bad"]["last_error"] and status["ok"]["count"] == 2
 
@@ -131,9 +216,19 @@ def test_names_refs_and_unknown_subscriptions(stores):
     assert subs.find("fake:example/demo", stores=stores).name == "demo"
     with pytest.raises(CorrespondError, match="no subscription"):
         subs.sync(["nope"], stores=stores, registry=registry)
-    with pytest.raises(CorrespondError, match="name"):
-        subs.subscribe("fake:example/demo", name="../x", stores=stores, registry=registry)
-    subs.sync(stores=stores, registry=registry)
+    for bad in ("../x", "Demo"):
+        with pytest.raises(CorrespondError, match="name"):
+            subs.subscribe(
+                "fake:example/demo", name=bad, stores=stores, registry=registry
+            )
+    with pytest.raises(CorrespondError, match="already follows"):
+        subs.subscribe(
+            "fake:example/other", name="demo", stores=stores, registry=registry
+        )
+    subs.subscribe(
+        "fake:example/demo", name="demo", context="new", stores=stores, registry=registry
+    )
+    _sync(stores, registry)
     subs.unsubscribe("demo", keep_copy=False, stores=stores)
     assert subs.subscriptions(stores=stores) == [] and not stores["copies"]
 
@@ -141,7 +236,7 @@ def test_names_refs_and_unknown_subscriptions(stores):
 def test_search_words_name_and_since(stores):
     registry = {"fake": demo_channel()}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
-    subs.sync(stores=stores, registry=registry)
+    _sync(stores, registry)
     assert [m["id"] for m in subs.search("", stores=stores)] == ["m2", "m1"]
     assert [m["id"] for m in subs.search("export ROW", stores=stores)] == ["m1"]
     assert [m["id"] for m in subs.search("ada", name="demo", stores=stores)] == ["m1"]
@@ -161,13 +256,13 @@ def test_rules_queue_matching_messages_for_an_agent(stores):
     )
     subs.set_rule(
         "decisions",
-        "Record each decision in the project's ADRs.",
+        "Record each decision.",
         context="cos*",
         match="*?author=ada",
         stores=stores,
     )
     subs.set_rule("elsewhere", "Not this context.", context="billing", stores=stores)
-    (result,) = subs.sync(stores=stores, registry=registry)
+    (result,) = _sync(stores, registry)
     assert result.queued == 1
     items = subs.pending(stores=stores)
     assert [(i["rule"], i["message"]["id"], i["context"]) for i in items] == [
@@ -175,10 +270,21 @@ def test_rules_queue_matching_messages_for_an_agent(stores):
     ]
     assert subs.done("decisions", stores=stores) == 1
     assert subs.pending(stores=stores) == []
-    subs.sync(stores=stores, registry=registry)  # nothing new: nothing queued again
+    _sync(stores, registry)  # nothing new: nothing queued again
     assert subs.pending(stores=stores) == []
     with pytest.raises(CorrespondError):
-        subs.done("decisions", ["other/x.json"], stores=stores)
+        subs.done("decisions", ["other/x"], stores=stores)
+    with pytest.raises(CorrespondError, match="no condition"):
+        subs.set_rule("broken", "x", match="*?", stores=stores)
+
+
+def test_messages_are_queued_even_when_commands_do_not_run(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", command="false", stores=stores)
+    report = subs.sync(stores=stores, registry=registry, process=False, run=None)
+    assert report.results[0].queued == 2 and report.commands == []
+    assert len(subs.pending(stores=stores)) == 2
 
 
 def test_a_rule_command_gets_the_items_on_stdin_and_exit_0_settles_them(stores):
@@ -198,33 +304,55 @@ def test_a_rule_command_gets_the_items_on_stdin_and_exit_0_settles_them(stores):
         command="extract-notes --quiet",
         stores=stores,
     )
-    (first,) = subs.sync(stores=stores, registry=registry, run=run)
-    assert any("exited 3 boom" in n for n in first.notes)
+    first = subs.sync(stores=stores, registry=registry, run=run)
+    (outcome,) = first.commands
+    assert (outcome.ok, outcome.retryable) == (
+        False,
+        True,
+    ) and "exited 3 boom" in outcome.note
     assert len(subs.pending("notes", stores=stores)) == 2  # a failed command keeps them
-    (second,) = subs.sync(stores=stores, registry=registry, run=run)
+    second = subs.sync(stores=stores, registry=registry, run=run)
+    assert second.ok
     command, payload = calls[-1]
     assert command == "extract-notes --quiet"
     assert payload["rule"]["instructions"] == "Summarise into the notes."
     assert [i["message"]["id"] for i in payload["items"]] == ["m1", "m2"]
     assert subs.pending(stores=stores) == []
     calls.clear()
-    subs.sync(stores=stores, registry=registry, run=run, process=True)
+    subs.sync(stores=stores, registry=registry, run=run)
     assert calls == []  # nothing pending: the command is not run
 
 
-def test_no_process_skips_rules(stores):
+def test_a_command_that_cannot_run_needs_the_operator(stores):
     registry = {"fake": demo_channel()}
     subs.subscribe("fake:example/demo", stores=stores, registry=registry)
-    subs.set_rule("all", "Everything.", command="false", stores=stores)
-    (result,) = subs.sync(stores=stores, registry=registry, process=False, run=None)
-    assert result.queued == 0 and subs.pending(stores=stores) == []
+    subs.set_rule("notes", "Notes.", command="no-such-tool", stores=stores)
+
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 127, "", "not found")
+
+    report = subs.sync(stores=stores, registry=registry, run=run)
+    assert not report.ok and report.needs_operator
 
 
-def test_default_stores_are_json_files_under_the_data_root(tmp_path):
+def test_an_item_queued_again_while_its_command_ran_stays_pending(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
+    subs.set_rule("notes", "Notes.", stores=stores)
+    _sync(stores, registry)
+    items = subs.pending("notes", stores=stores)
+    given = {i["key"]: i["queued_at"] for i in items}
+    requeued = {k: v for k, v in items[0].items() if k != "key"}
+    stores["queue"][items[0]["key"]] = {**requeued, "queued_at": "later"}
+    assert subs.done("notes", list(given), expected=given, stores=stores) == 1
+    assert [i["key"] for i in subs.pending(stores=stores)] == [items[0]["key"]]
+
+
+def test_default_stores_are_json_records_under_the_data_root(tmp_path):
     stores = subs.default_stores(data_dir=tmp_path)
     registry = {"fake": demo_channel()}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
-    subs.sync(stores=stores, registry=registry)
+    _sync(stores, registry)
     copies = sorted(
         p.relative_to(tmp_path).as_posix() for p in (tmp_path / "copies").rglob("*.json")
     )
@@ -233,6 +361,17 @@ def test_default_stores_are_json_files_under_the_data_root(tmp_path):
     assert [
         m["id"] for m in subs.search("csv", stores=subs.default_stores(data_dir=tmp_path))
     ] == ["m2"]
+
+
+def test_an_unreadable_record_is_reported_not_fatal(tmp_path):
+    stores = subs.default_stores(data_dir=tmp_path)
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    (tmp_path / "rules").mkdir(exist_ok=True)
+    (tmp_path / "rules" / "broken.json").write_text("{not json", encoding="utf-8")
+    report = subs.sync(stores=stores, registry=registry)
+    assert report.results[0].new == 2
+    assert report.needs_operator and "broken" in report.problems[0]
 
 
 def _cli(args, tmp_path):
@@ -246,7 +385,7 @@ def _cli(args, tmp_path):
 
 
 def test_the_sync_command_contract(tmp_path):
-    """The form a scheduler runs: exit 0 synced (or nothing to sync), 1 a subscription failed, 2 a wrong request."""
+    """The form a scheduler runs: exit 0 synced (or nothing to sync), 1 retryable failures, 2 the operator must act."""
     empty = _cli(["sync"], tmp_path)
     assert empty.returncode == 0 and empty.stdout.strip().splitlines()[-1].startswith(
         "synced 0 of 0"
@@ -257,51 +396,56 @@ def test_the_sync_command_contract(tmp_path):
     )
     done = _cli(["sync", "--json"], tmp_path)
     result = json.loads(done.stdout)
-    assert done.returncode == 0 and result["new"] == 2 and result["exit_status"] == 0
+    assert done.returncode == 0 and result["new"] == 2 and not result["needs_operator"]
     again = _cli(["sync", "demo"], tmp_path)
     assert again.returncode == 0 and "0 new" in again.stdout.strip().splitlines()[-1]
     unknown = _cli(["sync", "nope"], tmp_path)
     assert unknown.returncode == 2 and "no subscription" in unknown.stderr
+    assert unknown.stdout.strip().splitlines()[-1].startswith("sync did not run")
     assert _cli(["subscribe", "nowhere:x/y", "--name", "gone"], tmp_path).returncode == 1
     found = _cli(["search", "csv"], tmp_path)
     assert found.returncode == 0 and "CSV export" in found.stdout
 
 
-def test_sync_tool_reports_a_failed_subscription_with_status_1(tmp_path, monkeypatch):
+def test_sync_tool_exit_statuses(tmp_path):
     from correspond.registry import register_channel
+    from correspond.render import exit_status
 
-    register_channel(ListeningFake("down", fail=True), replace=True)
+    register_channel(
+        ListeningFake(
+            "down", fail=ChannelError("down", kind="unavailable", retryable=True)
+        ),
+        replace=True,
+    )
+    register_channel(
+        ListeningFake(
+            "locked", fail=ChannelError("no token", kind="auth", retryable=False)
+        ),
+        replace=True,
+    )
     register_channel(demo_channel(), replace=True)
     assert tools.subscribe("down:example/demo", name="bad", data_dir=str(tmp_path))["ok"]
     assert tools.subscribe("fake:example/demo", name="good", data_dir=str(tmp_path))["ok"]
     result = tools.sync(data_dir=str(tmp_path))
-    assert (result["ok"], result["exit_status"], result["failed"]) == (False, 1, ["bad"])
+    assert (result["ok"], exit_status(result), result["failed"]) == (False, 1, ["bad"])
     assert result["text"].splitlines()[-1] == result["summary"]
     assert "bad: FAILED (unavailable, retryable)" in result["text"]
-
-
-def test_a_failure_only_the_operator_can_fix_exits_2(tmp_path):
-    from correspond.registry import register_channel
-
-    class Unconfigured(ListeningFake):
-        def poll(self, ref, *, cursor=None, limit=None):
-            raise ChannelError("no token", kind="auth", retryable=False)
-
-    register_channel(Unconfigured("locked"), replace=True)
     assert tools.subscribe("locked:example/demo", name="locked", data_dir=str(tmp_path))[
         "ok"
     ]
-    result = tools.sync(data_dir=str(tmp_path))
-    assert (result["ok"], result["exit_status"]) == (False, 2)
+    assert exit_status(tools.sync(data_dir=str(tmp_path))) == 2
 
 
-def test_native_tuples_do_not_read_as_a_change(stores):
-    channel = demo_channel()
-    thread = channel.conversations["example/demo"]
-    thread[0] = dataclasses.replace(thread[0], native={"labels": ("a", "b")})
-    registry = {"fake": channel}
-    subs.subscribe("fake:example/demo", stores=stores, registry=registry)
-    subs.sync(stores=stores, registry=registry)
-    stores["state"]["fake-example-demo.json"].pop("watermark")  # read it all again
-    (again,) = subs.sync(stores=stores, registry=registry)
-    assert (again.seen, again.new, again.changed) == (2, 0, 0)
+def test_over_mcp_sync_never_runs_rule_commands():
+    from correspond.mcp import _without
+
+    seen = {}
+
+    def sync(name=None, *, no_process=False, limit=None, data_dir=None):
+        seen.update(no_process=no_process)
+        return {"ok": True}
+
+    wrapped = _without(sync)
+    wrapped(no_process=False)
+    assert seen == {"no_process": True}
+    assert "no_process" not in inspect.signature(wrapped).parameters

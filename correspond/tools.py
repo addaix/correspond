@@ -885,7 +885,7 @@ def subscribe(
     since: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (default: made from the reference) is what `sync`, `search` and `unsubscribe` take; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""
+    """Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""
     found = _subs().subscribe(
         ref, name=name, context=context or "", since=since, stores=_local(data_dir)
     )
@@ -931,13 +931,6 @@ def subscriptions(*, data_dir: str | None = None) -> dict:
     }
 
 
-#: Exit status of a sync that retrying will not fix: the request itself is wrong (an unknown
-#: name, an unusable data root), or a subscription failed for want of something only the
-#: operator can give (a tool, a token, a permission). 1 is a sync where every failure can
-#: be retried (the service was down, a rate limit).
-CONFIG_ERROR_STATUS = 2
-
-
 def sync(
     name: str | None = None,
     *,
@@ -945,56 +938,68 @@ def sync(
     limit: int | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued, and rules with a command are run on them, unless `no_process`. Exit status: 0 every subscription synced (or there are none); 1 some failed for a reason a retry can fix (the others still synced); 2 retrying will not help: the request is wrong (unknown name, unusable data root) or a subscription needs the operator (a missing tool, token or permission)."""
+    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules' commands then run on their pending items, unless `no_process`. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""
     subs = _subs()
     try:
+        from correspond.stores import arrival_stamps
+
         stores = _local(data_dir)
-        results = subs.sync(
-            [name] if name else None,
-            process=not no_process,
-            limit=limit,
-            stores=stores,
-        )
-    except (CorrespondError, OSError) as error:
+        with arrival_stamps("subscriptions", data_dir=data_dir).hold():
+            report = subs.sync(
+                [name] if name else None,
+                process=not no_process,
+                limit=limit,
+                stores=stores,
+            )
+    except (CorrespondError, OSError) as error:  # the request itself, or the data root
+        summary = f"sync did not run: {error}"
         return {
             **_failure(error, "validation"),
-            "exit_status": CONFIG_ERROR_STATUS,
+            "summary": summary,
+            "text": f"error: {error}\n{summary}",
+            "needs_operator": True,
             "results": [],
+            "commands": [],
         }
-    failed = [r for r in results if not r.ok]
+    results = report.results
+    failed = [r.name for r in results if not r.ok]
+    failed += [f"rule {c.rule}" for c in report.commands if not c.ok]
     new = sum(r.new for r in results)
     changed = sum(r.changed for r in results)
     queued = sum(r.queued for r in results)
+    synced = sum(r.ok for r in results)
     summary = (
-        f"synced {len(results) - len(failed)} of {len(results)} subscription(s): "
+        f"synced {synced} of {len(results)} subscription(s): "
         f"{new} new, {changed} changed, {queued} queued for processing"
-        + (f"; failed: {', '.join(r.name for r in failed)}" if failed else "")
+        + (f"; failed: {', '.join(failed)}" if failed else "")
+        + (f"; {len(report.problems)} unreadable record(s)" if report.problems else "")
     )
     lines = []
     for r in results:
         if r.ok:
             lines.append(
-                f"{r.name}: {r.new} new, {r.changed} changed, {r.total} in the copy ({r.method})"
+                f"{r.name}: {r.new} new, {r.changed} changed"
+                + (f", {r.deleted} deleted" if r.deleted else "")
+                + f", {r.total} in the copy ({r.method})"
             )
         else:
             lines.append(
                 f"{r.name}: FAILED ({r.error_kind}{', retryable' if r.retryable else ''}): {r.error}"
             )
-    notes = sorted({n for r in results for n in r.notes})
-    lines += [f"note: {n}" for n in notes]
+    for c in report.commands:
+        lines.append(f"rule {c.rule}: {'' if c.ok else 'FAILED: '}{c.note}")
+    lines += [f"problem: {p}" for p in report.problems]
+    lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
     return {
-        "ok": not failed,
+        "ok": report.ok,
         "results": [r.to_dict() for r in results],
+        "commands": [c.to_dict() for c in report.commands],
+        "problems": report.problems,
         "new": new,
         "changed": changed,
         "queued": queued,
-        "failed": [r.name for r in failed],
-        # 1: retry later; 2: some failure needs the operator (a missing tool or token)
-        "exit_status": 0
-        if not failed
-        else 1
-        if all(r.retryable for r in failed)
-        else CONFIG_ERROR_STATUS,
+        "failed": failed,
+        "needs_operator": report.needs_operator,
         "summary": summary,
         "text": "\n".join([*lines, summary]),
     }
@@ -1042,7 +1047,7 @@ def set_rule(
     command: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new or changed message becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Without one, an agent takes them with `pending` and settles them with `done`."""
+    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Without one, an agent takes them with `pending` and settles them with `done`."""
     found = _subs().set_rule(
         name,
         instructions,
@@ -1114,14 +1119,14 @@ def pending(
 
 @_as_result
 def done(rule: str, *, keys: str | None = None, data_dir: str | None = None) -> dict:
-    """Mark a rule's work items done: `keys` (comma-separated, as `pending` gives them), or every pending item of the rule."""
+    """Settle a rule's work items (they leave the queue): `keys` (comma-separated, as `pending` gives them), or every pending item of the rule."""
     chosen = [k.strip() for k in keys.split(",") if k.strip()] if keys else None
     changed = _subs().done(rule, chosen, stores=_local(data_dir))
     return {
         "ok": True,
         "rule": rule,
         "count": changed,
-        "summary": f"{changed} work item(s) of rule {rule} marked done",
+        "summary": f"{changed} work item(s) of rule {rule} settled",
     }
 
 
