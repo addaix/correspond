@@ -49,7 +49,7 @@ A rule can instead carry `--command`: sync then hands that rule's pending items 
 
 ## Automatic updates: the scheduling package registers the sync
 
-correspond has no scheduler. Recurring or conditional updates are registered with the fleet's scheduling package, which runs the agreed command:
+correspond has no scheduler. Recurring or conditional updates are registered with [whenthen](https://github.com/thorwhalen/whenthen) (its `whenthen` skill), whose `update-correspondences` intent ("update correspondences", "update <source>") runs the agreed command:
 
 ```bash
 /absolute/path/to/python -m correspond sync [<name>] [--no-process] [--json]
@@ -61,6 +61,8 @@ correspond has no scheduler. Recurring or conditional updates are registered wit
 - It is idempotent and safe to run often: overlapping runs wait their turn on a lock under the data root.
 
 **The environment an unattended run needs.** launchd, cron and systemd give a job almost nothing, so give it:
+
+whenthen hands a job `HOME`, `USER`, the PATH of whoever added the job, and what `--env` / `--env-file` add; check that the rest below is there.
 
 - `HOME` (the config is `~/.config/correspond/config.toml`, else `$CORRESPOND_CONFIG`) and, when used, `CORRESPOND_DATA_DIR`;
 - a `PATH` holding each channel's tools: `gh` for GitHub (`correspond requirements github`);
