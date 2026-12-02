@@ -34,6 +34,16 @@ TOOL_NAMES = [
     "authored",
     "authored_thread",
     "import_export",
+    "subscribe",
+    "unsubscribe",
+    "subscriptions",
+    "sync",
+    "search",
+    "set_rule",
+    "remove_rule",
+    "rules",
+    "pending",
+    "done",
 ]
 WRITES = {
     "send",
@@ -62,7 +72,7 @@ SURFACE_LIBS = {
     "uf",
     "py2mcp",
 }
-EFFECTS = {"read", "external-read", "external"}
+EFFECTS = {"read", "external-read", "external", "local", "local-exec"}
 
 
 def _cli(args, *, module="correspond.testing", stdin=None):
@@ -129,7 +139,9 @@ def test_tools_take_flat_serialisable_arguments_and_every_write_can_dry_run():
 def test_results_are_json_ready_and_failures_are_results_with_a_kind(fake, monkeypatch):
     from correspond import registry
 
-    entry = registry.ChannelInfo(name="pigeon", summary="", planned=f"{registry.ISSUES}/999")
+    entry = registry.ChannelInfo(
+        name="pigeon", summary="", planned=f"{registry.ISSUES}/999"
+    )
     monkeypatch.setattr(registry, "CHANNELS", (*registry.CHANNELS, entry))
     monkeypatch.setattr(tools, "CHANNELS", registry.CHANNELS)
     monkeypatch.setitem(registry._INFO, "pigeon", entry)
@@ -195,9 +207,13 @@ def test_cli_exit_codes_json_output_and_stdin():
 def test_mcp_exposes_reads_by_default_and_writes_only_when_allowed():
     default = [ref.split(":", 1)[1] for ref in refs()]
     assert default == [
-        name for name in TOOL_NAMES if tools.SIDE_EFFECTS[name] != "external"
+        name
+        for name in TOOL_NAMES
+        if tools.SIDE_EFFECTS[name] not in ("external", "local-exec")
     ]
-    assert [ref.split(":", 1)[1] for ref in refs(allow_send=True)] == TOOL_NAMES
+    assert [ref.split(":", 1)[1] for ref in refs(allow_send=True)] == [
+        name for name in TOOL_NAMES if tools.SIDE_EFFECTS[name] != "local-exec"
+    ]
 
 
 def test_mcp_server_registers_those_tools_without_data_dir():

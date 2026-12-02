@@ -110,6 +110,10 @@ To open a GitHub issue already assigned and labelled (one notification, to the r
 - A `network` or `unavailable` failure may still have posted. Before retrying a send, give it an `idempotency_key` (the same one each try): the same key never posts twice. `unconfirmed` means an earlier try may have gone out: read the conversation, and only if it is not there send with a new key.
 - `does not support X` (`not_supported`) is final for that channel. Use the alternative it names or another channel; do not imitate the operation (no "editing" by posting a copy without saying so).
 
+## Keeping local copies
+
+To follow conversations and keep a local copy of them up to date (`correspond subscribe`, `correspond sync`, `correspond search`, processing rules), use the **correspond-subscriptions** skill.
+
 ## Setting a channel up
 
 ```bash

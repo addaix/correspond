@@ -35,7 +35,8 @@ __all__ = [
     "refs",
 ]
 
-DEFAULT_EFFECTS = ("read", "external-read")
+#: ``local-exec`` (a processing rule's command) is never exposed: the operator sets rules on the command line.
+DEFAULT_EFFECTS = ("read", "external-read", "local")
 SEND_EFFECTS = ("external",)
 HIDDEN_PARAMETERS = ("data_dir", "require_check")
 INSTRUCTIONS = (

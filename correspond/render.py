@@ -2,7 +2,8 @@
 
 Used by the CLI only. The rules, in order: a result with a ``value`` prints just the value
 (one line per item, so it pipes); otherwise its ``text``, else its ``summary``. A result
-with ``ok: False`` exits 1 and puts its summary on stderr.
+with ``ok: False`` exits 1 and puts its summary on stderr. A result's own ``exit_status``,
+when it has one, is the exit status (``sync`` exits 2 when retrying will not help).
 
 >>> render({"ok": True, "value": "github:octocat/hello-world#1", "summary": "…"})
 ('github:octocat/hello-world#1', '', 0)
@@ -15,7 +16,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-__all__ = ["render"]
+__all__ = ["exit_status", "render"]
 
 
 def _scalar(value: Any) -> str:
@@ -48,4 +49,16 @@ def render(result: Any) -> tuple[str, str, int]:
         text = str(result.get("text") or "").rstrip("\n")
         out = "" if text in ("", summary) else text.removeprefix(summary).lstrip("\n")
         warnings = [summary, *warnings]
-    return (out.rstrip("\n"), "\n".join(warnings), 0 if ok else 1)
+    return (out.rstrip("\n"), "\n".join(warnings), exit_status(result))
+
+
+def exit_status(result: dict) -> int:
+    """The result's ``exit_status`` when it gives one, else 0 when ``ok`` and 1 when not.
+
+    >>> exit_status({"ok": False, "exit_status": 2}), exit_status({"ok": False}), exit_status({})
+    (2, 1, 0)
+    """
+    status = result.get("exit_status")
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status
+    return 0 if result.get("ok", True) else 1

@@ -12,7 +12,7 @@ import sys
 import cw
 
 from correspond import tools
-from correspond.render import render
+from correspond.render import exit_status, render
 
 _REF = {
     "help": "a conversation reference, <channel>:<id> (e.g. github:octocat/hello-world#1)"
@@ -149,7 +149,7 @@ def _egress(as_json):
     def egress(result, *, out, err):
         if as_json:
             print(json.dumps(result, indent=2, ensure_ascii=False, default=str), file=out)
-            return 0 if result.get("ok", True) else 1
+            return exit_status(result) if isinstance(result, dict) else 0
         stdout, stderr, code = render(result)
         if stderr:
             print(stderr, file=err)
