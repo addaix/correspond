@@ -5,38 +5,36 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-02 18:13 UTC** from commit <a href="https://github.com/thorwhalen/correspond/commit/626fce2ca53cae3c73aa952f4344390b3d3a23a0"><code>626fce2</code></a> on branch <code>main</code>, for **correspond 0.0.60** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 12:39 UTC** from commit <a href="https://github.com/addaix/correspond/commit/4ad4051863073df6ea56f28707d0bdca0a53078c"><code>4ad4051</code></a> on branch <code>main</code>, for **correspond 0.0.61** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.60) is behind the latest release on PyPI (0.0.61): `pip install correspond` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/thorwhalen/correspond/commit/626fce2ca53cae3c73aa952f4344390b3d3a23a0"><code>626fce2ca53cae3c73aa952f4344390b3d3a23a0</code></a> |
+| Commit | <a href="https://github.com/addaix/correspond/commit/4ad4051863073df6ea56f28707d0bdca0a53078c"><code>4ad4051863073df6ea56f28707d0bdca0a53078c</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | <code>0.0.60</code> |
+| Tags at this commit | none |
 | Working tree | clean |
-| Remote | <code>https://github.com/thorwhalen/correspond</code> |
+| Remote | <code>https://github.com/addaix/correspond</code> |
 
 ## Continuous integration
 
 | | |
 |---|---|
-| Repository | <code>thorwhalen/correspond</code> |
-| Run | <a href="https://github.com/thorwhalen/correspond/actions/runs/46936453699">46936453699</a> |
+| Repository | <code>addaix/correspond</code> |
+| Run | <a href="https://github.com/addaix/correspond/actions/runs/47520642336">47520642336</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>8ee2615f373157c956e800236e595c2dab544b27</code> (in the history of the built commit) |
+| Event commit | <code>4ad4051863073df6ea56f28707d0bdca0a53078c</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -55,14 +53,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.61/">0.0.61</a>, newer than the documented version (0.0.60).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.61/">0.0.61</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
-git clone https://github.com/thorwhalen/correspond && cd correspond
-git checkout 626fce2ca53cae3c73aa952f4344390b3d3a23a0
-pip install "epythet==0.2.25"
+git clone https://github.com/addaix/correspond && cd correspond
+git checkout 4ad4051863073df6ea56f28707d0bdca0a53078c
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

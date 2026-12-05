@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=4d22d5b7"></script>
+    <script src="_static/documentation_options.js?v=e95a51ae"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.60" />
+  <meta name="docsearch:version" content="0.0.61" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -197,7 +197,7 @@
           
           
           
-          <a href="https://github.com/thorwhalen/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+          <a href="https://github.com/addaix/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
       
@@ -296,7 +296,7 @@
           
           
           
-          <a href="https://github.com/thorwhalen/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+          <a href="https://github.com/addaix/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
         </li>
 </ul></div>
         
@@ -385,18 +385,18 @@ machine-readable copies of this documentation.</p>
 <section id="correspond">
 <h3><code class="docutils literal notranslate"><span class="pre">correspond</span></code><a class="headerlink" href="#correspond" title="Link to this heading">#</a></h3>
 <p>Read, listen to and send messages on the operator’s channels through one CLI, correspond - GitHub issues, pull requests and discussions; email; ntfy and macOS notifications; a Telegram bot; a web feedback inbox; WhatsApp chats from their exports - and do it safely. Use when asked to read a GitHub issue or discussion thread, check a channel or an inbox for anything new, notify the operator, post a comment or a reply, react to a message, find out whether a channel can do something, what a channel needs before it works, or who really sent a message and how sure that is. Also strips quoted replies, forwards, signatures and disclaimers from email bodies to get what the sender actually wrote. Triggers on “read issue”, “import this WhatsApp export”, “what did they actually write”, “strip the quoted reply”, “what’s new on”, “check the inbox”, “send me a notification”, “post a comment”, “reply on the thread”, “react to”, “set up correspond”, “is this sender verified”. Every write is dry-run first.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/correspond<span class="w"> </span>correspond<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/correspond<span class="w"> </span>correspond<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond"><code class="docutils literal notranslate"><span class="pre">correspond/data/skills/correspond</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/correspond/tree/HEAD/correspond/data/skills/correspond"><code class="docutils literal notranslate"><span class="pre">correspond/data/skills/correspond</span></code></a> (bundled with the pip package).</p>
 </section>
 <section id="correspond-subscriptions">
 <h3><code class="docutils literal notranslate"><span class="pre">correspond-subscriptions</span></code><a class="headerlink" href="#correspond-subscriptions" title="Link to this heading">#</a></h3>
 <p>Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel or a whole workspace (a second workspace as an account), an email folder or Gmail’s Primary tab, Discord channels, WhatsApp as a linked device (through wacli), or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on “update correspondences”, “update all sources”, “update <source>”, “refresh our copy of”, “sync the channels”, “subscribe to”, “follow this channel”, “stop following”, “what’s in our copy of”, “search the archived messages”, “process the new messages”, “what is pending from the channels”, “set up a rule for”. Automatic updates are registered with the scheduling package, never built here.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>thorwhalen/correspond<span class="w"> </span>correspond-subscriptions<span class="w"> </span>--agent<span class="w"> </span>claude-code
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>addaix/correspond<span class="w"> </span>correspond-subscriptions<span class="w"> </span>--agent<span class="w"> </span>claude-code
 </pre></div>
 </div>
-<p>Source: <a class="reference external" href="https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond-subscriptions"><code class="docutils literal notranslate"><span class="pre">correspond/data/skills/correspond-subscriptions</span></code></a> (bundled with the pip package).</p>
+<p>Source: <a class="reference external" href="https://github.com/addaix/correspond/tree/HEAD/correspond/data/skills/correspond-subscriptions"><code class="docutils literal notranslate"><span class="pre">correspond/data/skills/correspond-subscriptions</span></code></a> (bundled with the pip package).</p>
 <p>The bundled skills are also on disk after <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">correspond</span></code>, under the package’s <code class="docutils literal notranslate"><span class="pre">data/skills/</span></code> directory; link them into an agent without network access with <code class="docutils literal notranslate"><span class="pre">skill</span> <span class="pre">link-skills</span> <span class="pre">&lt;that</span> <span class="pre">directory&gt;</span></code>.</p>
 </section>
 </section>
@@ -404,17 +404,17 @@ machine-readable copies of this documentation.</p>
 <h2>Instruction files<a class="headerlink" href="#instruction-files" title="Link to this heading">#</a></h2>
 <p>Files agents read before working in this repository.</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://github.com/thorwhalen/correspond/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
+<li><p><a class="reference external" href="https://github.com/addaix/correspond/tree/HEAD/.claude/CLAUDE.md"><code class="docutils literal notranslate"><span class="pre">.claude/CLAUDE.md</span></code></a>: read by Claude Code</p></li>
 </ul>
 </section>
 <section id="machine-readable-documentation">
 <h2>Machine-readable documentation<a class="headerlink" href="#machine-readable-documentation" title="Link to this heading">#</a></h2>
 <p>This site publishes the same documentation in forms that fit an agent’s context window:</p>
 <ul class="simple">
-<li><p><a class="reference external" href="https://thorwhalen.github.io/correspond/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/correspond/correspond.md"><code class="docutils literal notranslate"><span class="pre">correspond.md</span></code></a>: the whole documentation as one Markdown file</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/correspond/llms.txt"><code class="docutils literal notranslate"><span class="pre">llms.txt</span></code></a>: an index of every page with a one-line description (<a class="reference external" href="https://llmstxt.org">llms.txt</a> format)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/correspond/correspond.md"><code class="docutils literal notranslate"><span class="pre">correspond.md</span></code></a>: the whole documentation as one Markdown file</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&lt;page&gt;.html.md</span></code>: a rendered Markdown twin of every page, advertised from each page’s <code class="docutils literal notranslate"><span class="pre">&lt;head&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;alternate&quot;</span> <span class="pre">type=&quot;text/markdown&quot;&gt;</span></code></p></li>
-<li><p><a class="reference external" href="https://thorwhalen.github.io/correspond/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
+<li><p><a class="reference external" href="https://addaix.github.io/correspond/objects.inv"><code class="docutils literal notranslate"><span class="pre">objects.inv</span></code></a>: the Sphinx inventory: a symbol-to-URL index (<code class="docutils literal notranslate"><span class="pre">sphobjinv</span> <span class="pre">convert</span> <span class="pre">plain</span> <span class="pre">objects.inv</span> <span class="pre">-</span></code>)</p></li>
 </ul>
 </section>
 </section>

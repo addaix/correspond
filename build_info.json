@@ -1,38 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-02T18:13:51Z",
+  "built_at": "2026-12-05T12:39:06Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.60",
+    "version": "0.0.61",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "626fce2ca53cae3c73aa952f4344390b3d3a23a0",
-    "short_commit": "626fce2",
+    "commit": "4ad4051863073df6ea56f28707d0bdca0a53078c",
+    "short_commit": "4ad4051",
     "branch": "main",
-    "tags": [
-      "0.0.60"
-    ],
+    "tags": [],
     "dirty": false,
-    "remote_url": "https://github.com/thorwhalen/correspond",
-    "commit_url": "https://github.com/thorwhalen/correspond/commit/626fce2ca53cae3c73aa952f4344390b3d3a23a0",
+    "remote_url": "https://github.com/addaix/correspond",
+    "commit_url": "https://github.com/addaix/correspond/commit/4ad4051863073df6ea56f28707d0bdca0a53078c",
     "error": null
   },
   "ci": {
     "provider": "github",
-    "repository": "thorwhalen/correspond",
-    "sha": "8ee2615f373157c956e800236e595c2dab544b27",
+    "repository": "addaix/correspond",
+    "sha": "4ad4051863073df6ea56f28707d0bdca0a53078c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "46936453699",
-    "run_url": "https://github.com/thorwhalen/correspond/actions/runs/46936453699",
+    "run_id": "47520642336",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/47520642336",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -63,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.61",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/correspond && cd correspond\ngit checkout 626fce2ca53cae3c73aa952f4344390b3d3a23a0\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 4ad4051863073df6ea56f28707d0bdca0a53078c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.60) is behind the latest release on PyPI (0.0.61): `pip install correspond` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

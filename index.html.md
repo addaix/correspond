@@ -281,6 +281,6 @@ A `correspond` skill ships inside the package (`correspond/data/skills/correspon
 
 ## Design
 
-The seams, surfaces and deliberate non-seams are in [Discussion #1](https://github.com/thorwhalen/correspond/discussions/1).
+The seams, surfaces and deliberate non-seams are in [Discussion #1](https://github.com/addaix/correspond/discussions/1).
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="correspond.md">correspond.md</a> (Markdown, for agents).</p>

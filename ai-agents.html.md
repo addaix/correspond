@@ -15,20 +15,20 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 Read, listen to and send messages on the operator’s channels through one CLI, correspond - GitHub issues, pull requests and discussions; email; ntfy and macOS notifications; a Telegram bot; a web feedback inbox; WhatsApp chats from their exports - and do it safely. Use when asked to read a GitHub issue or discussion thread, check a channel or an inbox for anything new, notify the operator, post a comment or a reply, react to a message, find out whether a channel can do something, what a channel needs before it works, or who really sent a message and how sure that is. Also strips quoted replies, forwards, signatures and disclaimers from email bodies to get what the sender actually wrote. Triggers on “read issue”, “import this WhatsApp export”, “what did they actually write”, “strip the quoted reply”, “what’s new on”, “check the inbox”, “send me a notification”, “post a comment”, “reply on the thread”, “react to”, “set up correspond”, “is this sender verified”. Every write is dry-run first.
 
 ```bash
-gh skill install thorwhalen/correspond correspond --agent claude-code
+gh skill install addaix/correspond correspond --agent claude-code
 ```
 
-Source: [`correspond/data/skills/correspond`](https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond) (bundled with the pip package).
+Source: [`correspond/data/skills/correspond`](https://github.com/addaix/correspond/tree/HEAD/correspond/data/skills/correspond) (bundled with the pip package).
 
 ### `correspond-subscriptions`
 
 Keep local copies of the channels and conversations the operator follows up to date with correspond, search them, and process what is new - subscribe to a GitHub repository, a Slack channel or a whole workspace (a second workspace as an account), an email folder or Gmail’s Primary tab, Discord channels, WhatsApp as a linked device (through wacli), or any correspond reference; update one source or all of them (correspond sync); search the local copies; set per-context processing rules whose new messages an agent turns into ADRs, protocols or notes; take and settle the pending work items. Triggers on “update correspondences”, “update all sources”, “update <source>”, “refresh our copy of”, “sync the channels”, “subscribe to”, “follow this channel”, “stop following”, “what’s in our copy of”, “search the archived messages”, “process the new messages”, “what is pending from the channels”, “set up a rule for”. Automatic updates are registered with the scheduling package, never built here.
 
 ```bash
-gh skill install thorwhalen/correspond correspond-subscriptions --agent claude-code
+gh skill install addaix/correspond correspond-subscriptions --agent claude-code
 ```
 
-Source: [`correspond/data/skills/correspond-subscriptions`](https://github.com/thorwhalen/correspond/tree/HEAD/correspond/data/skills/correspond-subscriptions) (bundled with the pip package).
+Source: [`correspond/data/skills/correspond-subscriptions`](https://github.com/addaix/correspond/tree/HEAD/correspond/data/skills/correspond-subscriptions) (bundled with the pip package).
 
 The bundled skills are also on disk after `pip install correspond`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
@@ -36,13 +36,13 @@ The bundled skills are also on disk after `pip install correspond`, under the pa
 
 Files agents read before working in this repository.
 
-- [`.claude/CLAUDE.md`](https://github.com/thorwhalen/correspond/tree/HEAD/.claude/CLAUDE.md): read by Claude Code
+- [`.claude/CLAUDE.md`](https://github.com/addaix/correspond/tree/HEAD/.claude/CLAUDE.md): read by Claude Code
 
 ## Machine-readable documentation
 
 This site publishes the same documentation in forms that fit an agent’s context window:
 
-- [`llms.txt`](https://thorwhalen.github.io/correspond/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
-- [`correspond.md`](https://thorwhalen.github.io/correspond/correspond.md): the whole documentation as one Markdown file
+- [`llms.txt`](https://addaix.github.io/correspond/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
+- [`correspond.md`](https://addaix.github.io/correspond/correspond.md): the whole documentation as one Markdown file
 - `<page>.html.md`: a rendered Markdown twin of every page, advertised from each page’s `<head>` with `<link rel="alternate" type="text/markdown">`
-- [`objects.inv`](https://thorwhalen.github.io/correspond/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
+- [`objects.inv`](https://addaix.github.io/correspond/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
