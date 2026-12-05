@@ -73,7 +73,7 @@ ALLOWED_ADDRESSES |= {f"1555000000{n}" + "@" + "s.whatsapp.net" for n in range(1
     "120363000000000001" + "@" + "g.us"
 }
 #: Fictional placeholders and this project's own GitHub owners.
-ALLOWED_OWNERS = {"example", "example-org", "octocat", "owner", "thorwhalen", "i2mint"}
+ALLOWED_OWNERS = {"example", "example-org", "octocat", "owner", "thorwhalen", "i2mint", "addaix"}
 #: Third-party projects the code points users at (their repositories, not people).
 ALLOWED_OWNERS |= {"openclaw"}
 
