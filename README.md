@@ -283,4 +283,4 @@ A `correspond` skill ships inside the package (`correspond/data/skills/correspon
 
 ## Design
 
-The seams, surfaces and deliberate non-seams are in [Discussion #1](https://github.com/thorwhalen/correspond/discussions/1).
+The seams, surfaces and deliberate non-seams are in [Discussion #1](https://github.com/addaix/correspond/discussions/1).
