@@ -40,10 +40,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/thorwhalen/correspond"
-Repository = "https://github.com/thorwhalen/correspond"
-Documentation = "https://thorwhalen.github.io/correspond"
-Issues = "https://github.com/thorwhalen/correspond/issues"
+Homepage = "https://github.com/addaix/correspond"
+Repository = "https://github.com/addaix/correspond"
+Documentation = "https://addaix.github.io/correspond"
+Issues = "https://github.com/addaix/correspond/issues"
 
 [project.scripts]
 correspond = "correspond.__main__:main"
