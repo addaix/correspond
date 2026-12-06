@@ -253,6 +253,7 @@ def check(
     message_id: str | None = None,
     before_send: BeforeSend | None = None,
     require_check: bool = False,
+    audience: str | None = None,
     registry: Mapping[str, Any] | None = None,
 ) -> tuple[dict, Stopped | None]:
     """Compute the audience, run the check, and return the plan lines with what stopped the write (``None``: it may go ahead).
@@ -261,15 +262,31 @@ def check(
     would have reached. ``require_check`` stops the write when no real check would run
     (see :func:`resolve`). Never raises for anything the check does (``KeyboardInterrupt``
     aside, which stops everything).
+
+    ``audience`` names a policy from :data:`correspond.policies.AUDIENCE_POLICIES`
+    (``owner-only``): when the conversation's audience does not satisfy it, the write is
+    refused before the check runs, and a failed lookup refuses it too.
     """
+    from correspond import policies
     from correspond.ops import audience as compute_audience
 
-    found = compute_audience(ref, draft, registry=registry)
+    found = (
+        policies.audience_for(ref, draft, registry=registry)
+        if audience
+        else compute_audience(ref, draft, registry=registry)
+    )
     name: str | None = (
         None  # known once the check is resolved (or stopped for want of one)
     )
     stopped: Stopped | None = None
+    refused_by_policy = False
     try:
+        if audience:
+            try:
+                policies.enforce(audience, ref, found)
+            except Stopped:
+                refused_by_policy = True
+                raise
         func, name = resolve(before_send, require=require_check)
         answer = func(
             ref,
@@ -305,6 +322,10 @@ def check(
         "before_send": _verdict_line(name, stopped),
         "before_send_check": name,
     }
+    if audience:
+        lines["audience_policy"] = (
+            f"{audience}: refused" if refused_by_policy else f"{audience}: allowed"
+        )
     if stopped is not None and stopped.details:
         lines["before_send_details"] = {
             str(k): _plain(v) for k, v in stopped.details.items()

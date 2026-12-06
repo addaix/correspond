@@ -711,6 +711,7 @@ def _checked_write(
     registry: Mapping[str, Any] | None,
     write: Callable[[bool], SendResult],
     message_id: str | None = None,
+    audience: str | None = None,
 ) -> SendResult:
     """Rehearse the write, run the ``before_send`` check, then write for real unless ``dry_run``.
 
@@ -731,6 +732,7 @@ def _checked_write(
         message_id=message_id,
         before_send=before_send,
         require_check=require_check,
+        audience=audience,
         registry=registry,
     )
     if stopped is None:
@@ -771,8 +773,13 @@ def send(
     require_check: bool = False,
     idempotency_key: str | None = None,
     sends: MutableMapping[str, Any] | None = None,
+    audience: str | None = None,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
+
+    ``audience="owner-only"`` (:mod:`correspond.policies`) refuses the send unless the
+    conversation is a private GitHub repository nobody but its owner can read, looked up now
+    (cached for seconds) and failing closed.
 
     ``attachments`` (``Draft.attachments``) are files that go with the text, on channels
     that grade ``upload``, each within its ``max_upload_bytes``.
@@ -861,6 +868,21 @@ def send(
     def write(rehearse: bool) -> SendResult:
         return adapter.send(ref, draft, dry_run=rehearse)
 
+    if key is not None and audience:  # a replay answers ok, so the policy comes first
+        from correspond import policies
+
+        stopped = policies.refusal(audience, ref, draft, registry=registry)
+        if stopped is not None:
+            return SendResult(
+                ok=False,
+                channel=adapter.name,
+                conversation=ref.encoded,
+                operation="send",
+                dry_run=dry_run,
+                plan={"audience_policy": f"{audience}: refused"},
+                error=stopped.reason,
+                error_kind=stopped.error_kind,
+            )
     if key is not None:
         if sends is None:
             from correspond.stores import send_store
@@ -887,6 +909,7 @@ def send(
         require_check=require_check,
         registry=registry,
         write=write,
+        audience=audience,
     )
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
