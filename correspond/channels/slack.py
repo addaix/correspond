@@ -468,6 +468,8 @@ class _Workspace:
     )  # id: (until, user)
     users_refused_until: float = 0.0
     account: Account | None = None
+    #: The ids this token's posts carry (``auth.test`` user and bot id), to tell its own messages.
+    own_ids: frozenset[str] = frozenset()
     lock: threading.RLock = field(
         default_factory=threading.RLock, repr=False, compare=False
     )
@@ -1140,6 +1142,7 @@ class Slack:
         ) or {}
         profile = user.get("profile") or {}
         channel_id, channel_name = self._channel_label(conversation, token)
+        own = self._own_ids(token)
         return Message(
             id=ts,
             conversation=conversation,
@@ -1154,6 +1157,7 @@ class Slack:
                 or data.get("username")
                 or None,
                 is_bot=bool(data.get("bot_id") or user.get("is_bot")),
+                is_self=bool(own & {str(data.get("user")), str(data.get("bot_id"))}),
             ),
             authenticity=_PLATFORM,
             sent_at=_ts_time(ts) or datetime.fromtimestamp(0, tz=timezone.utc),
@@ -1979,6 +1983,11 @@ class Slack:
             plan={**plan, "channel_id": channel},
         )
 
+    def _own_ids(self, token: str) -> frozenset[str]:
+        """The user and bot ids this token posts under (asked once, ``auth.test``); none when Slack would not say."""
+        self._account(token)
+        return self._workspace(token).own_ids
+
     def _account(self, token: str) -> Account | None:
         """Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""
         workspace = self._workspace(token)
@@ -1988,6 +1997,9 @@ class Slack:
             except ChannelError:
                 return None
             workspace.team_url = str(data.get("url") or "") or None
+            workspace.own_ids = frozenset(
+                str(data[key]) for key in ("user_id", "bot_id") if data.get(key)
+            )
             workspace.account = Account(
                 channel=self.name,
                 id=str(data.get("user_id") or data.get("bot_id") or ""),

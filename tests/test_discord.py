@@ -717,3 +717,28 @@ def test_a_named_channel_skips_categories_refuses_twins_and_finds_a_new_channel(
     registry = _registry(backend)
     with pytest.raises(correspond.InvalidRef, match="2 channels named"):
         correspond.read(f"discord:{GuildBackend.GUILD}/#general", registry=registry)
+
+
+def test_the_bots_own_messages_read_as_self_by_its_token_or_a_given_id(monkeypatch):
+    import base64
+
+    token = base64.urlsafe_b64encode(b"9001").decode().rstrip("=") + ".fake.fake"
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", token)
+    backend = FakeBackend(
+        [
+            _message(1001, created="2026-09-11T08:00:00+00:00"),
+            {**_message(1002, created="2026-09-11T09:00:00+00:00", bot=True), "author": {"id": "9001", "name": "me", "bot": True}},
+            _message(1003, created="2026-09-11T10:00:00+00:00", bot=True),
+        ]
+    )
+    read = lambda adapter: [m.author.is_self for m in correspond.read(f"discord:{CHANNEL}", registry={"discord": adapter})]  # noqa: E731
+    assert read(Discord(backend=backend)) == [False, True, False]
+    monkeypatch.delenv("DISCORD_BOT_TOKEN")
+    assert read(Discord(backend=backend)) == [False, False, False]  # unknown: never guessed
+    assert read(Discord(backend=backend, me_id="9001")) == [False, True, False]
+
+
+def test_a_token_that_does_not_start_with_a_user_id_marks_nothing(monkeypatch):
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "not-a-real-token")
+    messages = correspond.read(f"discord:{CHANNEL}", registry=_registry(FakeBackend(HISTORY)))
+    assert not any(m.author.is_self for m in messages)

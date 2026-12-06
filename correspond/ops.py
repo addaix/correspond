@@ -755,15 +755,27 @@ def _checked_write(
     )
 
 
+#: How many messages after ``seen_through`` the precondition reads. A busy conversation can hold
+#: more; a read that fills it is a list that was cut, and an unmoved conversation is not claimed.
+SEEN_THROUGH_READ_LIMIT = 500
+
+
 def _newer_from_others(
     adapter: Any, ref: ConversationRef, since: datetime, own_ids: frozenset[str]
-) -> list:
-    """Messages after ``since`` that this account did not write: not ``is_self`` (channels that cannot tell leave it false) and not one the sent log recorded."""
-    return [
+) -> tuple[list, bool]:
+    """``(messages after since that this account did not write, whether the read was cut)``.
+
+    A message is this account's when it is ``is_self`` (channels that cannot tell leave it
+    false) or one the sent log recorded. The read asks for :data:`SEEN_THROUGH_READ_LIMIT`
+    messages, not the adapter's default page, and says it was cut when that many came back.
+    """
+    found = adapter.read(ref, since=since, limit=SEEN_THROUGH_READ_LIMIT)
+    newer = [
         m
-        for m in adapter.read(ref, since=since, limit=None)
+        for m in found
         if m.sent_at > since and not m.author.is_self and m.id not in own_ids
     ]
+    return newer, len(found) >= SEEN_THROUGH_READ_LIMIT
 
 
 #: What may be kept with a send's record: a reference, not text.
@@ -808,10 +820,13 @@ def _moved_result(
     where = [ref, *([ref.parent] if ref.parent and ref.kind == "thread" else [])]
     own_ids = _own_message_ids(sent_log, *where)
     try:
-        newer = []
+        newer, cut = [], []
         for place in where:
             reader = adapter if place is ref else _adapter_for(place, "read", registry)[0]
-            newer += _newer_from_others(reader, place, since, own_ids)
+            found, was_cut = _newer_from_others(reader, place, since, own_ids)
+            newer += found
+            if was_cut:
+                cut.append(place)
     except ChannelError as error:
         return SendResult.failure(
             error, channel=adapter.name, conversation=ref.encoded, dry_run=dry_run
@@ -824,6 +839,19 @@ def _moved_result(
             dry_run=dry_run,
             error=f"seen_through needs a conversation that can be read, so an unmoved one can be shown: {error}",
             error_kind="validation",
+        )
+    if not newer and cut:
+        return SendResult(
+            ok=False,
+            channel=adapter.name,
+            conversation=ref.encoded,
+            dry_run=dry_run,
+            plan={"seen_through": since.isoformat(), "read_cut_at": SEEN_THROUGH_READ_LIMIT},
+            error=(
+                f"{cut[0].encoded} has at least {SEEN_THROUGH_READ_LIMIT} messages after {since.isoformat()}, "
+                "so the list was cut and it cannot be said that none came from others: read it, then send with a later seen_through"
+            ),
+            error_kind="conversation_moved",
         )
     if not newer:
         return None

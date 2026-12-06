@@ -36,6 +36,8 @@ first use, not when the channel is listed.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import mimetypes
 import re
@@ -189,8 +191,10 @@ class Discord:
         run: Callable[..., Any] = subprocess.run,
         clock: Callable[[], float] = time.time,
         gateway: Callable[..., Any] = gateway_window,
+        me_id: str | None = None,
     ):
         self.run = run
+        self._me_id = me_id
         self.clock = clock
         self.gateway = gateway
         self.http = http
@@ -213,6 +217,23 @@ class Discord:
                 ) from None
             self._backend = DiscordRest(token=token)
         return self._backend
+
+    def _own_id(self) -> str | None:
+        """The bot's user id, which marks its messages ``is_self``; ``None`` when it cannot be known.
+
+        Passed as ``me_id``, else read off the configured token without a request: the first
+        dot-separated part of a Discord bot token is the bot's user id in base64. A
+        backend passed in without either leaves messages unmarked.
+        """
+        if self._me_id is None:
+            token = value(NAME, "token", run=self.run) or ""
+            head = token.split(".", 1)[0]
+            try:
+                decoded = base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)).decode("ascii")
+            except (binascii.Error, UnicodeDecodeError, ValueError):
+                decoded = ""
+            self._me_id = decoded if decoded.isdigit() else ""
+        return self._me_id or None
 
     @property
     def capabilities(self) -> Capabilities:
@@ -384,6 +405,7 @@ class Discord:
     def _message(self, conversation: ConversationRef, data: Mapping[str, Any]) -> Message:
         author = data.get("author") or {}
         role_ids = [str(r) for r in author.get("role_ids") or ()]
+        own = self._own_id()
         return Message(
             id=str(data["id"]),
             conversation=conversation,
@@ -393,6 +415,7 @@ class Discord:
                 handle=author.get("name") or None,
                 display_name=author.get("display_name") or None,
                 is_bot=bool(author.get("bot")),
+                is_self=bool(own) and str(author.get("id") or "") == own,
                 authority=("roles " + ", ".join(role_ids)) if role_ids else None,
             ),
             authenticity=_PLATFORM,
