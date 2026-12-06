@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=22d3c163"></script>
+    <script src="../../../_static/documentation_options.js?v=86ab457a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.66" />
+  <meta name="docsearch:version" content="0.0.67" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -750,7 +750,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">MissingRequirement</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels</span><span class="w"> </span><span class="kn">import</span> <span class="n">_alias</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">MissingRequirement</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DURABILITY</span><span class="p">,</span>
     <span class="n">WIDENING</span><span class="p">,</span>
@@ -767,7 +768,6 @@ window.runMermaid = runMermaid;</script>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Apprise"</span><span class="p">,</span> <span class="s2">"alias_env"</span><span class="p">]</span>
 
 <span class="n">NAME</span> <span class="o">=</span> <span class="s2">"apprise"</span>
-<span class="n">ALIAS_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[a-z0-9-]{1,64}$"</span><span class="p">)</span>
 <span class="c1">#: Apprise tags that match more than their own name.</span>
 <span class="n">RESERVED_TAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"all"</span><span class="p">,</span> <span class="s2">"always"</span><span class="p">})</span>
 
@@ -780,7 +780,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; alias_env("team-alerts")</span>
 <span class="sd">    'CORRESPOND_APPRISE_URL_TEAM_ALERTS'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="s2">"CORRESPOND_APPRISE_URL_"</span> <span class="o">+</span> <span class="n">alias</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_alias</span><span class="o">.</span><span class="n">alias_env</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span></div>
 
 
 
@@ -790,7 +790,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; alias_keychain_service("team-alerts")</span>
 <span class="sd">    'correspond-apprise-url-team-alerts'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"correspond-</span><span class="si">{</span><span class="n">NAME</span><span class="si">}</span><span class="s2">-url-</span><span class="si">{</span><span class="n">alias</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">_alias</span><span class="o">.</span><span class="n">keychain_service</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_service</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -958,15 +958,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        One spelling per alias, so each has exactly one environment variable and one</span>
 <span class="sd">        Keychain item (``a-b`` and ``a_b`` would share ``..._A_B``).</span>
 <span class="sd">        """</span>
-        <span class="n">alias</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">ALIAS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">alias</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"apprise references name an alias (1-64 letters, digits or '-'), never a URL, not </span><span class="si">{</span><span class="nb">id</span><span class="si">!r}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="n">alias</span> <span class="ow">in</span> <span class="n">RESERVED_TAGS</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">alias</span><span class="si">!r}</span><span class="s2"> is an Apprise match-everything tag, so it cannot be an alias"</span>
-            <span class="p">)</span>
+        <span class="n">alias</span> <span class="o">=</span> <span class="n">_alias</span><span class="o">.</span><span class="n">parse_alias</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="p">,</span> <span class="n">reserved</span><span class="o">=</span><span class="n">RESERVED_TAGS</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">alias</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"alias"</span><span class="p">)</span></div>
 
 
@@ -976,25 +968,20 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        In a dry run with a Keychain, the Keychain is not read, so the source says the</span>
 <span class="sd">        URL is looked up there first and the config tag is only the fallback.</span>
 <span class="sd">        """</span>
-        <span class="n">url</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">alias_env</span><span class="p">(</span><span class="n">alias</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_one_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="s2">"env"</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"env"</span>
-        <span class="n">keychain</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_keychain</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">keychain</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
-            <span class="n">url</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keychain_get</span><span class="p">(</span><span class="n">alias_keychain_service</span><span class="p">(</span><span class="n">alias</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">_one_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="s2">"keychain"</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"keychain"</span>
-        <span class="n">config</span> <span class="o">=</span> <span class="n">_config_path</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"config"</span><span class="p">))</span>
-        <span class="n">later</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"looked up when sending, in the Keychain (</span><span class="si">{</span><span class="n">alias_keychain_service</span><span class="p">(</span><span class="n">alias</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_alias</span><span class="o">.</span><span class="n">lookup_url</span><span class="p">(</span>
+            <span class="n">NAME</span><span class="p">,</span>
+            <span class="n">alias</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">keychain_get</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_keychain_get</span><span class="p">,</span>
+            <span class="n">has_keychain</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_has_keychain</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="n">config</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">keychain</span> <span class="ow">and</span> <span class="n">dry_run</span><span class="p">:</span>
-                <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">later</span><span class="si">}</span><span class="s2">; else the tag in the config file"</span>
-            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="s2">"config"</span>
-        <span class="k">if</span> <span class="n">keychain</span> <span class="ow">and</span> <span class="n">dry_run</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">later</span>
-        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"missing"</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">url</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_one_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">url</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">_config_path</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"config"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"pending"</span><span class="p">:</span>
+            <span class="n">later</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"looked up when sending, in the Keychain (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">service</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">later</span><span class="si">}</span><span class="s2">; else the tag in the config file"</span> <span class="k">if</span> <span class="n">config</span> <span class="k">else</span> <span class="n">later</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="s2">"config"</span> <span class="k">if</span> <span class="n">config</span> <span class="k">else</span> <span class="s2">"missing"</span>
 
 <div class="viewcode-block" id="Apprise.send">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.apprise.html#correspond.channels.apprise.Apprise.send">[docs]</a>

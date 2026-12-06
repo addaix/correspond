@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=22d3c163"></script>
+    <script src="../../../_static/documentation_options.js?v=86ab457a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.66" />
+  <meta name="docsearch:version" content="0.0.67" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -751,8 +751,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels</span><span class="w"> </span><span class="kn">import</span> <span class="n">_alias</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_TIMEOUT_S</span><span class="p">,</span> <span class="n">classify</span><span class="p">,</span> <span class="n">urllib_http</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">MissingRequirement</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">MissingRequirement</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DURABILITY</span><span class="p">,</span>
     <span class="n">WIDENING</span><span class="p">,</span>
@@ -770,7 +771,6 @@ window.runMermaid = runMermaid;</script>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Webhook"</span><span class="p">,</span> <span class="s2">"alias_env"</span><span class="p">,</span> <span class="s2">"secret_env"</span><span class="p">,</span> <span class="s2">"sign"</span><span class="p">]</span>
 
 <span class="n">NAME</span> <span class="o">=</span> <span class="s2">"webhook"</span>
-<span class="n">ALIAS_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[a-z0-9-]{1,64}"</span><span class="p">)</span>
 <span class="c1">#: An HTTP header field name (RFC 9110 ``token``).</span>
 <span class="n">HEADER_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9!#$%&amp;'*+.^_`|~-]{1,64}"</span><span class="p">)</span>
 <span class="c1">#: Headers the webhook sets itself: a signature header may not overwrite them.</span>
@@ -787,6 +787,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DEFAULT_SIGNATURE_HEADER</span> <span class="o">=</span> <span class="s2">"X-Signature"</span>
 <span class="n">SCHEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">)</span>
 <span class="n">MAX_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="c1">#: How much of a receiver's answer is read: the status is all the channel needs.</span>
+<span class="n">MAX_RESPONSE_BYTES</span> <span class="o">=</span> <span class="mi">4096</span>
 
 
 <div class="viewcode-block" id="alias_env">
@@ -797,7 +799,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; alias_env("job-done")</span>
 <span class="sd">    'CORRESPOND_WEBHOOK_URL_JOB_DONE'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="s2">"CORRESPOND_WEBHOOK_URL_"</span> <span class="o">+</span> <span class="n">alias</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_alias</span><span class="o">.</span><span class="n">alias_env</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span></div>
 
 
 
@@ -809,12 +811,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; secret_env("job-done")</span>
 <span class="sd">    'CORRESPOND_WEBHOOK_SECRET_JOB_DONE'</span>
 <span class="sd">    """</span>
-    <span class="k">return</span> <span class="s2">"CORRESPOND_WEBHOOK_SECRET_"</span> <span class="o">+</span> <span class="n">alias</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">_alias</span><span class="o">.</span><span class="n">alias_env</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="n">alias</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"secret"</span><span class="p">)</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_keychain_service</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">alias</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"correspond-</span><span class="si">{</span><span class="n">NAME</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">alias</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">_alias</span><span class="o">.</span><span class="n">keychain_service</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="sign">
@@ -938,26 +940,23 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.webhook.html#correspond.channels.webhook.Webhook.parse_ref">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""An alias: 1-64 of ``a-z``, ``0-9`` and ``-``, case folded; never a URL."""</span>
-        <span class="n">alias</span> <span class="o">=</span> <span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">ALIAS_RE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">alias</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"webhook references name an alias (1-64 letters, digits or '-'), never a URL, not </span><span class="si">{</span><span class="nb">id</span><span class="si">!r}</span><span class="s2">"</span>
-            <span class="p">)</span>
+        <span class="n">alias</span> <span class="o">=</span> <span class="n">_alias</span><span class="o">.</span><span class="n">parse_alias</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">alias</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"alias"</span><span class="p">)</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_url</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alias</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""``(url, source)``; in a dry run the Keychain is not read and the source says so."""</span>
-        <span class="n">url</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">alias_env</span><span class="p">(</span><span class="n">alias</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_checked_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">url</span><span class="p">),</span> <span class="s2">"env"</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_keychain</span><span class="p">():</span>
-            <span class="n">service</span> <span class="o">=</span> <span class="n">_keychain_service</span><span class="p">(</span><span class="s2">"url"</span><span class="p">,</span> <span class="n">alias</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
-                <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"looked up when sending, in the Keychain (</span><span class="si">{</span><span class="n">service</span><span class="si">}</span><span class="s2">)"</span>
-            <span class="n">url</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keychain_get</span><span class="p">(</span><span class="n">service</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">url</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">_checked_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">url</span><span class="p">),</span> <span class="s2">"keychain"</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_alias</span><span class="o">.</span><span class="n">lookup_url</span><span class="p">(</span>
+            <span class="n">NAME</span><span class="p">,</span>
+            <span class="n">alias</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">keychain_get</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_keychain_get</span><span class="p">,</span>
+            <span class="n">has_keychain</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_has_keychain</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">url</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_checked_url</span><span class="p">(</span><span class="n">alias</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">url</span><span class="p">),</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"pending"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"looked up when sending, in the Keychain (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">service</span><span class="si">}</span><span class="s2">)"</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"missing"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_secret</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alias</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
@@ -1058,6 +1057,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
             <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
             <span class="n">follow_redirects</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">max_body</span><span class="o">=</span><span class="n">MAX_RESPONSE_BYTES</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">host</span> <span class="o">=</span> <span class="n">plan</span><span class="p">[</span><span class="s2">"host"</span><span class="p">]</span>
         <span class="k">if</span> <span class="mi">300</span> <span class="o">&lt;=</span> <span class="n">response</span><span class="o">.</span><span class="n">status</span> <span class="o">&lt;</span> <span class="mi">400</span><span class="p">:</span>
