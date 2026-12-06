@@ -77,9 +77,22 @@ HELP = {
         },
         "dry_run": _DRY_RUN,
         "require_check": _REQUIRE_CHECK,
+        "seen_through": {
+            "help": "the time you last read the conversation (ISO 8601); if anyone else wrote since, nothing is sent and the exit status is 3 (the newer messages are in the plan)"
+        },
+        "approval": {
+            "help": "a reference kept with the record of this send, e.g. who approved it"
+        },
+        "rests_on": {
+            "help": "a reference kept with the record of this send, e.g. the message it answers"
+        },
         "audience": {
             "help": "refuse the send unless the conversation's readers satisfy this policy; owner-only: a private GitHub repository with no collaborator but its owner (looked up now, refused when the lookup fails)"
         },
+    },
+    "sent": {
+        "ref": {"help": "only this conversation (default: all)"},
+        "since": {"help": "only sends at or after this time"},
     },
     "edit": {
         "ref": _REF,

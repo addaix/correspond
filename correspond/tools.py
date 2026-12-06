@@ -494,8 +494,11 @@ def send(
     dry_run: bool = False,
     require_check: bool = False,
     audience: str | None = None,
+    seen_through: str | None = None,
+    approval: str | None = None,
+    rests_on: str | None = None,
 ) -> dict:
-    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner."""
+    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner. Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again; a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""
     return _write_result(
         ops.send(
             ref,
@@ -514,6 +517,9 @@ def send(
             require_check=require_check,
             idempotency_key=idempotency_key or None,
             audience=audience or None,
+            seen_through=seen_through or None,
+            approval=approval or None,
+            rests_on=rests_on or None,
         )
     )
 
@@ -1141,6 +1147,17 @@ def done(rule: str, *, keys: str | None = None, data_dir: str | None = None) -> 
     }
 
 
+@_as_result
+def sent(ref: str = "", since: str = "") -> dict:
+    """What correspond has sent, oldest first, without the text: when, where, the message id and link, the draft's fingerprint, and the `approval` and `rests_on` references kept with it. `ref` limits it to one conversation, `since` (a time) to newer sends. Answers "what did we already say here"; a message posted with another tool is not in it."""
+    found = ops.sent(ref or None, since=since or None)
+    return {
+        "ok": True,
+        "sent": found,
+        "summary": f"{len(found)} send(s) recorded",
+    }
+
+
 #: Every tool, in the order surfaces list them.
 TOOLS = [
     channels,
@@ -1151,6 +1168,7 @@ TOOLS = [
     listen,
     audience,
     send,
+    sent,
     edit,
     react,
     upload,
@@ -1192,6 +1210,7 @@ SIDE_EFFECTS = {
     "listen": "external-read",
     "audience": "external-read",
     "send": "external",
+    "sent": "read",
     "edit": "external",
     "react": "external",
     "upload": "external",

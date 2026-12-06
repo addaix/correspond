@@ -3,7 +3,7 @@
 Used by the CLI only. The rules, in order: a result with a ``value`` prints just the value
 (one line per item, so it pipes); otherwise its ``text``, else its ``summary``. A result
 with ``ok: False`` exits 1 and puts its summary on stderr. A failed result
-that says ``needs_operator`` (retrying will not fix it) exits 2 instead.
+that says ``needs_operator`` (retrying will not fix it) exits 2 instead, and a send stopped because the conversation moved exits 3.
 
 >>> render({"ok": True, "value": "github:octocat/hello-world#1", "summary": "…"})
 ('github:octocat/hello-world#1', '', 0)
@@ -53,11 +53,15 @@ def render(result: Any) -> tuple[str, str, int]:
 
 
 def exit_status(result: dict) -> int:
-    """0 when ``ok``; when not, 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.
+    """0 when ``ok``; when not, 3 if the conversation moved since the draft was written (``error_kind`` ``conversation_moved``), 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.
 
     >>> exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})
     (2, 1, 0)
+    >>> exit_status({"ok": False, "error_kind": "conversation_moved"})
+    3
     """
     if result.get("ok", True):
         return 0
+    if result.get("error_kind") == "conversation_moved":
+        return 3
     return 2 if result.get("needs_operator") else 1
