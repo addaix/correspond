@@ -1102,7 +1102,9 @@ def window(
         include_deleted=include_deleted,
         stores=_local(data_dir),
     )
-    return _context_result(found, f"within {minutes} minute(s) of {around} in the local copy")
+    return _context_result(
+        found, f"within {minutes} minute(s) of {around} in the local copy"
+    )
 
 
 @_as_result

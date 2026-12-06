@@ -1049,7 +1049,9 @@ def thread(
             above = record.get("reply_to")
             if not above:
                 return mine
-            if str(above) not in by_id:  # a parent that was never copied still names the thread
+            if (
+                str(above) not in by_id
+            ):  # a parent that was never copied still names the thread
                 return str(above)
             record = by_id[str(above)]
 
