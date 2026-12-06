@@ -147,7 +147,10 @@ def test_every_real_send_is_recorded_without_its_text_and_with_or_without_a_key(
     )
     plain = _send("second words", sent_log=log)
     assert keyed.ok and plain.ok and len(log) == 2
-    first, second = correspond.sent(REF, sent_log=log)
+    # the clock may tick coarsely (Windows), so the two are told apart by what they hold
+    first, second = sorted(
+        correspond.sent(REF, sent_log=log), key=lambda r: r["idempotency_key"] is None
+    )
     assert (first["approval"], first["rests_on"], first["idempotency_key"]) == (
         "ok-1",
         "fake:example/demo#m2",
