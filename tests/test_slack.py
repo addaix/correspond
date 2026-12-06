@@ -1525,3 +1525,51 @@ def test_an_api_base_other_than_slacks_is_refused_before_the_token_goes_anywhere
     with pytest.raises(correspond.ChannelError) as caught:
         correspond.read(f"slack:{CHANNEL}", registry=_api_registry(http))
     assert caught.value.kind == "validation" and asked == []
+
+
+def test_the_tokens_own_posts_read_as_self(token):
+    """``auth.test`` names the user and the bot id this token posts under; both mark ``is_self``."""
+    history = [
+        _msg("1760000000.000100", "someone else"),
+        _msg("1760000010.000100", "from the bot user", user="U0BOT"),
+        _msg("1760000020.000100", "from the bot app", bot_id="B0BOT", user=None),
+        _msg("1760000030.000100", "another app", bot_id="B01", user=None),
+    ]
+    api = FakeSlackApi(history)
+    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
+    assert [(m.text, m.author.is_self) for m in messages] == [
+        ("someone else", False),
+        ("from the bot user", True),
+        ("from the bot app", True),
+        ("another app", False),
+    ]
+    assert [n for n, _ in api.calls].count("auth.test") == 1
+
+
+def test_an_app_posting_under_a_persons_user_id_is_not_the_persons_own_post(token):
+    class UserToken(FakeSlackApi):
+        def __call__(self, method, url, **kw):
+            if url.endswith("auth.test"):
+                self.calls.append(("auth.test", {}))
+                return self._json({"ok": True, "user_id": "U0ME", "team": "Example"})
+            return super().__call__(method, url, **kw)
+
+    history = [
+        _msg("1760000000.000100", "typed by me", user="U0ME"),
+        _msg("1760000010.000100", "an app acting as me", user="U0ME", bot_id="B7"),
+    ]
+    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(UserToken(history)))
+    assert [(m.text, m.author.is_self) for m in messages] == [
+        ("typed by me", True),
+        ("an app acting as me", False),
+    ]
+
+
+def test_a_token_that_cannot_say_who_it_is_marks_nothing_as_self_and_is_asked_once(token):
+    api = FakeSlackApi(
+        [_msg(f"17600000{i:02d}.000100", "x", user="U0BOT") for i in range(5)],
+        errors={"auth.test": "invalid_auth"},
+    )
+    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
+    assert len(messages) == 5 and not any(m.author.is_self for m in messages)
+    assert [n for n, _ in api.calls].count("auth.test") == 1

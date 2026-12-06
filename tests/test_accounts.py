@@ -235,7 +235,7 @@ def test_the_workspace_reference_reads_every_conversation_through_search(token):
         and reply.thread_root == "1760000001.000100"
     )
     assert reply.url.startswith("https://example.slack.com/archives/C0THREADS1/")
-    assert {name for name, _ in api.calls} == {"search.messages", "users.info"}
+    assert {name for name, _ in api.calls} == {"search.messages", "users.info", "auth.test"}
 
 
 def test_a_quiet_workspace_costs_one_search_request(token):

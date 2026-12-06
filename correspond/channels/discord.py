@@ -36,6 +36,8 @@ first use, not when the channel is listed.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import mimetypes
 import re
@@ -176,6 +178,22 @@ def _from_api(data: Mapping[str, Any]) -> dict:
     }
 
 
+def bot_id_from_token(token: str) -> str | None:
+    """The user id a Discord bot token starts with (its first dot-separated part, base64), or ``None``.
+
+    >>> bot_id_from_token("OTAwMQ.fake.fake")
+    '9001'
+    >>> bot_id_from_token("not-a-token") is None
+    True
+    """
+    head = token.split(".", 1)[0]
+    try:
+        decoded = base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)).decode("ascii")
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        return None
+    return decoded if decoded.isdigit() else None
+
+
 class Discord:
     """A Discord bot over REST: read a channel, poll it for new messages, post to it."""
 
@@ -189,8 +207,11 @@ class Discord:
         run: Callable[..., Any] = subprocess.run,
         clock: Callable[[], float] = time.time,
         gateway: Callable[..., Any] = gateway_window,
+        me_id: str | None = None,
     ):
         self.run = run
+        self._me_id = me_id
+        self._injected = backend is not None
         self.clock = clock
         self.gateway = gateway
         self.http = http
@@ -213,6 +234,17 @@ class Discord:
                 ) from None
             self._backend = DiscordRest(token=token)
         return self._backend
+
+    def _own_id(self) -> str | None:
+        """The bot's user id, which marks its messages ``is_self``; ``None`` when it cannot be known.
+
+        Passed as ``me_id``, else, when this adapter builds its own backend from the
+        configured token, read off that token without a request (see :func:`bot_id_from_token`).
+        A backend passed in without ``me_id`` leaves messages unmarked: its token is not known here.
+        """
+        if self._me_id is None and not self._injected:
+            self._me_id = bot_id_from_token(value(NAME, "token", run=self.run) or "") or ""
+        return self._me_id or None
 
     @property
     def capabilities(self) -> Capabilities:
@@ -384,6 +416,7 @@ class Discord:
     def _message(self, conversation: ConversationRef, data: Mapping[str, Any]) -> Message:
         author = data.get("author") or {}
         role_ids = [str(r) for r in author.get("role_ids") or ()]
+        own = self._own_id()
         return Message(
             id=str(data["id"]),
             conversation=conversation,
@@ -393,6 +426,7 @@ class Discord:
                 handle=author.get("name") or None,
                 display_name=author.get("display_name") or None,
                 is_bot=bool(author.get("bot")),
+                is_self=bool(own) and str(author.get("id") or "") == own,
                 authority=("roles " + ", ".join(role_ids)) if role_ids else None,
             ),
             authenticity=_PLATFORM,

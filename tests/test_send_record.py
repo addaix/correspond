@@ -315,3 +315,28 @@ def test_a_bad_time_or_a_reference_that_is_text_fails_before_anything_else(fake)
         _send(seen_through="yesterday-ish")
     with pytest.raises(ValueError, match="not text"):
         _send(approval="x" * 500)
+
+
+def test_a_busy_conversation_is_read_past_the_default_page_and_a_cut_list_is_said(fake):
+    """The precondition asks for more than a channel's default page, and a read that fills it is not shown as unmoved."""
+    from correspond import ops
+
+    asked = []
+    original = fake.read
+
+    def read(ref, *, since=None, limit=None):
+        asked.append(limit)
+        return original(ref, since=since, limit=limit)
+
+    fake.read = read
+    assert _send(seen_through=SEEN_ALL).ok
+    assert asked and set(asked) == {ops.SEEN_THROUGH_READ_LIMIT}
+
+    own = [
+        demo_message(message_id=f"s{i}", handle="fake-bot", is_self=True, sent_at=_EPOCH + timedelta(hours=1, seconds=i))
+        for i in range(ops.SEEN_THROUGH_READ_LIMIT)
+    ]
+    fake.conversations["example/demo"].extend(own)
+    result = _send(seen_through=SEEN_ALL)
+    assert (result.ok, result.error_kind) == (False, "conversation_moved")
+    assert "was cut" in result.error and len(fake.sent) == 1  # only the earlier, passing send

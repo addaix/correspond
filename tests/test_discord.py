@@ -717,3 +717,42 @@ def test_a_named_channel_skips_categories_refuses_twins_and_finds_a_new_channel(
     registry = _registry(backend)
     with pytest.raises(correspond.InvalidRef, match="2 channels named"):
         correspond.read(f"discord:{GuildBackend.GUILD}/#general", registry=registry)
+
+
+def _token_for(user_id: str) -> str:
+    import base64
+
+    return base64.urlsafe_b64encode(user_id.encode()).decode().rstrip("=") + ".fake.fake"
+
+
+def _own_message_backend():
+    return FakeBackend(
+        [
+            _message(1001, created="2026-09-11T08:00:00+00:00"),
+            {**_message(1002, created="2026-09-11T09:00:00+00:00", bot=True), "author": {"id": "9001", "name": "me", "bot": True}},
+            _message(1003, created="2026-09-11T10:00:00+00:00", bot=True),
+        ]
+    )
+
+
+def _selves(adapter):
+    return [m.author.is_self for m in correspond.read(f"discord:{CHANNEL}", registry={"discord": adapter})]
+
+
+def test_the_bots_own_messages_read_as_self_by_a_given_id(monkeypatch):
+    monkeypatch.delenv("DISCORD_BOT_TOKEN", raising=False)
+    assert _selves(Discord(backend=_own_message_backend(), me_id="9001")) == [False, True, False]
+    assert _selves(Discord(backend=_own_message_backend())) == [False, False, False]  # unknown: never guessed
+
+
+def test_a_backend_passed_in_is_not_assumed_to_use_the_configured_token(monkeypatch):
+    """Another bot's token in the environment must not make this backend's own posts, or its rival's, look like ours."""
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", _token_for("9001"))
+    assert _selves(Discord(backend=_own_message_backend())) == [False, False, False]
+
+
+def test_the_id_is_read_off_the_configured_token_when_the_adapter_builds_the_backend(monkeypatch):
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", _token_for("9001"))
+    assert Discord()._own_id() == "9001"
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "not-a-real-token")
+    assert Discord()._own_id() is None
