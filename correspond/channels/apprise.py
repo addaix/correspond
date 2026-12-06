@@ -255,7 +255,11 @@ class Apprise:
         config = _config_path(value(NAME, "config"))
         if found.source == "pending":
             later = f"looked up when sending, in the Keychain ({found.service})"
-            return None, config, f"{later}; else the tag in the config file" if config else later
+            return (
+                None,
+                config,
+                f"{later}; else the tag in the config file" if config else later,
+            )
         return None, config, "config" if config else "missing"
 
     def send(

@@ -53,7 +53,9 @@ def parse_alias(channel: str, id: str, *, reserved: Collection[str] = ()) -> str
 
 def alias_env(channel: str, alias: str, *, kind: str = "url") -> str:
     """The environment variable holding one alias's ``kind`` (``url`` or ``secret``) for ``channel``."""
-    return f"CORRESPOND_{channel.upper()}_{kind.upper()}_" + alias.upper().replace("-", "_")
+    return f"CORRESPOND_{channel.upper()}_{kind.upper()}_" + alias.upper().replace(
+        "-", "_"
+    )
 
 
 def keychain_service(channel: str, kind: str, alias: str) -> str:
