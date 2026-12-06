@@ -61,6 +61,10 @@ mcp = [
     # The channel server (correspond.channel) writes to and taps the SDK's transport
     # streams (its tests pass on SDK 1.27 and 2.x).
     "mcp>=1.27",
+    # It also drives two private FastMCP attributes (correspond.channel.FASTMCP_INTERNALS),
+    # so the range is the one the wire tests passed with (correspond.channel.FASTMCP_TESTED):
+    # lift the upper bound deliberately, with the suite green on the new release.
+    "fastmcp>=3.3,<4.3",
 ]
 # The ASGI server for correspond's receivers (the Telegram webhook, the web inbox).
 server = [
