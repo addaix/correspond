@@ -1,0 +1,20 @@
+correspond.channels.webhook
+===========================
+
+.. automodule:: correspond.channels.webhook
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      alias_env
+      secret_env
+      sign
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Webhook
+   
