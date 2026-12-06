@@ -475,3 +475,18 @@ def test_the_installed_fastmcp_still_has_the_internals_the_server_drives():
     low_level, lifespan = fastmcp_internals(mk_server())
     assert callable(low_level.run) and callable(low_level.create_initialization_options)
     assert callable(lifespan)
+
+
+def test_the_mcp_extra_pins_the_fastmcp_range_the_channel_was_tested_with():
+    import tomllib
+    from pathlib import Path
+
+    from correspond.channel import FASTMCP_TESTED
+
+    extras = tomllib.loads(
+        (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+    )["project"]["optional-dependencies"]["mcp"]
+    (spec,) = [e for e in extras if e.replace(" ", "").startswith("fastmcp")]
+    low, high = FASTMCP_TESTED.split(" to ")
+    high_major, high_minor = map(int, high.split(".")[:2])
+    assert spec.replace(" ", "") == f"fastmcp>={low},<{high_major}.{high_minor + 1}"
