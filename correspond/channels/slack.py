@@ -61,6 +61,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from correspond import settings as _settings
 from correspond.channels._http import retry_after_seconds, urllib_http
+from correspond.channels._slack_archive import ARCHIVE_KIND, SlackArchive
 from correspond.channels._slack_hosts import API_BASE, api_base, on_slack_host
 from correspond.channels._slack_socket import socket_window
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
@@ -566,12 +567,15 @@ class Slack:
         events: MutableMapping[str, Any] | None = None,
         socket: Callable[..., list[dict]] = socket_window,
         stamps: Any = None,
+        archive: MutableMapping[str, str] | None = None,
         name: str = NAME,
     ):
         self.name = name  # another name is an account: a second workspace's settings
         self.http = http
         self.socket = socket
         self._stamps = stamps
+        self._archive_store = archive  # a store given here switches the archive on
+        self._archive_built: SlackArchive | None = None
         self._socket_ended_at: float | None = None
         self._events = events
         self.run = run
@@ -676,6 +680,27 @@ class Slack:
 
             self._stamps = arrival_stamps(EVENTS_KIND)
         return self._stamps
+
+    @property
+    def archive(self) -> SlackArchive | None:
+        """The local archive, when this workspace opted in (``archive = true``, or a ``store=`` given); else ``None``."""
+        if self._archive_built is None:
+            if self._archive_store is None:
+                on = str(value(self.name, "archive", run=self.run, keychain=False) or "")
+                if on.strip().lower() not in ("1", "true", "yes", "on"):
+                    return None
+                from correspond.stores import text_store
+
+                self._archive_store = text_store(ARCHIVE_KIND)
+            self._archive_built = SlackArchive(self._archive_store, account=self.name)
+        return self._archive_built
+
+    def _archive_messages(self, found: list[tuple[ConversationRef, dict]]) -> None:
+        """Keep what a read or a sweep showed (nothing when the archive is off)."""
+        archive = self.archive
+        for conversation, data in found if archive else ():
+            if data.get("subtype") in MESSAGE_SUBTYPES and TS_RE.match(str(data.get("ts"))):
+                archive.append_message(conversation.id, data)
 
     def _delivery(self) -> str:
         delivery = (
@@ -1274,6 +1299,7 @@ class Slack:
             found = self._replies(channel, thread, token, oldest=oldest, newest=count)
         else:
             found = self._history(channel, token, oldest=oldest, limit=count)
+        self._archive_messages([(ConversationRef(channel=self.name, id=channel, kind="channel"), d) for d in found])
         messages = [
             self._message(ref, data, token)
             for data in found
@@ -1457,6 +1483,12 @@ class Slack:
         return with_final_cursor(events, f"{end:.6f}" if end > position else None)
 
     def _sweep(self, token: str, position: float) -> tuple[list, float]:
+        """:meth:`_sweep_unarchived`, keeping what it found in the archive when there is one."""
+        found, end = self._sweep_unarchived(token, position)
+        self._archive_messages(found)
+        return found, end
+
+    def _sweep_unarchived(self, token: str, position: float) -> tuple[list, float]:
         """``([(conversation, message), ...], end)``: messages after ``position`` up to ``end``, oldest first.
 
         With ``sweep = search`` and a token with ``search:read``: one ``search.messages``
@@ -1555,6 +1587,9 @@ class Slack:
             if not cursor:
                 break
         end = (self._server_now or self.clock()) - CLOCK_SKEW_S
+        threads = str(
+            value(self.name, "sweep_threads", run=self.run, keychain=False) or "true"
+        ).strip().lower() not in ("0", "false", "no", "off")
         found = []
         for channel in conversations:
             for attempt in range(RATE_WAIT_TRIES + 1):
@@ -1576,14 +1611,68 @@ class Slack:
                         raise
                     self.sleep(min(wait, RATE_WAIT_MAX_S))
             ref = ConversationRef(channel=self.name, id=channel, kind="channel")
+            seen = {str(m["ts"]) for m in history}
             found += [
                 (ref, m)
                 for m in history
                 if m.get("subtype") in MESSAGE_SUBTYPES
                 and position < float(m["ts"]) <= end
             ]
+            if threads:
+                found += [
+                    (ref, m)
+                    for m in self._thread_replies_since(
+                        channel, history, token, position=position, end=end
+                    )
+                    if str(m["ts"]) not in seen
+                ]
         found.sort(key=lambda item: float(item[1]["ts"]))
         return found, end
+
+    def _thread_replies_since(
+        self,
+        channel: str,
+        history: list[dict],
+        token: str,
+        *,
+        position: float,
+        end: float,
+    ) -> list[dict]:
+        """The replies inside the threads of ``history`` that are newer than ``position`` (up to ``end``).
+
+        Only a thread whose parent says it has replies, the latest after ``position``, is
+        asked (one ``conversations.replies`` each, paged and waiting short rate limits out
+        as the history walk does). A thread that is gone or unreadable is skipped. Replies
+        also sent to the channel are in ``history`` already; the caller drops them.
+        """
+        found: list[dict] = []
+        for parent in history:
+            ts = str(parent["ts"])
+            if not parent.get("reply_count") or parent.get("thread_ts") not in (None, ts):
+                continue
+            latest = str(parent.get("latest_reply") or "")
+            if TS_RE.match(latest) and float(latest) <= position:
+                continue
+            for attempt in range(RATE_WAIT_TRIES + 1):
+                try:
+                    thread = self._replies(channel, ts, token, oldest=f"{position:.6f}")
+                    break
+                except ChannelError as error:
+                    if error.kind in ("not_found", "permission"):
+                        thread = []
+                        break
+                    wait = error.retry_after or RATE_WAIT_MAX_S
+                    if error.kind != "rate_limited" or attempt == RATE_WAIT_TRIES:
+                        raise
+                    self.sleep(min(wait, RATE_WAIT_MAX_S))
+            found += [
+                m
+                for m in thread
+                if str(m["ts"]) != ts
+                and m.get("subtype") in MESSAGE_SUBTYPES
+                and position < float(m["ts"]) <= end
+            ]
+        return found
 
     def _receive_socket(self) -> int:
         """One Socket Mode window: the ``message`` events Slack pushes, stored as the Events API receiver stores them.
@@ -1710,6 +1799,7 @@ class Slack:
             if not isinstance(event, Mapping):
                 continue
             try:
+                self._archive_event(channel, event)
                 found = self._received_event(ref, channel, thread, event, token)
             except (AttributeError, TypeError, ValueError, KeyError):
                 continue  # a record this receiver never writes (a foreign store): passed
@@ -1718,6 +1808,25 @@ class Slack:
         return with_final_cursor(
             events, f"{EVENTS_CURSOR}{reached}" if reached is not None else None
         )
+
+    def _archive_event(self, channel: str, event: Mapping[str, Any]) -> None:
+        """Keep one stored ``message`` event in the archive: a message, an edit or a deletion (nothing when it is off)."""
+        archive = self.archive
+        if archive is None:
+            return
+        subtype = event.get("subtype")
+        if subtype == "message_deleted":
+            previous = event.get("previous_message")
+            previous = previous if isinstance(previous, Mapping) else {}
+            deleted = str(event.get("deleted_ts") or previous.get("ts") or "")
+            archive.append_delete(channel, deleted, previous=previous)
+        elif subtype == "message_changed":
+            data = event.get("message")
+            if isinstance(data, Mapping) and data.get("subtype") in MESSAGE_SUBTYPES:
+                at = str((data.get("edited") or {}).get("ts") or event.get("event_ts") or "")
+                archive.append_edit(channel, data, at=at)
+        elif subtype in MESSAGE_SUBTYPES:
+            archive.append_message(channel, event)
 
     def _received_event(
         self,

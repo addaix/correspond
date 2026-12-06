@@ -479,6 +479,18 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 default="walk",
             ),
             Setting(
+                key="sweep_threads",
+                env="CORRESPOND_SLACK_SWEEP_THREADS",
+                what="with sweep = walk, whether slack:* also reads the replies inside threads that have new ones (one conversations.replies request per such thread); false walks top-level messages and replies sent to the channel only",
+                default="true",
+            ),
+            Setting(
+                key="archive",
+                env="CORRESPOND_SLACK_ARCHIVE",
+                what="true to keep an append-only local archive of every message this workspace's reads, sweeps and received events show, with edits and deletions as events, under the data root (slack-archive/<account>/<conversation>/); opt-in per workspace, no retention limit",
+                default="false",
+            ),
+            Setting(
                 key="keep_channels",
                 env="CORRESPOND_SLACK_KEEP_CHANNELS",
                 what="with delivery = events or socket, the channel ids (comma-separated) whose message events are stored; the others are acknowledged and dropped (default: every channel's, kept a week); a running receiver reads it when it starts",
