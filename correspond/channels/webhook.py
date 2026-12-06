@@ -61,7 +61,14 @@ ALIAS_RE = re.compile(r"[a-z0-9-]{1,64}")
 HEADER_NAME_RE = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}")
 #: Headers the webhook sets itself: a signature header may not overwrite them.
 RESERVED_HEADERS = frozenset(
-    {"content-type", "content-length", "host", "user-agent", "transfer-encoding", "connection"}
+    {
+        "content-type",
+        "content-length",
+        "host",
+        "user-agent",
+        "transfer-encoding",
+        "connection",
+    }
 )
 DEFAULT_SIGNATURE_HEADER = "X-Signature"
 SCHEMES = ("http", "https")
@@ -227,7 +234,10 @@ class Webhook:
 
         A dry run skips the Keychain, so the second part says a send might still sign.
         """
-        for found in (os.environ.get(secret_env(alias), "").strip(), value(NAME, "secret", keychain=False)):
+        for found in (
+            os.environ.get(secret_env(alias), "").strip(),
+            value(NAME, "secret", keychain=False),
+        ):
             if found:
                 return found, False
         if not self._has_keychain():
@@ -292,7 +302,9 @@ class Webhook:
             "source": source,
             "host": urlsplit(url).hostname if url else "(not resolved yet)",
             "scheme": urlsplit(url).scheme.lower() if url else None,
-            "signed": "looked up when sending, in the Keychain" if maybe_signed else bool(secret),
+            "signed": "looked up when sending, in the Keychain"
+            if maybe_signed
+            else bool(secret),
             "title": draft.title,
             "priority": draft.priority,
             "text": draft.text,
