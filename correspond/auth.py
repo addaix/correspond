@@ -60,7 +60,7 @@ def store_secret(
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(secret)
     os.chmod(path, 0o600)
-    return f"{path} (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN=\"$(cat {path})\")"
+    return f'{path} (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN="$(cat {path})")'
 
 
 def auth_main(
@@ -86,19 +86,30 @@ def auth_main(
             return 2
         options[flag[2:]] = rest.pop(0)
     try:
-        client_path = options.get("client") or value("email", "oauth_client", run=run, keychain=False)
+        client_path = options.get("client") or value(
+            "email", "oauth_client", run=run, keychain=False
+        )
         if not client_path:
-            out("no OAuth client: pass --client CLIENT.json or set oauth_client under [email]")
+            out(
+                "no OAuth client: pass --client CLIENT.json or set oauth_client under [email]"
+            )
             return 2
-        user = options.get("user") or value("email", "user", run=run, keychain=False) or ""
+        user = (
+            options.get("user") or value("email", "user", run=run, keychain=False) or ""
+        )
         client = _oauth.OAuthClient.load(client_path)
         token = _oauth.consent(client, login_hint=user, callback=callback, http=http)
         where = store_secret(
-            _settings.keychain_service("email", "refresh_token"), token, run=run, data_dir=data_dir
+            _settings.keychain_service("email", "refresh_token"),
+            token,
+            run=run,
+            data_dir=data_dir,
         )
     except CorrespondError as error:
         out(f"auth failed: {error}")
         return 2
     out(f"stored a refresh token ({len(token)} characters) in {where}")
-    out('now set auth = "xoauth2" under [email] (and oauth_client, the client file\'s path)')
+    out(
+        'now set auth = "xoauth2" under [email] (and oauth_client, the client file\'s path)'
+    )
     return 0

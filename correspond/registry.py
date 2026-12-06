@@ -883,7 +883,9 @@ def _in_mode(
 ) -> bool:
     """Whether ``setting`` belongs to the mode the channel is set to (its ``when`` names a setting and its value)."""
     key, wanted = setting.when
-    chosen = resolve(channel, entry.setting(key), config=config, run=run, keychain=False)[0]
+    chosen = resolve(channel, entry.setting(key), config=config, run=run, keychain=False)[
+        0
+    ]
     return str(chosen or "").strip().lower() == wanted
 
 

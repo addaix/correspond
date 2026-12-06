@@ -90,11 +90,14 @@ class OAuthClient:
         if isinstance(data, Mapping):
             data = data.get("installed") or data.get("web") or data
         if not isinstance(data, Mapping):
-            raise ChannelError(f"the OAuth client file {path} holds no client", kind="validation")
+            raise ChannelError(
+                f"the OAuth client file {path} holds no client", kind="validation"
+            )
         client_id, token_uri = data.get("client_id"), data.get("token_uri")
         if not (isinstance(client_id, str) and client_id and isinstance(token_uri, str)):
             raise ChannelError(
-                f"the OAuth client file {path} needs client_id and token_uri", kind="validation"
+                f"the OAuth client file {path} needs client_id and token_uri",
+                kind="validation",
             )
         for key in ("token_uri", "auth_uri"):
             uri = str(data.get(key) or "")
@@ -162,7 +165,8 @@ class TokenSource:
             token = answer.get("access_token")
             if not isinstance(token, str) or not token:
                 raise ChannelError(
-                    "the OAuth token endpoint answered without an access token", kind="auth"
+                    "the OAuth token endpoint answered without an access token",
+                    kind="auth",
                 )
             lifetime = answer.get("expires_in")
             lifetime = float(lifetime) if isinstance(lifetime, (int, float)) else 300.0
@@ -174,7 +178,13 @@ class TokenSource:
 
 
 def consent_url(
-    client: OAuthClient, *, scope: str, redirect_uri: str, state: str, verifier: str, login_hint: str = ""
+    client: OAuthClient,
+    *,
+    scope: str,
+    redirect_uri: str,
+    state: str,
+    verifier: str,
+    login_hint: str = "",
 ) -> str:
     """The URL the person opens: authorisation code flow with PKCE, asking for a refresh token."""
     if not client.auth_uri:
@@ -196,8 +206,13 @@ def consent_url(
 
 
 def loopback_callback(
-    url: str, redirect_uri: str, *, port: int, timeout: float = CONSENT_TIMEOUT_S,
-    open_url: Callable[[str], Any] = webbrowser.open, server: HTTPServer | None = None,
+    url: str,
+    redirect_uri: str,
+    *,
+    port: int,
+    timeout: float = CONSENT_TIMEOUT_S,
+    open_url: Callable[[str], Any] = webbrowser.open,
+    server: HTTPServer | None = None,
 ) -> dict[str, str]:
     """Open ``url`` and wait for the one redirect to ``redirect_uri``; its query as a dict (the default ``callback``)."""
     got: dict[str, str] = {}
@@ -245,20 +260,40 @@ def consent(
     if callback is None:
         server = HTTPServer(("127.0.0.1", port), BaseHTTPRequestHandler)
         redirect_uri = f"http://127.0.0.1:{server.server_port}/"
-        url = consent_url(client, scope=scope, redirect_uri=redirect_uri, state=state, verifier=verifier, login_hint=login_hint)
+        url = consent_url(
+            client,
+            scope=scope,
+            redirect_uri=redirect_uri,
+            state=state,
+            verifier=verifier,
+            login_hint=login_hint,
+        )
         answer = loopback_callback(
             url, redirect_uri, port=port, server=server, open_url=open_url
         )
     else:
         redirect_uri = "http://127.0.0.1:0/"
-        url = consent_url(client, scope=scope, redirect_uri=redirect_uri, state=state, verifier=verifier, login_hint=login_hint)
+        url = consent_url(
+            client,
+            scope=scope,
+            redirect_uri=redirect_uri,
+            state=state,
+            verifier=verifier,
+            login_hint=login_hint,
+        )
         answer = dict(callback(url, redirect_uri))
     if answer.get("error"):
-        raise ChannelError(f"the provider refused the consent ({answer['error'][:60]})", kind="auth")
+        raise ChannelError(
+            f"the provider refused the consent ({answer['error'][:60]})", kind="auth"
+        )
     if not secrets.compare_digest(answer.get("state", ""), state):
-        raise ChannelError("the consent redirect did not carry this flow's state", kind="auth")
+        raise ChannelError(
+            "the consent redirect did not carry this flow's state", kind="auth"
+        )
     if not answer.get("code"):
-        raise ChannelError("the consent ended without a code (timed out or closed)", kind="auth")
+        raise ChannelError(
+            "the consent ended without a code (timed out or closed)", kind="auth"
+        )
     reply = _post_form(
         http,
         client.token_uri,

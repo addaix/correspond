@@ -186,7 +186,9 @@ def main(argv=None):
     ):  # a cp1252 pipe must not crash on a message's characters
         getattr(stream, "reconfigure", lambda **_: None)(errors="backslashreplace")
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv[:1] and argv[0] in OPERATOR_COMMANDS:  # an operator's consent flow (opens a browser): never a tool
+    if (
+        argv[:1] and argv[0] in OPERATOR_COMMANDS
+    ):  # an operator's consent flow (opens a browser): never a tool
         raise SystemExit(auth_main(argv[1:]))
     as_json = "--json" in argv
     commands = {tool.__name__.replace("_", "-"): tool for tool in tools.TOOLS}

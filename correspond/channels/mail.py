@@ -571,7 +571,11 @@ class Email:
 
     def _xoauth2(self) -> bool:
         """Whether the account logs in with OAuth (``auth = xoauth2``) rather than a password (the default)."""
-        mode = str(value(NAME, "auth", run=self.run, keychain=False) or "password").strip().lower()
+        mode = (
+            str(value(NAME, "auth", run=self.run, keychain=False) or "password")
+            .strip()
+            .lower()
+        )
         if mode not in ("password", "xoauth2"):
             raise ChannelError(
                 f"email auth is password or xoauth2, not {mode!r}", kind="validation"
