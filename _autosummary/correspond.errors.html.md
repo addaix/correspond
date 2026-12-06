@@ -29,9 +29,10 @@ verbs report it as a `SendResult` whose `error_kind` is one of [`CHECK_KINDS`](#
 
 ### Module Attributes
 
-| [`ERROR_KINDS`](#correspond.errors.ERROR_KINDS)   | Why a platform call failed, for a caller deciding whether to retry, fix the draft, or ask a human.   |
-|----------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| [`CHECK_KINDS`](#correspond.errors.CHECK_KINDS)   | Why the `before_send` check stopped a write.                                                         |
+| [`ERROR_KINDS`](#correspond.errors.ERROR_KINDS)        | Why a platform call failed, for a caller deciding whether to retry, fix the draft, or ask a human.   |
+|---------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`CHECK_KINDS`](#correspond.errors.CHECK_KINDS)        | Why the `before_send` check stopped a write.                                                         |
+| [`PRECONDITION_KINDS`](#correspond.errors.PRECONDITION_KINDS) | the world moved.                                                                                     |
 
 ### Exceptions
 
@@ -110,6 +111,13 @@ Draft to operator: the write waits for the operator’s approval. Raised by a `b
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError)
 
 The channel does not have this operation (or this feature of it). Never a silent no-op.
+
+### correspond.errors.PRECONDITION_KINDS *= ('conversation_moved',)*
+
+the world moved.
+
+* **Type:**
+  Why a send did not go out although nothing is wrong with the draft
 
 ### *exception* correspond.errors.Refused(reason, \*\*details)
 

@@ -35,6 +35,7 @@
 - [correspond.registry](correspond.registry.html.md): Which channels exist: the built-in channel table, the registry built from it, and what each channel ...
 - [correspond.render](correspond.render.html.md): Turning a tool’s result into terminal output: &#96;(stdout, stderr, exit code)&#96;.
 - [correspond.routing](correspond.routing.html.md): Deciding what a message is about: a transparent rule chain.
+- [correspond.sendlog](correspond.sendlog.html.md): The record of every real send: what correspond already said, and where.
 - [correspond.settings](correspond.settings.html.md): Where correspond keeps state and reads configuration, and how it finds a secret.
 - [correspond.stores](correspond.stores.html.md): The state stores: listen cursors, the web inbox’s reports and blobs, the Telegram log.
 - [correspond.subscriptions](correspond.subscriptions.html.md): Subscriptions: the conversations you follow, kept as a local copy that &#96;sync&#96; brings up to date.

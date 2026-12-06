@@ -284,9 +284,18 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None)
+### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
+
+`seen_through` (a time) is the moment the draft’s writer last read the conversation:
+when anyone but this account has written since, nothing is sent and the result is
+`error_kind="conversation_moved"` with those messages in `plan["newer_messages"]`
+(a thread’s parent counts too). The dry run checks it as well. A conversation that
+cannot be read cannot be shown unmoved, so that send fails too.
+
+Every real send is recorded ([`correspond.sendlog`](correspond.sendlog.html.md#module-correspond.sendlog), `sent_log` replaces the
+default store), without its text; `approval` and `rests_on` are kept untouched.
 
 `audience="owner-only"` ([`correspond.policies`](correspond.policies.html.md#module-correspond.policies)) refuses the send unless the
 conversation is a private GitHub repository nobody but its owner can read, looked up now

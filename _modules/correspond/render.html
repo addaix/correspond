@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,7 +717,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Used by the CLI only. The rules, in order: a result with a ``value`` prints just the value</span>
 <span class="sd">(one line per item, so it pipes); otherwise its ``text``, else its ``summary``. A result</span>
 <span class="sd">with ``ok: False`` exits 1 and puts its summary on stderr. A failed result</span>
-<span class="sd">that says ``needs_operator`` (retrying will not fix it) exits 2 instead.</span>
+<span class="sd">that says ``needs_operator`` (retrying will not fix it) exits 2 instead, and a send stopped because the conversation moved exits 3.</span>
 
 <span class="sd">&gt;&gt;&gt; render({"ok": True, "value": "github:octocat/hello-world#1", "summary": "…"})</span>
 <span class="sd">('github:octocat/hello-world#1', '', 0)</span>
@@ -772,13 +772,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="exit_status">
 <a class="viewcode-back" href="../../_autosummary/correspond.render.html#correspond.render.exit_status">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">exit_status</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""0 when ``ok``; when not, 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.</span>
+<span class="w">    </span><span class="sd">"""0 when ``ok``; when not, 3 if the conversation moved since the draft was written (``error_kind`` ``conversation_moved``), 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.</span>
 
 <span class="sd">    &gt;&gt;&gt; exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})</span>
 <span class="sd">    (2, 1, 0)</span>
+<span class="sd">    &gt;&gt;&gt; exit_status({"ok": False, "error_kind": "conversation_moved"})</span>
+<span class="sd">    3</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="kc">True</span><span class="p">):</span>
         <span class="k">return</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error_kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"conversation_moved"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">3</span>
     <span class="k">return</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"needs_operator"</span><span class="p">)</span> <span class="k">else</span> <span class="mi">1</span></div>
 
 </pre></div>

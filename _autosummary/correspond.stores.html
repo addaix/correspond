@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -351,6 +351,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.sendlog.html">correspond.sendlog</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.stores</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.subscriptions.html">correspond.subscriptions</a></li>
@@ -467,7 +468,10 @@ outside the store’s folder:</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.send_store" title="correspond.stores.send_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_store</span></code></a>(*[, data_dir])</p></td>
 <td><p>What each idempotency key of <a class="reference internal" href="correspond.html#correspond.send" title="correspond.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.send()</span></code></a> did, under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/sends/</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.text_store" title="correspond.stores.text_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_store</span></code></a>(kind, *[, data_dir])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.stores.sent_store" title="correspond.stores.sent_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sent_store</span></code></a>(*[, data_dir])</p></td>
+<td><p>The record of every real send (<a class="reference internal" href="correspond.sendlog.html#module-correspond.sendlog" title="correspond.sendlog"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.sendlog</span></code></a>), under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/sent/</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.stores.text_store" title="correspond.stores.text_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_store</span></code></a>(kind, *[, data_dir])</p></td>
 <td><p>Text files under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code>.</p></td>
 </tr>
 </tbody>
@@ -735,6 +739,17 @@ nothing changes there.)</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.stores.sent_store">
+<span class="sig-prename descclassname"><span class="pre">correspond.stores.</span></span><span class="sig-name descname"><span class="pre">sent_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/stores.html#sent_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.stores.sent_store" title="Link to this definition">#</a></dt>
+<dd><p>The record of every real send (<a class="reference internal" href="correspond.sendlog.html#module-correspond.sendlog" title="correspond.sendlog"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.sendlog</span></code></a>), under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/sent/</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.stores.text_store">
 <span class="sig-prename descclassname"><span class="pre">correspond.stores.</span></span><span class="sig-name descname"><span class="pre">text_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/stores.html#text_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.stores.text_store" title="Link to this definition">#</a></dt>
 <dd><p>Text files under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">root&gt;/&lt;kind&gt;/</span></code>.</p>
@@ -818,6 +833,7 @@ nothing changes there.)</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.kind_dir"><code class="docutils literal notranslate"><span class="pre">kind_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.private_dir"><code class="docutils literal notranslate"><span class="pre">private_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.send_store"><code class="docutils literal notranslate"><span class="pre">send_store()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.sent_store"><code class="docutils literal notranslate"><span class="pre">sent_store()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.stores.text_store"><code class="docutils literal notranslate"><span class="pre">text_store()</span></code></a></li>
 </ul>
   </nav></div>

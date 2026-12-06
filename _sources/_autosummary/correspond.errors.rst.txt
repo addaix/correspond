@@ -10,6 +10,7 @@ correspond.errors
    
       ERROR_KINDS
       CHECK_KINDS
+      PRECONDITION_KINDS
    
    .. rubric:: Exceptions
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -762,6 +762,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"kind_dir"</span><span class="p">,</span>
     <span class="s2">"private_dir"</span><span class="p">,</span>
     <span class="s2">"send_store"</span><span class="p">,</span>
+    <span class="s2">"sent_store"</span><span class="p">,</span>
     <span class="s2">"text_store"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -1262,6 +1263,14 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">send_store</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendStore</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What each idempotency key of :func:`correspond.send` did, under ``&lt;data root&gt;/sends/``."""</span>
     <span class="k">return</span> <span class="n">SendStore</span><span class="p">(</span><span class="n">kind_dir</span><span class="p">(</span><span class="s2">"sends"</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="sent_store">
+<a class="viewcode-back" href="../../_autosummary/correspond.stores.html#correspond.stores.sent_store">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sent_store</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The record of every real send (:mod:`correspond.sendlog`), under ``&lt;data root&gt;/sent/``."""</span>
+    <span class="k">return</span> <span class="n">json_folder</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">)</span></div>
 
 </pre></div>
 

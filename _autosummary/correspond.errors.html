@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -351,6 +351,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.sendlog.html">correspond.sendlog</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.stores.html">correspond.stores</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.subscriptions.html">correspond.subscriptions</a></li>
@@ -455,6 +456,9 @@ verbs report it as a <code class="docutils literal notranslate"><span class="pre
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.errors.CHECK_KINDS" title="correspond.errors.CHECK_KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CHECK_KINDS</span></code></a></p></td>
 <td><p>Why the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check stopped a write.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.errors.PRECONDITION_KINDS" title="correspond.errors.PRECONDITION_KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRECONDITION_KINDS</span></code></a></p></td>
+<td><p>the world moved.</p></td>
 </tr>
 </tbody>
 </table>
@@ -590,6 +594,17 @@ verbs report it as a <code class="docutils literal notranslate"><span class="pre
 </dl>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.errors.PRECONDITION_KINDS">
+<span class="sig-prename descclassname"><span class="pre">correspond.errors.</span></span><span class="sig-name descname"><span class="pre">PRECONDITION_KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('conversation_moved',)</span></span><a class="headerlink" href="#correspond.errors.PRECONDITION_KINDS" title="Link to this definition">#</a></dt>
+<dd><p>the world moved.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Why a send did not go out although nothing is wrong with the draft</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py exception">
 <dt class="sig sig-object py" id="correspond.errors.Refused">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.errors.</span></span><span class="sig-name descname"><span class="pre">Refused</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">details</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/errors.html#Refused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.errors.Refused" title="Link to this definition">#</a></dt>
@@ -679,6 +694,7 @@ plan’s <code class="docutils literal notranslate"><span class="pre">before_sen
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.MissingRequirement"><code class="docutils literal notranslate"><span class="pre">MissingRequirement</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.NeedsApproval"><code class="docutils literal notranslate"><span class="pre">NeedsApproval</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.NotSupported"><code class="docutils literal notranslate"><span class="pre">NotSupported</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.PRECONDITION_KINDS"><code class="docutils literal notranslate"><span class="pre">PRECONDITION_KINDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.Refused"><code class="docutils literal notranslate"><span class="pre">Refused</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.Stopped"><code class="docutils literal notranslate"><span class="pre">Stopped</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.UnknownChannel"><code class="docutils literal notranslate"><span class="pre">UnknownChannel</span></code></a></li>

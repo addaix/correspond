@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1231,8 +1231,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seen_through</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">approval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "&lt;name or slug&gt;"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner."""</span>
+<span class="w">    </span><span class="sd">"""Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "&lt;name or slug&gt;"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner. Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again; a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""</span>
     <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>
         <span class="n">ops</span><span class="o">.</span><span class="n">send</span><span class="p">(</span>
             <span class="n">ref</span><span class="p">,</span>
@@ -1251,6 +1254,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
             <span class="n">idempotency_key</span><span class="o">=</span><span class="n">idempotency_key</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">audience</span><span class="o">=</span><span class="n">audience</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">seen_through</span><span class="o">=</span><span class="n">seen_through</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">approval</span><span class="o">=</span><span class="n">approval</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">rests_on</span><span class="o">=</span><span class="n">rests_on</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="p">)</span></div>
 
@@ -1948,6 +1954,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">sent</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What correspond has sent, oldest first, without the text: when, where, the message id and link, the draft's fingerprint, and the `approval` and `rests_on` references kept with it. `ref` limits it to one conversation, `since` (a time) to newer sends. Answers "what did we already say here"; a message posted with another tool is not in it."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">sent</span><span class="p">(</span><span class="n">ref</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"sent"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> send(s) recorded"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
 <span class="c1">#: Every tool, in the order surfaces list them.</span>
 <span class="n">TOOLS</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">channels</span><span class="p">,</span>
@@ -1958,6 +1975,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">listen</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">,</span>
     <span class="n">send</span><span class="p">,</span>
+    <span class="n">sent</span><span class="p">,</span>
     <span class="n">edit</span><span class="p">,</span>
     <span class="n">react</span><span class="p">,</span>
     <span class="n">upload</span><span class="p">,</span>
@@ -1999,6 +2017,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"listen"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"send"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+    <span class="s2">"sent"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"edit"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
     <span class="s2">"react"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
     <span class="s2">"upload"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>

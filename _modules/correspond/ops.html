@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
+    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.62" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1553,6 +1553,161 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_newer_from_others</span><span class="p">(</span>
+    <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">own_ids</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Messages after ``since`` that this account did not write: not ``is_self`` (channels that cannot tell leave it false) and not one the sent log recorded."""</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">m</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">adapter</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">sent_at</span> <span class="o">&gt;</span> <span class="n">since</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">m</span><span class="o">.</span><span class="n">author</span><span class="o">.</span><span class="n">is_self</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">own_ids</span>
+    <span class="p">]</span>
+
+
+<span class="c1">#: What may be kept with a send's record: a reference, not text.</span>
+<span class="n">MAX_REFERENCE_CHARS</span> <span class="o">=</span> <span class="mi">200</span>
+<span class="c1">#: A failed write whose post may nevertheless have landed; its record says ``unconfirmed``.</span>
+<span class="n">MAY_HAVE_GONE_OUT</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"network"</span><span class="p">,</span> <span class="s2">"unavailable"</span><span class="p">,</span> <span class="s2">"unconfirmed"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_own_message_ids</span><span class="p">(</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="n">places</span><span class="p">:</span> <span class="n">ConversationRef</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ids of what correspond recorded sending to these conversations (every channel marks its own messages by ``is_self``, and some cannot)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">sendlog</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sent_log</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">sent_store</span>
+
+            <span class="n">sent_log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">(</span><span class="n">sendlog</span><span class="o">.</span><span class="n">sent</span><span class="p">(</span><span class="n">sent_log</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">encoded</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">places</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- an unreadable log only means fewer own messages are known</span>
+        <span class="k">return</span> <span class="nb">frozenset</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_moved_result</span><span class="p">(</span>
+    <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span>
+    <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A failed result when the conversation (or, for a thread, its parent channel) has messages from others after ``since``; ``None`` when it has not moved.</span>
+
+<span class="sd">    Only a thread also counts its parent: an issue's repository or an address's mail</span>
+<span class="sd">    folder is always busy, and its news does not change what a reply answers.</span>
+<span class="sd">    """</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="p">[</span><span class="n">ref</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">ref</span><span class="o">.</span><span class="n">parent</span><span class="p">]</span> <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">parent</span> <span class="ow">and</span> <span class="n">ref</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"thread"</span> <span class="k">else</span> <span class="p">[])]</span>
+    <span class="n">own_ids</span> <span class="o">=</span> <span class="n">_own_message_ids</span><span class="p">(</span><span class="n">sent_log</span><span class="p">,</span> <span class="o">*</span><span class="n">where</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">newer</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">where</span><span class="p">:</span>
+            <span class="n">reader</span> <span class="o">=</span> <span class="n">adapter</span> <span class="k">if</span> <span class="n">place</span> <span class="ow">is</span> <span class="n">ref</span> <span class="k">else</span> <span class="n">_adapter_for</span><span class="p">(</span><span class="n">place</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">newer</span> <span class="o">+=</span> <span class="n">_newer_from_others</span><span class="p">(</span><span class="n">reader</span><span class="p">,</span> <span class="n">place</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">own_ids</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SendResult</span><span class="o">.</span><span class="n">failure</span><span class="p">(</span>
+            <span class="n">error</span><span class="p">,</span> <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">NotImplementedError</span><span class="p">,</span> <span class="n">NotSupported</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+            <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"seen_through needs a conversation that can be read, so an unmoved one can be shown: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">error_kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">newer</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"id"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+            <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="s2">"author"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">author</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="n">m</span><span class="o">.</span><span class="n">author</span><span class="o">.</span><span class="n">native_id</span><span class="p">,</span>
+            <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">sent_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"text"</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">newer</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">sent_at</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+        <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="s2">"seen_through"</span><span class="p">:</span> <span class="n">since</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span> <span class="s2">"newer_messages"</span><span class="p">:</span> <span class="n">shown</span><span class="p">},</span>
+        <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span><span class="si">}</span><span class="s2"> message(s) arrived after </span><span class="si">{</span><span class="n">since</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">: read them before sending"</span><span class="p">,</span>
+        <span class="n">error_kind</span><span class="o">=</span><span class="s2">"conversation_moved"</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_record_send</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="n">SendResult</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span>
+    <span class="n">draft</span><span class="p">:</span> <span class="n">Draft</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">approval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record a real send in the sent log; a log that cannot be written never undoes the send, it is said in the plan."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">sendlog</span>
+
+    <span class="k">if</span> <span class="s2">"idempotency"</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">:</span>  <span class="c1"># a replay: its first send was recorded</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">sent_log</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">sent_store</span>
+
+            <span class="n">sent_log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
+        <span class="n">sendlog</span><span class="o">.</span><span class="n">record_send</span><span class="p">(</span>
+            <span class="n">sent_log</span><span class="p">,</span>
+            <span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+            <span class="n">fingerprint</span><span class="o">=</span><span class="n">idempotency</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">draft</span><span class="p">),</span>
+            <span class="n">at</span><span class="o">=</span><span class="n">idempotency</span><span class="o">.</span><span class="n">now</span><span class="p">(),</span>
+            <span class="n">approval</span><span class="o">=</span><span class="n">approval</span><span class="p">,</span>
+            <span class="n">rests_on</span><span class="o">=</span><span class="n">rests_on</span><span class="p">,</span>
+            <span class="n">idempotency_key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
+            <span class="n">state</span><span class="o">=</span><span class="s2">"sent"</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span> <span class="k">else</span> <span class="s2">"unconfirmed"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the message is out: say so, do not raise</span>
+        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+            <span class="n">result</span><span class="p">,</span>
+            <span class="n">plan</span><span class="o">=</span><span class="p">{</span>
+                <span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span>
+                <span class="s2">"sent_log"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not recorded: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<div class="viewcode-block" id="sent">
+<a class="viewcode-back" href="../../_autosummary/correspond.html#correspond.sent">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">sent</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What correspond sent, oldest first: the records of :mod:`correspond.sendlog`, for one conversation and from ``since`` on."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">sendlog</span>
+
+    <span class="k">if</span> <span class="n">sent_log</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">sent_store</span>
+
+        <span class="n">sent_log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">encoded</span>
+    <span class="k">return</span> <span class="n">sendlog</span><span class="o">.</span><span class="n">sent</span><span class="p">(</span><span class="n">sent_log</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="send">
 <a class="viewcode-back" href="../../_autosummary/correspond.ops.html#correspond.send">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span>
@@ -1574,8 +1729,21 @@ window.runMermaid = runMermaid;</script>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sends</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seen_through</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">approval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.</span>
+
+<span class="sd">    ``seen_through`` (a time) is the moment the draft's writer last read the conversation:</span>
+<span class="sd">    when anyone but this account has written since, nothing is sent and the result is</span>
+<span class="sd">    ``error_kind="conversation_moved"`` with those messages in ``plan["newer_messages"]``</span>
+<span class="sd">    (a thread's parent counts too). The dry run checks it as well. A conversation that</span>
+<span class="sd">    cannot be read cannot be shown unmoved, so that send fails too.</span>
+
+<span class="sd">    Every real send is recorded (:mod:`correspond.sendlog`, ``sent_log`` replaces the</span>
+<span class="sd">    default store), without its text; ``approval`` and ``rests_on`` are kept untouched.</span>
 
 <span class="sd">    ``audience="owner-only"`` (:mod:`correspond.policies`) refuses the send unless the</span>
 <span class="sd">    conversation is a private GitHub repository nobody but its owner can read, looked up now</span>
@@ -1617,6 +1785,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"pass a Draft or title/reply_to/priority/cc/bcc/native/notify/attachments, not both: the Draft already carries them"</span>
         <span class="p">)</span>
+    <span class="n">since</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">seen_through</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">seen_through</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"approval"</span><span class="p">,</span> <span class="n">approval</span><span class="p">),</span> <span class="p">(</span><span class="s2">"rests_on"</span><span class="p">,</span> <span class="n">rests_on</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_REFERENCE_CHARS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is a reference kept with the record (at most </span><span class="si">{</span><span class="n">MAX_REFERENCE_CHARS</span><span class="si">}</span><span class="s2"> characters), not text"</span>
+            <span class="p">)</span>
     <span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">_adapter_for</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"send"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)</span>
     <span class="n">draft</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">text</span>
@@ -1699,6 +1873,28 @@ window.runMermaid = runMermaid;</script>
             <span class="n">bound_to</span><span class="o">=</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">draft</span><span class="p">),</span>
             <span class="n">taken</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_earlier_send</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">moved</span> <span class="o">=</span> <span class="n">_moved_result</span><span class="p">(</span>
+            <span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">sent_log</span><span class="o">=</span><span class="n">sent_log</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">moved</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">moved</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="n">write</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">rehearse</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>  <span class="c1"># noqa: F811 -- the check runs again right before the real write</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">rehearse</span><span class="p">:</span>
+                <span class="n">again</span> <span class="o">=</span> <span class="n">_moved_result</span><span class="p">(</span>
+                    <span class="n">adapter</span><span class="p">,</span>
+                    <span class="n">ref</span><span class="p">,</span>
+                    <span class="n">since</span><span class="p">,</span>
+                    <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                    <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
+                    <span class="n">sent_log</span><span class="o">=</span><span class="n">sent_log</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">again</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">again</span>
+            <span class="k">return</span> <span class="n">inner</span><span class="p">(</span><span class="n">rehearse</span><span class="p">)</span>
+
     <span class="n">result</span> <span class="o">=</span> <span class="n">_checked_write</span><span class="p">(</span>
         <span class="n">adapter</span><span class="p">,</span>
         <span class="n">ref</span><span class="p">,</span>
@@ -1714,6 +1910,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">:</span>  <span class="c1"># what is really sent: each file's own ref (a real path, say)</span>
         <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">]</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">:</span> <span class="n">files</span><span class="p">})</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">ok</span> <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span> <span class="ow">in</span> <span class="n">MAY_HAVE_GONE_OUT</span><span class="p">):</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">_record_send</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">sent_log</span><span class="p">,</span> <span class="n">approval</span><span class="p">,</span> <span class="n">rests_on</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
         <span class="n">record</span> <span class="o">=</span> <span class="n">sends</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">record</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">SENT</span> <span class="ow">and</span> <span class="s2">"idempotency"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">:</span>

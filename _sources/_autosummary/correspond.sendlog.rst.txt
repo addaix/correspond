@@ -1,0 +1,13 @@
+correspond.sendlog
+==================
+
+.. automodule:: correspond.sendlog
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      record_send
+      sent
+   

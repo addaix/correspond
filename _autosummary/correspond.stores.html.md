@@ -23,16 +23,17 @@ KeyError: "store key '../elsewhere' must be /-separated names of letters, digits
 
 ### Functions
 
-| [`arrival_stamps`](#correspond.stores.arrival_stamps)(kind, \*[, data_dir])   | The arrival stamps of the `kind` store: `<data root>/locks/<kind>.stamp`.                                                                        |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`bytes_store`](#correspond.stores.bytes_store)(kind, \*[, data_dir])      | Binary files under `<data root>/<kind>/`.                                                                                                        |
-| [`cursor_store`](#correspond.stores.cursor_store)(\*[, data_dir, kind])     | Listen cursors, keyed by encoded conversation reference, under `<data root>/<kind>/`.                                                            |
-| [`json_folder`](#correspond.stores.json_folder)(kind, \*[, data_dir])      | Atomically written JSON records under `<data root>/<kind>/` (keys carry no suffix).                                                              |
-| [`json_store`](#correspond.stores.json_store)(kind, \*[, data_dir])       | JSON files under `<data root>/<kind>/` (keys end in `.json`).                                                                                    |
-| [`kind_dir`](#correspond.stores.kind_dir)(kind, \*[, data_dir])         | The folder for one kind of state under the data root.                                                                                            |
-| [`private_dir`](#correspond.stores.private_dir)(kind, \*[, data_dir])      | The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.                                                 |
-| [`send_store`](#correspond.stores.send_store)(\*[, data_dir])             | What each idempotency key of [`correspond.send()`](correspond.html.md#correspond.send) did, under `<data root>/sends/`. |
-| [`text_store`](#correspond.stores.text_store)(kind, \*[, data_dir])       | Text files under `<data root>/<kind>/`.                                                                                                          |
+| [`arrival_stamps`](#correspond.stores.arrival_stamps)(kind, \*[, data_dir])   | The arrival stamps of the `kind` store: `<data root>/locks/<kind>.stamp`.                                                                                 |
+|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`bytes_store`](#correspond.stores.bytes_store)(kind, \*[, data_dir])      | Binary files under `<data root>/<kind>/`.                                                                                                                 |
+| [`cursor_store`](#correspond.stores.cursor_store)(\*[, data_dir, kind])     | Listen cursors, keyed by encoded conversation reference, under `<data root>/<kind>/`.                                                                     |
+| [`json_folder`](#correspond.stores.json_folder)(kind, \*[, data_dir])      | Atomically written JSON records under `<data root>/<kind>/` (keys carry no suffix).                                                                       |
+| [`json_store`](#correspond.stores.json_store)(kind, \*[, data_dir])       | JSON files under `<data root>/<kind>/` (keys end in `.json`).                                                                                             |
+| [`kind_dir`](#correspond.stores.kind_dir)(kind, \*[, data_dir])         | The folder for one kind of state under the data root.                                                                                                     |
+| [`private_dir`](#correspond.stores.private_dir)(kind, \*[, data_dir])      | The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.                                                          |
+| [`send_store`](#correspond.stores.send_store)(\*[, data_dir])             | What each idempotency key of [`correspond.send()`](correspond.html.md#correspond.send) did, under `<data root>/sends/`.          |
+| [`sent_store`](#correspond.stores.sent_store)(\*[, data_dir])             | The record of every real send ([`correspond.sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)), under `<data root>/sent/`. |
+| [`text_store`](#correspond.stores.text_store)(kind, \*[, data_dir])       | Text files under `<data root>/<kind>/`.                                                                                                                   |
 
 ### Classes
 
@@ -224,6 +225,13 @@ What each idempotency key of [`correspond.send()`](correspond.html.md#correspond
 
 * **Return type:**
   [`SendStore`](#correspond.stores.SendStore)
+
+### correspond.stores.sent_store(, data_dir=None)
+
+The record of every real send ([`correspond.sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)), under `<data root>/sent/`.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### correspond.stores.text_store(kind, , data_dir=None)
 

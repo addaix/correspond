@@ -26,6 +26,7 @@
       reopen
       route
       send
+      sent
       unlabel
       unregister_channel
       upload
@@ -98,6 +99,7 @@
    registry
    render
    routing
+   sendlog
    settings
    stores
    subscriptions
