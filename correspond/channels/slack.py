@@ -699,7 +699,9 @@ class Slack:
         """Keep what a read or a sweep showed (nothing when the archive is off)."""
         archive = self.archive
         for conversation, data in found if archive else ():
-            if data.get("subtype") in MESSAGE_SUBTYPES and TS_RE.match(str(data.get("ts"))):
+            if data.get("subtype") in MESSAGE_SUBTYPES and TS_RE.match(
+                str(data.get("ts"))
+            ):
                 archive.append_message(conversation.id, data)
 
     def _delivery(self) -> str:
@@ -1299,7 +1301,12 @@ class Slack:
             found = self._replies(channel, thread, token, oldest=oldest, newest=count)
         else:
             found = self._history(channel, token, oldest=oldest, limit=count)
-        self._archive_messages([(ConversationRef(channel=self.name, id=channel, kind="channel"), d) for d in found])
+        self._archive_messages(
+            [
+                (ConversationRef(channel=self.name, id=channel, kind="channel"), d)
+                for d in found
+            ]
+        )
         messages = [
             self._message(ref, data, token)
             for data in found
@@ -1823,7 +1830,9 @@ class Slack:
         elif subtype == "message_changed":
             data = event.get("message")
             if isinstance(data, Mapping) and data.get("subtype") in MESSAGE_SUBTYPES:
-                at = str((data.get("edited") or {}).get("ts") or event.get("event_ts") or "")
+                at = str(
+                    (data.get("edited") or {}).get("ts") or event.get("event_ts") or ""
+                )
                 archive.append_edit(channel, data, at=at)
         elif subtype in MESSAGE_SUBTYPES:
             archive.append_message(channel, event)

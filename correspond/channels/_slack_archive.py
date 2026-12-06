@@ -50,7 +50,9 @@ class SlackArchive:
 
     def _key(self, conversation: str, ts: str, kind: str, at: str | None = None) -> str:
         if not (_ID_RE.match(conversation) and _TS_RE.match(ts)):
-            raise ValueError(f"not a Slack conversation id and ts: {conversation!r}, {ts!r}")
+            raise ValueError(
+                f"not a Slack conversation id and ts: {conversation!r}, {ts!r}"
+            )
         tail = f"{kind}.{at}" if at else kind
         return f"{self.account}/{conversation}/{ts}.{tail}.json"
 
@@ -65,9 +67,18 @@ class SlackArchive:
         ts = str(data.get("ts") or "")
         new = self._append(
             self._key(conversation, ts, "created"),
-            {"kind": "created", "conversation": conversation, "ts": ts, "message": dict(data)},
+            {
+                "kind": "created",
+                "conversation": conversation,
+                "ts": ts,
+                "message": dict(data),
+            },
         )
-        edit = (data.get("edited") or {}).get("ts") if isinstance(data.get("edited"), Mapping) else None
+        edit = (
+            (data.get("edited") or {}).get("ts")
+            if isinstance(data.get("edited"), Mapping)
+            else None
+        )
         if edit and _TS_RE.match(str(edit)):
             new = self.append_edit(conversation, data, at=str(edit)) or new
         return new
@@ -82,7 +93,13 @@ class SlackArchive:
             raise ValueError(f"an edit needs its own ts, got {at!r}")
         return self._append(
             self._key(conversation, ts, "edited", at),
-            {"kind": "edited", "conversation": conversation, "ts": ts, "at": at, "message": dict(data)},
+            {
+                "kind": "edited",
+                "conversation": conversation,
+                "ts": ts,
+                "at": at,
+                "message": dict(data),
+            },
         )
 
     def append_delete(
@@ -91,12 +108,22 @@ class SlackArchive:
         """Archive a deletion, with what Slack said the message was before, when it said."""
         return self._append(
             self._key(conversation, ts, "deleted"),
-            {"kind": "deleted", "conversation": conversation, "ts": ts, "previous": dict(previous or {})},
+            {
+                "kind": "deleted",
+                "conversation": conversation,
+                "ts": ts,
+                "previous": dict(previous or {}),
+            },
         )
 
     def records(self, conversation: str) -> list[dict]:
         """Every record of one conversation, by message time (a message's own records after its creation)."""
         prefix = f"{self.account}/{conversation}/"
-        found = [json.loads(self.store[k]) for k in list(self.store) if k.startswith(prefix)]
+        found = [
+            json.loads(self.store[k]) for k in list(self.store) if k.startswith(prefix)
+        ]
         order = {"created": 0, "edited": 1, "deleted": 2}
-        return sorted(found, key=lambda r: (r["ts"] and float(r["ts"]), order[r["kind"]], _sort_key(r)))
+        return sorted(
+            found,
+            key=lambda r: (r["ts"] and float(r["ts"]), order[r["kind"]], _sort_key(r)),
+        )
