@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=b153cf10"></script>
+    <script src="../../../_static/documentation_options.js?v=152b4b09"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.64" />
+  <meta name="docsearch:version" content="0.0.65" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1187,7 +1187,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span>
     <span class="p">)</span>  <span class="c1"># id: (until, user)</span>
     <span class="n">users_refused_until</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">account_refused_until</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># a failed auth.test is not asked again before this</span>
     <span class="n">account</span><span class="p">:</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: The ids this token's posts carry (``auth.test`` user and bot id), to tell its own messages.</span>
+    <span class="n">own_ids</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
     <span class="n">lock</span><span class="p">:</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
         <span class="n">default_factory</span><span class="o">=</span><span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span>
     <span class="p">)</span>
@@ -1246,6 +1249,23 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">ts</span><span class="p">),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">ts</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_own</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">own</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a message was posted under one of ``own`` (the token's ``auth.test`` user and bot id).</span>
+
+<span class="sd">    A message from an app carries a ``bot_id``, and then only that decides: an app can post</span>
+<span class="sd">    under a person's ``user`` id, and a person's token must not claim it.</span>
+
+<span class="sd">    &gt;&gt;&gt; _is_own({"user": "U1", "bot_id": "B9"}, frozenset({"U1"}))</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; _is_own({"user": "U1", "bot_id": "B9"}, frozenset({"U2", "B9"}))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; _is_own({"user": "U1"}, frozenset({"U1"}))</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">bot</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">bot</span><span class="p">)</span> <span class="ow">in</span> <span class="n">own</span> <span class="k">if</span> <span class="n">bot</span> <span class="k">else</span> <span class="nb">bool</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">))</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"user"</span><span class="p">])</span> <span class="ow">in</span> <span class="n">own</span>
 
 
 <div class="viewcode-block" id="Slack">
@@ -1865,6 +1885,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="n">profile</span> <span class="o">=</span> <span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="n">channel_id</span><span class="p">,</span> <span class="n">channel_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channel_label</span><span class="p">(</span><span class="n">conversation</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_ids</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Message</span><span class="p">(</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">ts</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
@@ -1879,6 +1900,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"username"</span><span class="p">)</span>
                 <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="n">is_bot</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_bot"</span><span class="p">)),</span>
+                <span class="n">is_self</span><span class="o">=</span><span class="n">_is_own</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">own</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="n">authenticity</span><span class="o">=</span><span class="n">_PLATFORM</span><span class="p">,</span>
             <span class="n">sent_at</span><span class="o">=</span><span class="n">_ts_time</span><span class="p">(</span><span class="n">ts</span><span class="p">)</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">),</span>
@@ -1955,7 +1977,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies."""</span>
+<span class="w">        </span><span class="sd">"""The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies.</span>
+
+<span class="sd">        A message posted under the token's own user or bot id is ``is_self`` (asked once, with</span>
+<span class="sd">        ``auth.test``). With a user token that includes what the person typed in Slack</span>
+<span class="sd">        themselves, so ``seen_through`` and the Claude Code channel treat it as theirs, not news.</span>
+<span class="sd">        """</span>
         <span class="n">token</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_require_token</span><span class="p">(</span><span class="s2">"read a channel"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">WORKSPACE</span><span class="p">:</span>
             <span class="n">position</span> <span class="o">=</span> <span class="n">since</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK_S</span>
@@ -2719,15 +2746,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"channel_id"</span><span class="p">:</span> <span class="n">channel</span><span class="p">},</span>
         <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_own_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The user and bot ids this token posts under (asked once, ``auth.test``); none when Slack would not say."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_account</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span><span class="o">.</span><span class="n">own_ids</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_account</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""</span>
         <span class="n">workspace</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="s2">"auth.test"</span><span class="p">,</span> <span class="p">{},</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
             <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
+                <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="n">USER_RETRY_S</span>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">team_url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+            <span class="n">workspace</span><span class="o">.</span><span class="n">own_ids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"user_id"</span><span class="p">,</span> <span class="s2">"bot_id"</span><span class="p">)</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="p">)</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="o">=</span> <span class="n">Account</span><span class="p">(</span>
                 <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="nb">id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>

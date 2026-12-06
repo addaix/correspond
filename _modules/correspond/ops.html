@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=b153cf10"></script>
+    <script src="../../_static/documentation_options.js?v=152b4b09"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.64" />
+  <meta name="docsearch:version" content="0.0.65" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1553,15 +1553,27 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="c1">#: How many messages after ``seen_through`` the precondition reads. A busy conversation can hold</span>
+<span class="c1">#: more; a read that fills it is a list that was cut, and an unmoved conversation is not claimed.</span>
+<span class="n">SEEN_THROUGH_READ_LIMIT</span> <span class="o">=</span> <span class="mi">500</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_newer_from_others</span><span class="p">(</span>
     <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">own_ids</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Messages after ``since`` that this account did not write: not ``is_self`` (channels that cannot tell leave it false) and not one the sent log recorded."""</span>
-    <span class="k">return</span> <span class="p">[</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(messages after since that this account did not write, whether the read was cut)``.</span>
+
+<span class="sd">    A message is this account's when it is ``is_self`` (channels that cannot tell leave it</span>
+<span class="sd">    false) or one the sent log recorded. The read asks for :data:`SEEN_THROUGH_READ_LIMIT`</span>
+<span class="sd">    messages, not the adapter's default page, and says it was cut when that many came back.</span>
+<span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">adapter</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">SEEN_THROUGH_READ_LIMIT</span><span class="p">)</span>
+    <span class="n">newer</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">m</span>
-        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">adapter</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">found</span>
         <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">sent_at</span> <span class="o">&gt;</span> <span class="n">since</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">m</span><span class="o">.</span><span class="n">author</span><span class="o">.</span><span class="n">is_self</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">own_ids</span>
     <span class="p">]</span>
+    <span class="k">return</span> <span class="n">newer</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">SEEN_THROUGH_READ_LIMIT</span>
 
 
 <span class="c1">#: What may be kept with a send's record: a reference, not text.</span>
@@ -1606,10 +1618,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">where</span> <span class="o">=</span> <span class="p">[</span><span class="n">ref</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">ref</span><span class="o">.</span><span class="n">parent</span><span class="p">]</span> <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">parent</span> <span class="ow">and</span> <span class="n">ref</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"thread"</span> <span class="k">else</span> <span class="p">[])]</span>
     <span class="n">own_ids</span> <span class="o">=</span> <span class="n">_own_message_ids</span><span class="p">(</span><span class="n">sent_log</span><span class="p">,</span> <span class="o">*</span><span class="n">where</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">newer</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">newer</span><span class="p">,</span> <span class="n">cut</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">place</span> <span class="ow">in</span> <span class="n">where</span><span class="p">:</span>
             <span class="n">reader</span> <span class="o">=</span> <span class="n">adapter</span> <span class="k">if</span> <span class="n">place</span> <span class="ow">is</span> <span class="n">ref</span> <span class="k">else</span> <span class="n">_adapter_for</span><span class="p">(</span><span class="n">place</span><span class="p">,</span> <span class="s2">"read"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">newer</span> <span class="o">+=</span> <span class="n">_newer_from_others</span><span class="p">(</span><span class="n">reader</span><span class="p">,</span> <span class="n">place</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">own_ids</span><span class="p">)</span>
+            <span class="n">found</span><span class="p">,</span> <span class="n">was_cut</span> <span class="o">=</span> <span class="n">_newer_from_others</span><span class="p">(</span><span class="n">reader</span><span class="p">,</span> <span class="n">place</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">own_ids</span><span class="p">)</span>
+            <span class="n">newer</span> <span class="o">+=</span> <span class="n">found</span>
+            <span class="k">if</span> <span class="n">was_cut</span><span class="p">:</span>
+                <span class="n">cut</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">place</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">SendResult</span><span class="o">.</span><span class="n">failure</span><span class="p">(</span>
             <span class="n">error</span><span class="p">,</span> <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span>
@@ -1622,6 +1637,23 @@ window.runMermaid = runMermaid;</script>
             <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
             <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"seen_through needs a conversation that can be read, so an unmoved one can be shown: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">error_kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">newer</span> <span class="ow">and</span> <span class="n">cut</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+            <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">plan</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"seen_through"</span><span class="p">:</span> <span class="n">since</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+                <span class="s2">"newer_messages"</span><span class="p">:</span> <span class="p">[],</span>
+                <span class="s2">"read_cut_at"</span><span class="p">:</span> <span class="n">SEEN_THROUGH_READ_LIMIT</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="n">error</span><span class="o">=</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">cut</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">encoded</span><span class="si">}</span><span class="s2"> has at least </span><span class="si">{</span><span class="n">SEEN_THROUGH_READ_LIMIT</span><span class="si">}</span><span class="s2"> messages after </span><span class="si">{</span><span class="n">since</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">, "</span>
+                <span class="s2">"so the list was cut and it cannot be said that none came from others: read it, then send with a later seen_through"</span>
+            <span class="p">),</span>
+            <span class="n">error_kind</span><span class="o">=</span><span class="s2">"conversation_moved"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">newer</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>

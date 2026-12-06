@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=b153cf10"></script>
+    <script src="../../../_static/documentation_options.js?v=152b4b09"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.64" />
+  <meta name="docsearch:version" content="0.0.65" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -775,7 +775,14 @@ window.runMermaid = runMermaid;</script>
 <span class="n">HEADER_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9!#$%&amp;'*+.^_`|~-]{1,64}"</span><span class="p">)</span>
 <span class="c1">#: Headers the webhook sets itself: a signature header may not overwrite them.</span>
 <span class="n">RESERVED_HEADERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"content-type"</span><span class="p">,</span> <span class="s2">"content-length"</span><span class="p">,</span> <span class="s2">"host"</span><span class="p">,</span> <span class="s2">"user-agent"</span><span class="p">,</span> <span class="s2">"transfer-encoding"</span><span class="p">,</span> <span class="s2">"connection"</span><span class="p">}</span>
+    <span class="p">{</span>
+        <span class="s2">"content-type"</span><span class="p">,</span>
+        <span class="s2">"content-length"</span><span class="p">,</span>
+        <span class="s2">"host"</span><span class="p">,</span>
+        <span class="s2">"user-agent"</span><span class="p">,</span>
+        <span class="s2">"transfer-encoding"</span><span class="p">,</span>
+        <span class="s2">"connection"</span><span class="p">,</span>
+    <span class="p">}</span>
 <span class="p">)</span>
 <span class="n">DEFAULT_SIGNATURE_HEADER</span> <span class="o">=</span> <span class="s2">"X-Signature"</span>
 <span class="n">SCHEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">)</span>
@@ -958,7 +965,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        A dry run skips the Keychain, so the second part says a send might still sign.</span>
 <span class="sd">        """</span>
-        <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">secret_env</span><span class="p">(</span><span class="n">alias</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">secret_env</span><span class="p">(</span><span class="n">alias</span><span class="p">),</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span>
+            <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+        <span class="p">):</span>
             <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">found</span><span class="p">,</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_keychain</span><span class="p">():</span>
@@ -1025,7 +1035,9 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span>
             <span class="s2">"host"</span><span class="p">:</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="o">.</span><span class="n">hostname</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">"(not resolved yet)"</span><span class="p">,</span>
             <span class="s2">"scheme"</span><span class="p">:</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="o">.</span><span class="n">scheme</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="s2">"signed"</span><span class="p">:</span> <span class="s2">"looked up when sending, in the Keychain"</span> <span class="k">if</span> <span class="n">maybe_signed</span> <span class="k">else</span> <span class="nb">bool</span><span class="p">(</span><span class="n">secret</span><span class="p">),</span>
+            <span class="s2">"signed"</span><span class="p">:</span> <span class="s2">"looked up when sending, in the Keychain"</span>
+            <span class="k">if</span> <span class="n">maybe_signed</span>
+            <span class="k">else</span> <span class="nb">bool</span><span class="p">(</span><span class="n">secret</span><span class="p">),</span>
             <span class="s2">"title"</span><span class="p">:</span> <span class="n">draft</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
             <span class="s2">"priority"</span><span class="p">:</span> <span class="n">draft</span><span class="o">.</span><span class="n">priority</span><span class="p">,</span>
             <span class="s2">"text"</span><span class="p">:</span> <span class="n">draft</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>

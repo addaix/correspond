@@ -39,10 +39,10 @@ first use, not when the channel is listed.
 
 ### Classes
 
-| [`Discord`](#correspond.channels.discord.Discord)(\*[, backend, http, run, clock, gateway])   | A Discord bot over REST: read a channel, poll it for new messages, post to it.   |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`Discord`](#correspond.channels.discord.Discord)(\*[, backend, http, run, clock, ...])   | A Discord bot over REST: read a channel, poll it for new messages, post to it.   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 
-### *class* correspond.channels.discord.Discord(\*, backend=None, http=<function urllib_http>, run=<function run>, clock=<built-in function time>, gateway=<function gateway_window>)
+### *class* correspond.channels.discord.Discord(\*, backend=None, http=<function urllib_http>, run=<function run>, clock=<built-in function time>, gateway=<function gateway_window>, me_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

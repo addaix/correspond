@@ -116,6 +116,10 @@ events, or at a rate limit, keeping what it delivered: the next resumes there.
 
 The channel’s latest top-level messages (`limit`, else 50), oldest first; for a thread, its parent and replies.
 
+A message posted under the token’s own user or bot id is `is_self` (asked once, with
+`auth.test`). With a user token that includes what the person typed in Slack
+themselves, so `seen_through` and the Claude Code channel treat it as theirs, not news.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 

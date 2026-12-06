@@ -1,4 +1,4 @@
-> built 2026-12-06 07:04 UTC from edb1731 (main) · correspond 0.0.64. Details: build_info.json
+> built 2026-12-06 07:07 UTC from 7412562 (main) · correspond 0.0.65. Details: build_info.json
 
 # index.html.md
 
@@ -859,10 +859,10 @@ first use, not when the channel is listed.
 
 ### Classes
 
-| [`Discord`](_autosummary/correspond.channels.discord.html.md#correspond.channels.discord.Discord)(\*[, backend, http, run, clock, gateway])   | A Discord bot over REST: read a channel, poll it for new messages, post to it.   |
-|------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`Discord`](_autosummary/correspond.channels.discord.html.md#correspond.channels.discord.Discord)(\*[, backend, http, run, clock, ...])   | A Discord bot over REST: read a channel, poll it for new messages, post to it.   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 
-### *class* correspond.channels.discord.Discord(\*, backend=None, http=<function urllib_http>, run=<function run>, clock=<built-in function time>, gateway=<function gateway_window>)
+### *class* correspond.channels.discord.Discord(\*, backend=None, http=<function urllib_http>, run=<function run>, clock=<built-in function time>, gateway=<function gateway_window>, me_id=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1938,6 +1938,10 @@ events, or at a rate limit, keeping what it delivered: the next resumes there.
 #### read(ref, , since=None, limit=None)
 
 The channel’s latest top-level messages (`limit`, else 50), oldest first; for a thread, its parent and replies.
+
+A message posted under the token’s own user or bot id is `is_self` (asked once, with
+`auth.test`). With a user token that includes what the person typed in Slack
+themselves, so `seen_through` and the Claude Code channel treat it as theirs, not news.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](_autosummary/correspond.model.html.md#correspond.model.Message)]
@@ -6952,7 +6956,7 @@ Search the local copies (nothing is contacted): messages whose text, title or au
 
 ### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None, seen_through=None, approval=None, rests_on=None)
 
-Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator’s before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner. Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again; a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
+Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator’s before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner. Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7027,7 +7031,7 @@ Where a channel’s platform delivers its updates now (Telegram: none means list
 
 # About this build
 
-This documentation was built on **2026-12-06 07:04 UTC** from commit <a href="https://github.com/addaix/correspond/commit/edb1731a2640b64f09f85d30ce20f1ddb4d6211f"><code>edb1731</code></a> on branch <code>main</code>, for **correspond 0.0.64** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 07:07 UTC** from commit <a href="https://github.com/addaix/correspond/commit/74125624bd10c6f4012823dc38edbcec6c31ceed"><code>7412562</code></a> on branch <code>main</code>, for **correspond 0.0.65** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7036,7 +7040,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/edb1731a2640b64f09f85d30ce20f1ddb4d6211f"><code>edb1731a2640b64f09f85d30ce20f1ddb4d6211f</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/74125624bd10c6f4012823dc38edbcec6c31ceed"><code>74125624bd10c6f4012823dc38edbcec6c31ceed</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7047,9 +7051,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47620853946">47620853946</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47621090176">47621090176</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>edb1731a2640b64f09f85d30ce20f1ddb4d6211f</code> (in the history of the built commit) |
+| Event commit | <code>74125624bd10c6f4012823dc38edbcec6c31ceed</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7074,13 +7078,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.64/">0.0.64</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.65/">0.0.65</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout edb1731a2640b64f09f85d30ce20f1ddb4d6211f
+git checkout 74125624bd10c6f4012823dc38edbcec6c31ceed
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
