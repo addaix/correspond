@@ -14,9 +14,10 @@ is reported undelivered, not re-posted somewhere else). A URL is kept out of eve
 error message: they name the host at most.
 
 The body is one JSON object, ``{"text": ..., "title": ..., "priority": ...}`` (a key whose
-value is unset is left out), sent as UTF-8 with sorted keys and no extra whitespace. When a
+value is unset is left out), sent as ASCII JSON (non-ASCII text as ``\\uXXXX`` escapes) with sorted
+keys and no extra whitespace. When a
 secret is configured (``$CORRESPOND_WEBHOOK_SECRET_<ALIAS>``, else ``$CORRESPOND_WEBHOOK_SECRET``,
-else the Keychain item) the exact body bytes are signed with HMAC-SHA256 and the header named
+else the Keychain item ``correspond-webhook-secret-<alias>``, else the shared one) the exact body bytes are signed with HMAC-SHA256 and the header named
 by ``signature_header`` (default ``X-Signature``) carries ``sha256=<hex>``, the form GitHub
 and most receivers verify.
 
@@ -55,11 +56,16 @@ from correspond.registry import value
 __all__ = ["Webhook", "alias_env", "secret_env", "sign"]
 
 NAME = "webhook"
-ALIAS_RE = re.compile(r"^[a-z0-9-]{1,64}$")
+ALIAS_RE = re.compile(r"[a-z0-9-]{1,64}")
 #: An HTTP header field name (RFC 9110 ``token``).
-HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
+HEADER_NAME_RE = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}")
+#: Headers the webhook sets itself: a signature header may not overwrite them.
+RESERVED_HEADERS = frozenset(
+    {"content-type", "content-length", "host", "user-agent", "transfer-encoding", "connection"}
+)
 DEFAULT_SIGNATURE_HEADER = "X-Signature"
 SCHEMES = ("http", "https")
+MAX_TIMEOUT_S = 300
 
 
 def alias_env(alias: str) -> str:
@@ -99,6 +105,7 @@ def _checked_url(alias: str, url: str) -> str:
     try:
         parts = urlsplit(url)
         host = parts.hostname
+        parts.port  # noqa: B018 -- raises ValueError for a port that is not a number
     except ValueError:
         host = None
         parts = None
@@ -116,6 +123,16 @@ def _checked_url(alias: str, url: str) -> str:
     return url
 
 
+def _bounded(seconds: float) -> float:
+    """``seconds`` when it is above 0 and at most :data:`MAX_TIMEOUT_S`, else a validation error."""
+    if not 0 < seconds <= MAX_TIMEOUT_S:
+        raise ChannelError(
+            f"the webhook timeout must be a number of seconds, above 0 and at most {MAX_TIMEOUT_S}",
+            kind="validation",
+        )
+    return float(seconds)
+
+
 class Webhook:
     """A JSON webhook behind an alias: send only."""
 
@@ -126,9 +143,21 @@ class Webhook:
         *,
         http: Callable[..., Any] = urllib_http,
         timeout: float | None = None,
+        keychain: Callable[[str], str] | None = None,
+        keychain_available: Callable[[], bool] | None = None,
     ):
         self.http = http
-        self.timeout = timeout
+        self.timeout = None if timeout is None else _bounded(timeout)
+        # Resolved when used, so the settings module stays the one place a Keychain
+        # lookup is made (and can be replaced).
+        self._keychain = keychain
+        self._keychain_available = keychain_available
+
+    def _keychain_get(self, service: str) -> str:
+        return ((self._keychain or _settings.keychain_get)(service) or "").strip()
+
+    def _has_keychain(self) -> bool:
+        return (self._keychain_available or _settings.keychain_available)()
 
     @property
     def capabilities(self) -> Capabilities:
@@ -173,7 +202,7 @@ class Webhook:
     def parse_ref(self, id: str) -> ConversationRef:
         """An alias: 1-64 of ``a-z``, ``0-9`` and ``-``, case folded; never a URL."""
         alias = (id or "").lower()
-        if not ALIAS_RE.match(alias):
+        if not ALIAS_RE.fullmatch(alias):
             raise InvalidRef(
                 f"webhook references name an alias (1-64 letters, digits or '-'), never a URL, not {id!r}"
             )
@@ -184,35 +213,39 @@ class Webhook:
         url = os.environ.get(alias_env(alias), "").strip()
         if url:
             return _checked_url(alias, url), "env"
-        if _settings.keychain_available():
+        if self._has_keychain():
             service = _keychain_service("url", alias)
             if dry_run:
                 return None, f"looked up when sending, in the Keychain ({service})"
-            url = (_settings.keychain_get(service) or "").strip()
+            url = self._keychain_get(service)
             if url:
                 return _checked_url(alias, url), "keychain"
         return None, "missing"
 
-    def _secret(self, alias: str, *, dry_run: bool) -> str | None:
-        own = os.environ.get(secret_env(alias), "").strip()
-        if own:
-            return own
-        shared = value(NAME, "secret", keychain=False)
-        if shared:
-            return shared
-        if not dry_run and _settings.keychain_available():
-            return (
-                _settings.keychain_get(_keychain_service("secret", alias)).strip()
-                or value(NAME, "secret")
-                or None
-            )
-        return None
+    def _secret(self, alias: str, *, dry_run: bool) -> tuple[str | None, bool]:
+        """``(secret, may_be_in_keychain)``: the first of the alias's env, the shared env, the alias's Keychain item, the shared Keychain item.
+
+        A dry run skips the Keychain, so the second part says a send might still sign.
+        """
+        for found in (os.environ.get(secret_env(alias), "").strip(), value(NAME, "secret", keychain=False)):
+            if found:
+                return found, False
+        if not self._has_keychain():
+            return None, False
+        if dry_run:
+            return None, True
+        return (
+            self._keychain_get(_keychain_service("secret", alias))
+            or self._keychain_get(_settings.keychain_service(NAME, "secret"))
+            or None
+        ), False
 
     def _header_name(self) -> str:
         name = value(NAME, "signature_header") or DEFAULT_SIGNATURE_HEADER
-        if not HEADER_NAME_RE.match(name):
+        if not HEADER_NAME_RE.fullmatch(name) or name.lower() in RESERVED_HEADERS:
             raise ChannelError(
-                f"signature_header {name!r} is not an HTTP header name", kind="validation"
+                f"signature_header {name!r} is not usable: it must be an HTTP header name the webhook does not set itself",
+                kind="validation",
             )
         return name
 
@@ -221,15 +254,9 @@ class Webhook:
             return self.timeout
         raw = value(NAME, "timeout")
         try:
-            seconds = float(raw) if raw else DEFAULT_TIMEOUT_S
+            return _bounded(float(raw) if raw else DEFAULT_TIMEOUT_S)
         except ValueError:
-            seconds = 0
-        if not 0 < seconds <= 300:
-            raise ChannelError(
-                "the webhook timeout must be a number of seconds, above 0 and at most 300",
-                kind="validation",
-            )
-        return seconds
+            return _bounded(0)
 
     def send(
         self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False
@@ -246,7 +273,7 @@ class Webhook:
             )
         header = self._header_name()
         timeout = self._timeout()
-        secret = self._secret(alias, dry_run=dry_run)
+        secret, maybe_signed = self._secret(alias, dry_run=dry_run)
         payload = {
             key: val
             for key, val in (
@@ -257,15 +284,15 @@ class Webhook:
             if val
         }
         body = json.dumps(
-            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        ).encode("utf-8")
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        ).encode("ascii")
         plan: dict[str, Any] = {
             "action": "post",
             "alias": alias,
             "source": source,
             "host": urlsplit(url).hostname if url else "(not resolved yet)",
             "scheme": urlsplit(url).scheme.lower() if url else None,
-            "signed": bool(secret),
+            "signed": "looked up when sending, in the Keychain" if maybe_signed else bool(secret),
             "title": draft.title,
             "priority": draft.priority,
             "text": draft.text,

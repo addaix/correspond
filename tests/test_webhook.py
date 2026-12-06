@@ -106,10 +106,15 @@ def test_without_a_secret_the_message_is_unsigned(monkeypatch, receiver):
     assert _send().ok and "x-signature" not in seen[0][1]
 
 
-def test_a_bad_header_name_is_refused(monkeypatch, receiver):
-    monkeypatch.setenv(alias_env("ops"), receiver[0])
-    monkeypatch.setenv("CORRESPOND_WEBHOOK_SIGNATURE_HEADER", "Bad Header\r\nX: y")
-    assert not _send().ok
+@pytest.mark.parametrize("name", ["Bad Header\r\nX: y", "Content-Type", "host"])
+def test_a_bad_or_reserved_header_name_is_refused_before_anything_is_sent(monkeypatch, receiver, name):
+    url, seen = receiver
+    monkeypatch.setenv(alias_env("ops"), url)
+    monkeypatch.setenv("CORRESPOND_WEBHOOK_SECRET", "s3cret")
+    monkeypatch.setenv("CORRESPOND_WEBHOOK_SIGNATURE_HEADER", name)
+    result = _send()
+    assert not result.ok and result.error_kind == "validation" and "signature_header" in result.error
+    assert seen == []
 
 
 def test_a_dry_run_contacts_nobody_and_shows_no_url(monkeypatch, receiver):
@@ -125,7 +130,7 @@ def test_a_dry_run_contacts_nobody_and_shows_no_url(monkeypatch, receiver):
 
 @pytest.mark.parametrize(
     "url",
-    ["file:///etc/passwd", "ftp://example.org/x", "gopher://example.org/", "javascript:alert(1)", "//example.org/x", "http://" + "user" + ":" + "pw" + "@example.org/x", "https://"],
+    ["file:///etc/passwd", "ftp://example.org/x", "gopher://example.org/", "javascript:alert(1)", "//example.org/x", "http://" + "user" + ":" + "pw" + "@example.org/x", "https://", "HTTPS://", "http://[::1", "http://127.0.0.1:notaport/x"],
 )
 def test_other_schemes_and_embedded_credentials_are_refused_without_echoing_the_url(monkeypatch, url):
     monkeypatch.setenv(alias_env("ops"), url)
@@ -133,14 +138,16 @@ def test_other_schemes_and_embedded_credentials_are_refused_without_echoing_the_
         result = _send(dry_run=dry)
         assert not result.ok
         assert "example.org" not in str(result.error) and "passwd" not in str(result.error)
-        assert "pw" not in str(result.error).split("password")[0]
+        assert "pw:" not in str(result.error) and "user:" not in str(result.error)
 
 
-def test_a_redirect_is_not_followed_and_is_not_delivered(monkeypatch, receiver):
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_is_not_followed_and_is_not_delivered(monkeypatch, receiver, status):
+    """301-303 are followed by urllib's default handler (as a GET), 307 and 308 are not: all five must stop here."""
     elsewhere, landed = receiver
 
     def redirect(handler):
-        handler.send_response(307)
+        handler.send_response(status)
         handler.send_header("Location", elsewhere)
         handler.send_header("Content-Length", "0")
         handler.end_headers()
@@ -190,10 +197,43 @@ def test_a_slow_receiver_times_out_as_a_network_error(monkeypatch):
         server.server_close()
 
 
-def test_the_timeout_setting_is_bounded(monkeypatch, receiver):
-    monkeypatch.setenv(alias_env("ops"), receiver[0])
-    monkeypatch.setenv("CORRESPOND_WEBHOOK_TIMEOUT", "0")
-    assert not _send().ok
+@pytest.mark.parametrize("seconds", ["0", "-1", "301", "soon"])
+def test_the_timeout_setting_is_bounded(monkeypatch, receiver, seconds):
+    url, seen = receiver
+    monkeypatch.setenv(alias_env("ops"), url)
+    monkeypatch.setenv("CORRESPOND_WEBHOOK_TIMEOUT", seconds)
+    result = _send()
+    assert not result.ok and result.error_kind == "validation" and "timeout" in result.error
+    assert seen == []
+
+
+@pytest.mark.parametrize("seconds", [0, -1, 301])
+def test_the_constructor_timeout_is_bounded_too(seconds):
+    with pytest.raises(ChannelError):
+        Webhook(timeout=seconds)
+
+
+def test_text_that_cannot_be_utf8_encoded_still_goes_out_signed_over_what_was_sent(monkeypatch, receiver):
+    url, seen = receiver
+    monkeypatch.setenv(alias_env("ops"), url)
+    monkeypatch.setenv("CORRESPOND_WEBHOOK_SECRET", "k")
+    assert _send("lone \ud800 and é").ok
+    _, headers, body = seen[0]
+    assert body.isascii() and headers["x-signature"] == sign(body, "k")
+    assert json.loads(body)["text"] == "lone \ud800 and é"
+
+
+def test_the_keychain_holds_the_url_and_the_secret(receiver):
+    url, seen = receiver
+    items = {"correspond-webhook-url-ops": url, "correspond-webhook-secret-ops": "from-keychain"}
+    channel = Webhook(keychain=lambda service: items.get(service, ""), keychain_available=lambda: True)
+    ref = channel.parse_ref("ops")
+    planned = channel.send(ref, correspond.Draft(text="hi"), dry_run=True)
+    assert planned.plan["source"].startswith("looked up when sending")
+    assert planned.plan["signed"] == "looked up when sending, in the Keychain" and seen == []
+    assert channel.send(ref, correspond.Draft(text="hi")).ok
+    _, headers, body = seen[0]
+    assert headers["x-signature"] == sign(body, "from-keychain")
 
 
 def test_an_alias_with_no_url_says_how_to_set_it():

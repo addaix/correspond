@@ -5,6 +5,8 @@ Adapters take it as ``http=``. The call shape is
 an HTTP error status comes back as a ``Response`` like any other, and only "could not reach
 the server" raises, as a ``ChannelError`` of kind ``network`` that names the host and never
 the URL (a URL path can carry a token). Tests pass a scripted function of the same shape.
+A caller that needs more passes extra keywords (``follow_redirects=False``, for the webhook
+channel), so a replacement transport takes ``**kwargs``.
 
 >>> classify(429, "slow down", {"retry-after": "3"}).retry_after
 3.0

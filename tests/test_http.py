@@ -76,3 +76,16 @@ def test_a_redirect_on_the_same_host_keeps_the_token():
         server.server_close()
     assert reply.status == 200
     assert [h.get("authorization") for h in seen] == ["Bearer fake", "Bearer fake"]
+
+
+def test_without_following_redirects_a_302_comes_back_as_it_is(target):
+    elsewhere, seen_there = target
+    server, seen = _serve(_redirecting_to(f"{elsewhere}/landing"))
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/start"
+        assert urllib_http("GET", url, follow_redirects=False).status == 302
+        assert seen_there == []
+        assert urllib_http("GET", url).status == 200  # the default still follows
+    finally:
+        server.shutdown()
+        server.server_close()
