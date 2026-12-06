@@ -41,7 +41,11 @@ def _repo_route(visibility="private", *, admin=True, owner="example"):
 
 
 def _collaborators(*users):
-    return ("GET", rf"repos/{REPO}/collaborators\?per_page=100&page=1", (200, list(users)))
+    return (
+        "GET",
+        rf"repos/{REPO}/collaborators\?per_page=100&page=1",
+        (200, list(users)),
+    )
 
 
 def _send(gh, ref=REF, **kwargs):
@@ -71,13 +75,17 @@ def test_a_private_repository_with_a_collaborator_is_refused():
 
 
 def test_a_private_repository_with_no_other_collaborator_is_allowed():
-    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST)
+    gh = ScriptedGh(
+        WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST
+    )
     result = _send(gh)
     assert result.ok and len(_posted(gh)) == 1
 
 
 def test_the_owner_is_compared_without_case():
-    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("Example", 7)), POST)
+    gh = ScriptedGh(
+        WHOAMI, PROBE, _repo_route(), _collaborators(_user("Example", 7)), POST
+    )
     assert _send(gh, "github:Example/app#12").ok
 
 
@@ -107,9 +115,7 @@ def test_an_organisations_repository_and_another_channel_are_refused(fake):
 
 
 def test_an_unknown_policy_refuses(fake):
-    result = correspond.send(
-        "fake:room", "hi", audience="everyone-but-bob"
-    )
+    result = correspond.send("fake:room", "hi", audience="everyone-but-bob")
     assert (result.ok, result.error_kind) == (False, "refused")
     assert "owner-only" in result.error
 
@@ -120,12 +126,19 @@ def test_without_a_policy_nothing_changes():
 
 
 def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
-    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST)
+    gh = ScriptedGh(
+        WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST
+    )
     registry = {"github": GitHub(run=gh)}
     kwargs = dict(audience="owner-only", registry=registry)
     assert correspond.send(REF, "hello", dry_run=True, **kwargs).ok
+
     def lookups():
-        return [p for p in gh.paths("GET") if p.endswith(("/app", "collaborators?per_page=100&page=1"))]
+        return [
+            p
+            for p in gh.paths("GET")
+            if p.endswith(("/app", "collaborators?per_page=100&page=1"))
+        ]
 
     before = lookups()
     assert len(before) == 2
@@ -134,7 +147,10 @@ def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
     clock = iter([0.0, policies.CACHE_TTL_S + 1])
     policies._cache.clear()
     first = policies.audience_for(
-        correspond.ConversationRef.parse(REF), None, registry=registry, now=lambda: next(clock)
+        correspond.ConversationRef.parse(REF),
+        None,
+        registry=registry,
+        now=lambda: next(clock),
     )
     assert first.scope == "named"
 

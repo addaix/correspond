@@ -46,7 +46,9 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
         return f"the repository is not owned by a user (audience scope {found.scope})"
     if _UNLISTED in found.classes:
         return "the collaborators cannot be listed, so the repository cannot be shown to have none"
-    others = sorted({r.handle for r in found.readers if (r.handle or "").lower() != owner})
+    others = sorted(
+        {r.handle for r in found.readers if (r.handle or "").lower() != owner}
+    )
     if others:
         return f"the repository has other collaborators ({', '.join(map(str, others))})"
     if not found.readers:
@@ -68,7 +70,11 @@ def clear_cache() -> None:
 
 
 def audience_for(
-    ref: ConversationRef, draft: Any, *, registry: Mapping[str, Any] | None, now=time.monotonic
+    ref: ConversationRef,
+    draft: Any,
+    *,
+    registry: Mapping[str, Any] | None,
+    now=time.monotonic,
 ):
     """The conversation's audience, reused for :data:`CACHE_TTL_S` seconds; one that could not be looked up is never kept."""
     from correspond.ops import audience as compute
@@ -83,9 +89,7 @@ def audience_for(
     return found
 
 
-def enforce(
-    name: str, ref: ConversationRef, found: Any
-) -> None:
+def enforce(name: str, ref: ConversationRef, found: Any) -> None:
     """Raise :class:`~correspond.errors.Refused` unless ``found`` satisfies the policy ``name`` (an unknown name refuses, too)."""
     policy = AUDIENCE_POLICIES.get(name)
     if policy is None:
