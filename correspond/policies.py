@@ -7,7 +7,8 @@ made (and reused for :data:`CACHE_TTL_S` seconds), so a repository that was shar
 public after a list was written is caught, and a lookup that fails resolves to public,
 which no policy lets through (fail closed).
 
-A policy is a function ``(ref, audience) -> reason | None``: ``None`` allows the write, a
+The promise is the caller's own and covers the writes that take ``audience`` (``send``), not
+``edit`` or ``label``. A policy is a function ``(ref, audience) -> reason | None``: ``None`` allows the write, a
 string refuses it. :data:`AUDIENCE_POLICIES` is the registry; add a name there to add a policy.
 
 >>> sorted(AUDIENCE_POLICIES)
@@ -33,7 +34,8 @@ _UNLISTED = "collaborators and team members the gh account cannot list"
 def owner_only(ref: ConversationRef, found: Any) -> str | None:
     """Allow only a private GitHub repository whose complete collaborator list is the owner alone.
 
-    Refused: a public or unknown (defaulted) audience, an organisation's repository, a
+    Not looked at: pending invitations, and apps or webhooks that read the repository (no
+    audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation's repository, a
     repository whose collaborators the account cannot list (nobody can show it is
     owner-only), one with any other collaborator, and any channel but GitHub.
     """
@@ -100,3 +102,14 @@ def enforce(name: str, ref: ConversationRef, found: Any) -> None:
     reason = policy(ref, found)
     if reason is not None:
         raise Refused(f"audience {name}: {reason}", audience_policy=name)
+
+
+def refusal(
+    name: str, ref: ConversationRef, draft: Any, *, registry: Mapping[str, Any] | None
+) -> Refused | None:
+    """The :class:`~correspond.errors.Refused` the policy ``name`` gives for ``ref`` now, or ``None`` when it allows the write."""
+    try:
+        enforce(name, ref, audience_for(ref, draft, registry=registry))
+    except Refused as stopped:
+        return stopped
+    return None

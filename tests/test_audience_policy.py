@@ -144,15 +144,62 @@ def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
     assert len(before) == 2
     assert correspond.send(REF, "hello", **kwargs).ok
     assert lookups() == before, "the second call reused the lookup"
-    clock = iter([0.0, policies.CACHE_TTL_S + 1])
-    policies._cache.clear()
-    first = policies.audience_for(
-        correspond.ConversationRef.parse(REF),
-        None,
-        registry=registry,
-        now=lambda: next(clock),
+
+
+def test_the_cached_audience_expires():
+    gh = ScriptedGh(WHOAMI, _repo_route(), _collaborators(_user("example", 10)))
+    registry = {"github": GitHub(run=gh)}
+    ref = correspond.ConversationRef.parse(REF)
+    times = iter([0.0, 1.0, policies.CACHE_TTL_S + 2, policies.CACHE_TTL_S + 2])
+
+    def lookups():
+        return len([p for p in gh.paths("GET") if p.endswith("/app")])
+
+    ask = lambda: policies.audience_for(
+        ref, None, registry=registry, now=lambda: next(times)
+    )  # noqa: E731
+    ask()
+    ask()
+    assert lookups() == 1
+    ask()
+    assert lookups() == 2
+
+
+def test_a_replayed_idempotency_key_does_not_skip_the_policy(tmp_path):
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route("public"), POST)
+    registry = {"github": GitHub(run=gh)}
+    sends = {}
+    first = correspond.send(
+        REF, "hello", registry=registry, idempotency_key="k", sends=sends
     )
-    assert first.scope == "named"
+    assert first.ok
+    again = correspond.send(
+        REF,
+        "hello",
+        registry=registry,
+        idempotency_key="k",
+        sends=sends,
+        audience="owner-only",
+    )
+    assert (again.ok, again.error_kind) == (False, "refused")
+
+
+def test_a_collaborator_without_a_login_refuses_cleanly():
+    gh = ScriptedGh(
+        WHOAMI,
+        PROBE,
+        _repo_route(),
+        _collaborators(_user("example", 10), {"id": 5, "type": "User"}),
+        POST,
+    )
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+
+
+def test_the_plan_names_the_policy_apart_from_the_check():
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route("public"), POST)
+    result = _send(gh, dry_run=True)
+    assert result.plan["audience_policy"] == "owner-only: refused"
 
 
 def test_a_lookup_that_failed_is_not_kept():

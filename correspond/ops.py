@@ -868,6 +868,21 @@ def send(
     def write(rehearse: bool) -> SendResult:
         return adapter.send(ref, draft, dry_run=rehearse)
 
+    if key is not None and audience:  # a replay answers ok, so the policy comes first
+        from correspond import policies
+
+        stopped = policies.refusal(audience, ref, draft, registry=registry)
+        if stopped is not None:
+            return SendResult(
+                ok=False,
+                channel=adapter.name,
+                conversation=ref.encoded,
+                operation="send",
+                dry_run=dry_run,
+                plan={"audience_policy": f"{audience}: refused"},
+                error=stopped.reason,
+                error_kind=stopped.error_kind,
+            )
     if key is not None:
         if sends is None:
             from correspond.stores import send_store

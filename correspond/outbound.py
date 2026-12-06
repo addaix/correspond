@@ -279,9 +279,14 @@ def check(
         None  # known once the check is resolved (or stopped for want of one)
     )
     stopped: Stopped | None = None
+    refused_by_policy = False
     try:
         if audience:
-            policies.enforce(audience, ref, found)
+            try:
+                policies.enforce(audience, ref, found)
+            except Stopped:
+                refused_by_policy = True
+                raise
         func, name = resolve(before_send, require=require_check)
         answer = func(
             ref,
@@ -317,6 +322,10 @@ def check(
         "before_send": _verdict_line(name, stopped),
         "before_send_check": name,
     }
+    if audience:
+        lines["audience_policy"] = (
+            f"{audience}: refused" if refused_by_policy else f"{audience}: allowed"
+        )
     if stopped is not None and stopped.details:
         lines["before_send_details"] = {
             str(k): _plain(v) for k, v in stopped.details.items()
