@@ -188,6 +188,7 @@ AUDIENCE_GRADES = {
     "macos": "full",
     "webinbox": "full",
     "apprise": "partial",
+    "webhook": "partial",
     "gdrive": "partial",
     "discord": "partial",
     "slack": "partial",

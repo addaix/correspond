@@ -631,6 +631,36 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             "a reference never holds an Apprise URL: the URL carries the service's credentials",
         ),
     ),
+    ChannelInfo(
+        name="webhook",
+        summary="A JSON webhook behind an alias, optionally HMAC-SHA256-signed (send only)",
+        factory="correspond.channels.webhook:Webhook",
+        settings=(
+            Setting(
+                key="secret",
+                env="CORRESPOND_WEBHOOK_SECRET",
+                what="the HMAC-SHA256 signing secret shared by every alias (CORRESPOND_WEBHOOK_SECRET_<ALIAS> overrides it for one); unset, a message goes unsigned",
+                where="the receiver's webhook settings, which verify the signature header",
+                secret=True,
+            ),
+            Setting(
+                key="signature_header",
+                env="CORRESPOND_WEBHOOK_SIGNATURE_HEADER",
+                what="the header that carries sha256=<hex> of the body",
+                default="X-Signature",
+            ),
+            Setting(
+                key="timeout",
+                env="CORRESPOND_WEBHOOK_TIMEOUT",
+                what="seconds to wait for the receiver (above 0, at most 300)",
+                default="30",
+            ),
+        ),
+        notes=(
+            "webhook:<alias> posts JSON to the URL in CORRESPOND_WEBHOOK_URL_<ALIAS> (or the Keychain item correspond-webhook-url-<alias>)",
+            "a reference never holds the URL: it is often a bearer secret. http and https only; a redirect is never followed",
+        ),
+    ),
 )
 
 _INFO: dict[str, ChannelInfo] = {c.name: c for c in CHANNELS}
