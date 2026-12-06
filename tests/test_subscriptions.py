@@ -672,3 +672,86 @@ def test_thread_and_window_are_tools_that_contact_nobody(tmp_path):
     assert tools.window("demo", around, minutes=10, data_dir=str(tmp_path))["count"] == 2
     missing = tools.thread("demo", "zzz", data_dir=str(tmp_path))
     assert not missing["ok"]
+
+
+def _put(stores, conversation, message_id, minutes, *, kind=None, native=None, **fields):
+    from correspond.testing import _EPOCH
+
+    message = dataclasses.replace(
+        demo_message(
+            conversation=conversation,
+            message_id=message_id,
+            sent_at=_EPOCH + timedelta(minutes=minutes),
+        ),
+        **fields,
+    )
+    record = message.to_dict()
+    if kind:
+        record["conversation"] = {**record["conversation"], "kind": kind}
+    if native:
+        record["native"] = {**record.get("native", {}), **native}
+    stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, message_id)}"] = record
+
+
+def _demo_stores(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    return stores
+
+
+def test_a_github_style_issue_is_one_thread_whatever_its_replies_say(stores):
+    _demo_stores(stores)
+    for i, mid in enumerate(("issue-9", "issuecomment-1", "issuecomment-2")):
+        _put(stores, "fake:example/9", mid, 300 + i, kind="issue")
+    _put(stores, "fake:example/10", "issue-10", 300, kind="issue")
+    found = subs.thread("demo", "issuecomment-2", stores=stores)
+    assert [m["id"] for m in found] == ["issue-9", "issuecomment-1", "issuecomment-2"]
+
+
+def test_a_cycle_of_replies_is_one_thread_from_either_end(stores):
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "a", 300, reply_to="b")
+    _put(stores, "fake:example/demo", "b", 301, reply_to="a")
+    _put(stores, "fake:example/demo", "c", 302, reply_to="b")
+    for start in ("a", "b", "c"):
+        assert [m["id"] for m in subs.thread("demo", start, stores=stores)] == ["a", "b", "c"]
+
+
+def test_a_reply_chain_that_reaches_a_thread_root_joins_it(stores):
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "p", 300)
+    _put(stores, "fake:example/demo", "q", 301, thread_root="p")
+    _put(stores, "fake:example/demo", "r", 302, reply_to="q")
+    assert [m["id"] for m in subs.thread("demo", "r", stores=stores)] == ["p", "q", "r"]
+
+
+def test_deleted_messages_are_left_out_unless_asked_for(stores):
+    from correspond.testing import _EPOCH
+
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "x1", 300)
+    _put(stores, "fake:example/demo", "x2", 301, reply_to="x1", native={"deleted": True})
+    around = (_EPOCH + timedelta(minutes=300)).isoformat()
+    assert [m["id"] for m in subs.thread("demo", "x1", stores=stores)] == ["x1"]
+    assert [m["id"] for m in subs.thread("demo", "x1", include_deleted=True, stores=stores)] == ["x1", "x2"]
+    assert [m["id"] for m in subs.window("demo", around, minutes=5, stores=stores)] == ["x1"]
+    assert len(subs.window("demo", around, minutes=5, include_deleted=True, stores=stores)) == 2
+
+
+def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_huge_reach(stores):
+    from correspond.testing import _EPOCH
+
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "ok", 300)
+    stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'bad')}"] = {
+        **stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'ok')}"],
+        "id": "bad",
+        "sent_at": "yesterday-ish",
+    }
+    naive = (_EPOCH + timedelta(minutes=300)).replace(tzinfo=None)
+    assert [m["id"] for m in subs.window("demo", naive, minutes=1, stores=stores)] == ["ok"]
+    with pytest.raises(CorrespondError):
+        subs.window("demo", naive, minutes=1e12, stores=stores)
+    result = tools.window("demo", naive.isoformat(), minutes=10**9)
+    assert not result["ok"] and "minutes" in result["error"]

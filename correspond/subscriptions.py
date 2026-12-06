@@ -933,11 +933,7 @@ def search(
     words = [w.casefold() for w in query.split()]
     after = parse_time(since)
     found: list[dict] = []
-    for key in _prefixed(copies, prefix):
-        try:
-            record = copies[key]
-        except ValueError:
-            continue
+    for key, record in _copy_records(copies, prefix):
         when = parse_time(record.get("edited_at") or record.get("sent_at"))
         if after is not None and when is not None and when < after:
             continue
@@ -951,28 +947,34 @@ def search(
     return found[:limit] if limit else found
 
 
-def _copies_of(
-    name: str, stores: Mapping[str, MutableMapping]
-) -> tuple[Subscription, list[dict]]:
-    """``(the subscription, its copied records with ``subscription`` and ``context`` added)``, unordered."""
-    subscription = find(name, stores=stores)
-    copies = stores["copies"]
-    found = []
-    for key in _prefixed(copies, f"{subscription.name}/"):
+def _copy_records(copies: Mapping, prefix: str) -> Iterator[tuple[str, dict]]:
+    """``(key, record)`` of every readable copy under ``prefix``; one that cannot be read is skipped."""
+    for key in _prefixed(copies, prefix):
         try:
-            record = copies[key]
+            yield key, copies[key]
         except ValueError:
             continue
-        found.append(
-            {**record, "subscription": subscription.name, "context": subscription.context}
-        )
-    return subscription, found
 
 
-def _in_conversation(records: list[dict], conversation: str | None) -> list[dict]:
-    if conversation is None:
-        return records
-    return [r for r in records if _encoded(r.get("conversation")) == conversation]
+def _is_deleted(record: Mapping[str, Any]) -> bool:
+    return bool((record.get("native") or {}).get("deleted"))
+
+
+def _subscription_records(
+    name: str,
+    stores: Mapping[str, MutableMapping],
+    *,
+    conversation: str | None,
+    include_deleted: bool,
+) -> list[dict]:
+    """The copied records of subscription ``name`` (with ``subscription`` and ``context`` added), one conversation if asked, deleted ones only if asked."""
+    subscription = find(name, stores=stores)
+    return [
+        {**record, "subscription": subscription.name, "context": subscription.context}
+        for _, record in _copy_records(stores["copies"], f"{subscription.name}/")
+        if (conversation is None or _encoded(record.get("conversation")) == conversation)
+        and (include_deleted or not _is_deleted(record))
+    ]
 
 
 def _encoded(conversation: Mapping[str, Any] | None) -> str:
@@ -981,7 +983,14 @@ def _encoded(conversation: Mapping[str, Any] | None) -> str:
 
 
 def _by_time(records: list[dict]) -> list[dict]:
+    """Oldest first (``sent_at`` is stored in one form, UTC with a ``Z``, so its text sorts as time)."""
     return sorted(records, key=lambda r: (r.get("sent_at") or "", str(r.get("id"))))
+
+
+#: Conversations that are one thread in themselves: every message in one belongs to it.
+WHOLE_CONVERSATION_KINDS = frozenset({"issue", "pull_request"})
+#: The most minutes a ``window`` may reach either side of its time (about two years).
+MAX_WINDOW_MINUTES = 1_000_000
 
 
 def thread(
@@ -989,21 +998,27 @@ def thread(
     message_id: str,
     *,
     conversation: str | None = None,
+    include_deleted: bool = False,
     stores: Mapping[str, MutableMapping] | None = None,
 ) -> list[dict]:
     """A message and the rest of its thread, from the local copy of subscription ``name`` (nothing is contacted); oldest first.
 
-    The thread is every copied message of the same conversation with the same root: a
-    message's root is its ``thread_root``, else the top of its ``reply_to`` chain, else
-    itself. Only what the copy holds is returned, so a root or reply that was never
-    synced is missing. A message id can repeat across the conversations one subscription
-    follows (a whole workspace): then give ``conversation`` (``slack:C0DEV``).
-    Raises :class:`~correspond.errors.CorrespondError` when the copy has no such message,
-    or more than one conversation has it.
+    On a GitHub issue or pull request every message of the conversation is in the one
+    thread. Elsewhere the thread is every copied message of the same conversation with the
+    same root: a message's root is its ``thread_root``, else the top of its ``reply_to``
+    chain (the lowest id of a cycle), else itself. Only what the copy holds is returned, so
+    a root or reply that was never synced is missing, and a thread that crosses
+    conversations (an email thread with several correspondents, each its own
+    conversation) is only the part in this message's conversation. A message id can repeat
+    across the conversations one subscription follows (a whole workspace): then give
+    ``conversation`` (``slack:C0DEV``). Deleted messages are left out unless
+    ``include_deleted``. Raises :class:`~correspond.errors.CorrespondError` when the copy
+    has no such message, or more than one conversation has it.
     """
     stores = _stores(stores)
-    _, records = _copies_of(name, stores)
-    records = _in_conversation(records, conversation)
+    records = _subscription_records(
+        name, stores, conversation=conversation, include_deleted=include_deleted
+    )
     wanted = [r for r in records if str(r.get("id")) == str(message_id)]
     places = sorted({_encoded(r.get("conversation")) for r in wanted})
     if not wanted:
@@ -1016,22 +1031,30 @@ def thread(
         raise CorrespondError(
             f"message {message_id!r} is in several conversations of {name!r} ({', '.join(places)}): give conversation="
         )
-    here = {str(r["id"]): r for r in records if _encoded(r.get("conversation")) == places[0]}
+    here = [r for r in records if _encoded(r.get("conversation")) == places[0]]
+    if (wanted[0].get("conversation") or {}).get("kind") in WHOLE_CONVERSATION_KINDS:
+        return _by_time(here)
+    by_id = {str(r["id"]): r for r in here}
 
     def root(record: dict) -> str:
-        seen = set()
+        path: list[str] = []
         while True:
             top = record.get("thread_root")
             if top:
                 return str(top)
+            mine = str(record["id"])
+            if mine in path:  # a cycle of replies: its lowest id stands for it
+                return min(path[path.index(mine) :])
+            path.append(mine)
             above = record.get("reply_to")
-            if not above or str(above) in seen or str(above) not in here:
-                return str(above) if above else str(record["id"])
-            seen.add(str(above))
-            record = here[str(above)]
+            if not above:
+                return mine
+            if str(above) not in by_id:  # a parent that was never copied still names the thread
+                return str(above)
+            record = by_id[str(above)]
 
-    target = root(here[str(message_id)])
-    return _by_time([r for r in here.values() if root(r) == target])
+    target = root(by_id[str(message_id)])
+    return _by_time([r for r in here if root(r) == target])
 
 
 def window(
@@ -1040,25 +1063,33 @@ def window(
     *,
     minutes: float = 30,
     conversation: str | None = None,
+    include_deleted: bool = False,
     stores: Mapping[str, MutableMapping] | None = None,
 ) -> list[dict]:
     """The copied messages of subscription ``name`` sent within ``minutes`` either side of ``around``; oldest first (nothing is contacted).
 
-    ``around`` is an ISO 8601 time (or a datetime); ``conversation`` keeps one of the
-    conversations the subscription follows (``slack:C0DEV``). A message counts by when it
-    was sent, not edited.
+    ``around`` is an ISO 8601 time (or a datetime; naive means UTC); ``conversation``
+    keeps one of the conversations the subscription follows (``slack:C0DEV``). A message
+    counts by when it was sent, not edited; one whose time cannot be read is left out,
+    and so are deleted ones unless ``include_deleted``.
     """
     stores = _stores(stores)
-    centre = parse_time(around) if isinstance(around, str) else around
+    centre = parse_time(around)
     if centre is None:
         raise CorrespondError(f"around must be an ISO 8601 time, not {around!r}")
-    if not minutes >= 0:
-        raise CorrespondError(f"minutes must be zero or more, not {minutes!r}")
+    if not 0 <= minutes <= MAX_WINDOW_MINUTES:
+        raise CorrespondError(
+            f"minutes must be from 0 to {MAX_WINDOW_MINUTES}, not {minutes!r}"
+        )
     reach = timedelta(minutes=minutes)
-    _, records = _copies_of(name, stores)
     kept = []
-    for record in _in_conversation(records, conversation):
-        sent = parse_time(record.get("sent_at"))
+    for record in _subscription_records(
+        name, stores, conversation=conversation, include_deleted=include_deleted
+    ):
+        try:
+            sent = parse_time(record.get("sent_at"))
+        except CorrespondError:
+            continue
         if sent is not None and centre - reach <= sent <= centre + reach:
             kept.append(record)
     return _by_time(kept)
