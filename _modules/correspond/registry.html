@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=6eb1e6b8"></script>
+    <script src="../../_static/documentation_options.js?v=cac962a1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.68" />
+  <meta name="docsearch:version" content="0.0.69" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -787,7 +787,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">where</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">secret</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: ``(key, value)``: the setting belongs to the mode where setting ``key`` is ``value`` (e.g. ``("auth", "password")``); in another mode it is neither listed nor required.</span>
+    <span class="n">when</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -902,12 +904,36 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"auth"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_AUTH"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"how to log in: password (the default; an app password) or xoauth2 (OAuth, for an account that cannot make an app password)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"password"</span><span class="p">,</span>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_PASSWORD"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"the mailbox password, preferably an app password"</span><span class="p">,</span>
                 <span class="n">where</span><span class="o">=</span><span class="s2">"your mail provider's app-password page (for Gmail: https://myaccount.google.com/apppasswords)"</span><span class="p">,</span>
                 <span class="n">secret</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"password"</span><span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"oauth_client"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_OAUTH_CLIENT"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"with auth = xoauth2, the path of an installed-app OAuth client JSON (client_id, token_uri, auth_uri, client_secret)"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"Google Cloud console: APIs and Services, Credentials, Create credentials, OAuth client ID, Desktop app, Download JSON"</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"xoauth2"</span><span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"refresh_token"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_REFRESH_TOKEN"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"with auth = xoauth2, the OAuth refresh token (from `correspond auth email`)"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"run `correspond auth email` once; it stores the token in the Keychain (macOS) or a private file under the data root"</span><span class="p">,</span>
+                <span class="n">secret</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"xoauth2"</span><span class="p">),</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"from_address"</span><span class="p">,</span>
@@ -1585,6 +1611,20 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_in_mode</span><span class="p">(</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">entry</span><span class="p">:</span> <span class="n">ChannelInfo</span><span class="p">,</span>
+    <span class="n">setting</span><span class="p">:</span> <span class="n">Setting</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether ``setting`` belongs to the mode the channel is set to (its ``when`` names a setting and its value)."""</span>
+    <span class="n">key</span><span class="p">,</span> <span class="n">wanted</span> <span class="o">=</span> <span class="n">setting</span><span class="o">.</span><span class="n">when</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">chosen</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">wanted</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_fix</span><span class="p">(</span>
     <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">setting</span><span class="p">:</span> <span class="n">Setting</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1801,6 +1841,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">table</span> <span class="o">=</span> <span class="n">_settings</span><span class="o">.</span><span class="n">channel_config</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">setting</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">settings</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">setting</span><span class="o">.</span><span class="n">when</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_in_mode</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">setting</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">):</span>
+            <span class="k">continue</span>
         <span class="n">found</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">setting</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">)</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="p">{</span>

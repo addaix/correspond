@@ -13,6 +13,7 @@ correspond.settings
       data_dir
       keychain_available
       keychain_get
+      keychain_set
       keychain_service
       load_config
       mask

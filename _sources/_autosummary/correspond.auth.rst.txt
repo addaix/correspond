@@ -1,0 +1,20 @@
+correspond.auth
+===============
+
+.. automodule:: correspond.auth
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OPERATOR_COMMANDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      auth_main
+      store_secret
+      usage
+   

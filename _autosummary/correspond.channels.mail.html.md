@@ -58,10 +58,10 @@ sender (not every server strips those), so a result recorded lower down fails sa
 
 ### Classes
 
-| [`Email`](#correspond.channels.mail.Email)(\*[, imap, smtp, run])   | A mailbox over IMAP and SMTP.   |
-|---------------------------------------------------------------------------------|---------------------------------|
+| [`Email`](#correspond.channels.mail.Email)(\*[, imap, smtp, run, http, clock])   | A mailbox over IMAP and SMTP.   |
+|----------------------------------------------------------------------------------------------|---------------------------------|
 
-### *class* correspond.channels.mail.Email(\*, imap=None, smtp=None, run=<function run>)
+### *class* correspond.channels.mail.Email(\*, imap=None, smtp=None, run=<function run>, http=<function urllib_http>, clock=<built-in function time>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

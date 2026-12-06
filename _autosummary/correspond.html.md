@@ -919,24 +919,25 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 
 ### Modules
 
-| [`authored`](correspond.authored.html.md#module-correspond.authored)           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers.   |
-|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| [`channel`](correspond.channel.html.md#module-correspond.channel)             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.          |
-| [`channels`](correspond.channels.html.md#module-correspond.channels)           | The built-in channel adapters, one module each.                                                                                    |
-| [`errors`](correspond.errors.html.md#module-correspond.errors)               | What correspond raises, and the vocabulary a failed write reports.                                                                 |
-| [`idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                       |
-| [`mcp`](correspond.mcp.html.md#module-correspond.mcp)                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                    |
-| [`model`](correspond.model.html.md#module-correspond.model)                 | The data model every channel is described in.                                                                                      |
-| [`notify`](correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                                |
-| [`ops`](correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                   |
-| [`outbound`](correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                          |
-| [`policies`](correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                              |
-| [`registry`](correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                         |
-| [`render`](correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                       |
-| [`routing`](correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                        |
-| [`sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                            |
-| [`settings`](correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                   |
-| [`stores`](correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                             |
-| [`subscriptions`](correspond.subscriptions.html.md#module-correspond.subscriptions) | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                   |
-| [`testing`](correspond.testing.html.md#module-correspond.testing)             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                     |
-| [`tools`](correspond.tools.html.md#module-correspond.tools)                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                            |
+| [`auth`](correspond.auth.html.md#module-correspond.auth)                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
+|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`authored`](correspond.authored.html.md#module-correspond.authored)           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
+| [`channel`](correspond.channel.html.md#module-correspond.channel)             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
+| [`channels`](correspond.channels.html.md#module-correspond.channels)           | The built-in channel adapters, one module each.                                                                                  |
+| [`errors`](correspond.errors.html.md#module-correspond.errors)               | What correspond raises, and the vocabulary a failed write reports.                                                               |
+| [`idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
+| [`mcp`](correspond.mcp.html.md#module-correspond.mcp)                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
+| [`model`](correspond.model.html.md#module-correspond.model)                 | The data model every channel is described in.                                                                                    |
+| [`notify`](correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
+| [`ops`](correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
+| [`outbound`](correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
+| [`policies`](correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
+| [`registry`](correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
+| [`render`](correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
+| [`routing`](correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                      |
+| [`sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                          |
+| [`settings`](correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
+| [`stores`](correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
+| [`subscriptions`](correspond.subscriptions.html.md#module-correspond.subscriptions) | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
+| [`testing`](correspond.testing.html.md#module-correspond.testing)             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
+| [`tools`](correspond.tools.html.md#module-correspond.tools)                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |

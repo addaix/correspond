@@ -28,6 +28,7 @@ Nothing here prints or logs a value; [`mask()`](#correspond.settings.mask) is fo
 | [`data_dir`](#correspond.settings.data_dir)([data_dir])                         | The data root: the argument, else `$CORRESPOND_DATA_DIR`, else `data_dir` in the config, else `~/.local/share/correspond`. |
 | [`keychain_available`](#correspond.settings.keychain_available)()                         | Whether a Keychain lookup can happen here (macOS with the `security` tool).                                                |
 | [`keychain_get`](#correspond.settings.keychain_get)(service, \*[, run])             | A generic password from the macOS Keychain, or `""` when absent, not on macOS, or slow.                                    |
+| [`keychain_set`](#correspond.settings.keychain_set)(service, secret, \*[, run])     | Store a generic password in the macOS Keychain (replacing one); False when that cannot be done here.                       |
 | [`keychain_service`](#correspond.settings.keychain_service)(channel, key, \*[, config]) | The macOS Keychain service a secret is looked up under.                                                                    |
 | [`load_config`](#correspond.settings.load_config)([path])                          | The parsed config file, or `{}` when there is none.                                                                        |
 | [`mask`](#correspond.settings.mask)(value)                                  | Enough of a secret to recognise it, never enough to use it.                                                                |
@@ -86,6 +87,15 @@ The macOS Keychain service a secret is looked up under.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.settings.keychain_set(service, secret, \*, run=<function run>)
+
+Store a generic password in the macOS Keychain (replacing one); False when that cannot be done here.
+
+The secret goes to `security -i` on stdin, never on a command line another process can list.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### correspond.settings.load_config(path=None)
 
