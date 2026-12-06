@@ -40,6 +40,8 @@ TOOL_NAMES = [
     "subscriptions",
     "sync",
     "search",
+    "thread",
+    "window",
     "set_rule",
     "remove_rule",
     "rules",

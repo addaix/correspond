@@ -60,7 +60,7 @@ import shlex
 import subprocess
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from hashlib import sha256
 from typing import Any
@@ -95,7 +95,9 @@ __all__ = [
     "subscribe",
     "subscriptions",
     "sync",
+    "thread",
     "unsubscribe",
+    "window",
 ]
 
 #: The stores of the mall, and the data-root folder each lives in by default.
@@ -947,6 +949,119 @@ def search(
             )
     found.sort(key=lambda r: r.get("sent_at") or "", reverse=True)
     return found[:limit] if limit else found
+
+
+def _copies_of(
+    name: str, stores: Mapping[str, MutableMapping]
+) -> tuple[Subscription, list[dict]]:
+    """``(the subscription, its copied records with ``subscription`` and ``context`` added)``, unordered."""
+    subscription = find(name, stores=stores)
+    copies = stores["copies"]
+    found = []
+    for key in _prefixed(copies, f"{subscription.name}/"):
+        try:
+            record = copies[key]
+        except ValueError:
+            continue
+        found.append(
+            {**record, "subscription": subscription.name, "context": subscription.context}
+        )
+    return subscription, found
+
+
+def _in_conversation(records: list[dict], conversation: str | None) -> list[dict]:
+    if conversation is None:
+        return records
+    return [r for r in records if _encoded(r.get("conversation")) == conversation]
+
+
+def _encoded(conversation: Mapping[str, Any] | None) -> str:
+    conversation = conversation or {}
+    return f"{conversation.get('channel')}:{conversation.get('id')}"
+
+
+def _by_time(records: list[dict]) -> list[dict]:
+    return sorted(records, key=lambda r: (r.get("sent_at") or "", str(r.get("id"))))
+
+
+def thread(
+    name: str,
+    message_id: str,
+    *,
+    conversation: str | None = None,
+    stores: Mapping[str, MutableMapping] | None = None,
+) -> list[dict]:
+    """A message and the rest of its thread, from the local copy of subscription ``name`` (nothing is contacted); oldest first.
+
+    The thread is every copied message of the same conversation with the same root: a
+    message's root is its ``thread_root``, else the top of its ``reply_to`` chain, else
+    itself. Only what the copy holds is returned, so a root or reply that was never
+    synced is missing. A message id can repeat across the conversations one subscription
+    follows (a whole workspace): then give ``conversation`` (``slack:C0DEV``).
+    Raises :class:`~correspond.errors.CorrespondError` when the copy has no such message,
+    or more than one conversation has it.
+    """
+    stores = _stores(stores)
+    _, records = _copies_of(name, stores)
+    records = _in_conversation(records, conversation)
+    wanted = [r for r in records if str(r.get("id")) == str(message_id)]
+    places = sorted({_encoded(r.get("conversation")) for r in wanted})
+    if not wanted:
+        raise CorrespondError(
+            f"the copy of {name!r} holds no message {message_id!r}"
+            + (f" in {conversation}" if conversation else "")
+            + ": sync it first, or check the id"
+        )
+    if len(places) > 1:
+        raise CorrespondError(
+            f"message {message_id!r} is in several conversations of {name!r} ({', '.join(places)}): give conversation="
+        )
+    here = {str(r["id"]): r for r in records if _encoded(r.get("conversation")) == places[0]}
+
+    def root(record: dict) -> str:
+        seen = set()
+        while True:
+            top = record.get("thread_root")
+            if top:
+                return str(top)
+            above = record.get("reply_to")
+            if not above or str(above) in seen or str(above) not in here:
+                return str(above) if above else str(record["id"])
+            seen.add(str(above))
+            record = here[str(above)]
+
+    target = root(here[str(message_id)])
+    return _by_time([r for r in here.values() if root(r) == target])
+
+
+def window(
+    name: str,
+    around: str | datetime,
+    *,
+    minutes: float = 30,
+    conversation: str | None = None,
+    stores: Mapping[str, MutableMapping] | None = None,
+) -> list[dict]:
+    """The copied messages of subscription ``name`` sent within ``minutes`` either side of ``around``; oldest first (nothing is contacted).
+
+    ``around`` is an ISO 8601 time (or a datetime); ``conversation`` keeps one of the
+    conversations the subscription follows (``slack:C0DEV``). A message counts by when it
+    was sent, not edited.
+    """
+    stores = _stores(stores)
+    centre = parse_time(around) if isinstance(around, str) else around
+    if centre is None:
+        raise CorrespondError(f"around must be an ISO 8601 time, not {around!r}")
+    if not minutes >= 0:
+        raise CorrespondError(f"minutes must be zero or more, not {minutes!r}")
+    reach = timedelta(minutes=minutes)
+    _, records = _copies_of(name, stores)
+    kept = []
+    for record in _in_conversation(records, conversation):
+        sent = parse_time(record.get("sent_at"))
+        if sent is not None and centre - reach <= sent <= centre + reach:
+            kept.append(record)
+    return _by_time(kept)
 
 
 def pending(
