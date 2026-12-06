@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=86ab457a"></script>
+    <script src="../../../_static/documentation_options.js?v=6eb1e6b8"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.67" />
+  <meta name="docsearch:version" content="0.0.68" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -980,7 +980,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">config</span> <span class="o">=</span> <span class="n">_config_path</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"config"</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">source</span> <span class="o">==</span> <span class="s2">"pending"</span><span class="p">:</span>
             <span class="n">later</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"looked up when sending, in the Keychain (</span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">service</span><span class="si">}</span><span class="s2">)"</span>
-            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">later</span><span class="si">}</span><span class="s2">; else the tag in the config file"</span> <span class="k">if</span> <span class="n">config</span> <span class="k">else</span> <span class="n">later</span>
+            <span class="k">return</span> <span class="p">(</span>
+                <span class="kc">None</span><span class="p">,</span>
+                <span class="n">config</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">later</span><span class="si">}</span><span class="s2">; else the tag in the config file"</span> <span class="k">if</span> <span class="n">config</span> <span class="k">else</span> <span class="n">later</span><span class="p">,</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="s2">"config"</span> <span class="k">if</span> <span class="n">config</span> <span class="k">else</span> <span class="s2">"missing"</span>
 
 <div class="viewcode-block" id="Apprise.send">

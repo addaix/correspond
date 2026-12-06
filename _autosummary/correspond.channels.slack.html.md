@@ -65,11 +65,15 @@ them itself. Neither the token nor a webhook URL appears in a plan or an error.
 
 Slack truncates a message’s text past this many characters.
 
-### *class* correspond.channels.slack.Slack(\*, http=<function urllib_http>, keychain=None, run=<function run>, clock=<built-in function time>, sleep=<built-in function sleep>, events=None, socket=<function socket_window>, stamps=None, name='slack')
+### *class* correspond.channels.slack.Slack(\*, http=<function urllib_http>, keychain=None, run=<function run>, clock=<built-in function time>, sleep=<built-in function sleep>, events=None, socket=<function socket_window>, stamps=None, archive=None, name='slack')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Slack: drafts in Slack’s own formatting; reading, polling and posting with a token; posting through a webhook.
+
+#### *property* archive *: SlackArchive | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+The local archive, when this workspace opted in (`archive = true`, or a `store=` given); else `None`.
 
 #### audience(ref, , draft=None)
 

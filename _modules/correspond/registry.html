@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=86ab457a"></script>
+    <script src="../../_static/documentation_options.js?v=6eb1e6b8"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.67" />
+  <meta name="docsearch:version" content="0.0.68" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1200,6 +1200,18 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_SWEEP"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"how slack:* finds what is new in the workspace: walk (one conversations.history request per conversation; top-level messages) or search (one search.messages request when nothing happened, thread replies included; a user token with search:read)"</span><span class="p">,</span>
                 <span class="n">default</span><span class="o">=</span><span class="s2">"walk"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"sweep_threads"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_SWEEP_THREADS"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"with sweep = walk, whether slack:* also reads the replies inside threads that have new ones (one conversations.replies request per such thread); false walks top-level messages and replies sent to the channel only"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"true"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"archive"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_ARCHIVE"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"true to keep an append-only local archive of every message this workspace's reads, sweeps and received events show, with edits and deletions as events, under the data root (slack-archive/&lt;account&gt;/&lt;conversation&gt;/); opt-in per workspace, no retention limit"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"false"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"keep_channels"</span><span class="p">,</span>
