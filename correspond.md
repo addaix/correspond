@@ -1,4 +1,4 @@
-> built 2026-12-06 18:31 UTC from 8833eba (main) · correspond 0.0.69. Details: build_info.json
+> built 2026-12-06 19:07 UTC from 1ac3e79 (main) · correspond 0.0.70. Details: build_info.json
 
 # index.html.md
 
@@ -283,6 +283,8 @@ The server exposes the reading tools, including `subscriptions`, `search`, `pend
 # a channel that is not a plugin on the approved list loads with the development flag
 claude --dangerously-load-development-channels server:correspond
 ```
+
+**Verified with Claude Code 2.1.337** (Dec 2026, in a live session against an in-memory fake channel): Claude Code accepts the `claude/channel` capability, renders a pushed message as `← correspond: <text>` in the session and acts on it as a prompt. The permission relay round trip with a second account has not been run yet.
 
 - **Senders**: only senders on `--allow` (the attested address, `github:ada`, or `<channel>:<native id>`) are forwarded; an empty allowlist forwards nothing unless `--allow-any-sender`. A `forged` message, the account’s own messages and senderless events (a bare reaction) are never forwarded.
 - **Permission relay**: `--relay-to <ref>` (needs `--allow-send`) declares `claude/channel/permission`, sends each tool-approval prompt to that conversation, and turns a reply `yes <id>` / `no <id>` there into a verdict. Only a sender on the explicit allowlist whose grade is authenticated (`platform`, `domain`, `bound`, `crypto`; `--approve-grades` narrows it) can approve, and only an id the server relayed. Use a conversation only you can read: the prompt carries the tool’s arguments. The approver must be a **different account** from the one correspond sends as: the account’s own messages are never forwarded (otherwise Claude could post `yes <id>` and approve itself), and the server logs it when it drops one from an allowlisted sender. Only a newly created message approves; an edited one never does.
@@ -7160,7 +7162,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-06 18:31 UTC** from commit <a href="https://github.com/addaix/correspond/commit/8833eba8404d4819276da8bc4bcdddab9dd5867c"><code>8833eba</code></a> on branch <code>main</code>, for **correspond 0.0.69** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 19:07 UTC** from commit <a href="https://github.com/addaix/correspond/commit/1ac3e797194498d76a7af286e786047f916ec14c"><code>1ac3e79</code></a> on branch <code>main</code>, for **correspond 0.0.70** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7169,7 +7171,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/8833eba8404d4819276da8bc4bcdddab9dd5867c"><code>8833eba8404d4819276da8bc4bcdddab9dd5867c</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/1ac3e797194498d76a7af286e786047f916ec14c"><code>1ac3e797194498d76a7af286e786047f916ec14c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7180,9 +7182,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47685540353">47685540353</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47689246985">47689246985</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>8833eba8404d4819276da8bc4bcdddab9dd5867c</code> (in the history of the built commit) |
+| Event commit | <code>1ac3e797194498d76a7af286e786047f916ec14c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7207,13 +7209,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.69/">0.0.69</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.70/">0.0.70</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 8833eba8404d4819276da8bc4bcdddab9dd5867c
+git checkout 1ac3e797194498d76a7af286e786047f916ec14c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=cac962a1"></script>
+    <script src="../../_static/documentation_options.js?v=29ed05f3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.69" />
+  <meta name="docsearch:version" content="0.0.70" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -776,7 +776,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
         <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">secret</span><span class="p">)</span>
     <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN=</span><span class="se">\"</span><span class="s2">$(cat </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">)</span><span class="se">\"</span><span class="s2">)"</span></div>
+    <span class="k">return</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s1"> (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN="$(cat </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s1">)")'</span></div>
 
 
 
@@ -805,21 +805,32 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="mi">2</span>
         <span class="n">options</span><span class="p">[</span><span class="n">flag</span><span class="p">[</span><span class="mi">2</span><span class="p">:]]</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">client_path</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"client"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"oauth_client"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">client_path</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"client"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span><span class="p">(</span>
+            <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"oauth_client"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">client_path</span><span class="p">:</span>
-            <span class="n">out</span><span class="p">(</span><span class="s2">"no OAuth client: pass --client CLIENT.json or set oauth_client under [email]"</span><span class="p">)</span>
+            <span class="n">out</span><span class="p">(</span>
+                <span class="s2">"no OAuth client: pass --client CLIENT.json or set oauth_client under [email]"</span>
+            <span class="p">)</span>
             <span class="k">return</span> <span class="mi">2</span>
-        <span class="n">user</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="n">user</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="p">)</span>
         <span class="n">client</span> <span class="o">=</span> <span class="n">_oauth</span><span class="o">.</span><span class="n">OAuthClient</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">client_path</span><span class="p">)</span>
         <span class="n">token</span> <span class="o">=</span> <span class="n">_oauth</span><span class="o">.</span><span class="n">consent</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">login_hint</span><span class="o">=</span><span class="n">user</span><span class="p">,</span> <span class="n">callback</span><span class="o">=</span><span class="n">callback</span><span class="p">,</span> <span class="n">http</span><span class="o">=</span><span class="n">http</span><span class="p">)</span>
         <span class="n">where</span> <span class="o">=</span> <span class="n">store_secret</span><span class="p">(</span>
-            <span class="n">_settings</span><span class="o">.</span><span class="n">keychain_service</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"refresh_token"</span><span class="p">),</span> <span class="n">token</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span>
+            <span class="n">_settings</span><span class="o">.</span><span class="n">keychain_service</span><span class="p">(</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"refresh_token"</span><span class="p">),</span>
+            <span class="n">token</span><span class="p">,</span>
+            <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span>
+            <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="n">CorrespondError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">out</span><span class="p">(</span><span class="sa">f</span><span class="s2">"auth failed: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="mi">2</span>
     <span class="n">out</span><span class="p">(</span><span class="sa">f</span><span class="s2">"stored a refresh token (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">token</span><span class="p">)</span><span class="si">}</span><span class="s2"> characters) in </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="n">out</span><span class="p">(</span><span class="s1">'now set auth = "xoauth2" under [email] (and oauth_client, the client file</span><span class="se">\'</span><span class="s1">s path)'</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">(</span>
+        <span class="s1">'now set auth = "xoauth2" under [email] (and oauth_client, the client file</span><span class="se">\'</span><span class="s1">s path)'</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="mi">0</span></div>
 
 </pre></div>

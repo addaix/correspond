@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=cac962a1"></script>
+    <script src="_static/documentation_options.js?v=29ed05f3"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.69" />
+  <meta name="docsearch:version" content="0.0.70" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -691,6 +691,7 @@ uvicorn<span class="w"> </span>--factory<span class="w"> </span>correspond.chann
 claude<span class="w"> </span>--dangerously-load-development-channels<span class="w"> </span>server:correspond
 </pre></div>
 </div>
+<p><strong>Verified with Claude Code 2.1.337</strong> (Dec 2026, in a live session against an in-memory fake channel): Claude Code accepts the <code class="docutils literal notranslate"><span class="pre">claude/channel</span></code> capability, renders a pushed message as <code class="docutils literal notranslate"><span class="pre">←</span> <span class="pre">correspond:</span> <span class="pre">&lt;text&gt;</span></code> in the session and acts on it as a prompt. The permission relay round trip with a second account has not been run yet.</p>
 <ul class="simple">
 <li><p><strong>Senders</strong>: only senders on <code class="docutils literal notranslate"><span class="pre">--allow</span></code> (the attested address, <code class="docutils literal notranslate"><span class="pre">github:ada</span></code>, or <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;native</span> <span class="pre">id&gt;</span></code>) are forwarded; an empty allowlist forwards nothing unless <code class="docutils literal notranslate"><span class="pre">--allow-any-sender</span></code>. A <code class="docutils literal notranslate"><span class="pre">forged</span></code> message, the account’s own messages and senderless events (a bare reaction) are never forwarded.</p></li>
 <li><p><strong>Permission relay</strong>: <code class="docutils literal notranslate"><span class="pre">--relay-to</span> <span class="pre">&lt;ref&gt;</span></code> (needs <code class="docutils literal notranslate"><span class="pre">--allow-send</span></code>) declares <code class="docutils literal notranslate"><span class="pre">claude/channel/permission</span></code>, sends each tool-approval prompt to that conversation, and turns a reply <code class="docutils literal notranslate"><span class="pre">yes</span> <span class="pre">&lt;id&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">no</span> <span class="pre">&lt;id&gt;</span></code> there into a verdict. Only a sender on the explicit allowlist whose grade is authenticated (<code class="docutils literal notranslate"><span class="pre">platform</span></code>, <code class="docutils literal notranslate"><span class="pre">domain</span></code>, <code class="docutils literal notranslate"><span class="pre">bound</span></code>, <code class="docutils literal notranslate"><span class="pre">crypto</span></code>; <code class="docutils literal notranslate"><span class="pre">--approve-grades</span></code> narrows it) can approve, and only an id the server relayed. Use a conversation only you can read: the prompt carries the tool’s arguments. The approver must be a <strong>different account</strong> from the one correspond sends as: the account’s own messages are never forwarded (otherwise Claude could post <code class="docutils literal notranslate"><span class="pre">yes</span> <span class="pre">&lt;id&gt;</span></code> and approve itself), and the server logs it when it drops one from an allowlisted sender. Only a newly created message approves; an edited one never does.</p></li>
@@ -710,7 +711,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 18:31 UTC from <a href="https://github.com/addaix/correspond/commit/8833eba8404d4819276da8bc4bcdddab9dd5867c">8833eba</a> (main) · correspond 0.0.69 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 19:07 UTC from <a href="https://github.com/addaix/correspond/commit/1ac3e797194498d76a7af286e786047f916ec14c">1ac3e79</a> (main) · correspond 0.0.70 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

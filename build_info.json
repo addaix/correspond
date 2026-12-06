@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T18:31:05Z",
+  "built_at": "2026-12-06T19:07:34Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.69",
+    "version": "0.0.70",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8833eba8404d4819276da8bc4bcdddab9dd5867c",
-    "short_commit": "8833eba",
+    "commit": "1ac3e797194498d76a7af286e786047f916ec14c",
+    "short_commit": "1ac3e79",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/correspond",
-    "commit_url": "https://github.com/addaix/correspond/commit/8833eba8404d4819276da8bc4bcdddab9dd5867c",
+    "commit_url": "https://github.com/addaix/correspond/commit/1ac3e797194498d76a7af286e786047f916ec14c",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/correspond",
-    "sha": "8833eba8404d4819276da8bc4bcdddab9dd5867c",
+    "sha": "1ac3e797194498d76a7af286e786047f916ec14c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47685540353",
-    "run_url": "https://github.com/addaix/correspond/actions/runs/47685540353",
+    "run_id": "47689246985",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/47689246985",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.69",
+    "latest": "0.0.70",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 8833eba8404d4819276da8bc4bcdddab9dd5867c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 1ac3e797194498d76a7af286e786047f916ec14c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
