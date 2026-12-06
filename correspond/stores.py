@@ -48,6 +48,7 @@ __all__ = [
     "kind_dir",
     "private_dir",
     "send_store",
+    "sent_store",
     "text_store",
 ]
 
@@ -492,3 +493,8 @@ class SendStore(MutableMapping):
 def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:
     """What each idempotency key of :func:`correspond.send` did, under ``<data root>/sends/``."""
     return SendStore(kind_dir("sends", data_dir=data_dir))
+
+
+def sent_store(*, data_dir: str | os.PathLike | None = None) -> MutableMapping[str, Any]:
+    """The record of every real send (:mod:`correspond.sendlog`), under ``<data root>/sent/``."""
+    return json_folder("sent", data_dir=data_dir)

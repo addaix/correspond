@@ -1,0 +1,75 @@
+"""The record of every real send: what correspond already said, and where.
+
+A send is recorded when it goes out (``state`` ``sent``; a write that failed in a way that may still have posted is recorded ``unconfirmed``), with or without an ``idempotency_key``: the
+conversation, the time, the message id and link, the draft's fingerprint
+(:func:`correspond.idempotency.fingerprint`) and the ``approval`` and ``rests_on``
+references the caller passed, untouched. **The text is never kept**: the fingerprint says
+whether a draft is one already sent, and the conversation itself holds the words.
+:func:`sent` lists the records (``correspond sent <ref> [--since]``). The default store is
+files under the data root (:func:`correspond.stores.sent_store`); a ``dict`` replaces it in
+tests. A send made with another tool leaves no record: post through :func:`correspond.send`.
+
+>>> log = {}
+>>> _ = record_send(log, "fake:a/b", {"message_id": "m1"}, fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
+>>> [r["message_id"] for r in sent(log, "fake:a/b")], sent(log, "fake:other")
+(['m1'], [])
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, MutableMapping
+from datetime import datetime
+from hashlib import sha256
+from typing import Any
+
+from correspond.model import parse_time
+
+__all__ = ["record_send", "sent"]
+
+
+def record_send(
+    log: MutableMapping[str, Any],
+    conversation: str,
+    result: Mapping[str, Any],
+    *,
+    fingerprint: str,
+    at: datetime,
+    approval: str | None = None,
+    rests_on: str | None = None,
+    idempotency_key: str | None = None,
+    state: str = "sent",
+) -> dict[str, Any]:
+    """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""
+    record = {
+        "conversation": conversation,
+        "at": at.isoformat(),
+        "message_id": result.get("message_id"),
+        "url": result.get("url"),
+        "fingerprint": fingerprint,
+        "approval": approval,
+        "rests_on": rests_on,
+        "idempotency_key": idempotency_key,
+        "state": state,
+    }
+    name = sha256(f"{conversation}|{fingerprint}|{record['at']}".encode()).hexdigest()[
+        :16
+    ]
+    log[f"{at.strftime('%Y%m%dT%H%M%S%fZ')}-{name}"] = record
+    return record
+
+
+def sent(
+    log: Mapping[str, Any],
+    conversation: str | None = None,
+    *,
+    since: str | datetime | None = None,
+) -> list[dict[str, Any]]:
+    """The records of ``log``, oldest first, for one ``conversation`` (encoded) and from ``since`` on."""
+    floor = parse_time(since)
+    found = [log[key] for key in sorted(log)]
+    return [
+        r
+        for r in found
+        if (conversation is None or r["conversation"] == conversation)
+        and (floor is None or parse_time(r["at"]) >= floor)
+    ]

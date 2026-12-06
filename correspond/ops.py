@@ -755,6 +755,158 @@ def _checked_write(
     )
 
 
+def _newer_from_others(
+    adapter: Any, ref: ConversationRef, since: datetime, own_ids: frozenset[str]
+) -> list:
+    """Messages after ``since`` that this account did not write: not ``is_self`` (channels that cannot tell leave it false) and not one the sent log recorded."""
+    return [
+        m
+        for m in adapter.read(ref, since=since, limit=None)
+        if m.sent_at > since and not m.author.is_self and m.id not in own_ids
+    ]
+
+
+#: What may be kept with a send's record: a reference, not text.
+MAX_REFERENCE_CHARS = 200
+#: A failed write whose post may nevertheless have landed; its record says ``unconfirmed``.
+MAY_HAVE_GONE_OUT = frozenset({"network", "unavailable", "unconfirmed"})
+
+
+def _own_message_ids(
+    sent_log: Mapping[str, Any] | None, *places: ConversationRef
+) -> frozenset[str]:
+    """The ids of what correspond recorded sending to these conversations (every channel marks its own messages by ``is_self``, and some cannot)."""
+    from correspond import sendlog
+
+    try:
+        if sent_log is None:
+            from correspond.stores import sent_store
+
+            sent_log = sent_store()
+        found = (sendlog.sent(sent_log, p.encoded) for p in places)
+        return frozenset(
+            r["message_id"] for rows in found for r in rows if r.get("message_id")
+        )
+    except Exception:  # noqa: BLE001 -- an unreadable log only means fewer own messages are known
+        return frozenset()
+
+
+def _moved_result(
+    adapter: Any,
+    ref: ConversationRef,
+    since: datetime,
+    *,
+    dry_run: bool,
+    registry: Mapping[str, Any] | None,
+    sent_log: Mapping[str, Any] | None = None,
+) -> SendResult | None:
+    """A failed result when the conversation (or, for a thread, its parent channel) has messages from others after ``since``; ``None`` when it has not moved.
+
+    Only a thread also counts its parent: an issue's repository or an address's mail
+    folder is always busy, and its news does not change what a reply answers.
+    """
+    where = [ref, *([ref.parent] if ref.parent and ref.kind == "thread" else [])]
+    own_ids = _own_message_ids(sent_log, *where)
+    try:
+        newer = []
+        for place in where:
+            reader = adapter if place is ref else _adapter_for(place, "read", registry)[0]
+            newer += _newer_from_others(reader, place, since, own_ids)
+    except ChannelError as error:
+        return SendResult.failure(
+            error, channel=adapter.name, conversation=ref.encoded, dry_run=dry_run
+        )
+    except (AttributeError, NotImplementedError, NotSupported) as error:
+        return SendResult(
+            ok=False,
+            channel=adapter.name,
+            conversation=ref.encoded,
+            dry_run=dry_run,
+            error=f"seen_through needs a conversation that can be read, so an unmoved one can be shown: {error}",
+            error_kind="validation",
+        )
+    if not newer:
+        return None
+    shown = [
+        {
+            "id": m.id,
+            "conversation": m.conversation.encoded,
+            "author": m.author.handle or m.author.native_id,
+            "sent_at": m.sent_at.isoformat(),
+            "text": m.text,
+        }
+        for m in sorted(newer, key=lambda m: m.sent_at)
+    ]
+    return SendResult(
+        ok=False,
+        channel=adapter.name,
+        conversation=ref.encoded,
+        dry_run=dry_run,
+        plan={"seen_through": since.isoformat(), "newer_messages": shown},
+        error=f"{len(shown)} message(s) arrived after {since.isoformat()}: read them before sending",
+        error_kind="conversation_moved",
+    )
+
+
+def _record_send(
+    result: SendResult,
+    ref: ConversationRef,
+    draft: Draft,
+    sent_log: MutableMapping[str, Any] | None,
+    approval: str | None,
+    rests_on: str | None,
+    key: str | None,
+) -> SendResult:
+    """Record a real send in the sent log; a log that cannot be written never undoes the send, it is said in the plan."""
+    from correspond import sendlog
+
+    if "idempotency" in result.plan:  # a replay: its first send was recorded
+        return result
+    try:
+        if sent_log is None:
+            from correspond.stores import sent_store
+
+            sent_log = sent_store()
+        sendlog.record_send(
+            sent_log,
+            ref.encoded,
+            result.to_dict(),
+            fingerprint=idempotency.fingerprint(ref.encoded, draft),
+            at=idempotency.now(),
+            approval=approval,
+            rests_on=rests_on,
+            idempotency_key=key,
+            state="sent" if result.ok else "unconfirmed",
+        )
+    except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
+        return dataclasses.replace(
+            result,
+            plan={
+                **result.plan,
+                "sent_log": f"not recorded: {type(error).__name__}: {error}",
+            },
+        )
+    return result
+
+
+def sent(
+    ref: str | ConversationRef | None = None,
+    *,
+    since: str | datetime | None = None,
+    sent_log: Mapping[str, Any] | None = None,
+) -> list[dict]:
+    """What correspond sent, oldest first: the records of :mod:`correspond.sendlog`, for one conversation and from ``since`` on."""
+    from correspond import sendlog
+
+    if sent_log is None:
+        from correspond.stores import sent_store
+
+        sent_log = sent_store()
+    if ref is not None:
+        ref = ConversationRef.parse(ref).encoded
+    return sendlog.sent(sent_log, ref, since=since)
+
+
 def send(
     ref: str | ConversationRef,
     text: str | Draft,
@@ -774,8 +926,21 @@ def send(
     idempotency_key: str | None = None,
     sends: MutableMapping[str, Any] | None = None,
     audience: str | None = None,
+    seen_through: str | datetime | None = None,
+    approval: str | None = None,
+    rests_on: str | None = None,
+    sent_log: MutableMapping[str, Any] | None = None,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
+
+    ``seen_through`` (a time) is the moment the draft's writer last read the conversation:
+    when anyone but this account has written since, nothing is sent and the result is
+    ``error_kind="conversation_moved"`` with those messages in ``plan["newer_messages"]``
+    (a thread's parent counts too). The dry run checks it as well. A conversation that
+    cannot be read cannot be shown unmoved, so that send fails too.
+
+    Every real send is recorded (:mod:`correspond.sendlog`, ``sent_log`` replaces the
+    default store), without its text; ``approval`` and ``rests_on`` are kept untouched.
 
     ``audience="owner-only"`` (:mod:`correspond.policies`) refuses the send unless the
     conversation is a private GitHub repository nobody but its owner can read, looked up now
@@ -817,6 +982,12 @@ def send(
         raise ValueError(
             "pass a Draft or title/reply_to/priority/cc/bcc/native/notify/attachments, not both: the Draft already carries them"
         )
+    since = None if seen_through is None else parse_time(seen_through)
+    for name, value in (("approval", approval), ("rests_on", rests_on)):
+        if value is not None and len(value) > MAX_REFERENCE_CHARS:
+            raise ValueError(
+                f"{name} is a reference kept with the record (at most {MAX_REFERENCE_CHARS} characters), not text"
+            )
     adapter, ref = _adapter_for(ref, "send", registry)
     draft = (
         text
@@ -899,6 +1070,28 @@ def send(
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
         )
+    if since is not None:
+        moved = _moved_result(
+            adapter, ref, since, dry_run=dry_run, registry=registry, sent_log=sent_log
+        )
+        if moved is not None:
+            return moved
+        inner = write
+
+        def write(rehearse: bool) -> SendResult:  # noqa: F811 -- the check runs again right before the real write
+            if not rehearse:
+                again = _moved_result(
+                    adapter,
+                    ref,
+                    since,
+                    dry_run=False,
+                    registry=registry,
+                    sent_log=sent_log,
+                )
+                if again is not None:
+                    return again
+            return inner(rehearse)
+
     result = _checked_write(
         adapter,
         ref,
@@ -914,6 +1107,8 @@ def send(
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
+    if not dry_run and (result.ok or result.error_kind in MAY_HAVE_GONE_OUT):
+        result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
         record = sends.get(key)
         if record and record.get("state") == SENT and "idempotency" not in result.plan:

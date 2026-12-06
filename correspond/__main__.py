@@ -2,7 +2,8 @@
 """``correspond`` on the command line: ``cw`` over :data:`correspond.tools.TOOLS`.
 
 ``--json`` anywhere prints the tool's result as JSON instead of text. ``-`` as the text of
-``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1.
+``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1 (2 when it needs the operator, 3 when a send's
+conversation moved since ``--seen-through``).
 """
 
 import dataclasses
@@ -77,9 +78,22 @@ HELP = {
         },
         "dry_run": _DRY_RUN,
         "require_check": _REQUIRE_CHECK,
+        "seen_through": {
+            "help": "the time you last read the conversation (ISO 8601); if anyone else wrote since, nothing is sent and the exit status is 3 (the newer messages are in the plan)"
+        },
+        "approval": {
+            "help": "a reference kept with the record of this send, e.g. who approved it"
+        },
+        "rests_on": {
+            "help": "a reference kept with the record of this send, e.g. the message it answers"
+        },
         "audience": {
             "help": "refuse the send unless the conversation's readers satisfy this policy; owner-only: a private GitHub repository with no collaborator but its owner (looked up now, refused when the lookup fails)"
         },
+    },
+    "sent": {
+        "ref": {"help": "only this conversation (default: all)"},
+        "since": {"help": "only sends at or after this time"},
     },
     "edit": {
         "ref": _REF,

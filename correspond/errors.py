@@ -31,6 +31,7 @@ from typing import Any
 
 __all__ = [
     "CHECK_KINDS",
+    "PRECONDITION_KINDS",
     "ERROR_KINDS",
     "BeforeSendFailed",
     "BeforeSendUnavailable",
@@ -64,6 +65,12 @@ CHECK_KINDS = (
     "needs_approval",  # the check holds the draft until the operator approves it
     "before_send_unavailable",  # the configured check could not be loaded, so no write goes ahead (fail closed)
     "before_send_failed",  # the check crashed or answered outside its contract, so the write did not go ahead
+)
+
+
+#: Why a send did not go out although nothing is wrong with the draft: the world moved.
+PRECONDITION_KINDS = (
+    "conversation_moved",  # messages from others arrived after `seen_through`: read them, then decide
 )
 
 
