@@ -1,6 +1,6 @@
 """The record of every real send: what correspond already said, and where.
 
-A send is recorded when it goes out, with or without an ``idempotency_key``: the
+A send is recorded when it goes out (``state`` ``sent``; a write that failed in a way that may still have posted is recorded ``unconfirmed``), with or without an ``idempotency_key``: the
 conversation, the time, the message id and link, the draft's fingerprint
 (:func:`correspond.idempotency.fingerprint`) and the ``approval`` and ``rests_on``
 references the caller passed, untouched. **The text is never kept**: the fingerprint says
@@ -37,6 +37,7 @@ def record_send(
     approval: str | None = None,
     rests_on: str | None = None,
     idempotency_key: str | None = None,
+    state: str = "sent",
 ) -> dict[str, Any]:
     """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""
     record = {
@@ -48,6 +49,7 @@ def record_send(
         "approval": approval,
         "rests_on": rests_on,
         "idempotency_key": idempotency_key,
+        "state": state,
     }
     name = sha256(f"{conversation}|{fingerprint}|{record['at']}".encode()).hexdigest()[
         :16

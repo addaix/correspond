@@ -195,3 +195,120 @@ def test_a_record_that_cannot_be_written_never_undoes_the_send(fake):
 
     result = _send(sent_log=Unwritable())
     assert result.ok and "not recorded" in result.plan["sent_log"]
+
+
+# ------------------------------------------------------------------ from the review
+
+
+def _channel_with_parent(kind):
+    class Kinded(FakeChannel):
+        def parse_ref(self, id):
+            if "/" in id:
+                return ConversationRef(
+                    channel=self.name,
+                    id=id,
+                    kind=kind,
+                    parent=ConversationRef(channel=self.name, id=id.split("/")[0]),
+                )
+            return super().parse_ref(id)
+
+    return Kinded(
+        "kinded",
+        conversations={
+            "repo": [
+                demo_message(
+                    conversation="kinded:repo",
+                    message_id="p1",
+                    sent_at=_EPOCH + timedelta(hours=2),
+                )
+            ],
+            "repo/12": [demo_message(conversation="kinded:repo/12", sent_at=_EPOCH)],
+        },
+    )
+
+
+def test_only_a_thread_counts_news_in_its_parent_not_an_issue_of_a_busy_repository():
+    registry.register_channel(_channel_with_parent("issue"), replace=True)
+    try:
+        result = correspond.send(
+            "kinded:repo/12", "hi", seen_through=SEEN_ONE, sent_log={}
+        )
+    finally:
+        registry.unregister_channel("kinded")
+    assert result.ok
+
+
+def test_a_message_this_account_sent_does_not_move_the_conversation_even_when_the_channel_cannot_say_is_self(
+    fake,
+):
+    log = {}
+    first = _send("one", sent_log=log)
+    assert first.ok
+    posted = fake.conversations["example/demo"][-1]
+    # a channel that does not set is_self: the message reads as someone else's
+    fake.conversations["example/demo"][-1] = demo_message(
+        message_id=posted.id,
+        handle="someone",
+        is_self=False,
+        sent_at=_EPOCH + timedelta(hours=1),
+        text="one",
+    )
+    assert _send("two", sent_log=log, seen_through=SEEN_ALL).ok
+    assert (
+        _send("three", sent_log={}, seen_through=SEEN_ALL).error_kind
+        == "conversation_moved"
+    )
+
+
+def test_the_precondition_is_checked_again_right_before_the_write(fake):
+    reads = []
+    original = fake.read
+
+    def read(ref, *, since=None, limit=None):
+        reads.append(1)
+        found = original(ref, since=since, limit=limit)
+        if len(reads) > 1:  # the conversation moves between the two checks
+            found = [
+                *found,
+                demo_message(
+                    message_id="m9", handle="late", sent_at=_EPOCH + timedelta(hours=9)
+                ),
+            ]
+        return found
+
+    fake.read = read
+    result = _send(seen_through=SEEN_ALL)
+    assert (result.ok, result.error_kind) == (
+        False,
+        "conversation_moved",
+    ) and fake.sent == []
+
+
+def test_a_send_that_may_have_gone_out_is_recorded_unconfirmed_and_one_that_did_not_is_not(
+    fake,
+):
+    class Flaky(FakeChannel):
+        def send(self, ref, draft, *, dry_run=False):
+            if dry_run:
+                return super().send(ref, draft, dry_run=True)
+            raise ChannelError("connection dropped", kind=self.kind)
+
+    log = {}
+    for kind, recorded in (("network", True), ("auth", False)):
+        flaky = Flaky("flaky", conversations={"a": []})
+        flaky.kind = kind
+        registry.register_channel(flaky, replace=True)
+        try:
+            result = correspond.send("flaky:a", "hi", sent_log=log)
+        finally:
+            registry.unregister_channel("flaky")
+        assert result.ok is False and result.error_kind == kind
+        assert bool(log) == recorded
+        log.clear()
+
+
+def test_a_bad_time_or_a_reference_that_is_text_fails_before_anything_else(fake):
+    with pytest.raises(Exception, match="time|date|ISO|parse"):
+        _send(seen_through="yesterday-ish")
+    with pytest.raises(ValueError, match="not text"):
+        _send(approval="x" * 500)

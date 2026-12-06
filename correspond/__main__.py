@@ -2,7 +2,8 @@
 """``correspond`` on the command line: ``cw`` over :data:`correspond.tools.TOOLS`.
 
 ``--json`` anywhere prints the tool's result as JSON instead of text. ``-`` as the text of
-``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1.
+``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1 (2 when it needs the operator, 3 when a send's
+conversation moved since ``--seen-through``).
 """
 
 import dataclasses
