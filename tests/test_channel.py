@@ -260,14 +260,23 @@ def test_importing_the_channel_module_pulls_in_no_mcp_library():
 # ------------------------------------------------------ the server, on the wire
 
 
+def _jsonrpc(payload):
+    """A JSON-RPC message from a dict, for SDK 1.x (a RootModel) and SDK 2 (a union)."""
+    from mcp.types import JSONRPCMessage
+
+    if hasattr(JSONRPCMessage, "model_validate"):
+        return JSONRPCMessage.model_validate(payload)
+    from mcp.types import jsonrpc_message_adapter
+
+    return jsonrpc_message_adapter.validate_python(payload)
+
+
 def _wire(fake, *, gate, allow_send=False, sent=None, steps):
     """Run the server over memory streams and drive it with raw JSON-RPC; ``steps(send, receive)`` is the client."""
     pytest.importorskip("py2mcp")
     anyio = pytest.importorskip("anyio")
     from mcp.shared.memory import create_client_server_memory_streams
     from mcp.shared.message import SessionMessage
-    from mcp.types import JSONRPCMessage
-
     from correspond.channel import serve_streams
 
     async def run():
@@ -276,14 +285,13 @@ def _wire(fake, *, gate, allow_send=False, sent=None, steps):
             server_read, server_write = server
 
             async def send(payload):
-                await client_write.send(
-                    SessionMessage(JSONRPCMessage.model_validate(payload))
-                )
+                await client_write.send(SessionMessage(_jsonrpc(payload)))
 
             async def receive():
                 with anyio.fail_after(5):
                     item = await client_read.receive()
-                return item.message.model_dump(
+                message = getattr(item.message, "root", item.message)
+                return message.model_dump(
                     by_alias=True, mode="json", exclude_none=True
                 )
 

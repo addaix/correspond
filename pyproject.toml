@@ -59,10 +59,8 @@ correspond-slack-events = "correspond.channels.slack_events:serve_main"
 mcp = [
     "py2mcp",
     # The channel server (correspond.channel) writes to and taps the SDK's transport
-    # streams, verified against the 1.x SDK; SDK 2 changed those internals (its tests
-    # fail with "'types.UnionType' object has no attribute 'model_validate'"). Lift the
-    # cap with the port, not by assumption.
-    "mcp>=1.27,<2",
+    # streams (its tests pass on SDK 1.27 and 2.x).
+    "mcp>=1.27",
 ]
 # The ASGI server for correspond's receivers (the Telegram webhook, the web inbox).
 server = [
