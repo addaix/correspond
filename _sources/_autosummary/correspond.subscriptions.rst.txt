@@ -31,7 +31,9 @@ correspond.subscriptions
       subscribe
       subscriptions
       sync
+      thread
       unsubscribe
+      window
    
    .. rubric:: Classes
 

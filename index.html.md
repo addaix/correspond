@@ -129,6 +129,8 @@ Cursors live under the data root, one per reference. A cursor is stored only aft
 correspond subscribe github:owner/repo --name repo --context project   # follow a conversation
 correspond sync                       # update every local copy (or: correspond sync repo)
 correspond search "release" --name repo
+correspond thread team 1760000010.000100                   # a message and the rest of its thread, from the local copy
+correspond window repo 2026-12-01T09:00:00Z --minutes 30  # what was sent around a time, from the local copy
 correspond set-rule decisions "Record each decision as an ADR." --context project
 correspond pending                    # work items the rules queued, for an agent
 correspond done decisions             # settle them

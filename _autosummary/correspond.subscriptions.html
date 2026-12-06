@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=152b4b09"></script>
+    <script src="../_static/documentation_options.js?v=22d3c163"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.65" />
+  <meta name="docsearch:version" content="0.0.66" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -534,8 +534,14 @@ JSON records under the data root (<a class="reference internal" href="#correspon
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([names, process, limit, stores, ...])</p></td>
 <td><p>Bring the local copy of every subscription (or those named) up to date; idempotent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.unsubscribe" title="correspond.subscriptions.unsubscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsubscribe</span></code></a>(name_or_ref, *[, keep_copy, stores])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.thread" title="correspond.subscriptions.thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thread</span></code></a>(name, message_id, *[, conversation, ...])</p></td>
+<td><p>A message and the rest of its thread, from the local copy of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> (nothing is contacted); oldest first.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.unsubscribe" title="correspond.subscriptions.unsubscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsubscribe</span></code></a>(name_or_ref, *[, keep_copy, stores])</p></td>
 <td><p>Stop following a subscription; its local copy stays unless <code class="docutils literal notranslate"><span class="pre">keep_copy</span></code> is false.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.window" title="correspond.subscriptions.window"><code class="xref py py-obj docutils literal notranslate"><span class="pre">window</span></code></a>(name, around, *[, minutes, ...])</p></td>
+<td><p>The copied messages of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> sent within <code class="docutils literal notranslate"><span class="pre">minutes</span></code> either side of <code class="docutils literal notranslate"><span class="pre">around</span></code>; oldest first (nothing is contacted).</p></td>
 </tr>
 </tbody>
 </table>
@@ -839,12 +845,49 @@ what a rule’s command receives never hold the original; rules match the origin
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.thread">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">thread</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include_deleted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#thread"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.thread" title="Link to this definition">#</a></dt>
+<dd><p>A message and the rest of its thread, from the local copy of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> (nothing is contacted); oldest first.</p>
+<p>On a GitHub issue or pull request every message of the conversation is in the one
+thread. Elsewhere the thread is every copied message of the same conversation with the
+same root: a message’s root is its <code class="docutils literal notranslate"><span class="pre">thread_root</span></code>, else the top of its <code class="docutils literal notranslate"><span class="pre">reply_to</span></code>
+chain (the lowest id of a cycle), else itself. Only what the copy holds is returned, so
+a root or reply that was never synced is missing, and a thread that crosses
+conversations (an email thread with several correspondents, each its own
+conversation) is only the part in this message’s conversation. A message id can repeat
+across the conversations one subscription follows (a whole workspace): then give
+<code class="docutils literal notranslate"><span class="pre">conversation</span></code> (<code class="docutils literal notranslate"><span class="pre">slack:C0DEV</span></code>). Deleted messages are left out unless
+<code class="docutils literal notranslate"><span class="pre">include_deleted</span></code>. Raises <a class="reference internal" href="correspond.errors.html#correspond.errors.CorrespondError" title="correspond.errors.CorrespondError"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorrespondError</span></code></a> when the copy
+has no such message, or more than one conversation has it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.subscriptions.unsubscribe">
 <span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">unsubscribe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name_or_ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_copy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#unsubscribe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.unsubscribe" title="Link to this definition">#</a></dt>
 <dd><p>Stop following a subscription; its local copy stays unless <code class="docutils literal notranslate"><span class="pre">keep_copy</span></code> is false.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.window">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">window</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">around</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">minutes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">include_deleted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#window"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.window" title="Link to this definition">#</a></dt>
+<dd><p>The copied messages of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> sent within <code class="docutils literal notranslate"><span class="pre">minutes</span></code> either side of <code class="docutils literal notranslate"><span class="pre">around</span></code>; oldest first (nothing is contacted).</p>
+<p><code class="docutils literal notranslate"><span class="pre">around</span></code> is an ISO 8601 time (or a datetime; naive means UTC); <code class="docutils literal notranslate"><span class="pre">conversation</span></code>
+keeps one of the conversations the subscription follows (<code class="docutils literal notranslate"><span class="pre">slack:C0DEV</span></code>). A message
+counts by when it was sent, not edited; one whose time cannot be read is left out,
+and so are deleted ones unless <code class="docutils literal notranslate"><span class="pre">include_deleted</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -927,7 +970,9 @@ what a rule’s command receives never hold the original; rules match the origin
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.subscribe"><code class="docutils literal notranslate"><span class="pre">subscribe()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.subscriptions"><code class="docutils literal notranslate"><span class="pre">subscriptions()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.sync"><code class="docutils literal notranslate"><span class="pre">sync()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.thread"><code class="docutils literal notranslate"><span class="pre">thread()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.unsubscribe"><code class="docutils literal notranslate"><span class="pre">unsubscribe()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.window"><code class="docutils literal notranslate"><span class="pre">window()</span></code></a></li>
 </ul>
   </nav></div>
 

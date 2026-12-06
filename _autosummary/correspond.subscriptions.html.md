@@ -77,7 +77,9 @@ JSON records under the data root ([`default_stores()`](#correspond.subscriptions
 | [`subscribe`](#correspond.subscriptions.subscribe)(ref, \*[, name, context, since, ...])   | Follow `ref` (stored in its canonical form) under `name`.                                                                                     |
 | [`subscriptions`](#correspond.subscriptions.subscriptions)(\*[, stores])                       | Every subscription that can be read, by name.                                                                                                 |
 | [`sync`](#correspond.subscriptions.sync)([names, process, limit, stores, ...])        | Bring the local copy of every subscription (or those named) up to date; idempotent.                                                           |
+| [`thread`](#correspond.subscriptions.thread)(name, message_id, \*[, conversation, ...]) | A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.                        |
 | [`unsubscribe`](#correspond.subscriptions.unsubscribe)(name_or_ref, \*[, keep_copy, stores]) | Stop following a subscription; its local copy stays unless `keep_copy` is false.                                                              |
+| [`window`](#correspond.subscriptions.window)(name, around, \*[, minutes, ...])          | The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).                |
 
 ### Classes
 
@@ -280,9 +282,40 @@ what a rule’s command receives never hold the original; rules match the origin
 * **Return type:**
   [`SyncReport`](#correspond.subscriptions.SyncReport)
 
+### correspond.subscriptions.thread(name, message_id, , conversation=None, include_deleted=False, stores=None)
+
+A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.
+
+On a GitHub issue or pull request every message of the conversation is in the one
+thread. Elsewhere the thread is every copied message of the same conversation with the
+same root: a message’s root is its `thread_root`, else the top of its `reply_to`
+chain (the lowest id of a cycle), else itself. Only what the copy holds is returned, so
+a root or reply that was never synced is missing, and a thread that crosses
+conversations (an email thread with several correspondents, each its own
+conversation) is only the part in this message’s conversation. A message id can repeat
+across the conversations one subscription follows (a whole workspace): then give
+`conversation` (`slack:C0DEV`). Deleted messages are left out unless
+`include_deleted`. Raises [`CorrespondError`](correspond.errors.html.md#correspond.errors.CorrespondError) when the copy
+has no such message, or more than one conversation has it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
 ### correspond.subscriptions.unsubscribe(name_or_ref, , keep_copy=True, stores=None)
 
 Stop following a subscription; its local copy stays unless `keep_copy` is false.
 
 * **Return type:**
   [`Subscription`](#correspond.subscriptions.Subscription)
+
+### correspond.subscriptions.window(name, around, , minutes=30, conversation=None, include_deleted=False, stores=None)
+
+The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).
+
+`around` is an ISO 8601 time (or a datetime; naive means UTC); `conversation`
+keeps one of the conversations the subscription follows (`slack:C0DEV`). A message
+counts by when it was sent, not edited; one whose time cannot be read is left out,
+and so are deleted ones unless `include_deleted`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

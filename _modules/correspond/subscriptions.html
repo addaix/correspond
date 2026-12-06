@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=152b4b09"></script>
+    <script src="../../_static/documentation_options.js?v=22d3c163"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.65" />
+  <meta name="docsearch:version" content="0.0.66" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -774,7 +774,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fnmatch</span><span class="w"> </span><span class="kn">import</span> <span class="n">fnmatchcase</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">hashlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">sha256</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -809,7 +809,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"subscribe"</span><span class="p">,</span>
     <span class="s2">"subscriptions"</span><span class="p">,</span>
     <span class="s2">"sync"</span><span class="p">,</span>
+    <span class="s2">"thread"</span><span class="p">,</span>
     <span class="s2">"unsubscribe"</span><span class="p">,</span>
+    <span class="s2">"window"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The stores of the mall, and the data-root folder each lives in by default.</span>
@@ -1704,11 +1706,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">query</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
     <span class="n">after</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">since</span><span class="p">)</span>
     <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_prefixed</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">record</span> <span class="o">=</span> <span class="n">copies</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-            <span class="k">continue</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_copy_records</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
         <span class="n">when</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span> <span class="o">&lt;</span> <span class="n">after</span><span class="p">:</span>
             <span class="k">continue</span>
@@ -1720,6 +1718,160 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
     <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">found</span><span class="p">[:</span><span class="n">limit</span><span class="p">]</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">found</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_copy_records</span><span class="p">(</span><span class="n">copies</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(key, record)`` of every readable copy under ``prefix``; one that cannot be read is skipped."""</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_prefixed</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">key</span><span class="p">,</span> <span class="n">copies</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_deleted</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">((</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"native"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deleted"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_subscription_records</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">include_deleted</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The copied records of subscription ``name`` (with ``subscription`` and ``context`` added), one conversation if asked, deleted ones only if asked."""</span>
+    <span class="n">subscription</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"subscription"</span><span class="p">:</span> <span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">:</span> <span class="n">subscription</span><span class="o">.</span><span class="n">context</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_copy_records</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"copies"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">conversation</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_encoded</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">))</span> <span class="o">==</span> <span class="n">conversation</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">include_deleted</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_is_deleted</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_encoded</span><span class="p">(</span><span class="n">conversation</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">conversation</span> <span class="o">=</span> <span class="n">conversation</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conversation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'channel'</span><span class="p">)</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">conversation</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_by_time</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Oldest first (``sent_at`` is stored in one form, UTC with a ``Z``, so its text sorts as time)."""</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))))</span>
+
+
+<span class="c1">#: Conversations that are one thread in themselves: every message in one belongs to it.</span>
+<span class="n">WHOLE_CONVERSATION_KINDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"issue"</span><span class="p">,</span> <span class="s2">"pull_request"</span><span class="p">})</span>
+<span class="c1">#: The most minutes a ``window`` may reach either side of its time (about two years).</span>
+<span class="n">MAX_WINDOW_MINUTES</span> <span class="o">=</span> <span class="mi">1_000_000</span>
+
+
+<div class="viewcode-block" id="thread">
+<a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.thread">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">thread</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">include_deleted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A message and the rest of its thread, from the local copy of subscription ``name`` (nothing is contacted); oldest first.</span>
+
+<span class="sd">    On a GitHub issue or pull request every message of the conversation is in the one</span>
+<span class="sd">    thread. Elsewhere the thread is every copied message of the same conversation with the</span>
+<span class="sd">    same root: a message's root is its ``thread_root``, else the top of its ``reply_to``</span>
+<span class="sd">    chain (the lowest id of a cycle), else itself. Only what the copy holds is returned, so</span>
+<span class="sd">    a root or reply that was never synced is missing, and a thread that crosses</span>
+<span class="sd">    conversations (an email thread with several correspondents, each its own</span>
+<span class="sd">    conversation) is only the part in this message's conversation. A message id can repeat</span>
+<span class="sd">    across the conversations one subscription follows (a whole workspace): then give</span>
+<span class="sd">    ``conversation`` (``slack:C0DEV``). Deleted messages are left out unless</span>
+<span class="sd">    ``include_deleted``. Raises :class:`~correspond.errors.CorrespondError` when the copy</span>
+<span class="sd">    has no such message, or more than one conversation has it.</span>
+<span class="sd">    """</span>
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_stores</span><span class="p">(</span><span class="n">stores</span><span class="p">)</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="n">_subscription_records</span><span class="p">(</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span> <span class="n">include_deleted</span><span class="o">=</span><span class="n">include_deleted</span>
+    <span class="p">)</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">message_id</span><span class="p">)]</span>
+    <span class="n">places</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">_encoded</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">})</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the copy of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> holds no message </span><span class="si">{</span><span class="n">message_id</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" in </span><span class="si">{</span><span class="n">conversation</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">conversation</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="s2">": sync it first, or check the id"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">places</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"message </span><span class="si">{</span><span class="n">message_id</span><span class="si">!r}</span><span class="s2"> is in several conversations of </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">places</span><span class="p">)</span><span class="si">}</span><span class="s2">): give conversation="</span>
+        <span class="p">)</span>
+    <span class="n">here</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">_encoded</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">))</span> <span class="o">==</span> <span class="n">places</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">WHOLE_CONVERSATION_KINDS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_by_time</span><span class="p">(</span><span class="n">here</span><span class="p">)</span>
+    <span class="n">by_id</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]):</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">here</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">root</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">path</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">top</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thread_root"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">top</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
+            <span class="n">mine</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">mine</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>  <span class="c1"># a cycle of replies: its lowest id stands for it</span>
+                <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">path</span><span class="p">[</span><span class="n">path</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">mine</span><span class="p">)</span> <span class="p">:])</span>
+            <span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">mine</span><span class="p">)</span>
+            <span class="n">above</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reply_to"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">above</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">mine</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">above</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">by_id</span><span class="p">:</span>  <span class="c1"># a parent that was never copied still names the thread</span>
+                <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">above</span><span class="p">)</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="n">by_id</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">above</span><span class="p">)]</span>
+
+    <span class="n">target</span> <span class="o">=</span> <span class="n">root</span><span class="p">(</span><span class="n">by_id</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">message_id</span><span class="p">)])</span>
+    <span class="k">return</span> <span class="n">_by_time</span><span class="p">([</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">here</span> <span class="k">if</span> <span class="n">root</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="o">==</span> <span class="n">target</span><span class="p">])</span></div>
+
+
+
+<div class="viewcode-block" id="window">
+<a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.window">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">window</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">around</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">minutes</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span>
+    <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">include_deleted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The copied messages of subscription ``name`` sent within ``minutes`` either side of ``around``; oldest first (nothing is contacted).</span>
+
+<span class="sd">    ``around`` is an ISO 8601 time (or a datetime; naive means UTC); ``conversation``</span>
+<span class="sd">    keeps one of the conversations the subscription follows (``slack:C0DEV``). A message</span>
+<span class="sd">    counts by when it was sent, not edited; one whose time cannot be read is left out,</span>
+<span class="sd">    and so are deleted ones unless ``include_deleted``.</span>
+<span class="sd">    """</span>
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_stores</span><span class="p">(</span><span class="n">stores</span><span class="p">)</span>
+    <span class="n">centre</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">around</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">centre</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"around must be an ISO 8601 time, not </span><span class="si">{</span><span class="n">around</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">minutes</span> <span class="o">&lt;=</span> <span class="n">MAX_WINDOW_MINUTES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"minutes must be from 0 to </span><span class="si">{</span><span class="n">MAX_WINDOW_MINUTES</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">minutes</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">reach</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="n">minutes</span><span class="p">)</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_subscription_records</span><span class="p">(</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span> <span class="n">include_deleted</span><span class="o">=</span><span class="n">include_deleted</span>
+    <span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">sent</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">))</span>
+        <span class="k">except</span> <span class="n">CorrespondError</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">sent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">centre</span> <span class="o">-</span> <span class="n">reach</span> <span class="o">&lt;=</span> <span class="n">sent</span> <span class="o">&lt;=</span> <span class="n">centre</span> <span class="o">+</span> <span class="n">reach</span><span class="p">:</span>
+            <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_by_time</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span></div>
 
 
 

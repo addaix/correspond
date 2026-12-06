@@ -40,10 +40,12 @@ correspond.tools
       subscribe
       subscriptions
       sync
+      thread
       unlabel
       unsubscribe
       upload
       webhook_info
+      window
       set_webhook
       delete_webhook
    
