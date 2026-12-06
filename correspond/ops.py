@@ -846,7 +846,11 @@ def _moved_result(
             channel=adapter.name,
             conversation=ref.encoded,
             dry_run=dry_run,
-            plan={"seen_through": since.isoformat(), "read_cut_at": SEEN_THROUGH_READ_LIMIT},
+            plan={
+                "seen_through": since.isoformat(),
+                "newer_messages": [],
+                "read_cut_at": SEEN_THROUGH_READ_LIMIT,
+            },
             error=(
                 f"{cut[0].encoded} has at least {SEEN_THROUGH_READ_LIMIT} messages after {since.isoformat()}, "
                 "so the list was cut and it cannot be said that none came from others: read it, then send with a later seen_through"

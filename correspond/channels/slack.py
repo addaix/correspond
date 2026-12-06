@@ -467,6 +467,7 @@ class _Workspace:
         default_factory=dict
     )  # id: (until, user)
     users_refused_until: float = 0.0
+    account_refused_until: float = 0.0  # a failed auth.test is not asked again before this
     account: Account | None = None
     #: The ids this token's posts carry (``auth.test`` user and bot id), to tell its own messages.
     own_ids: frozenset[str] = frozenset()
@@ -528,6 +529,23 @@ def _ts_time(ts: str | None) -> datetime | None:
         return datetime.fromtimestamp(float(ts), tz=timezone.utc) if ts else None
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _is_own(data: dict, own: frozenset[str]) -> bool:
+    """Whether a message was posted under one of ``own`` (the token's ``auth.test`` user and bot id).
+
+    A message from an app carries a ``bot_id``, and then only that decides: an app can post
+    under a person's ``user`` id, and a person's token must not claim it.
+
+    >>> _is_own({"user": "U1", "bot_id": "B9"}, frozenset({"U1"}))
+    False
+    >>> _is_own({"user": "U1", "bot_id": "B9"}, frozenset({"U2", "B9"}))
+    True
+    >>> _is_own({"user": "U1"}, frozenset({"U1"}))
+    True
+    """
+    bot = data.get("bot_id")
+    return str(bot) in own if bot else bool(data.get("user")) and str(data["user"]) in own
 
 
 class Slack:
@@ -1157,7 +1175,7 @@ class Slack:
                 or data.get("username")
                 or None,
                 is_bot=bool(data.get("bot_id") or user.get("is_bot")),
-                is_self=bool(own & {str(data.get("user")), str(data.get("bot_id"))}),
+                is_self=_is_own(data, own),
             ),
             authenticity=_PLATFORM,
             sent_at=_ts_time(ts) or datetime.fromtimestamp(0, tz=timezone.utc),
@@ -1232,7 +1250,12 @@ class Slack:
         since: datetime | None = None,
         limit: int | None = None,
     ) -> list[Message]:
-        """The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies."""
+        """The channel's latest top-level messages (``limit``, else 50), oldest first; for a thread, its parent and replies.
+
+        A message posted under the token's own user or bot id is ``is_self`` (asked once, with
+        ``auth.test``). With a user token that includes what the person typed in Slack
+        themselves, so ``seen_through`` and the Claude Code channel treat it as theirs, not news.
+        """
         token = self._require_token("read a channel")
         if ref.id == WORKSPACE:
             position = since.timestamp() if since else self.clock() - LISTEN_LOOKBACK_S
@@ -1991,10 +2014,11 @@ class Slack:
     def _account(self, token: str) -> Account | None:
         """Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""
         workspace = self._workspace(token)
-        if workspace.account is None:
+        if workspace.account is None and self.clock() >= workspace.account_refused_until:
             try:
                 data = self._api("auth.test", {}, token=token)
             except ChannelError:
+                workspace.account_refused_until = self.clock() + USER_RETRY_S
                 return None
             workspace.team_url = str(data.get("url") or "") or None
             workspace.own_ids = frozenset(

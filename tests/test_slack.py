@@ -1546,7 +1546,30 @@ def test_the_tokens_own_posts_read_as_self(token):
     assert [n for n, _ in api.calls].count("auth.test") == 1
 
 
-def test_a_token_that_cannot_say_who_it_is_marks_nothing_as_self(token):
-    api = FakeSlackApi([_msg("1760000010.000100", "x", user="U0BOT")], errors={"auth.test": "invalid_auth"})
-    [message] = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
-    assert message.author.is_self is False
+def test_an_app_posting_under_a_persons_user_id_is_not_the_persons_own_post(token):
+    class UserToken(FakeSlackApi):
+        def __call__(self, method, url, **kw):
+            if url.endswith("auth.test"):
+                self.calls.append(("auth.test", {}))
+                return self._json({"ok": True, "user_id": "U0ME", "team": "Example"})
+            return super().__call__(method, url, **kw)
+
+    history = [
+        _msg("1760000000.000100", "typed by me", user="U0ME"),
+        _msg("1760000010.000100", "an app acting as me", user="U0ME", bot_id="B7"),
+    ]
+    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(UserToken(history)))
+    assert [(m.text, m.author.is_self) for m in messages] == [
+        ("typed by me", True),
+        ("an app acting as me", False),
+    ]
+
+
+def test_a_token_that_cannot_say_who_it_is_marks_nothing_as_self_and_is_asked_once(token):
+    api = FakeSlackApi(
+        [_msg(f"17600000{i:02d}.000100", "x", user="U0BOT") for i in range(5)],
+        errors={"auth.test": "invalid_auth"},
+    )
+    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
+    assert len(messages) == 5 and not any(m.author.is_self for m in messages)
+    assert [n for n, _ in api.calls].count("auth.test") == 1

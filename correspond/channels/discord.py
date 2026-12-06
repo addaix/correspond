@@ -178,6 +178,22 @@ def _from_api(data: Mapping[str, Any]) -> dict:
     }
 
 
+def bot_id_from_token(token: str) -> str | None:
+    """The user id a Discord bot token starts with (its first dot-separated part, base64), or ``None``.
+
+    >>> bot_id_from_token("OTAwMQ.fake.fake")
+    '9001'
+    >>> bot_id_from_token("not-a-token") is None
+    True
+    """
+    head = token.split(".", 1)[0]
+    try:
+        decoded = base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)).decode("ascii")
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        return None
+    return decoded if decoded.isdigit() else None
+
+
 class Discord:
     """A Discord bot over REST: read a channel, poll it for new messages, post to it."""
 
@@ -195,6 +211,7 @@ class Discord:
     ):
         self.run = run
         self._me_id = me_id
+        self._injected = backend is not None
         self.clock = clock
         self.gateway = gateway
         self.http = http
@@ -221,18 +238,12 @@ class Discord:
     def _own_id(self) -> str | None:
         """The bot's user id, which marks its messages ``is_self``; ``None`` when it cannot be known.
 
-        Passed as ``me_id``, else read off the configured token without a request: the first
-        dot-separated part of a Discord bot token is the bot's user id in base64. A
-        backend passed in without either leaves messages unmarked.
+        Passed as ``me_id``, else, when this adapter builds its own backend from the
+        configured token, read off that token without a request (see :func:`bot_id_from_token`).
+        A backend passed in without ``me_id`` leaves messages unmarked: its token is not known here.
         """
-        if self._me_id is None:
-            token = value(NAME, "token", run=self.run) or ""
-            head = token.split(".", 1)[0]
-            try:
-                decoded = base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)).decode("ascii")
-            except (binascii.Error, UnicodeDecodeError, ValueError):
-                decoded = ""
-            self._me_id = decoded if decoded.isdigit() else ""
+        if self._me_id is None and not self._injected:
+            self._me_id = bot_id_from_token(value(NAME, "token", run=self.run) or "") or ""
         return self._me_id or None
 
     @property
