@@ -37,8 +37,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from correspond import settings as _settings
+from correspond.channels import _alias
 from correspond.channels._http import DEFAULT_TIMEOUT_S, classify, urllib_http
-from correspond.errors import ChannelError, InvalidRef, MissingRequirement
+from correspond.errors import ChannelError, MissingRequirement
 from correspond.model import (
     DURABILITY,
     WIDENING,
@@ -56,7 +57,6 @@ from correspond.registry import value
 __all__ = ["Webhook", "alias_env", "secret_env", "sign"]
 
 NAME = "webhook"
-ALIAS_RE = re.compile(r"[a-z0-9-]{1,64}")
 #: An HTTP header field name (RFC 9110 ``token``).
 HEADER_NAME_RE = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}")
 #: Headers the webhook sets itself: a signature header may not overwrite them.
@@ -73,6 +73,8 @@ RESERVED_HEADERS = frozenset(
 DEFAULT_SIGNATURE_HEADER = "X-Signature"
 SCHEMES = ("http", "https")
 MAX_TIMEOUT_S = 300
+#: How much of a receiver's answer is read: the status is all the channel needs.
+MAX_RESPONSE_BYTES = 4096
 
 
 def alias_env(alias: str) -> str:
@@ -81,7 +83,7 @@ def alias_env(alias: str) -> str:
     >>> alias_env("job-done")
     'CORRESPOND_WEBHOOK_URL_JOB_DONE'
     """
-    return "CORRESPOND_WEBHOOK_URL_" + alias.upper().replace("-", "_")
+    return _alias.alias_env(NAME, alias)
 
 
 def secret_env(alias: str) -> str:
@@ -90,11 +92,11 @@ def secret_env(alias: str) -> str:
     >>> secret_env("job-done")
     'CORRESPOND_WEBHOOK_SECRET_JOB_DONE'
     """
-    return "CORRESPOND_WEBHOOK_SECRET_" + alias.upper().replace("-", "_")
+    return _alias.alias_env(NAME, alias, kind="secret")
 
 
 def _keychain_service(kind: str, alias: str) -> str:
-    return f"correspond-{NAME}-{kind}-{alias}"
+    return _alias.keychain_service(NAME, kind, alias)
 
 
 def sign(body: bytes, secret: str) -> str:
@@ -208,25 +210,22 @@ class Webhook:
 
     def parse_ref(self, id: str) -> ConversationRef:
         """An alias: 1-64 of ``a-z``, ``0-9`` and ``-``, case folded; never a URL."""
-        alias = (id or "").lower()
-        if not ALIAS_RE.fullmatch(alias):
-            raise InvalidRef(
-                f"webhook references name an alias (1-64 letters, digits or '-'), never a URL, not {id!r}"
-            )
+        alias = _alias.parse_alias(NAME, id)
         return ConversationRef(channel=NAME, id=alias, kind="alias")
 
     def _url(self, alias: str, *, dry_run: bool) -> tuple[str | None, str]:
         """``(url, source)``; in a dry run the Keychain is not read and the source says so."""
-        url = os.environ.get(alias_env(alias), "").strip()
-        if url:
-            return _checked_url(alias, url), "env"
-        if self._has_keychain():
-            service = _keychain_service("url", alias)
-            if dry_run:
-                return None, f"looked up when sending, in the Keychain ({service})"
-            url = self._keychain_get(service)
-            if url:
-                return _checked_url(alias, url), "keychain"
+        found = _alias.lookup_url(
+            NAME,
+            alias,
+            dry_run=dry_run,
+            keychain_get=self._keychain_get,
+            has_keychain=self._has_keychain,
+        )
+        if found.url:
+            return _checked_url(alias, found.url), found.source
+        if found.source == "pending":
+            return None, f"looked up when sending, in the Keychain ({found.service})"
         return None, "missing"
 
     def _secret(self, alias: str, *, dry_run: bool) -> tuple[str | None, bool]:
@@ -325,6 +324,7 @@ class Webhook:
             body=body,
             timeout=timeout,
             follow_redirects=False,
+            max_body=MAX_RESPONSE_BYTES,
         )
         host = plan["host"]
         if 300 <= response.status < 400:

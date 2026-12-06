@@ -89,3 +89,25 @@ def test_without_following_redirects_a_302_comes_back_as_it_is(target):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_max_body_reads_only_that_much_of_a_large_answer():
+    big = b"x" * 100_000
+
+    def answer(handler):
+        handler.send_response(200)
+        handler.send_header("Content-Length", str(len(big)))
+        handler.end_headers()
+        try:
+            handler.wfile.write(big)
+        except OSError:
+            pass  # the client stopped reading, which is the point
+
+    server, _ = _serve(answer)
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        assert len(urllib_http("GET", url, max_body=10).body) == 10
+        assert len(urllib_http("GET", url).body) == len(big)  # the default still reads it all
+    finally:
+        server.shutdown()
+        server.server_close()

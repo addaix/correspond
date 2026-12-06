@@ -253,3 +253,4 @@ def test_a_scripted_transport_sees_no_redirect_following(monkeypatch):
     monkeypatch.setenv(alias_env("ops"), "https://example.org/hook")
     Webhook(http=http).send(Webhook().parse_ref("ops"), correspond.Draft(text="x"))
     assert calls[0]["follow_redirects"] is False
+    assert calls[0]["max_body"] == wh.MAX_RESPONSE_BYTES  # only the status is read

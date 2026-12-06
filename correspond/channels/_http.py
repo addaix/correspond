@@ -5,8 +5,8 @@ Adapters take it as ``http=``. The call shape is
 an HTTP error status comes back as a ``Response`` like any other, and only "could not reach
 the server" raises, as a ``ChannelError`` of kind ``network`` that names the host and never
 the URL (a URL path can carry a token). Tests pass a scripted function of the same shape.
-A caller that needs more passes extra keywords (``follow_redirects=False``, for the webhook
-channel), so a replacement transport takes ``**kwargs``.
+A caller that needs more passes extra keywords (``follow_redirects=False`` and ``max_body``,
+for the webhook channel), so a replacement transport takes ``**kwargs``.
 
 >>> classify(429, "slow down", {"retry-after": "3"}).retry_after
 3.0
@@ -122,8 +122,13 @@ def urllib_http(
     body: bytes | None = None,
     timeout: float = DEFAULT_TIMEOUT_S,
     follow_redirects: bool = True,
+    max_body: int | None = None,
 ) -> Response:
-    """One request with the standard library; ``follow_redirects=False`` returns a 3xx as it is."""
+    """One request with the standard library; ``follow_redirects=False`` returns a 3xx as it is.
+
+    ``max_body`` reads at most that many bytes of the answer (the rest is dropped), for a
+    caller that only needs the status; ``None`` reads it all.
+    """
     host = urlsplit(url).hostname
     try:
         request = urllib.request.Request(
@@ -134,10 +139,10 @@ def urllib_http(
         )
         opener = _OPENER if follow_redirects else _OPENER_NO_REDIRECTS
         with opener.open(request, timeout=timeout) as reply:
-            return Response(reply.status, _lowered(reply.headers), reply.read())
+            return Response(reply.status, _lowered(reply.headers), reply.read(max_body))
     except urllib.error.HTTPError as error:
         try:
-            payload = error.read()
+            payload = error.read(max_body)
         except OSError:
             payload = b""
         return Response(error.code, _lowered(error.headers), payload or b"")
