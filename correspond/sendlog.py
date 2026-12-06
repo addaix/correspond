@@ -10,7 +10,7 @@ files under the data root (:func:`correspond.stores.sent_store`); a ``dict`` rep
 tests. A send made with another tool leaves no record: post through :func:`correspond.send`.
 
 >>> log = {}
->>> record_send(log, "fake:a/b", {"message_id": "m1"}, fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
+>>> _ = record_send(log, "fake:a/b", {"message_id": "m1"}, fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
 >>> [r["message_id"] for r in sent(log, "fake:a/b")], sent(log, "fake:other")
 (['m1'], [])
 """
