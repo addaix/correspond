@@ -1,0 +1,157 @@
+"""``send(audience="owner-only")``: a send goes only to a private repository nobody but its owner can read, with GitHub faked."""
+
+import pytest
+from test_github import (
+    WHOAMI,
+    RATE_LIMITED,
+    ScriptedGh,
+    _issue,
+    _org_repository,
+    _repository,
+    _user,
+)
+
+import correspond
+from correspond import policies
+from correspond.channels.github import GitHub
+
+REPO = "example/app"
+REF = f"github:{REPO}#12"
+PROBE = ("GET", rf"repos/{REPO}/issues/12", (200, _issue()))
+POST = (
+    "POST",
+    rf"repos/{REPO}/issues/12/comments",
+    (201, {"id": 99, "html_url": "https://example.org/c99"}),
+)
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    policies.clear_cache()
+    yield
+    policies.clear_cache()
+
+
+def _repo_route(visibility="private", *, admin=True, owner="example"):
+    return (
+        "GET",
+        rf"repos/{owner}/app",
+        (200, _repository(visibility, owner=owner, owner_id=10, admin=admin)),
+    )
+
+
+def _collaborators(*users):
+    return ("GET", rf"repos/{REPO}/collaborators\?per_page=100&page=1", (200, list(users)))
+
+
+def _send(gh, ref=REF, **kwargs):
+    return correspond.send(
+        ref, "hello", audience="owner-only", registry={"github": GitHub(run=gh)}, **kwargs
+    )
+
+
+def _posted(gh):
+    return gh.paths("POST")
+
+
+def test_a_public_repository_is_refused():
+    gh = ScriptedGh(WHOAMI, _repo_route("public"), POST)
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "owner-only" in result.error and _posted(gh) == []
+
+
+def test_a_private_repository_with_a_collaborator_is_refused():
+    gh = ScriptedGh(
+        WHOAMI, _repo_route(), _collaborators(_user("example", 10), _user("ada", 3)), POST
+    )
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "ada" in result.error and _posted(gh) == []
+
+
+def test_a_private_repository_with_no_other_collaborator_is_allowed():
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST)
+    result = _send(gh)
+    assert result.ok and len(_posted(gh)) == 1
+
+
+def test_the_owner_is_compared_without_case():
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("Example", 7)), POST)
+    assert _send(gh, "github:Example/app#12").ok
+
+
+def test_a_failed_lookup_refuses():
+    for reply in ((404, {"message": "Not Found"}), RATE_LIMITED):
+        gh = ScriptedGh(WHOAMI, ("GET", rf"repos/{REPO}", reply), POST)
+        result = _send(gh)
+        assert (result.ok, result.error_kind) == (False, "refused"), reply
+        assert _posted(gh) == []
+
+
+def test_unlisted_collaborators_refuse():
+    """An account that cannot write cannot list collaborators, so nobody can show there are none."""
+    gh = ScriptedGh(WHOAMI, _repo_route(admin=False), POST)
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "cannot be listed" in result.error and _posted(gh) == []
+
+
+def test_an_organisations_repository_and_another_channel_are_refused(fake):
+    gh = ScriptedGh(WHOAMI, _org_repository(admin=True), POST)
+    assert _send(gh, "github:example-org/app#12").error_kind == "refused"
+    assert _posted(gh) == []
+    other = correspond.send("fake:room", "hi", audience="owner-only")
+    assert (other.ok, other.error_kind) == (False, "refused")
+    assert "GitHub" in other.error
+
+
+def test_an_unknown_policy_refuses(fake):
+    result = correspond.send(
+        "fake:room", "hi", audience="everyone-but-bob"
+    )
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "owner-only" in result.error
+
+
+def test_without_a_policy_nothing_changes():
+    gh = ScriptedGh(WHOAMI, PROBE, POST)
+    assert correspond.send(REF, "hello", registry={"github": GitHub(run=gh)}).ok
+
+
+def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST)
+    registry = {"github": GitHub(run=gh)}
+    kwargs = dict(audience="owner-only", registry=registry)
+    assert correspond.send(REF, "hello", dry_run=True, **kwargs).ok
+    def lookups():
+        return [p for p in gh.paths("GET") if p.endswith(("/app", "collaborators?per_page=100&page=1"))]
+
+    before = lookups()
+    assert len(before) == 2
+    assert correspond.send(REF, "hello", **kwargs).ok
+    assert lookups() == before, "the second call reused the lookup"
+    clock = iter([0.0, policies.CACHE_TTL_S + 1])
+    policies._cache.clear()
+    first = policies.audience_for(
+        correspond.ConversationRef.parse(REF), None, registry=registry, now=lambda: next(clock)
+    )
+    assert first.scope == "named"
+
+
+def test_a_lookup_that_failed_is_not_kept():
+    gh = ScriptedGh(WHOAMI, ("GET", rf"repos/{REPO}", (404, {"message": "Not Found"})))
+    _send(gh)
+    assert policies._cache == {}
+
+
+def test_the_command_line_takes_the_flag(monkeypatch, capsys):
+    from correspond import registry
+    from correspond.__main__ import main
+
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route("public"), POST)
+    monkeypatch.setattr(registry, "channels", lambda: {"github": GitHub(run=gh)})
+    with pytest.raises(SystemExit) as done:
+        main(["send", REF, "hello", "--audience", "owner-only"])
+    assert done.value.code != 0 and "owner-only" in capsys.readouterr().out
+    assert _posted(gh) == []

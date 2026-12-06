@@ -77,6 +77,9 @@ HELP = {
         },
         "dry_run": _DRY_RUN,
         "require_check": _REQUIRE_CHECK,
+        "audience": {
+            "help": "refuse the send unless the conversation's readers satisfy this policy; owner-only: a private GitHub repository with no collaborator but its owner (looked up now, refused when the lookup fails)"
+        },
     },
     "edit": {
         "ref": _REF,
