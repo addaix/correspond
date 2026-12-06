@@ -25,7 +25,10 @@ from correspond.channels._http import urllib_http
 from correspond.errors import CorrespondError
 from correspond.registry import value
 
-__all__ = ["auth_main", "store_secret", "usage"]
+__all__ = ["OPERATOR_COMMANDS", "auth_main", "store_secret", "usage"]
+
+#: Commands the CLI has that are no tools (they open a browser or prompt): no agent surface offers them.
+OPERATOR_COMMANDS = frozenset({"auth"})
 
 #: The private file the refresh token falls back to, under the data root.
 TOKEN_FILE = "email-oauth/refresh_token"

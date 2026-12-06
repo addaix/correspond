@@ -3,6 +3,7 @@
 import imaplib
 import json
 import smtplib
+import sys
 import threading
 import urllib.request
 from urllib.parse import parse_qs, urlsplit
@@ -305,7 +306,8 @@ def test_auth_email_stores_the_token_privately_and_prints_only_its_length(client
     )
     stored = tmp_path / "state" / "email-oauth" / "refresh_token"
     assert status == 0 and stored.read_text() == "example-refresh-token"
-    assert oct(stored.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # Windows has no POSIX permission bits
+        assert oct(stored.stat().st_mode & 0o777) == "0o600"
     text = "\n".join(lines)
     assert "example-refresh-token" not in text and str(len("example-refresh-token")) in text
 
