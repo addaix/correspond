@@ -284,9 +284,13 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
+
+`audience="owner-only"` ([`correspond.policies`](correspond.policies.html.md#module-correspond.policies)) refuses the send unless the
+conversation is a private GitHub repository nobody but its owner can read, looked up now
+(cached for seconds) and failing closed.
 
 `attachments` (`Draft.attachments`) are files that go with the text, on channels
 that grade `upload`, each within its `max_upload_bytes`.

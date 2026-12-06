@@ -1,4 +1,4 @@
-> built 2026-12-06 03:58 UTC from 75b1c8b (main) · correspond 0.0.61. Details: build_info.json
+> built 2026-12-06 04:06 UTC from 80a70c7 (main) · correspond 0.0.62. Details: build_info.json
 
 # index.html.md
 
@@ -3793,9 +3793,13 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](_autosummary/correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
+
+`audience="owner-only"` ([`correspond.policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)) refuses the send unless the
+conversation is a private GitHub repository nobody but its owner can read, looked up now
+(cached for seconds) and failing closed.
 
 `attachments` (`Draft.attachments`) are files that go with the text, on channels
 that grade `upload`, each within its `max_upload_bytes`.
@@ -3877,6 +3881,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`notify`](_autosummary/correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                                |
 | [`ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                   |
 | [`outbound`](_autosummary/correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                          |
+| [`policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                              |
 | [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                         |
 | [`render`](_autosummary/correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                       |
 | [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                        |
@@ -5055,9 +5060,13 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
+
+`audience="owner-only"` ([`correspond.policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)) refuses the send unless the
+conversation is a private GitHub repository nobody but its owner can read, looked up now
+(cached for seconds) and failing closed.
 
 `attachments` (`Draft.attachments`) are files that go with the text, on channels
 that grade `upload`, each within its `max_upload_bytes`.
@@ -5260,7 +5269,7 @@ The check that runs when neither the argument nor the config names one.
 
 The environment variable that makes every write in the process require a real check.
 
-### correspond.outbound.check(ref, draft, , operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, registry=None)
+### correspond.outbound.check(ref, draft, , operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, audience=None, registry=None)
 
 Compute the audience, run the check, and return the plan lines with what stopped the write (`None`: it may go ahead).
 
@@ -5268,6 +5277,10 @@ The audience is computed first, so a write that cannot be checked still shows wh
 would have reached. `require_check` stops the write when no real check would run
 (see [`resolve()`](_autosummary/correspond.outbound.html.md#correspond.outbound.resolve)). Never raises for anything the check does (`KeyboardInterrupt`
 aside, which stops everything).
+
+`audience` names a policy from [`correspond.policies.AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES)
+(`owner-only`): when the conversation’s audience does not satisfy it, the write is
+refused before the check runs, and a failed lookup refuses it too.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Stopped`](_autosummary/correspond.errors.html.md#correspond.errors.Stopped) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
@@ -5304,6 +5317,89 @@ check found is [`notice()`](_autosummary/correspond.outbound.html.md#correspond.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`None`](https://docs.python.org/3/builtins/constants.html#None)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/correspond.policies.html.md
+
+# correspond.policies
+
+Named audience policies: a caller’s promise about who may read what it writes, enforced at send time.
+
+`send(..., audience="owner-only")` (`--audience owner-only` on the command line) lets a
+write through only to a conversation nobody but its owner can read. The policy is judged
+from the conversation’s [`Audience`](_autosummary/correspond.model.html.md#correspond.model.Audience), computed when the write is
+made (and reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds), so a repository that was shared or made
+public after a list was written is caught, and a lookup that fails resolves to public,
+which no policy lets through (fail closed).
+
+The promise is the caller’s own and covers the writes that take `audience` (`send`), not
+`edit` or `label`. A policy is a function `(ref, audience) -> reason | None`: `None` allows the write, a
+string refuses it. [`AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES) is the registry; add a name there to add a policy.
+
+```pycon
+>>> sorted(AUDIENCE_POLICIES)
+['owner-only']
+```
+
+### Module Attributes
+
+| [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S)       | How long a looked-up audience is reused for a policy check (a dry run then the real send).   |
+|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| [`AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES) | Policy name to its check.                                                                    |
+
+### Functions
+
+| [`audience_for`](_autosummary/correspond.policies.html.md#correspond.policies.audience_for)(ref, draft, \*, registry[, now])   | The conversation's audience, reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds; one that could not be looked up is never kept.        |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`clear_cache`](_autosummary/correspond.policies.html.md#correspond.policies.clear_cache)()                                   | Forget every cached audience (tests, or a caller that just changed a repository).                                                                                   |
+| [`enforce`](_autosummary/correspond.policies.html.md#correspond.policies.enforce)(name, ref, found)                       | Raise [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) unless `found` satisfies the policy `name` (an unknown name refuses, too). |
+| [`owner_only`](_autosummary/correspond.policies.html.md#correspond.policies.owner_only)(ref, found)                          | Allow only a private GitHub repository whose complete collaborator list is the owner alone.                                                                         |
+| [`refusal`](_autosummary/correspond.policies.html.md#correspond.policies.refusal)(name, ref, draft, \*, registry)         | The [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) the policy `name` gives for `ref` now, or `None` when it allows the write.   |
+
+### correspond.policies.AUDIENCE_POLICIES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[ConversationRef](_autosummary/correspond.model.html.md#correspond.model.ConversationRef), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)]]* *= {'owner-only': <function owner_only>}*
+
+Policy name to its check.
+
+### correspond.policies.CACHE_TTL_S *= 30.0*
+
+How long a looked-up audience is reused for a policy check (a dry run then the real send).
+
+### correspond.policies.audience_for(ref, draft, \*, registry, now=<built-in function monotonic>)
+
+The conversation’s audience, reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds; one that could not be looked up is never kept.
+
+### correspond.policies.clear_cache()
+
+Forget every cached audience (tests, or a caller that just changed a repository).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.policies.enforce(name, ref, found)
+
+Raise [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) unless `found` satisfies the policy `name` (an unknown name refuses, too).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.policies.owner_only(ref, found)
+
+Allow only a private GitHub repository whose complete collaborator list is the owner alone.
+
+Not looked at: pending invitations, and apps or webhooks that read the repository (no
+audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation’s repository, a
+repository whose collaborators the account cannot list (nobody can show it is
+owner-only), one with any other collaborator, and any channel but GitHub.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.policies.refusal(name, ref, draft, , registry)
+
+The [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) the policy `name` gives for `ref` now, or `None` when it allows the write.
+
+* **Return type:**
+  [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/correspond.registry.html.md
@@ -6648,9 +6744,9 @@ Search the local copies (nothing is contacted): messages whose text, title or au
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False)
+### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None)
 
-Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator’s before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it.
+Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator’s before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -6725,7 +6821,7 @@ Where a channel’s platform delivers its updates now (Telegram: none means list
 
 # About this build
 
-This documentation was built on **2026-12-06 03:58 UTC** from commit <a href="https://github.com/addaix/correspond/commit/75b1c8bbed248f74dddeffaaebc66cb88bd0607f"><code>75b1c8b</code></a> on branch <code>main</code>, for **correspond 0.0.61** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 04:06 UTC** from commit <a href="https://github.com/addaix/correspond/commit/80a70c747872b9867bf0041cf32d9babe9a8dc6d"><code>80a70c7</code></a> on branch <code>main</code>, for **correspond 0.0.62** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -6734,7 +6830,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/75b1c8bbed248f74dddeffaaebc66cb88bd0607f"><code>75b1c8bbed248f74dddeffaaebc66cb88bd0607f</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/80a70c747872b9867bf0041cf32d9babe9a8dc6d"><code>80a70c747872b9867bf0041cf32d9babe9a8dc6d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -6745,9 +6841,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47605759763">47605759763</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47606406032">47606406032</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>75b1c8bbed248f74dddeffaaebc66cb88bd0607f</code> (in the history of the built commit) |
+| Event commit | <code>80a70c747872b9867bf0041cf32d9babe9a8dc6d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6772,13 +6868,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.61/">0.0.61</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.62/">0.0.62</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 75b1c8bbed248f74dddeffaaebc66cb88bd0607f
+git checkout 80a70c747872b9867bf0041cf32d9babe9a8dc6d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

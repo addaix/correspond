@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e95a51ae"></script>
+    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.61" />
+  <meta name="docsearch:version" content="0.0.62" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1509,6 +1509,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">write</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">bool</span><span class="p">],</span> <span class="n">SendResult</span><span class="p">],</span>
     <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Rehearse the write, run the ``before_send`` check, then write for real unless ``dry_run``.</span>
 
@@ -1529,6 +1530,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">message_id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
         <span class="n">before_send</span><span class="o">=</span><span class="n">before_send</span><span class="p">,</span>
         <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
+        <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
         <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">stopped</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1571,8 +1573,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sends</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.</span>
+
+<span class="sd">    ``audience="owner-only"`` (:mod:`correspond.policies`) refuses the send unless the</span>
+<span class="sd">    conversation is a private GitHub repository nobody but its owner can read, looked up now</span>
+<span class="sd">    (cached for seconds) and failing closed.</span>
 
 <span class="sd">    ``attachments`` (``Draft.attachments``) are files that go with the text, on channels</span>
 <span class="sd">    that grade ``upload``, each within its ``max_upload_bytes``.</span>
@@ -1661,6 +1668,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">rehearse</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">adapter</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">rehearse</span><span class="p">)</span>
 
+    <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">audience</span><span class="p">:</span>  <span class="c1"># a replay answers ok, so the policy comes first</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">policies</span>
+
+        <span class="n">stopped</span> <span class="o">=</span> <span class="n">policies</span><span class="o">.</span><span class="n">refusal</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">stopped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+                <span class="n">operation</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
+                <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+                <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="s2">"audience_policy"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">audience</span><span class="si">}</span><span class="s2">: refused"</span><span class="p">},</span>
+                <span class="n">error</span><span class="o">=</span><span class="n">stopped</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
+                <span class="n">error_kind</span><span class="o">=</span><span class="n">stopped</span><span class="o">.</span><span class="n">error_kind</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">sends</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_store</span>
@@ -1687,6 +1709,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
         <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
         <span class="n">write</span><span class="o">=</span><span class="n">write</span><span class="p">,</span>
+        <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">:</span>  <span class="c1"># what is really sent: each file's own ref (a real path, say)</span>
         <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">]</span>

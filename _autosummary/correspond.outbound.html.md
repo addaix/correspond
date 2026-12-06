@@ -104,7 +104,7 @@ The check that runs when neither the argument nor the config names one.
 
 The environment variable that makes every write in the process require a real check.
 
-### correspond.outbound.check(ref, draft, , operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, registry=None)
+### correspond.outbound.check(ref, draft, , operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, audience=None, registry=None)
 
 Compute the audience, run the check, and return the plan lines with what stopped the write (`None`: it may go ahead).
 
@@ -112,6 +112,10 @@ The audience is computed first, so a write that cannot be checked still shows wh
 would have reached. `require_check` stops the write when no real check would run
 (see [`resolve()`](#correspond.outbound.resolve)). Never raises for anything the check does (`KeyboardInterrupt`
 aside, which stops everything).
+
+`audience` names a policy from [`correspond.policies.AUDIENCE_POLICIES`](correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES)
+(`owner-only`): when the conversation’s audience does not satisfy it, the write is
+refused before the check runs, and a failed lookup refuses it too.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`Stopped`](correspond.errors.html.md#correspond.errors.Stopped) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]

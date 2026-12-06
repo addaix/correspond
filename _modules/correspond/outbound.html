@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=e95a51ae"></script>
+    <script src="../../_static/documentation_options.js?v=dea2dbc4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.61" />
+  <meta name="docsearch:version" content="0.0.62" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -978,6 +978,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">before_send</span><span class="p">:</span> <span class="n">BeforeSend</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Stopped</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Compute the audience, run the check, and return the plan lines with what stopped the write (``None``: it may go ahead).</span>
@@ -986,15 +987,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    would have reached. ``require_check`` stops the write when no real check would run</span>
 <span class="sd">    (see :func:`resolve`). Never raises for anything the check does (``KeyboardInterrupt``</span>
 <span class="sd">    aside, which stops everything).</span>
+
+<span class="sd">    ``audience`` names a policy from :data:`correspond.policies.AUDIENCE_POLICIES`</span>
+<span class="sd">    (``owner-only``): when the conversation's audience does not satisfy it, the write is</span>
+<span class="sd">    refused before the check runs, and a failed lookup refuses it too.</span>
 <span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">policies</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">audience</span> <span class="k">as</span> <span class="n">compute_audience</span>
 
-    <span class="n">found</span> <span class="o">=</span> <span class="n">compute_audience</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">policies</span><span class="o">.</span><span class="n">audience_for</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">audience</span>
+        <span class="k">else</span> <span class="n">compute_audience</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">(</span>
         <span class="kc">None</span>  <span class="c1"># known once the check is resolved (or stopped for want of one)</span>
     <span class="p">)</span>
     <span class="n">stopped</span><span class="p">:</span> <span class="n">Stopped</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">refused_by_policy</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">audience</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">policies</span><span class="o">.</span><span class="n">enforce</span><span class="p">(</span><span class="n">audience</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">Stopped</span><span class="p">:</span>
+                <span class="n">refused_by_policy</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">raise</span>
         <span class="n">func</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">before_send</span><span class="p">,</span> <span class="n">require</span><span class="o">=</span><span class="n">require_check</span><span class="p">)</span>
         <span class="n">answer</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span>
             <span class="n">ref</span><span class="p">,</span>
@@ -1030,6 +1047,10 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"before_send"</span><span class="p">:</span> <span class="n">_verdict_line</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">stopped</span><span class="p">),</span>
         <span class="s2">"before_send_check"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
     <span class="p">}</span>
+    <span class="k">if</span> <span class="n">audience</span><span class="p">:</span>
+        <span class="n">lines</span><span class="p">[</span><span class="s2">"audience_policy"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">audience</span><span class="si">}</span><span class="s2">: refused"</span> <span class="k">if</span> <span class="n">refused_by_policy</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">audience</span><span class="si">}</span><span class="s2">: allowed"</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">stopped</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">stopped</span><span class="o">.</span><span class="n">details</span><span class="p">:</span>
         <span class="n">lines</span><span class="p">[</span><span class="s2">"before_send_details"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_plain</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">stopped</span><span class="o">.</span><span class="n">details</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>

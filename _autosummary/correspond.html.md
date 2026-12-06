@@ -825,9 +825,13 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
+
+`audience="owner-only"` ([`correspond.policies`](correspond.policies.html.md#module-correspond.policies)) refuses the send unless the
+conversation is a private GitHub repository nobody but its owner can read, looked up now
+(cached for seconds) and failing closed.
 
 `attachments` (`Draft.attachments`) are files that go with the text, on channels
 that grade `upload`, each within its `max_upload_bytes`.
@@ -909,6 +913,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`notify`](correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                                |
 | [`ops`](correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                   |
 | [`outbound`](correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                          |
+| [`policies`](correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                              |
 | [`registry`](correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                         |
 | [`render`](correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                       |
 | [`routing`](correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                        |

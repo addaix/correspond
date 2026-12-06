@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=e95a51ae"></script>
+    <script src="../_static/documentation_options.js?v=dea2dbc4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="correspond.registry" href="correspond.registry.html" />
+    <link rel="next" title="correspond.policies" href="correspond.policies.html" />
     <link rel="prev" title="correspond.ops" href="correspond.ops.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.61" />
+  <meta name="docsearch:version" content="0.0.62" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -347,6 +347,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.ops.html">correspond.ops</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.outbound</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -547,12 +548,15 @@ made without correspond never meets it. liaise’s hook covers those.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.outbound.check">
-<span class="sig-prename descclassname"><span class="pre">correspond.outbound.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">operation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'send'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/outbound.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.outbound.check" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.outbound.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">operation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'send'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/outbound.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.outbound.check" title="Link to this definition">#</a></dt>
 <dd><p>Compute the audience, run the check, and return the plan lines with what stopped the write (<code class="docutils literal notranslate"><span class="pre">None</span></code>: it may go ahead).</p>
 <p>The audience is computed first, so a write that cannot be checked still shows who it
 would have reached. <code class="docutils literal notranslate"><span class="pre">require_check</span></code> stops the write when no real check would run
 (see <a class="reference internal" href="#correspond.outbound.resolve" title="correspond.outbound.resolve"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve()</span></code></a>). Never raises for anything the check does (<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>
 aside, which stops everything).</p>
+<p><code class="docutils literal notranslate"><span class="pre">audience</span></code> names a policy from <a class="reference internal" href="correspond.policies.html#correspond.policies.AUDIENCE_POLICIES" title="correspond.policies.AUDIENCE_POLICIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">correspond.policies.AUDIENCE_POLICIES</span></code></a>
+(<code class="docutils literal notranslate"><span class="pre">owner-only</span></code>): when the conversation’s audience does not satisfy it, the write is
+refused before the check runs, and a failed lookup refuses it too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>, <a class="reference internal" href="correspond.errors.html#correspond.errors.Stopped" title="correspond.errors.Stopped"><code class="xref py py-class docutils literal notranslate"><span class="pre">Stopped</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
@@ -624,11 +628,11 @@ check found is <a class="reference internal" href="#correspond.outbound.notice" 
       </div>
     </a>
     <a class="right-next"
-       href="correspond.registry.html"
+       href="correspond.policies.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">correspond.registry</p>
+        <p class="prev-next-title">correspond.policies</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -1,0 +1,23 @@
+correspond.policies
+===================
+
+.. automodule:: correspond.policies
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CACHE_TTL_S
+      AUDIENCE_POLICIES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      audience_for
+      clear_cache
+      enforce
+      owner_only
+      refusal
+   
