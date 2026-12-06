@@ -72,6 +72,8 @@ class Setting:
     secret: bool = False
     required: bool = False
     default: str | None = None
+    #: ``(key, value)``: the setting belongs to the mode where setting ``key`` is ``value`` (e.g. ``("auth", "password")``); in another mode it is neither listed nor required.
+    when: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -179,12 +181,36 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 required=True,
             ),
             Setting(
+                key="auth",
+                env="CORRESPOND_EMAIL_AUTH",
+                what="how to log in: password (the default; an app password) or xoauth2 (OAuth, for an account that cannot make an app password)",
+                default="password",
+            ),
+            Setting(
                 key="password",
                 env="CORRESPOND_EMAIL_PASSWORD",
                 what="the mailbox password, preferably an app password",
                 where="your mail provider's app-password page (for Gmail: https://myaccount.google.com/apppasswords)",
                 secret=True,
                 required=True,
+                when=("auth", "password"),
+            ),
+            Setting(
+                key="oauth_client",
+                env="CORRESPOND_EMAIL_OAUTH_CLIENT",
+                what="with auth = xoauth2, the path of an installed-app OAuth client JSON (client_id, token_uri, auth_uri, client_secret)",
+                where="Google Cloud console: APIs and Services, Credentials, Create credentials, OAuth client ID, Desktop app, Download JSON",
+                required=True,
+                when=("auth", "xoauth2"),
+            ),
+            Setting(
+                key="refresh_token",
+                env="CORRESPOND_EMAIL_REFRESH_TOKEN",
+                what="with auth = xoauth2, the OAuth refresh token (from `correspond auth email`)",
+                where="run `correspond auth email` once; it stores the token in the Keychain (macOS) or a private file under the data root",
+                secret=True,
+                required=True,
+                when=("auth", "xoauth2"),
             ),
             Setting(
                 key="from_address",
@@ -847,6 +873,20 @@ def resolve(
     return None, "missing"
 
 
+def _in_mode(
+    channel: str,
+    entry: ChannelInfo,
+    setting: Setting,
+    *,
+    config: Mapping[str, Any] | None = None,
+    run: Callable[..., Any] = subprocess.run,
+) -> bool:
+    """Whether ``setting`` belongs to the mode the channel is set to (its ``when`` names a setting and its value)."""
+    key, wanted = setting.when
+    chosen = resolve(channel, entry.setting(key), config=config, run=run, keychain=False)[0]
+    return str(chosen or "").strip().lower() == wanted
+
+
 def _fix(
     channel: str, setting: Setting, *, config: Mapping[str, Any] | None = None
 ) -> str:
@@ -1040,6 +1080,8 @@ def check_requirements(
     table = _settings.channel_config(channel, config=config)
     rows = []
     for setting in entry.settings:
+        if setting.when and not _in_mode(channel, entry, setting, config=config, run=run):
+            continue
         found, source = resolve(channel, setting, config=config, run=run)
         rows.append(
             {

@@ -41,6 +41,7 @@ __all__ = [
     "data_dir",
     "keychain_available",
     "keychain_get",
+    "keychain_set",
     "keychain_service",
     "load_config",
     "mask",
@@ -143,6 +144,28 @@ def keychain_get(service: str, *, run: Callable[..., Any] = subprocess.run) -> s
     except (OSError, subprocess.SubprocessError):
         return ""
     return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def keychain_set(
+    service: str, secret: str, *, run: Callable[..., Any] = subprocess.run
+) -> bool:
+    """Store a generic password in the macOS Keychain (replacing one); False when that cannot be done here.
+
+    The secret goes to ``security -i`` on stdin, never on a command line another process can list.
+    """
+    if not keychain_available() or any(c in secret + service for c in "\n\"'\\"):
+        return False
+    try:
+        proc = run(
+            ["security", "-i"],
+            input=f'add-generic-password -U -a correspond -s "{service}" -w "{secret}"\n',
+            capture_output=True,
+            text=True,
+            timeout=KEYCHAIN_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
 
 
 def keychain_available() -> bool:

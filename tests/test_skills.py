@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from correspond.auth import OPERATOR_COMMANDS
 from correspond.ops import parse_ref
 from correspond.tools import TOOLS
 
@@ -25,7 +26,7 @@ SPEC_KEYS = {
     "metadata",
     "allowed-tools",
 }
-COMMANDS = {t.__name__.replace("_", "-") for t in TOOLS}
+COMMANDS = {t.__name__.replace("_", "-") for t in TOOLS} | OPERATOR_COMMANDS
 CODE_RE = re.compile(r"^```[^\n]*\n(.*?)^```", re.M | re.S)
 
 
