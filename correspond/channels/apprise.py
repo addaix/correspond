@@ -36,7 +36,8 @@ from contextlib import contextmanager
 from typing import Any
 
 from correspond import settings as _settings
-from correspond.errors import ChannelError, InvalidRef, MissingRequirement
+from correspond.channels import _alias
+from correspond.errors import ChannelError, MissingRequirement
 from correspond.model import (
     DURABILITY,
     WIDENING,
@@ -53,7 +54,6 @@ from correspond.registry import value
 __all__ = ["Apprise", "alias_env"]
 
 NAME = "apprise"
-ALIAS_RE = re.compile(r"^[a-z0-9-]{1,64}$")
 #: Apprise tags that match more than their own name.
 RESERVED_TAGS = frozenset({"all", "always"})
 
@@ -64,7 +64,7 @@ def alias_env(alias: str) -> str:
     >>> alias_env("team-alerts")
     'CORRESPOND_APPRISE_URL_TEAM_ALERTS'
     """
-    return "CORRESPOND_APPRISE_URL_" + alias.upper().replace("-", "_")
+    return _alias.alias_env(NAME, alias)
 
 
 def alias_keychain_service(alias: str) -> str:
@@ -73,7 +73,7 @@ def alias_keychain_service(alias: str) -> str:
     >>> alias_keychain_service("team-alerts")
     'correspond-apprise-url-team-alerts'
     """
-    return f"correspond-{NAME}-url-{alias}"
+    return _alias.keychain_service(NAME, "url", alias)
 
 
 def _service(url: str) -> str:
@@ -234,15 +234,7 @@ class Apprise:
         One spelling per alias, so each has exactly one environment variable and one
         Keychain item (``a-b`` and ``a_b`` would share ``..._A_B``).
         """
-        alias = (id or "").lower()
-        if not ALIAS_RE.match(alias):
-            raise InvalidRef(
-                f"apprise references name an alias (1-64 letters, digits or '-'), never a URL, not {id!r}"
-            )
-        if alias in RESERVED_TAGS:
-            raise InvalidRef(
-                f"{alias!r} is an Apprise match-everything tag, so it cannot be an alias"
-            )
+        alias = _alias.parse_alias(NAME, id, reserved=RESERVED_TAGS)
         return ConversationRef(channel=NAME, id=alias, kind="alias")
 
     def _target(self, alias: str, *, dry_run: bool) -> tuple[str | None, str | None, str]:
@@ -251,25 +243,20 @@ class Apprise:
         In a dry run with a Keychain, the Keychain is not read, so the source says the
         URL is looked up there first and the config tag is only the fallback.
         """
-        url = os.environ.get(alias_env(alias), "").strip()
-        if url:
-            return _one_url(alias, url, "env"), None, "env"
-        keychain = self._has_keychain()
-        if keychain and not dry_run:
-            url = self._keychain_get(alias_keychain_service(alias)).strip()
-            if url:
-                return _one_url(alias, url, "keychain"), None, "keychain"
-        config = _config_path(value(NAME, "config"))
-        later = (
-            f"looked up when sending, in the Keychain ({alias_keychain_service(alias)})"
+        found = _alias.lookup_url(
+            NAME,
+            alias,
+            dry_run=dry_run,
+            keychain_get=self._keychain_get,
+            has_keychain=self._has_keychain,
         )
-        if config:
-            if keychain and dry_run:
-                return None, config, f"{later}; else the tag in the config file"
-            return None, config, "config"
-        if keychain and dry_run:
-            return None, None, later
-        return None, None, "missing"
+        if found.url:
+            return _one_url(alias, found.url, found.source), None, found.source
+        config = _config_path(value(NAME, "config"))
+        if found.source == "pending":
+            later = f"looked up when sending, in the Keychain ({found.service})"
+            return None, config, f"{later}; else the tag in the config file" if config else later
+        return None, config, "config" if config else "missing"
 
     def send(
         self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False
