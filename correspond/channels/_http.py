@@ -101,7 +101,15 @@ def _same_origin(url: str, other: str) -> bool:
     )
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow nothing: a redirect comes back as the 3xx :class:`Response` it is."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 _OPENER = urllib.request.build_opener(_CredentialSafeRedirects)
+_OPENER_NO_REDIRECTS = urllib.request.build_opener(_NoRedirects)
 
 
 def urllib_http(
@@ -111,8 +119,9 @@ def urllib_http(
     headers: Mapping[str, str] | None = None,
     body: bytes | None = None,
     timeout: float = DEFAULT_TIMEOUT_S,
+    follow_redirects: bool = True,
 ) -> Response:
-    """One request with the standard library."""
+    """One request with the standard library; ``follow_redirects=False`` returns a 3xx as it is."""
     host = urlsplit(url).hostname
     try:
         request = urllib.request.Request(
@@ -121,7 +130,8 @@ def urllib_http(
             method=method,
             headers={"User-Agent": USER_AGENT, **(headers or {})},
         )
-        with _OPENER.open(request, timeout=timeout) as reply:
+        opener = _OPENER if follow_redirects else _OPENER_NO_REDIRECTS
+        with opener.open(request, timeout=timeout) as reply:
             return Response(reply.status, _lowered(reply.headers), reply.read())
     except urllib.error.HTTPError as error:
         try:
