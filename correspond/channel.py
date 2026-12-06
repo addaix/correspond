@@ -31,7 +31,7 @@ only when its sender is on the explicit allowlist (``--allow-any-sender`` does n
 its authenticity grade is one of :data:`APPROVE_GRADES` (authenticated: not ``claimed`` or
 ``forged``), and the id is one this server relayed and has not yet answered.
 
-How the Python MCP SDK does this (``mcp`` 1.27, ``fastmcp`` 3.3, verified by the tests):
+How the Python MCP SDK does this (``mcp`` 1.27 and 2, ``fastmcp`` 3.3 to 4, verified by the tests):
 
 - *Declaring the capability*: the low-level ``mcp.server.lowlevel.Server`` takes it as
   ``create_initialization_options(experimental_capabilities={"claude/channel": {}})``;
@@ -354,9 +354,17 @@ def _session_message(note: Mapping[str, Any]):
     from mcp.shared.message import SessionMessage
     from mcp.types import JSONRPCMessage, JSONRPCNotification
 
-    return SessionMessage(
-        JSONRPCMessage(JSONRPCNotification(jsonrpc="2.0", **dict(note)))
-    )
+    notification = JSONRPCNotification(jsonrpc="2.0", **dict(note))
+    # SDK 1.x wraps the message in a RootModel; SDK 2 uses the notification itself
+    if hasattr(JSONRPCMessage, "model_validate"):
+        notification = JSONRPCMessage(notification)
+    return SessionMessage(notification)
+
+
+def _message_body(item: Any) -> Any:
+    """The JSON-RPC message inside a transport item, whichever SDK wrapped it (1.x: ``.message.root``; 2: ``.message``)."""
+    message = getattr(item, "message", None)
+    return getattr(message, "root", message)
 
 
 #: The private FastMCP attributes :func:`serve_streams` drives, since FastMCP has no public
@@ -365,7 +373,7 @@ FASTMCP_INTERNALS = ("_mcp_server", "_lifespan_manager")
 
 
 #: FastMCP releases the channel's wire tests have passed with, for the rename error.
-FASTMCP_TESTED = "3.3 to 4.1"
+FASTMCP_TESTED = "3.3 to 4.2"
 
 #: Distributions that may carry FastMCP's version: since 3.4 the code ships in
 #: ``fastmcp-slim`` and ``fastmcp`` is a meta-package over it.
@@ -481,7 +489,7 @@ async def serve_streams(
     async def tap(source, sink, task_group) -> None:
         async with sink:
             async for item in source:
-                root = getattr(getattr(item, "message", None), "root", None)
+                root = _message_body(item)
                 method = getattr(root, "method", None)
                 if (
                     method == PERMISSION_REQUEST_METHOD
