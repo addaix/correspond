@@ -52,6 +52,7 @@ import re
 import smtplib
 import ssl
 import subprocess
+import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -64,7 +65,8 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import quote, unquote
 
-from correspond.channels._http import file_name
+from correspond.channels._http import file_name, urllib_http
+from correspond.channels._oauth import OAuthClient, TokenSource, xoauth2_initial_response
 from correspond.channels._http import media_type as _media_type
 from correspond.errors import ChannelError, InvalidRef, NotSupported
 from correspond.model import (
@@ -497,8 +499,12 @@ class Email:
         imap: Callable[[], Any] | None = None,
         smtp: Callable[[], Any] | None = None,
         run: Callable[..., Any] = subprocess.run,
+        http: Callable[..., Any] = urllib_http,
+        clock: Callable[[], float] = time.time,
     ):
         self.run = run
+        self.http, self.clock = http, clock
+        self._tokens: TokenSource | None = None
         self._imap_factory = imap or self._connect_imap
         self._smtp_factory = smtp or self._connect_smtp
 
@@ -563,11 +569,30 @@ class Email:
 
     # ---------------------------------------------------------------- connections
 
+    def _xoauth2(self) -> bool:
+        """Whether the account logs in with OAuth (``auth = xoauth2``) rather than a password (the default)."""
+        mode = str(value(NAME, "auth", run=self.run, keychain=False) or "password").strip().lower()
+        if mode not in ("password", "xoauth2"):
+            raise ChannelError(
+                f"email auth is password or xoauth2, not {mode!r}", kind="validation"
+            )
+        return mode == "xoauth2"
+
+    def _login_string(self, user: str) -> str:
+        """The XOAUTH2 initial response for ``user``, with an access token that is fresh (cached until it expires)."""
+        if self._tokens is None:
+            client = OAuthClient.load(require(NAME, "oauth_client", run=self.run))
+            refresh = require(NAME, "refresh_token", run=self.run)
+            self._tokens = TokenSource(client, refresh, http=self.http, clock=self.clock)
+        return xoauth2_initial_response(user, self._tokens.access_token())
+
     def _connect_imap(self) -> imaplib.IMAP4:
         host = require(NAME, "imap_host", run=self.run)
         port = int(value(NAME, "imap_port") or 993)
         user = require(NAME, "user", run=self.run)
-        password = require(NAME, "password", run=self.run)
+        oauth = self._xoauth2()
+        password = "" if oauth else require(NAME, "password", run=self.run)
+        login = self._login_string(user) if oauth else ""
         try:
             conn = imaplib.IMAP4_SSL(
                 host, port, ssl_context=ssl.create_default_context(), timeout=TIMEOUT_S
@@ -579,7 +604,10 @@ class Email:
                 retryable=True,
             ) from None
         try:
-            conn.login(user, password)
+            if oauth:
+                conn.authenticate("XOAUTH2", lambda _challenge: login.encode())
+            else:
+                conn.login(user, password)
         except imaplib.IMAP4.error as error:
             try:
                 conn.logout()
@@ -617,7 +645,9 @@ class Email:
         host = require(NAME, "smtp_host", run=self.run)
         port = int(value(NAME, "smtp_port") or 465)
         user = require(NAME, "user", run=self.run)
-        password = require(NAME, "password", run=self.run)
+        oauth = self._xoauth2()
+        password = "" if oauth else require(NAME, "password", run=self.run)
+        login = self._login_string(user) if oauth else ""
         context = ssl.create_default_context()
         try:
             if port == 465:
@@ -625,7 +655,13 @@ class Email:
             else:
                 server = smtplib.SMTP(host, port, timeout=TIMEOUT_S)
                 server.starttls(context=context)
-            server.login(user, password)
+            if oauth:
+                # the first call sends the token; a challenge after it (the provider's error) is answered with nothing
+                server.auth(
+                    "XOAUTH2", lambda challenge=None: login if challenge is None else ""
+                )
+            else:
+                server.login(user, password)
         except smtplib.SMTPAuthenticationError as error:
             raise ChannelError(
                 f"the SMTP server refused the login for {user}: {error.smtp_code}",
