@@ -55,6 +55,8 @@ Its token is `CORRESPOND_ACME_TOKEN` or the Keychain item `correspond-acme-token
 
 **A whole Slack workspace.** `slack:*` (or `acme:*`) is every conversation the token sees. By default the workspace is walked: one `conversations.history` request per conversation, seeing top-level messages and replies also sent to the channel. With `sweep = "search"` under `[slack]` (or the account's table) and a user token with `search:read`, a poll is one `search.messages` request when nothing happened, and it includes replies inside threads; messages younger than ten minutes then wait for the next poll, because search indexes with a lag.
 
+The walk also reads **the replies inside threads** that have new ones: one `conversations.replies` request per thread whose parent says its latest reply is after the cursor (paged, waiting a short rate limit out; a thread that is gone or unreadable is skipped). `sweep_threads = false` turns that off. **A local archive** is opt-in per workspace (`archive = true` under `[slack]` or the account's table, no retention limit): every message a read, a sweep or a received event shows is appended, never rewritten, under `<data root>/slack-archive/<account>/<conversation id>/` as one JSON file per fact (`<ts>.created.json`, `<ts>.edited.<edit ts>.json`, `<ts>.deleted.json`), so repeated reads add nothing, edits and deletions are events, and `rg` over the folder finds a message by its time. A message read after an edit is archived as seen (with its edit marker), not as the original: the original wording is kept only when the events listener saw it.
+
 ## Authenticity
 
 | Grade | Means |
