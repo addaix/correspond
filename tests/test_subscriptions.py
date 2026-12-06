@@ -576,3 +576,182 @@ def test_the_config_names_the_de_identifier(config_file, monkeypatch, tmp_path):
     config_file('deidentify = "example_deid:missing"\n')
     with pytest.raises(CorrespondError, match="nothing is synced"):
         subs.configured_deidentify()
+
+
+# ---------------------------------------------- by position: a thread, a time window
+
+
+def _threaded(stores):
+    """A synced subscription 'demo' whose copy also holds a thread (t1 <- t2 <- t3, and a reply to t1 by thread_root) and a lookalike id in another conversation."""
+    from correspond.testing import _EPOCH
+
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+
+    def put(conversation, message_id, minutes, **fields):
+        message = dataclasses.replace(
+            demo_message(
+                conversation=conversation,
+                message_id=message_id,
+                sent_at=_EPOCH + timedelta(minutes=minutes),
+                text=f"text {message_id}",
+            ),
+            **fields,
+        )
+        stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, message.id)}"] = (
+            message.to_dict()
+        )
+
+    put("fake:example/demo", "t1", 100)
+    put("fake:example/demo", "t2", 101, reply_to="t1")
+    put("fake:example/demo", "t3", 102, reply_to="t2")
+    put("fake:example/demo", "t4", 103, thread_root="t1")
+    put("fake:example/demo", "lone", 104)
+    put("fake:example/other", "t1", 100)  # same id, another conversation
+    return stores
+
+
+def test_a_thread_is_read_from_the_copy_by_root_and_reply_chain(stores):
+    _threaded(stores)
+    for start in ("t1", "t2", "t3", "t4"):
+        found = subs.thread("demo", start, conversation="fake:example/demo", stores=stores)
+        assert [m["id"] for m in found] == ["t1", "t2", "t3", "t4"], start
+    assert [m["id"] for m in subs.thread("demo", "lone", stores=stores)] == ["lone"]
+    assert found[0]["subscription"] == "demo"
+
+
+def test_a_thread_names_what_is_ambiguous_or_missing(stores):
+    _threaded(stores)
+    with pytest.raises(CorrespondError, match="several conversations"):
+        subs.thread("demo", "t1", stores=stores)
+    with pytest.raises(CorrespondError, match="holds no message"):
+        subs.thread("demo", "nope", stores=stores)
+
+
+def test_a_reply_whose_parent_was_never_copied_still_groups_by_that_parent(stores):
+    _threaded(stores)
+    from correspond.testing import _EPOCH
+
+    for i, mid in enumerate(("r1", "r2")):
+        message = dataclasses.replace(
+            demo_message(message_id=mid, sent_at=_EPOCH + timedelta(minutes=200 + i)),
+            reply_to="gone",
+        )
+        stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, mid)}"] = message.to_dict()
+    assert [m["id"] for m in subs.thread("demo", "r1", stores=stores)] == ["r1", "r2"]
+
+
+def test_a_window_is_the_copied_messages_around_a_time(stores):
+    from correspond.testing import _EPOCH
+
+    _threaded(stores)
+    around = (_EPOCH + timedelta(minutes=102)).isoformat()
+    in_demo = subs.window("demo", around, minutes=1, conversation="fake:example/demo", stores=stores)
+    assert [m["id"] for m in in_demo] == ["t2", "t3", "t4"]
+    assert [m["id"] for m in subs.window("demo", around, minutes=0, stores=stores)] == ["t3"]
+    assert len(subs.window("demo", around, minutes=1, stores=stores)) == 3
+    assert subs.window("demo", (_EPOCH + timedelta(days=9)).isoformat(), stores=stores) == []
+    with pytest.raises(CorrespondError):
+        subs.window("demo", "not a time", stores=stores)
+    with pytest.raises(CorrespondError):
+        subs.window("demo", around, minutes=-1, stores=stores)
+
+
+def test_thread_and_window_are_tools_that_contact_nobody(tmp_path):
+    from correspond.testing import _EPOCH
+
+    registry = {"fake": demo_channel()}
+    stores = subs.default_stores(data_dir=tmp_path)
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    assert tools.SIDE_EFFECTS["thread"] == tools.SIDE_EFFECTS["window"] == "read"
+    result = tools.thread("demo", "m1", data_dir=str(tmp_path))
+    assert result["ok"] and [m["id"] for m in result["messages"]] == ["m1", "m2"]
+    around = (_EPOCH + timedelta(minutes=2)).isoformat()
+    assert tools.window("demo", around, minutes=10, data_dir=str(tmp_path))["count"] == 2
+    missing = tools.thread("demo", "zzz", data_dir=str(tmp_path))
+    assert not missing["ok"]
+
+
+def _put(stores, conversation, message_id, minutes, *, kind=None, native=None, **fields):
+    from correspond.testing import _EPOCH
+
+    message = dataclasses.replace(
+        demo_message(
+            conversation=conversation,
+            message_id=message_id,
+            sent_at=_EPOCH + timedelta(minutes=minutes),
+        ),
+        **fields,
+    )
+    record = message.to_dict()
+    if kind:
+        record["conversation"] = {**record["conversation"], "kind": kind}
+    if native:
+        record["native"] = {**record.get("native", {}), **native}
+    stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, message_id)}"] = record
+
+
+def _demo_stores(stores):
+    registry = {"fake": demo_channel()}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    return stores
+
+
+def test_a_github_style_issue_is_one_thread_whatever_its_replies_say(stores):
+    _demo_stores(stores)
+    for i, mid in enumerate(("issue-9", "issuecomment-1", "issuecomment-2")):
+        _put(stores, "fake:example/9", mid, 300 + i, kind="issue")
+    _put(stores, "fake:example/10", "issue-10", 300, kind="issue")
+    found = subs.thread("demo", "issuecomment-2", stores=stores)
+    assert [m["id"] for m in found] == ["issue-9", "issuecomment-1", "issuecomment-2"]
+
+
+def test_a_cycle_of_replies_is_one_thread_from_either_end(stores):
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "a", 300, reply_to="b")
+    _put(stores, "fake:example/demo", "b", 301, reply_to="a")
+    _put(stores, "fake:example/demo", "c", 302, reply_to="b")
+    for start in ("a", "b", "c"):
+        assert [m["id"] for m in subs.thread("demo", start, stores=stores)] == ["a", "b", "c"]
+
+
+def test_a_reply_chain_that_reaches_a_thread_root_joins_it(stores):
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "p", 300)
+    _put(stores, "fake:example/demo", "q", 301, thread_root="p")
+    _put(stores, "fake:example/demo", "r", 302, reply_to="q")
+    assert [m["id"] for m in subs.thread("demo", "r", stores=stores)] == ["p", "q", "r"]
+
+
+def test_deleted_messages_are_left_out_unless_asked_for(stores):
+    from correspond.testing import _EPOCH
+
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "x1", 300)
+    _put(stores, "fake:example/demo", "x2", 301, reply_to="x1", native={"deleted": True})
+    around = (_EPOCH + timedelta(minutes=300)).isoformat()
+    assert [m["id"] for m in subs.thread("demo", "x1", stores=stores)] == ["x1"]
+    assert [m["id"] for m in subs.thread("demo", "x1", include_deleted=True, stores=stores)] == ["x1", "x2"]
+    assert [m["id"] for m in subs.window("demo", around, minutes=5, stores=stores)] == ["x1"]
+    assert len(subs.window("demo", around, minutes=5, include_deleted=True, stores=stores)) == 2
+
+
+def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_huge_reach(stores):
+    from correspond.testing import _EPOCH
+
+    _demo_stores(stores)
+    _put(stores, "fake:example/demo", "ok", 300)
+    stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'bad')}"] = {
+        **stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'ok')}"],
+        "id": "bad",
+        "sent_at": "yesterday-ish",
+    }
+    naive = (_EPOCH + timedelta(minutes=300)).replace(tzinfo=None)
+    assert [m["id"] for m in subs.window("demo", naive, minutes=1, stores=stores)] == ["ok"]
+    with pytest.raises(CorrespondError):
+        subs.window("demo", naive, minutes=1e12, stores=stores)
+    result = tools.window("demo", naive.isoformat(), minutes=10**9)
+    assert not result["ok"] and "minutes" in result["error"]
