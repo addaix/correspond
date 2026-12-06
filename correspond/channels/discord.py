@@ -243,7 +243,9 @@ class Discord:
         A backend passed in without ``me_id`` leaves messages unmarked: its token is not known here.
         """
         if self._me_id is None and not self._injected:
-            self._me_id = bot_id_from_token(value(NAME, "token", run=self.run) or "") or ""
+            self._me_id = (
+                bot_id_from_token(value(NAME, "token", run=self.run) or "") or ""
+            )
         return self._me_id or None
 
     @property

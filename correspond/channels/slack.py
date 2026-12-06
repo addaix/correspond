@@ -467,7 +467,9 @@ class _Workspace:
         default_factory=dict
     )  # id: (until, user)
     users_refused_until: float = 0.0
-    account_refused_until: float = 0.0  # a failed auth.test is not asked again before this
+    account_refused_until: float = (
+        0.0  # a failed auth.test is not asked again before this
+    )
     account: Account | None = None
     #: The ids this token's posts carry (``auth.test`` user and bot id), to tell its own messages.
     own_ids: frozenset[str] = frozenset()
