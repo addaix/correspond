@@ -450,7 +450,7 @@ that shape becomes a <code class="docutils literal notranslate"><span class="pre
 only when its sender is on the explicit allowlist (<code class="docutils literal notranslate"><span class="pre">--allow-any-sender</span></code> does not count),
 its authenticity grade is one of <a class="reference internal" href="#correspond.channel.APPROVE_GRADES" title="correspond.channel.APPROVE_GRADES"><code class="xref py py-data docutils literal notranslate"><span class="pre">APPROVE_GRADES</span></code></a> (authenticated: not <code class="docutils literal notranslate"><span class="pre">claimed</span></code> or
 <code class="docutils literal notranslate"><span class="pre">forged</span></code>), and the id is one this server relayed and has not yet answered.</p>
-<p>How the Python MCP SDK does this (<code class="docutils literal notranslate"><span class="pre">mcp</span></code> 1.27, <code class="docutils literal notranslate"><span class="pre">fastmcp</span></code> 3.3, verified by the tests):</p>
+<p>How the Python MCP SDK does this (<code class="docutils literal notranslate"><span class="pre">mcp</span></code> 1.27 and 2, <code class="docutils literal notranslate"><span class="pre">fastmcp</span></code> 3.3 to 4, verified by the tests):</p>
 <ul class="simple">
 <li><p><em>Declaring the capability</em>: the low-level <code class="docutils literal notranslate"><span class="pre">mcp.server.lowlevel.Server</span></code> takes it as
 <code class="docutils literal notranslate"><span class="pre">create_initialization_options(experimental_capabilities={&quot;claude/channel&quot;:</span> <span class="pre">{}})</span></code>;

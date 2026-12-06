@@ -745,7 +745,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">its authenticity grade is one of :data:`APPROVE_GRADES` (authenticated: not ``claimed`` or</span>
 <span class="sd">``forged``), and the id is one this server relayed and has not yet answered.</span>
 
-<span class="sd">How the Python MCP SDK does this (``mcp`` 1.27, ``fastmcp`` 3.3, verified by the tests):</span>
+<span class="sd">How the Python MCP SDK does this (``mcp`` 1.27 and 2, ``fastmcp`` 3.3 to 4, verified by the tests):</span>
 
 <span class="sd">- *Declaring the capability*: the low-level ``mcp.server.lowlevel.Server`` takes it as</span>
 <span class="sd">  ``create_initialization_options(experimental_capabilities={"claude/channel": {}})``;</span>
@@ -1095,9 +1095,17 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">mcp.shared.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionMessage</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">mcp.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">JSONRPCMessage</span><span class="p">,</span> <span class="n">JSONRPCNotification</span>
 
-    <span class="k">return</span> <span class="n">SessionMessage</span><span class="p">(</span>
-        <span class="n">JSONRPCMessage</span><span class="p">(</span><span class="n">JSONRPCNotification</span><span class="p">(</span><span class="n">jsonrpc</span><span class="o">=</span><span class="s2">"2.0"</span><span class="p">,</span> <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">note</span><span class="p">)))</span>
-    <span class="p">)</span>
+    <span class="n">notification</span> <span class="o">=</span> <span class="n">JSONRPCNotification</span><span class="p">(</span><span class="n">jsonrpc</span><span class="o">=</span><span class="s2">"2.0"</span><span class="p">,</span> <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">note</span><span class="p">))</span>
+    <span class="c1"># SDK 1.x wraps the message in a RootModel; SDK 2 uses the notification itself</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">JSONRPCMessage</span><span class="p">,</span> <span class="s2">"model_validate"</span><span class="p">):</span>
+        <span class="n">notification</span> <span class="o">=</span> <span class="n">JSONRPCMessage</span><span class="p">(</span><span class="n">notification</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">SessionMessage</span><span class="p">(</span><span class="n">notification</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_message_body</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The JSON-RPC message inside a transport item, whichever SDK wrapped it (1.x: ``.message.root``; 2: ``.message``)."""</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="s2">"root"</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
 
 
 <span class="c1">#: The private FastMCP attributes :func:`serve_streams` drives, since FastMCP has no public</span>
@@ -1106,7 +1114,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: FastMCP releases the channel's wire tests have passed with, for the rename error.</span>
-<span class="n">FASTMCP_TESTED</span> <span class="o">=</span> <span class="s2">"3.3 to 4.1"</span>
+<span class="n">FASTMCP_TESTED</span> <span class="o">=</span> <span class="s2">"3.3 to 4.2"</span>
 
 <span class="c1">#: Distributions that may carry FastMCP's version: since 3.4 the code ships in</span>
 <span class="c1">#: ``fastmcp-slim`` and ``fastmcp`` is a meta-package over it.</span>
@@ -1224,7 +1232,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">tap</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">sink</span><span class="p">,</span> <span class="n">task_group</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">async</span> <span class="k">with</span> <span class="n">sink</span><span class="p">:</span>
             <span class="k">async</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">source</span><span class="p">:</span>
-                <span class="n">root</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">"root"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                <span class="n">root</span> <span class="o">=</span> <span class="n">_message_body</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
                 <span class="n">method</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
                 <span class="k">if</span> <span class="p">(</span>
                     <span class="n">method</span> <span class="o">==</span> <span class="n">PERMISSION_REQUEST_METHOD</span>

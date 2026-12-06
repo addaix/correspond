@@ -1,4 +1,4 @@
-> built 2026-12-05 12:39 UTC from 4ad4051 (main) · correspond 0.0.61. Details: build_info.json
+> built 2026-12-06 03:58 UTC from 75b1c8b (main) · correspond 0.0.61. Details: build_info.json
 
 # index.html.md
 
@@ -534,7 +534,7 @@ only when its sender is on the explicit allowlist (`--allow-any-sender` does not
 its authenticity grade is one of [`APPROVE_GRADES`](_autosummary/correspond.channel.html.md#correspond.channel.APPROVE_GRADES) (authenticated: not `claimed` or
 `forged`), and the id is one this server relayed and has not yet answered.
 
-How the Python MCP SDK does this (`mcp` 1.27, `fastmcp` 3.3, verified by the tests):
+How the Python MCP SDK does this (`mcp` 1.27 and 2, `fastmcp` 3.3 to 4, verified by the tests):
 
 - *Declaring the capability*: the low-level `mcp.server.lowlevel.Server` takes it as
   `create_initialization_options(experimental_capabilities={"claude/channel": {}})`;
@@ -6725,7 +6725,7 @@ Where a channel’s platform delivers its updates now (Telegram: none means list
 
 # About this build
 
-This documentation was built on **2026-12-05 12:39 UTC** from commit <a href="https://github.com/addaix/correspond/commit/4ad4051863073df6ea56f28707d0bdca0a53078c"><code>4ad4051</code></a> on branch <code>main</code>, for **correspond 0.0.61** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 03:58 UTC** from commit <a href="https://github.com/addaix/correspond/commit/75b1c8bbed248f74dddeffaaebc66cb88bd0607f"><code>75b1c8b</code></a> on branch <code>main</code>, for **correspond 0.0.61** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -6734,7 +6734,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/4ad4051863073df6ea56f28707d0bdca0a53078c"><code>4ad4051863073df6ea56f28707d0bdca0a53078c</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/75b1c8bbed248f74dddeffaaebc66cb88bd0607f"><code>75b1c8bbed248f74dddeffaaebc66cb88bd0607f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -6745,9 +6745,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47520642336">47520642336</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47605759763">47605759763</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4ad4051863073df6ea56f28707d0bdca0a53078c</code> (in the history of the built commit) |
+| Event commit | <code>75b1c8bbed248f74dddeffaaebc66cb88bd0607f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -6778,7 +6778,7 @@ Latest release: <a href="https://pypi.org/project/correspond/0.0.61/">0.0.61</a>
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 4ad4051863073df6ea56f28707d0bdca0a53078c
+git checkout 75b1c8bbed248f74dddeffaaebc66cb88bd0607f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

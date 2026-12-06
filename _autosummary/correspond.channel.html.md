@@ -35,7 +35,7 @@ only when its sender is on the explicit allowlist (`--allow-any-sender` does not
 its authenticity grade is one of [`APPROVE_GRADES`](#correspond.channel.APPROVE_GRADES) (authenticated: not `claimed` or
 `forged`), and the id is one this server relayed and has not yet answered.
 
-How the Python MCP SDK does this (`mcp` 1.27, `fastmcp` 3.3, verified by the tests):
+How the Python MCP SDK does this (`mcp` 1.27 and 2, `fastmcp` 3.3 to 4, verified by the tests):
 
 - *Declaring the capability*: the low-level `mcp.server.lowlevel.Server` takes it as
   `create_initialization_options(experimental_capabilities={"claude/channel": {}})`;
