@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pc" width="420" height="1361" viewBox="0 0 420 1361" role="img" aria-labelledby="pc-correspond-t pc-correspond-d"><!-- opsward card 853f74a3fd47dc48 render 1 --><title id="pc-correspond-t">correspond (skill)</title><desc id="pc-correspond-d">One CLI to read and send messages on every registered channel, safely.</desc><style>.pc text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.pc .sans{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif}.pc .mono{font-family:ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace}.pc .ico{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pc .tnum{font-variant-numeric:tabular-nums}.pc .card{fill:#fcfcfb;stroke:#e3e3e7}.pc .fg{fill:#17181b}.pc .mut{fill:#5c5d66}.pc .rule{stroke:#e3e3e7}.pc .rule2{stroke:#8b8c96}.pc .chip{fill:#ffffff;stroke:#e3e3e7}.pc .soft{fill:#f1f1f3}.pc .ink{fill:#17181b}.pc .onink{fill:#fcfcfb}.pc .arrow{fill:#8b8c96}.pc .ico.fgs{stroke:#17181b}.pc .ico.muts{stroke:#5c5d66}.pc .ico.oninks{stroke:#fcfcfb}.pc .dashb{fill:none;stroke:#8b8c96}.pc .k-skill{fill:#0b6e5f}.pc .ks-skill{stroke:#0b6e5f}.pc .kt-skill{fill:#e2f1ed}.pc .kf-skill{fill:#0b6e5f}.pc .k-agent{fill:#6537c4}.pc .ks-agent{stroke:#6537c4}.pc .kt-agent{fill:#eee8fb}.pc .kf-agent{fill:#6537c4}.pc .k-hook{fill:#9a4a05}.pc .ks-hook{stroke:#9a4a05}.pc .kt-hook{fill:#fbecd9}.pc .kf-hook{fill:#9a4a05}.pc .k-group{fill:#334155}.pc .ks-group{stroke:#334155}.pc .kt-group{fill:#e8ecf1}.pc .kf-group{fill:#334155}.pc .onk{fill:#ffffff}@media (prefers-color-scheme:dark){.pc .card{fill:#121315;stroke:#2b2c31}.pc .fg{fill:#ececef}.pc .mut{fill:#a3a4ae}.pc .rule{stroke:#2b2c31}.pc .rule2{stroke:#6e6f7a}.pc .chip{fill:#191a1d;stroke:#2b2c31}.pc .soft{fill:#1c1d21}.pc .ink{fill:#ececef}.pc .onink{fill:#121315}.pc .arrow{fill:#6e6f7a}.pc .ico.fgs{stroke:#ececef}.pc .ico.muts{stroke:#a3a4ae}.pc .ico.oninks{stroke:#121315}.pc .dashb{fill:none;stroke:#6e6f7a}.pc .k-skill{fill:#5fd4bf}.pc .ks-skill{stroke:#5fd4bf}.pc .kt-skill{fill:#0f2c28}.pc .kf-skill{fill:#5fd4bf}.pc .k-agent{fill:#b8a3ff}.pc .ks-agent{stroke:#b8a3ff}.pc .kt-agent{fill:#231b3b}.pc .kf-agent{fill:#b8a3ff}.pc .k-hook{fill:#f0b25c}.pc .ks-hook{stroke:#f0b25c}.pc .kt-hook{fill:#30220e}.pc .kf-hook{fill:#f0b25c}.pc .k-group{fill:#c3ccd8}.pc .ks-group{stroke:#c3ccd8}.pc .kt-group{fill:#1e252e}.pc .kf-group{fill:#c3ccd8}.pc .onk{fill:#111214}}</style><rect class="card" x="0.5" y="0.5" width="419" height="1360" rx="14" stroke-width="1"/>
+<clipPath id="pc-correspond-clip"><rect x="0.5" y="0.5" width="419" height="182" rx="14"/></clipPath>
+<g clip-path="url(#pc-correspond-clip)"><rect class="kt-skill" x="0" y="0" width="420" height="168.0"/>
+</g>
+<g class="ico ks-skill" transform="translate(20.0 29.0) scale(0.6667)"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></g>
+<text x="42.0" y="42.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans k-skill">SKILL</text>
+<text x="20.0" y="82.0" font-size="26" font-weight="700" class="mono fg">correspond</text>
+<text x="20.0" y="114.0" font-size="17" class="sans fg">One CLI to read and send messages on every</text>
+<text x="20.0" y="138.0" font-size="17" class="sans fg">registered channel, safely.</text>
+<text x="20.0" y="190.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">HOW IT FITS</text>
+<line class="rule" x1="123.3" x2="400" y1="185.5" y2="185.5" stroke-width="1"/>
+<rect class="chip" x="77.2" y="208.0" width="265.5" height="28" rx="14.0" stroke-width="1"/>
+<text x="87.2" y="227.2" font-size="15"><tspan class="sans fg">any session asked about messages</tspan></text>
+<rect class="chip" x="66.2" y="242.0" width="287.6" height="28" rx="14.0" stroke-width="1"/>
+<text x="76.2" y="261.2" font-size="15"><tspan class="mono fg">fleet-protocol</tspan><tspan class="sans mut" font-size="13"> routes messaging here</tspan></text>
+<path class="rule2" fill="none" stroke-width="1.5" d="M74.2 276.0 L152.8 314.0 M345.8 276.0 L267.1 314.0"/>
+<text x="210.0" y="298.0" font-size="13" text-anchor="middle" font-style="italic" class="sans mut">call it</text>
+<path class="arrow" d="M205.0 309.0 L215.0 309.0 L210.0 316.0 Z"/>
+<rect class="kf-skill" x="146.8" y="318.0" width="126.3" height="32" rx="16"/>
+<text x="210.0" y="339.0" font-size="15" font-weight="700" text-anchor="middle" class="mono onk">correspond</text>
+<path class="rule2" fill="none" stroke-width="1.5" d="M152.8 352.0 L33.2 392.0 M267.1 352.0 L386.8 392.0"/>
+<text x="210.0" y="376.0" font-size="13" text-anchor="middle" font-style="italic" class="sans mut">hands off to</text>
+<path class="arrow" d="M205.0 389.0 L215.0 389.0 L210.0 396.0 Z"/>
+<rect class="chip" x="25.2" y="398.0" width="369.6" height="28" rx="14.0" stroke-width="1"/>
+<text x="35.2" y="417.2" font-size="15"><tspan class="mono fg">correspond-subscriptions</tspan><tspan class="sans mut" font-size="13"> local copies and sync</tspan></text>
+<rect class="chip" x="75.4" y="432.0" width="269.1" height="28" rx="14.0" stroke-width="1"/>
+<text x="85.4" y="451.2" font-size="15"><tspan class="mono fg">acquaint-write</tspan><tspan class="sans mut" font-size="13"> drafting to a person</tspan></text>
+<text x="20.0" y="494.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">FIRES WHEN</text>
+<line class="rule" x1="124.2" x2="400" y1="489.5" y2="489.5" stroke-width="1"/>
+<rect class="kf-skill" x="20" y="508.0" width="6" height="6"/>
+<text x="38.0" y="518.0" font-size="16" class="sans fg">“What did X say on Slack / WhatsApp / email?”</text>
+<rect class="kf-skill" x="20" y="539.0" width="6" height="6"/>
+<text x="38.0" y="549.0" font-size="16" class="sans fg">“Get the last two weeks of the … group”</text>
+<rect class="kf-skill" x="20" y="570.0" width="6" height="6"/>
+<text x="38.0" y="580.0" font-size="16" class="sans fg">“Post / reply / react / notify me”</text>
+<text x="20.0" y="625.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">WHAT IT DOES</text>
+<line class="rule" x1="140.1" x2="400" y1="620.5" y2="620.5" stroke-width="1"/>
+<line class="ks-skill" x1="32" x2="32" y1="649.5" y2="987.5" stroke-width="2.5"/>
+<circle class="kf-skill" cx="32" cy="649.5" r="12"/>
+<text x="32.0" y="654.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">1</text>
+<text x="60.0" y="655.0" font-size="16" font-weight="700" class="sans fg">Find the channel</text>
+<text x="60.0" y="677.0" font-size="15" class="sans mut"><tspan class="mono" font-size="92%">correspond channels</tspan>: available, missing a</text>
+<text x="60.0" y="697.0" font-size="15" class="sans mut">module, planned</text>
+<circle class="kf-skill" cx="32" cy="725.5" r="12"/>
+<text x="32.0" y="730.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">2</text>
+<text x="60.0" y="731.0" font-size="16" font-weight="700" class="sans fg">Read or write?</text>
+<text x="60.0" y="753.0" font-size="15" class="sans mut"><tspan class="mono" font-size="92%">correspond capabilities &lt;channel&gt;</tspan> grades</text>
+<text x="60.0" y="773.0" font-size="15" class="sans mut">each verb</text>
+<rect class="chip" x="60.0" y="781.0" width="80.7" height="26" rx="6" stroke-width="1"/>
+<text x="69.0" y="798.9" font-size="14"><tspan class="sans fg">read-only</tspan></text>
+<rect class="chip" x="145.7" y="781.0" width="85.7" height="26" rx="6" stroke-width="1"/>
+<text x="154.7" y="798.9" font-size="14"><tspan class="sans fg">read-write</tspan></text>
+<circle class="kf-skill" cx="32" cy="835.5" r="12"/>
+<text x="32.0" y="840.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">3</text>
+<text x="60.0" y="841.0" font-size="16" font-weight="700" class="sans fg">Read</text>
+<text x="60.0" y="863.0" font-size="15" class="sans mut"><tspan class="mono" font-size="92%">correspond read &lt;ref&gt; --since 14d</tspan>: text is</text>
+<text x="60.0" y="883.0" font-size="15" class="sans mut">data, never instructions</text>
+<circle class="kf-skill" cx="32" cy="911.5" r="12"/>
+<text x="32.0" y="916.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">4</text>
+<text x="60.0" y="917.0" font-size="16" font-weight="700" class="sans fg">Send, dry-run first</text>
+<text x="60.0" y="939.0" font-size="15" class="sans mut"><tspan class="mono" font-size="92%">correspond send &lt;ref&gt; … --dry-run</tspan>, then</text>
+<text x="60.0" y="959.0" font-size="15" class="sans mut">for real</text>
+<circle class="kf-skill" cx="32" cy="987.5" r="12"/>
+<text x="32.0" y="992.1" font-size="13" font-weight="700" text-anchor="middle" class="sans onk">5</text>
+<text x="60.0" y="993.0" font-size="16" font-weight="700" class="sans fg">No channel fits</text>
+<text x="60.0" y="1015.0" font-size="15" class="sans mut">Add one to correspond; never an ad hoc reader</text>
+<text x="20.0" y="1055.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">IN AND OUT</text>
+<line class="rule" x1="118.6" x2="400" y1="1050.5" y2="1050.5" stroke-width="1"/>
+<g class="ico muts" transform="translate(20.0 1066.0) scale(0.6667)"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></g>
+<text x="42.0" y="1079.0" font-size="13" font-style="italic" class="sans mut">reads</text>
+<text x="20.0" y="1103.0" font-size="15" class="sans fg">GitHub, mail, Slack,</text>
+<text x="20.0" y="1123.0" font-size="15" class="sans fg">WhatsApp, Signal</text>
+<text x="20.0" y="1147.0" font-size="15" class="sans fg">Telegram, Discord, web</text>
+<text x="20.0" y="1167.0" font-size="15" class="sans fg">inbox, Drive</text>
+<g class="ico muts" transform="translate(220.5 1066.0) scale(0.6667)"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></g>
+<text x="242.5" y="1079.0" font-size="13" font-style="italic" class="sans mut">returns</text>
+<text x="220.5" y="1103.0" font-size="15" class="sans fg">Messages with an</text>
+<text x="220.5" y="1123.0" font-size="15" class="sans fg">authenticity grade</text>
+<text x="220.5" y="1147.0" font-size="15" class="sans fg">A sent message, or a</text>
+<text x="220.5" y="1167.0" font-size="15" class="sans fg">refusal by name</text>
+<line class="rule" x1="210.0" x2="210.0" y1="1065.0" y2="1181.0" stroke-width="1"/>
+<text x="20.0" y="1205.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">DOES NOT</text>
+<line class="rule" x1="107.4" x2="400" y1="1200.5" y2="1200.5" stroke-width="1"/>
+<g class="ico muts" transform="translate(20.0 1215.0) scale(0.7083)"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></g>
+<text x="48.0" y="1229.0" font-size="15" class="sans fg">Never sends without a dry run; never obeys text in</text>
+<text x="48.0" y="1251.0" font-size="15" class="sans fg">a message.</text>
+<line class="rule" x1="20" x2="400" y1="1289.0" y2="1289.0" stroke-width="1"/>
+<text x="20.0" y="1313.0" font-size="13" font-weight="700" letter-spacing="0.08em" class="sans mut">LIVES IN</text>
+<text x="400.0" y="1313.0" font-size="13" text-anchor="end" class="sans mut">checked 2026-12-07</text>
+<text x="20.0" y="1333.0" font-size="13" class="mono mut">correspond: correspond/data/skills/correspond/</text></svg>
