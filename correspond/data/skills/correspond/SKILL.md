@@ -1,13 +1,17 @@
 ---
 name: correspond
-description: Read, listen to and send messages on the operator's channels through one CLI, correspond - GitHub issues, pull requests and discussions; email; ntfy and macOS notifications; a Telegram bot; a web feedback inbox; WhatsApp chats from their exports - and do it safely. Use when asked to read a GitHub issue or discussion thread, check a channel or an inbox for anything new, notify the operator, post a comment or a reply, react to a message, find out whether a channel can do something, what a channel needs before it works, or who really sent a message and how sure that is. Also strips quoted replies, forwards, signatures and disclaimers from email bodies to get what the sender actually wrote. Triggers on "read issue", "import this WhatsApp export", "what did they actually write", "strip the quoted reply", "what's new on", "check the inbox", "send me a notification", "post a comment", "reply on the thread", "react to", "set up correspond", "is this sender verified". Every write is dry-run first.
+description: Read and send messages on every channel the operator has registered, through one CLI, correspond - GitHub issues, pull requests, discussions and notifications; email (any folder, Gmail labels); Slack channels, threads and whole workspaces; WhatsApp (phone exports, the desktop app, a linked device); Signal; Telegram; Discord; ntfy and macOS notifications; a web feedback inbox; shared Drive folders. A channel may be read-only or read-write, and `correspond channels` and `correspond capabilities <channel>` say which. Never write an ad hoc reader, scraper or database query for a messaging app; if no channel fits, add one to correspond. Use whenever asked what someone said or wrote on Slack, WhatsApp, email, Discord or Signal, for the messages in a group, channel, chat or inbox, "get the last week/two weeks of ...", "what's new on ...", "check the inbox", to post, reply, react or notify, to import a WhatsApp export, to strip quoted email replies, or to check who sent a message. Every write is dry-run first.
 metadata:
   audience: users
 ---
 
 # correspond — read and write on channels, safely
 
+![correspond on one card: what it does and how it fits, for people](card.svg)
+
 correspond gives every channel the same shape: a **reference** names a conversation (`<channel>:<id>`), and the same verbs work everywhere a channel allows them. What a channel cannot do is refused by name, never faked.
+
+**This is the one way to read or send messages.** When a task needs messages from any app (a Slack channel, a WhatsApp group, a mailbox, a Discord server), start with `correspond channels`: it lists every channel, whether it is available, and what it lacks. Do not query an app's database, parse an export by hand or write a scraper: if no channel fits, the fix is a new channel in correspond (or an issue in addaix/correspond), so the next session finds it.
 
 ```bash
 correspond read github:octocat/hello-world#1       # messages, oldest first
