@@ -195,6 +195,7 @@ AUDIENCE_GRADES = {
     "signal": "partial",
     "whatsapp": "partial",
     "whatsapp-linked": "partial",
+    "whatsapp-desktop": "partial",
 }
 
 

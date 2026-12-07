@@ -77,6 +77,7 @@ from correspond.model import (
     Message,
     SendResult,
     Support,
+    parse_since,
     parse_time,
 )
 
@@ -408,7 +409,7 @@ def read(
 ) -> list[Message]:
     """The messages of a conversation, oldest first (``limit`` keeps the most recent ones)."""
     adapter, ref = _adapter_for(ref, "read", registry)
-    return list(adapter.read(ref, since=parse_time(since), limit=limit))
+    return list(adapter.read(ref, since=parse_since(since), limit=limit))
 
 
 def _committing(

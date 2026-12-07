@@ -26,7 +26,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from typing import Any
 
@@ -133,6 +133,38 @@ def parse_time(value: str | datetime | None) -> datetime | None:
                 f"{value!r} is not a time; use ISO 8601, e.g. 2026-09-11T12:30:00Z"
             ) from None
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+_AGE_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([a-z]+)\s*$", re.I)
+#: Seconds per unit of an age such as ``14d``; a bare ``m`` (minutes or months?) is refused.
+AGE_UNITS = {"s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800}
+
+
+def parse_since(
+    value: str | datetime | None, *, now: datetime | None = None
+) -> datetime | None:
+    """A ``since`` bound: an ISO time (as :func:`parse_time`), or an age back from ``now``: ``30min``, ``12h``, ``14d``, ``2w``.
+
+    >>> now = datetime(2026, 9, 15, tzinfo=timezone.utc)
+    >>> parse_since("14d", now=now) == datetime(2026, 9, 1, tzinfo=timezone.utc)
+    True
+    >>> parse_since("2026-09-11T12:30:00Z") == datetime(2026, 9, 11, 12, 30, tzinfo=timezone.utc)
+    True
+    """
+    if isinstance(value, str):
+        match = _AGE_RE.match(value)
+        if match:
+            unit = match.group(2).lower()
+            if unit not in AGE_UNITS:
+                raise CorrespondError(
+                    f"{value!r}: an age's unit is one of {', '.join(AGE_UNITS)} (30min, 12h, 14d, 2w), or give an ISO 8601 time"
+                )
+            try:
+                seconds = float(match.group(1)) * AGE_UNITS[unit]
+                return (now or datetime.now(timezone.utc)) - timedelta(seconds=seconds)
+            except OverflowError:
+                raise CorrespondError(f"{value!r} reaches back too far") from None
+    return parse_time(value)
 
 
 # ---------------------------------------------------------------------- vocabularies

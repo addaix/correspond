@@ -631,6 +631,32 @@ CHANNELS: tuple[ChannelInfo, ...] = (
         ),
     ),
     ChannelInfo(
+        name="whatsapp-desktop",
+        summary="WhatsApp, read only, from the WhatsApp app on this Mac: a copy of its local store, every chat with sender names and media references; nothing sent, no linked device",
+        factory="correspond.channels.whatsapp_desktop:WhatsAppDesktop",
+        platforms=("darwin",),
+        settings=(
+            Setting(
+                key="store",
+                env="CORRESPOND_WHATSAPP_DESKTOP_STORE",
+                what="the folder holding the app's ChatStorage.sqlite",
+                default="~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared",
+            ),
+            Setting(
+                key="system",
+                env="CORRESPOND_WHATSAPP_DESKTOP_SYSTEM",
+                what="true to read system rows too (group events, security notices, call records)",
+                default="false",
+            ),
+        ),
+        notes=(
+            "whatsapp-desktop:<chat> is a chat's JID or its name as a slug (lower case, spaces and punctuation as -: whatsapp-desktop:book-club); whatsapp-desktop:* is every chat",
+            "WhatsApp for Mac must be installed and signed in; the process running correspond needs Full Disk Access (System Settings, Privacy & Security) to read another app's data",
+            "each read copies the store to a temporary folder and reads the copy, so the live store is never opened, locked or written; the copy is deleted after the read",
+            "no protocol is spoken and no device is linked; the store's format is WhatsApp's private, undocumented schema and can change with an app update. What is read includes other people's messages, names and numbers: an agent that reads it sends them to its model provider",
+        ),
+    ),
+    ChannelInfo(
         name="gdrive",
         summary="A Google Drive folder, read only: the files a conversation announces, each as a message with the file attached",
         factory="correspond.channels.gdrive:GoogleDrive",

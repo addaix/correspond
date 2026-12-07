@@ -36,7 +36,9 @@ HELP = {
     "ref": {"ref": _REF},
     "read": {
         "ref": _REF,
-        "since": {"help": "only messages sent or edited at or after this ISO 8601 time"},
+        "since": {
+            "help": "only messages sent or edited at or after this ISO 8601 time, or this age ago (30min, 12h, 14d, 2w)"
+        },
         "limit": {"help": "keep the most recent N messages"},
     },
     "import-export": {
