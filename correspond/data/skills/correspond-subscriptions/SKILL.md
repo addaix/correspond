@@ -27,6 +27,7 @@ correspond unsubscribe repo              # the copy stays (--delete-copy removes
 | a Gmail inbox's Primary tab | `'email:?folder=INBOX&gmail=category:primary'` | one IMAP login and SELECT; no search when the folder has nothing new |
 | Discord channels | `discord:<server id>/#<channel name>` each (the bot must be on the server) | one request per channel |
 | WhatsApp | `whatsapp-linked:*` (wacli installed and linked to the phone) | wacli's one-shot sync (a connection, about the idle-exit of 30 s), then a local journal read |
+| WhatsApp (Mac app) | `whatsapp-desktop:<chat slug>`, or `whatsapp-desktop:*` only when the operator asks for every chat (WhatsApp for Mac signed in; Full Disk Access) | a copy of the app's local store, read locally; no network |
 | a GitHub repository | `github:owner/repo` | a few `gh api` calls (about 5 and 4 s) |
 
 A Discord bot never reads anyone's direct messages, so personal Discord chats cannot be followed.

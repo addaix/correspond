@@ -68,7 +68,7 @@ from urllib.parse import quote
 
 from correspond import ops
 from correspond.errors import ChannelError, CorrespondError, InvalidRef, NotSupported
-from correspond.model import Message, format_time, parse_time
+from correspond.model import Message, format_time, parse_since, parse_time
 from correspond.routing import binding_matches, check_binding
 
 __all__ = [
@@ -328,8 +328,15 @@ def subscribe(
     stores = _stores(stores)
     canonical = ops.parse_ref(ref, registry=registry)
     name = _check_name(name or default_name(canonical.encoded), "subscription")
-    if since is not None and parse_time(since) is None:
-        raise CorrespondError(f"since must be an ISO 8601 time, not {since!r}")
+    if since is not None:
+        try:
+            valid = parse_time(since) is not None
+        except CorrespondError:
+            valid = False
+        if not valid:
+            raise CorrespondError(
+                f"since must be an ISO 8601 time, not {since!r} (a subscription stores it, so an age such as 14d, which would drift, is not taken here)"
+            )
     earlier = _get(stores["subscriptions"], name) or {}
     if earlier.get("ref") not in (None, canonical.encoded):
         raise CorrespondError(
@@ -602,7 +609,7 @@ def _text_slots(record: dict) -> list[tuple[dict, str]]:
     slots = [(record, "text"), (record, "body")]
     native, author = record.get("native"), record.get("author")
     if isinstance(native, dict):
-        slots += [(native, "title"), (native, "subject")]
+        slots += [(native, "title"), (native, "subject"), (native, "chat_name")]
     if isinstance(author, dict):
         slots += [(author, "handle"), (author, "display_name"), (author, "address")]
     slots += [(a, "name") for a in record.get("attachments") or () if isinstance(a, dict)]
@@ -931,7 +938,7 @@ def search(
         for s in _records(stores["subscriptions"], Subscription, "subscription")[0]
     }
     words = [w.casefold() for w in query.split()]
-    after = parse_time(since)
+    after = parse_since(since)
     found: list[dict] = []
     for key, record in _copy_records(copies, prefix):
         when = parse_time(record.get("edited_at") or record.get("sent_at"))

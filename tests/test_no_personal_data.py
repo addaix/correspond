@@ -68,10 +68,12 @@ PLACEHOLDER_DOMAINS = {"example.org", "example.com", "example.net"}
 RESERVED_TLDS = (".example", ".invalid", ".test", ".localhost")
 #: git's SSH user in remote URLs; not mailboxes.
 ALLOWED_ADDRESSES = {"git" + "@" + "github.com"}
-#: WhatsApp JIDs (chat ids written like addresses) on the fictional 555 numbers, and a made-up group id.
-ALLOWED_ADDRESSES |= {f"1555000000{n}" + "@" + "s.whatsapp.net" for n in range(10)} | {
-    "120363000000000001" + "@" + "g.us"
-}
+#: WhatsApp JIDs (chat ids written like addresses) on the fictional 555 numbers, made-up group ids and made-up LIDs.
+ALLOWED_ADDRESSES |= (
+    {f"1555000000{n}" + "@" + "s.whatsapp.net" for n in range(10)}
+    | {f"12036300000000000{n}" + "@" + "g.us" for n in range(10)}
+    | {f"10000000000000{n}" + "@" + "lid" for n in range(10)}
+)
 #: Fictional placeholders and this project's own GitHub owners.
 ALLOWED_OWNERS = {"example", "example-org", "octocat", "owner", "thorwhalen", "i2mint", "addaix"}
 #: Third-party projects the code points users at (their repositories, not people).
