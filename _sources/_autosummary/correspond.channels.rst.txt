@@ -26,3 +26,4 @@ correspond.channels
    webhook
    webinbox
    whatsapp
+   whatsapp_desktop

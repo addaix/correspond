@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=ba6d0b80"></script>
+    <script src="_static/documentation_options.js?v=1e158f99"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.72" />
+  <meta name="docsearch:version" content="0.0.73" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -419,12 +419,17 @@ correspond<span class="w"> </span>requirements<span class="w"> </span>email<span
 <td><p>read, audience (the senders seen), from chat exports imported with <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">import-export</span> <span class="pre">&lt;zip</span> <span class="pre">or</span> <span class="pre">_chat.txt&gt;</span> <span class="pre">whatsapp:&lt;chat&gt;</span></code> into a local archive; overlapping exports add only what is new; read only</p></td>
 <td><p>nothing (an export from the phone’s <em>Export chat</em>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">discord</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">whatsapp-desktop</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:&lt;jid&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:&lt;chat</span> <span class="pre">name</span> <span class="pre">as</span> <span class="pre">a</span> <span class="pre">slug&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:book-club</span></code> for a chat shown as “Book Club!”), <code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:*</span></code> (every chat)</p></td>
+<td><p>read (every message the app holds, with sender names from the address book or profile names, and media as references to the files in place), listen (polling the store), audience (a group’s members); read only, nothing is ever sent</p></td>
+<td><p>the WhatsApp app for Mac, installed and signed in: correspond copies its local store to a temporary folder and reads the copy, so the live store is never opened. The process running correspond needs Full Disk Access. Macs only. No protocol, no linked device; the store’s format is WhatsApp’s private schema and can change with an app update. What is read includes other people’s messages and names, which an agent reading them sends to its model provider. <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">read</span> <span class="pre">whatsapp-desktop:book-club</span> <span class="pre">--since</span> <span class="pre">14d</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">discord</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">discord:&lt;channel</span> <span class="pre">id&gt;</span></code> (a channel or a thread), or <code class="docutils literal notranslate"><span class="pre">discord:&lt;server</span> <span class="pre">id&gt;/#&lt;channel</span> <span class="pre">name&gt;</span></code> (looked up on the server)</p></td>
 <td><p>read, listen (polling a channel over REST: new messages; or, with <code class="docutils literal notranslate"><span class="pre">DISCORD_LISTEN_VIA=gateway</span></code>, a resumed gateway window: new, edited and deleted messages), send (with replies; only user mentions ping), audience, verify (an HTTP interaction’s Ed25519 signature, graded <code class="docutils literal notranslate"><span class="pre">crypto</span></code>)</p></td>
 <td><p>discorddol and a bot token (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;correspond[discord]&quot;</span></code>); the Message Content intent, or the bot reads empty text; <code class="docutils literal notranslate"><span class="pre">DISCORD_PUBLIC_KEY</span></code> for verify</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">slack</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">slack</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">slack:&lt;channel&gt;</span></code> (a channel’s name, <code class="docutils literal notranslate"><span class="pre">#</span></code> optional, or its id); <code class="docutils literal notranslate"><span class="pre">slack:&lt;channel&gt;/&lt;thread</span> <span class="pre">ts&gt;</span></code> for one thread; <code class="docutils literal notranslate"><span class="pre">slack:*</span></code> every conversation the token sees (channels, private channels, group and direct messages)</p></td>
 <td><p>with a token: read, listen (polling, or pushed through the Events API receiver or Socket Mode), send (replies in threads), verify (signed requests); with only a webhook: send; with nothing: a dry run that renders the draft as Slack mrkdwn, ready to paste; audience</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">urllib</span></code>; <code class="docutils literal notranslate"><span class="pre">websocket-client</span></code> for Socket Mode (extra <code class="docutils literal notranslate"><span class="pre">slack</span></code>); <code class="docutils literal notranslate"><span class="pre">CORRESPOND_SLACK_TOKEN</span></code> (an app installed in your workspace), or a webhook URL in <code class="docutils literal notranslate"><span class="pre">CORRESPOND_SLACK_WEBHOOK_&lt;CHANNEL&gt;</span></code></p></td>
@@ -711,7 +716,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 18:27 UTC from <a href="https://github.com/addaix/correspond/commit/e0580eb5110e297f5f11297796831a50eff2286f">e0580eb</a> (main) · correspond 0.0.72 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 18:33 UTC from <a href="https://github.com/addaix/correspond/commit/d8fdd8f40a9743f746034bb662c9c2c16a150895">d8fdd8f</a> (main) · correspond 0.0.73 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

@@ -1,0 +1,19 @@
+correspond.channels.whatsapp\_desktop
+=====================================
+
+.. automodule:: correspond.channels.whatsapp_desktop
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      slug
+      snapshot
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      WhatsAppDesktop
+   

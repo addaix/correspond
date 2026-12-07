@@ -1,0 +1,111 @@
+# correspond.channels.whatsapp_desktop
+
+WhatsApp, read only, from the WhatsApp app on this Mac: its own local store, copied, never touched.
+
+The official WhatsApp app for macOS keeps every chat it shows in a Core Data SQLite store
+(`ChatStorage.sqlite`, with names in `ContactsV2.sqlite`) in its group container. This
+channel copies those files (with their write-ahead logs) into a temporary folder and reads
+the copy, so the live store is never opened, locked or written, and WhatsApp can keep
+running. No protocol is spoken, no device is linked and nothing is sent: the data is what
+the app already holds on this machine.
+
+Reference: `whatsapp-desktop:<chat>`, where `<chat>` is a chat’s JID
+(`<number>@s.whatsapp.net` for a person, `<id>@g.us` for a group) or its name as a slug:
+lower case, every run of spaces and punctuation written `-` (a chat shown as “Book Club!”
+is `whatsapp-desktop:book-club`); a part of the slug works when only one chat has it.
+`whatsapp-desktop:*` is every chat.
+
+Who sent a message: a group member is an `@lid` or phone JID; its name comes from the
+address book (`ContactsV2.sqlite`, by LID or JID), else the profile name the member set
+(`ZWAPROFILEPUSHNAME`, shown with a leading `~` as the app does), else the first name
+the group row keeps, else the JID itself. (The group row’s `ZCONTACTNAME` is empty in
+current stores, which is why a join on it alone finds no names.)
+
+System rows (group events, security notices, call records: message types 6 and 10) are left
+out unless the `system` setting is true. Media come as attachments whose `ref` is
+`whatsapp-desktop-media:<path inside the app's media folder>` (never an absolute path, which
+would name the home folder), read in place only when asked for, never copied.
+
+Times: Core Data counts seconds from 2001-01-01 UTC (`APPLE_EPOCH`).
+
+The schema was read from a current store; WhatsApp-Chat-Exporter
+(MIT, on GitHub and PyPI as whatsapp-chat-exporter) reads the same iOS-family store and
+is the reference for the message types.
+
+```pycon
+>>> WhatsAppDesktop(store="/nonexistent").parse_ref("120363000000000001@g.us").kind
+'group'
+>>> slug("Book Club!  2026")
+'book-club-2026'
+```
+
+### Functions
+
+| [`slug`](#correspond.channels.whatsapp_desktop.slug)(name)      | A chat name as a reference writes it: lower case, accents dropped, runs of anything but letters and digits as `-`.   |
+|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`snapshot`](#correspond.channels.whatsapp_desktop.snapshot)(store) | A connection to a private copy of the app's store (contacts attached as `c`), removed on exit.                       |
+
+### Classes
+
+| [`WhatsAppDesktop`](#correspond.channels.whatsapp_desktop.WhatsAppDesktop)(\*[, store, open_store, ...])   | WhatsApp chats read from the Mac app's local store; nothing is sent.   |
+|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+
+### *class* correspond.channels.whatsapp_desktop.WhatsAppDesktop(\*, store=None, open_store=<function snapshot>, system=None, name='whatsapp-desktop')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+WhatsApp chats read from the Mac app’s local store; nothing is sent.
+
+#### audience(ref, , draft=None)
+
+Who reads a chat: a person’s chat is named; a group’s members, as the store lists them.
+
+* **Return type:**
+  [`Audience`](correspond.model.html.md#correspond.model.Audience)
+
+#### *property* capabilities *: [Capabilities](correspond.model.html.md#correspond.model.Capabilities)*
+
+Read and poll what the app on this Mac holds; no writes.
+
+#### parse_ref(id)
+
+`*`, a chat’s JID, or a chat’s name as a slug (see [`slug()`](#correspond.channels.whatsapp_desktop.slug)).
+
+* **Return type:**
+  [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
+
+#### poll(ref, , cursor=None, limit=None)
+
+Messages stored since `cursor` (the store’s last row number seen); a first poll reads back a day.
+
+#### read(ref, , since=None, limit=None)
+
+The chat’s messages (every chat’s, for `*`), oldest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
+
+#### *property* store *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
+
+The app’s group container (the `store=` seam, else the `store` setting).
+
+#### *property* system *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether system rows (group events, notices) are read too.
+
+### correspond.channels.whatsapp_desktop.slug(name)
+
+A chat name as a reference writes it: lower case, accents dropped, runs of anything but letters and digits as `-`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.channels.whatsapp_desktop.snapshot(store)
+
+A connection to a private copy of the app’s store (contacts attached as `c`), removed on exit.
+
+The live files are only read (`shutil.copyfile`): never opened by SQLite, so never
+locked or written. A copy made while the app was writing is made again.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Connection`](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection)]

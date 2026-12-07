@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=ba6d0b80"></script>
+    <script src="../../_static/documentation_options.js?v=1e158f99"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.72" />
+  <meta name="docsearch:version" content="0.0.73" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1351,6 +1351,32 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"whatsapp-linked:* follows every chat, whatsapp-linked:&lt;jid&gt; one; correspond runs wacli with --read-only --json (only its sync writes, to wacli's own store) and never sends"</span><span class="p">,</span>
             <span class="s2">"an unofficial client is against WhatsApp's terms of service (no reverse engineering), read-only use included: the account can be disabled"</span><span class="p">,</span>
             <span class="s2">"the phone must open WhatsApp at least every 14 days or the link is logged out"</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="n">ChannelInfo</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"whatsapp-desktop"</span><span class="p">,</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"WhatsApp, read only, from the WhatsApp app on this Mac: a copy of its local store, every chat with sender names and media references; nothing sent, no linked device"</span><span class="p">,</span>
+        <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.whatsapp_desktop:WhatsAppDesktop"</span><span class="p">,</span>
+        <span class="n">platforms</span><span class="o">=</span><span class="p">(</span><span class="s2">"darwin"</span><span class="p">,),</span>
+        <span class="n">settings</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"store"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_DESKTOP_STORE"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the folder holding the app's ChatStorage.sqlite"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"system"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_DESKTOP_SYSTEM"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"true to read system rows too (group events, security notices, call records)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"false"</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"whatsapp-desktop:&lt;chat&gt; is a chat's JID or its name as a slug (lower case, spaces and punctuation as -: whatsapp-desktop:book-club); whatsapp-desktop:* is every chat"</span><span class="p">,</span>
+            <span class="s2">"WhatsApp for Mac must be installed and signed in; the process running correspond needs Full Disk Access (System Settings, Privacy &amp; Security) to read another app's data"</span><span class="p">,</span>
+            <span class="s2">"each read copies the store to a temporary folder and reads the copy, so the live store is never opened, locked or written; the copy is deleted after the read"</span><span class="p">,</span>
+            <span class="s2">"no protocol is spoken and no device is linked; the store's format is WhatsApp's private, undocumented schema and can change with an app update. What is read includes other people's messages, names and numbers: an agent that reads it sends them to its model provider"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
