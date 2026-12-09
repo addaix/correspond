@@ -326,8 +326,20 @@ def test_the_state_selector_is_normalised_and_bad_values_are_refused():
     adapter = GitHub()
     assert adapter.parse_ref(f"{REPO.upper()}?state=open").encoded == f"github:{REPO}"
     assert adapter.parse_ref(f"{REPO}?state=all").encoded == f"github:{REPO}?state=all"
-    with pytest.raises(correspond.errors.InvalidRef):
-        adapter.parse_ref(f"{REPO}?state=merged")
+    assert adapter.parse_ref(f"{REPO}?state=ALL").encoded == f"github:{REPO}?state=all"
+    for bad in (f"{REPO}?state=merged", f"{REPO}?state=", f"{REPO}#3?state=all"):
+        with pytest.raises(correspond.errors.InvalidRef):
+            adapter.parse_ref(bad)
+    assert adapter.parse_ref(f"{REPO}#3").parent.id == REPO
+
+
+def test_the_state_selector_is_for_reads_only():
+    gh = ScriptedGh(WHOAMI)
+    registry = {"github": GitHub(run=gh)}
+    sent = correspond.send(f"github:{REPO}?state=all", "x", title="t", registry=registry)
+    assert (sent.ok, sent.error_kind) == (False, "validation") and gh.paths("POST") == []
+    with pytest.raises(ChannelError, match="selects which issues"):
+        GitHub(run=gh).poll(GitHub().parse_ref(f"{REPO}?state=closed"))
 
 
 def test_dry_runs_run_no_gh_command_that_writes():

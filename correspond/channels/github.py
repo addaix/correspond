@@ -40,7 +40,7 @@ GraphQL ``createDiscussion``; it takes none of the issue fields.
 ``github:owner/repo`` lists the repository's open issues and pull requests;
 ``github:owner/repo?state=closed`` or ``?state=all`` lists the closed ones, or both. An
 issue's opening message carries ``native`` ``state``, ``state_reason`` (``completed``,
-``not_planned``, ``reopened`` or ``None``), ``assignees`` (logins) and ``comments`` (the count).
+``not_planned``, ``reopened`` or ``None``), ``assignees`` (logins) and ``comments`` (the count; a pull request's counts conversation comments, not review comments on the diff). The ``?state=`` selector is for ``read`` (and ``audience``); ``listen``, ``send`` and the other writes refuse it and take ``github:owner/repo``.
 
 Message ids match the anchors in GitHub's own URLs: ``issue-N`` (the opening post of issue
 or pull request N), ``issuecomment-ID``, ``discussion_rID`` (a review comment on a pull
@@ -120,10 +120,10 @@ __all__ = [
 
 NAME = "github"
 REF_RE = re.compile(
-    r"^(?P<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/(?P<repo>[A-Za-z0-9._-]{1,100})(?:#(?P<number>[1-9][0-9]{0,9})|\?state=(?P<state>open|closed|all))?$"
+    r"^(?P<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/(?P<repo>[A-Za-z0-9._-]{1,100})(?:#(?P<number>[1-9][0-9]{0,9})|\?state=(?P<state>open|closed|all))?$",
+    re.IGNORECASE,
 )
-#: The issue states a repository reference can list: ``github:owner/repo?state=all``. ``open`` is the default and is not written.
-ISSUE_STATES = ("open", "closed", "all")
+# A repository reference may end ``?state=closed`` or ``?state=all`` (``open`` is the default and is not written).
 #: What each message id prefix names. GitHub's own anchors: a review comment on the diff is
 #: ``discussion_rID`` (no dash), a review's summary is ``pullrequestreview-ID``.
 MESSAGE_ID_KINDS = {
@@ -973,6 +973,7 @@ class GitHub:
                 "5,000 API requests per hour for a user token",
             ),
             notes=(
+                "read takes ?state=closed or ?state=all after a repository (open issues by default); an issue's native carries state, state_reason, assignees and comments; listen and writes refuse the selector",
                 "listen polls the issue, comment, pull request review comment and discussion activity of a repository, or of one issue, pull request or discussion",
                 f"listen is partial on a repository's discussions: GitHub has no since filter for them, so listen walks them by GitHub's latest-activity order and reads each one active since the cursor, and the {self.recent_discussions} most recently active whatever their update time (one extra call each, recent_discussions= sets how many); a post GitHub does not count as activity on its discussion (seen on some replies) is delivered only when its discussion is among those, listening to one discussion reads it whole on every poll and misses none of its posts",
                 "delivery = webhook closes that gap: listen also reads whole every discussion a discussion_comment webhook delivery named since the cursor (correspond.channels.github_webhook: mk_webhook_app verifies X-Hub-Signature-256 and stores only the repository and discussion number; serve_webhook binds 127.0.0.1:8082 unless webhook_allow_remote is set); deliveries are kept a week",
@@ -1001,10 +1002,10 @@ class GitHub:
         match = REF_RE.match(id or "")
         if not match:
             raise InvalidRef(
-                f"github references are github:owner/repo, github:owner/repo#number or github:{INBOX}, not github:{id}"
+                f"github references are github:owner/repo (add ?state=closed or ?state=all to read closed issues), github:owner/repo#number or github:{INBOX}, not github:{id}"
             )
         name = f"{match['owner']}/{match['repo']}".lower()
-        state = match["state"]
+        state = (match["state"] or "").lower()
         repository = ConversationRef(
             channel=NAME,
             id=f"{name}?state={state}" if state in ("closed", "all") else name,
@@ -1019,9 +1020,17 @@ class GitHub:
         )
 
     @staticmethod
-    def _parts(ref: ConversationRef) -> tuple[str, str, int | None]:
+    def _parts(
+        ref: ConversationRef, *, allow_state: bool = False
+    ) -> tuple[str, str, int | None]:
         if ref.id == INBOX:
             raise NotSupported(f"anything but read on github:{INBOX}", NAME)
+        if "?" in ref.id and not allow_state:
+            raise ChannelError(
+                f"github:{ref.id} selects which issues a read lists; listen, send and the other writes "
+                f"take github:{ref.id.partition('?')[0]}",
+                kind="validation",
+            )
         repository, _, number = ref.id.partition("#")
         repository = repository.partition("?")[0]
         owner, _, repo = repository.partition("/")
@@ -1181,7 +1190,7 @@ class GitHub:
         """An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for ``notifications``, the inbox's unread threads."""
         if ref.id == INBOX:
             return self._read_notifications(since, limit)
-        owner, repo, number = self._parts(ref)
+        owner, repo, number = self._parts(ref, allow_state=True)
         self._whoami()
         if number is None:
             return self._read_repository(owner, repo, since, limit, self._state(ref))
@@ -1232,7 +1241,9 @@ class GitHub:
                 "locked": bool(issue.get("locked")),
                 "state_reason": issue.get("state_reason"),
                 "assignees": [
-                    a.get("login") for a in issue.get("assignees") or [] if a.get("login")
+                    a["login"]
+                    for a in issue.get("assignees") or []
+                    if isinstance(a, Mapping) and a.get("login")
                 ],
                 "comments": issue.get("comments"),
             },
@@ -1622,7 +1633,7 @@ class GitHub:
         and participants, and nothing sent is retractable. Nothing is cached. A rate limit or
         a transport failure raises; :func:`correspond.ops.audience` resolves it to public.
         """
-        owner, repo, _ = self._parts(ref)
+        owner, repo, _ = self._parts(ref, allow_state=True)
         path = f"repos/{owner}/{repo}"
         reply = self._api(path, allow=(403, 404))
         if reply.status >= 400:
@@ -1679,7 +1690,7 @@ class GitHub:
         visibility: str,
         evidence: list[str],
     ) -> Audience:
-        owner, repo, _ = self._parts(ref)
+        owner, repo, _ = self._parts(ref, allow_state=True)
         path = f"repos/{owner}/{repo}"
         owner_data = data.get("owner") or {}
         by_user = visibility == "private" and owner_data.get("type") == "User"
