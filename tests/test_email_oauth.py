@@ -127,7 +127,7 @@ class FakeImap:
         self.calls.append(("login", user, password))
 
     def authenticate(self, mechanism, authobject):
-        self.calls.append(("authenticate", mechanism, authobject(b"")))
+        self.calls.append(("authenticate", mechanism, authobject(b""), authobject(b"error")))
 
     def logout(self):
         pass
@@ -163,7 +163,7 @@ def test_imap_logs_in_with_xoauth2_and_never_with_a_password(monkeypatch, client
     made = []
     monkeypatch.setattr(imaplib, "IMAP4_SSL", lambda *a, **k: made.append(FakeImap()) or made[-1])
     Email(http=FakeTokenEndpoint())._connect_imap()
-    assert made[0].calls == [("authenticate", "XOAUTH2", xoauth2_initial_response(USER, "access-1").encode())]
+    assert made[0].calls == [("authenticate", "XOAUTH2", xoauth2_initial_response(USER, "access-1").encode(), b"")]
 
 
 def test_smtp_logs_in_with_xoauth2_and_answers_a_provider_error_with_nothing(monkeypatch, client_file):

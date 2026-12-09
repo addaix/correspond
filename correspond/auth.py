@@ -13,7 +13,9 @@ its length.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import tempfile
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -55,10 +57,17 @@ def store_secret(
     ):
         return f"the Keychain item {service}"
     path = _settings.data_dir(data_dir) / TOKEN_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(secret)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.parent.chmod(0o700)
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(secret)
+        os.replace(temporary, path)  # a crash mid-write never leaves an empty token file
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
     os.chmod(path, 0o600)
     return f'{path} (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN="$(cat {path})")'
 

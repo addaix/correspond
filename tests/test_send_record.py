@@ -340,3 +340,23 @@ def test_a_busy_conversation_is_read_past_the_default_page_and_a_cut_list_is_sai
     result = _send(seen_through=SEEN_ALL)
     assert (result.ok, result.error_kind) == (False, "conversation_moved")
     assert "was cut" in result.error and len(fake.sent) == 1  # only the earlier, passing send
+
+
+def test_a_send_stopped_by_the_recheck_before_the_write_is_not_recorded(fake):
+    class Flaky(FakeChannel):
+        reads = 0
+
+        def read(self, ref, *, since=None, limit=None):
+            Flaky.reads += 1
+            if Flaky.reads > 1:
+                raise ChannelError("down", kind="network", retryable=True)
+            return super().read(ref, since=since, limit=limit)
+
+    registry.register_channel(Flaky("flaky", conversations={"a": []}), replace=True)
+    log = {}
+    try:
+        result = correspond.send("flaky:a", "hi", seen_through=SEEN_ALL, sent_log=log)
+    finally:
+        registry.unregister_channel("flaky")
+    assert (result.ok, result.error_kind) == (False, "network")
+    assert Flaky.reads == 2 and dict(log) == {}

@@ -218,3 +218,33 @@ def test_the_command_line_takes_the_flag(monkeypatch, capsys):
         main(["send", REF, "hello", "--audience", "owner-only"])
     assert done.value.code != 0 and "owner-only" in capsys.readouterr().out
     assert _posted(gh) == []
+
+
+def test_owner_only_with_a_reader_who_has_no_login_refuses_instead_of_raising():
+    from types import SimpleNamespace as NS
+
+    from correspond.model import ConversationRef, Scope
+
+    readers = [
+        NS(handle="example", native_id="1"),
+        NS(handle=None, native_id="2"),
+        NS(handle="other", native_id="3"),
+    ]
+    found = NS(defaulted=False, scope=Scope.NAMED, classes=(), readers=readers)
+    reason = policies.owner_only(ConversationRef(channel="github", id="example/app"), found)
+    assert "other collaborators" in reason and "2" in reason
+
+
+@pytest.mark.parametrize("key", [None, "k-crash"])
+def test_a_policy_that_crashes_refuses_with_or_without_an_idempotency_key(
+    fake, monkeypatch, key
+):
+    def crash(ref, found):
+        raise AttributeError("bug")
+
+    monkeypatch.setitem(policies.AUDIENCE_POLICIES, "owner-only", crash)
+    result = correspond.send(
+        "fake:room", "hi", audience="owner-only", idempotency_key=key, sends={}
+    )
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "AttributeError" in result.error

@@ -49,7 +49,11 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
     if _UNLISTED in found.classes:
         return "the collaborators cannot be listed, so the repository cannot be shown to have none"
     others = sorted(
-        {r.handle for r in found.readers if (r.handle or "").lower() != owner}
+        {
+            r.handle or r.native_id or "?"
+            for r in found.readers
+            if (r.handle or "").lower() != owner
+        }
     )
     if others:
         return f"the repository has other collaborators ({', '.join(map(str, others))})"
@@ -99,7 +103,13 @@ def enforce(name: str, ref: ConversationRef, found: Any) -> None:
             f"unknown audience policy {name!r}; known: {', '.join(sorted(AUDIENCE_POLICIES))}",
             audience_policy=name,
         )
-    reason = policy(ref, found)
+    try:
+        reason = policy(ref, found)
+    except Exception as error:  # a policy that crashes refuses, never allows
+        raise Refused(
+            f"audience {name}: the policy raised {type(error).__name__}: {error}",
+            audience_policy=name,
+        ) from error
     if reason is not None:
         raise Refused(f"audience {name}: {reason}", audience_policy=name)
 
