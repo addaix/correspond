@@ -323,11 +323,16 @@ def subscribe(
 
     Subscribing again under a name changes its context or ``since``; a name already
     following another reference is refused (unsubscribe it first), so one copy never
-    mixes two conversations.
+    mixes two conversations. An adapter with a ``resolve(ref)`` method (WhatsApp on a Mac,
+    where a chat is named by a slug) stores the stable reference it returns, so a renamed
+    chat is still followed; the name given stays the default subscription name.
     """
     stores = _stores(stores)
     canonical = ops.parse_ref(ref, registry=registry)
     name = _check_name(name or default_name(canonical.encoded), "subscription")
+    resolve = getattr(ops.get_channel(canonical.channel, registry=registry), "resolve", None)
+    if callable(resolve):  # an adapter that can pin a name to a stable id does so now
+        canonical = resolve(canonical)
     if since is not None:
         try:
             valid = parse_time(since) is not None

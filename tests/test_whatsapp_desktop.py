@@ -1,6 +1,7 @@
 """WhatsApp for Mac's local store: a synthetic store built here, read through a copy, never written."""
 
 import hashlib
+import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -174,6 +175,26 @@ def test_the_live_store_is_never_written(store):
     ]
 
 
+def _pk(cursor):
+    return json.loads(cursor)["pk"]
+
+
+def _drain(events):
+    got = []
+    try:
+        while True:
+            got.append(next(events))
+    except StopIteration as stop:
+        return got, stop.value
+
+
+def _edit(store, sql, *params):
+    db = sqlite3.connect(store / CHATS_DB)
+    db.execute(sql, params)
+    db.commit()
+    db.close()
+
+
 def test_poll_returns_what_is_new_since_its_cursor(store):
     adapter = WhatsAppDesktop(store=store, system=False)
     ref = adapter.parse_ref("*")
@@ -184,7 +205,7 @@ def test_poll_returns_what_is_new_since_its_cursor(store):
             first.append(next(events))
     except StopIteration as stop:
         cursor = stop.value
-    assert [e.message.text for e in first] == ["new one to one"] and cursor == "8"
+    assert [e.message.text for e in first] == ["new one to one"] and _pk(cursor) == 8
     db = sqlite3.connect(store / CHATS_DB)
     db.execute(
         "insert into ZWAMESSAGE values (9, 2, null, null, 'S9', ?, 0, 0, 0, 'newer', ?, 0)",
@@ -308,7 +329,7 @@ def test_poll_honours_limit_and_resumes_after_the_last_row_it_gave(store):
             got.append(next(events).message.id)
     except StopIteration as stop:
         cursor = stop.value
-    assert got == ["S2", "S3"] and cursor == "3"
+    assert got == ["S2", "S3"] and _pk(cursor) == 3
 
 
 def test_accented_names_slug_to_plain_letters():
@@ -323,3 +344,56 @@ def test_ages_and_their_units():
         parse_since("6m", now=now)
     with pytest.raises(CorrespondError, match="too far"):
         parse_since("99999999999w", now=now)
+
+
+def test_an_edited_or_deleted_message_comes_again_as_an_update_once(store):
+    adapter = WhatsAppDesktop(store=store, system=False)
+    ref = adapter.parse_ref("*")
+    _, cursor = _drain(adapter.poll(ref))
+    quiet, same = _drain(adapter.poll(ref, cursor=cursor))
+    assert quiet == [] and same is None  # nothing changed: no event, no new cursor
+    _edit(store, "update ZWAMESSAGE set ZTEXT = 'new one, corrected' where Z_PK = 8")
+    updated, cursor = _drain(adapter.poll(ref, cursor=cursor))
+    assert [(e.kind, e.message.id, e.message.text) for e in updated] == [
+        ("message.updated", "S8", "new one, corrected")
+    ]
+    assert _drain(adapter.poll(ref, cursor=cursor))[0] == []  # reported once
+    _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
+    gone, _ = _drain(adapter.poll(ref, cursor=cursor))
+    assert [(e.kind, e.message.id) for e in gone] == [("message.updated", "S8")]
+    assert gone[0].message.native["revoked"] is True
+
+
+def test_an_old_row_number_cursor_reports_no_edits_and_is_upgraded(store):
+    adapter = WhatsAppDesktop(store=store, system=False)
+    ref = adapter.parse_ref("*")
+    events, cursor = _drain(adapter.poll(ref, cursor="8"))
+    assert events == [] and _pk(cursor) == 8 and "sig" in json.loads(cursor)
+
+
+def test_a_slug_is_pinned_to_the_chats_jid_when_resolved(store):
+    adapter = WhatsAppDesktop(store=store)
+    resolved = adapter.resolve(adapter.parse_ref("book-club"))
+    assert resolved.id == GROUP and resolved.kind == "group"
+    assert adapter.resolve(adapter.parse_ref("*")).id == "*"
+    with pytest.raises(InvalidRef):
+        adapter.resolve(adapter.parse_ref("no-such-chat"))
+    renamed = sqlite3.connect(store / CHATS_DB)
+    renamed.execute("update ZWACHATSESSION set ZPARTNERNAME = 'Readers' where Z_PK = 1")
+    renamed.commit()
+    renamed.close()
+    still = adapter.parse_ref(GROUP)
+    assert [e.id for e in [adapter.resolve(still)]] == [GROUP]
+
+
+def test_subscribing_by_slug_stores_the_jid_and_survives_a_rename(store):
+    from correspond import subscriptions
+
+    adapter = WhatsAppDesktop(store=store)
+    stores = {"subscriptions": {}}
+    sub = subscriptions.subscribe(
+        "whatsapp-desktop:book-club", stores=stores, registry={"whatsapp-desktop": adapter}
+    )
+    assert sub.ref == f"whatsapp-desktop:{GROUP}" and sub.name == "whatsapp-desktop-book-club"
+    _edit(store, "update ZWACHATSESSION set ZPARTNERNAME = 'Readers' where Z_PK = 1")
+    assert adapter.read(adapter.parse_ref(GROUP))  # still found by its JID
