@@ -387,6 +387,34 @@ def _parse_reply(output: str) -> _Reply | None:
     return _Reply(status, headers, body)
 
 
+def _moved_error(reply: _Reply, what: str) -> ChannelError:
+    """A write that GitHub answered with a redirect was not applied: the repository moved.
+
+    ``gh api`` does not repeat a POST or PATCH at the new address, and the caller's
+    audience check was made for the old reference, so the write fails and names the target.
+    """
+    new = str(reply.headers.get("location") or "")
+    match = re.search(r"repos/([^/]+/[^/]+)", new)
+    where = f" ({new})" if new else ""
+    to = f" to {match.group(1)}" if match else ""
+    return ChannelError(
+        f"{what} was answered with a redirect (HTTP {reply.status}): the repository has moved{to}{where}; "
+        "nothing was applied. Address it by its current owner/name",
+        kind="not_found",
+    )
+
+
+def _confirmed(data: Any, key: str, what: str) -> Mapping:
+    """``data`` when it is a mapping carrying ``key``; otherwise the write is ``unconfirmed``, never a result with an id ending in ``None``."""
+    if isinstance(data, Mapping) and data.get(key):
+        return data
+    raise ChannelError(
+        f"GitHub answered {what} without {key!r}; it may have gone out: "
+        "read the conversation before trying again",
+        kind="unconfirmed",
+    )
+
+
 def _gh_error(stderr: str, returncode: int) -> ChannelError:
     text = stderr.strip() or f"gh exited with status {returncode}"
     lowered = text.lower()
@@ -1025,6 +1053,8 @@ class GitHub:
             raise _gh_error(proc.stderr or "", proc.returncode)
         if reply.status >= 400 and reply.status not in set(allow):
             raise _status_error(reply, f"{method} {path.split('?', 1)[0]}")
+        if method != "GET" and 300 <= reply.status < 400:
+            raise _moved_error(reply, f"{method} {path.split('?', 1)[0]}")
         return reply
 
     def _graphql(self, query: str, variables: Mapping[str, Any]) -> dict:
@@ -1991,6 +2021,7 @@ class GitHub:
                 ).json()
                 or {}
             )
+            data = _confirmed(data, "number", f"POST repos/{owner}/{repo}/issues")
             plan.update(_read_back(fields, data))
             return self._done(
                 f"github:{owner}/{repo}#{data.get('number')}",
@@ -2056,6 +2087,7 @@ class GitHub:
                 ).json()
                 or {}
             )
+            data = _confirmed(data, "id", f"the comment on {target}")
             return self._done(
                 ref.encoded,
                 "send",
@@ -2081,6 +2113,7 @@ class GitHub:
         comment = (self._graphql(query, variables).get("addDiscussionComment") or {}).get(
             "comment"
         ) or {}
+        comment = _confirmed(comment, "databaseId", "addDiscussionComment")
         return self._done(
             ref.encoded,
             "send",
@@ -2114,7 +2147,8 @@ class GitHub:
             "thread_root": f"discussion_r{root}",
             "body": draft.text,
         }
-        data = self._api(path, method="POST", payload={"body": draft.text}).json() or {}
+        data = self._api(path, method="POST", payload={"body": draft.text}).json()
+        data = _confirmed(data, "id", f"POST {path}")
         return self._done(
             ref.encoded,
             "send",
@@ -2198,7 +2232,7 @@ class GitHub:
             raise ChannelError(
                 f"GitHub answered createDiscussion without the discussion; it may have been "
                 f"opened: read github:{owner}/{repo} before trying again",
-                kind="unavailable",
+                kind="unconfirmed",
             )
         plan["landed"] = {
             DISCUSSION_FIELD: (created.get("category") or {}).get("name")
