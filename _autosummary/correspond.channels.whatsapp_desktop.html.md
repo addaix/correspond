@@ -76,7 +76,14 @@ Read and poll what the app on this Mac holds; no writes.
 
 #### poll(ref, , cursor=None, limit=None)
 
-Messages stored since `cursor` (the store’s last row number seen); a first poll reads back a day.
+Messages stored since `cursor`, and recent ones that were edited or deleted since; a first poll reads back a day.
+
+The cursor holds the store’s last row number seen and a short signature of every
+message of the last `EDIT_WINDOW` (at most `EDIT_WATCH_MAX`), so a message
+whose text, type or caption changed after it was polled comes again as
+`message.updated`, a deletion for everyone included (WhatsApp rewrites the row as
+type `deleted`). A bare row number, the older cursor, is accepted; it reports no
+edits until the next poll has recorded the signatures.
 
 #### read(ref, , since=None, limit=None)
 
@@ -84,6 +91,17 @@ The chat’s messages (every chat’s, for `*`), oldest first.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
+
+#### resolve(ref)
+
+`ref` with a chat’s name replaced by its JID, so a subscription survives the chat being renamed.
+
+A name that matches no chat, or several, is refused now (`InvalidRef`) rather than at
+every later sync. A JID or `*` is returned as it is; so is a name when the store
+cannot be opened (the sync says why then).
+
+* **Return type:**
+  [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
 #### *property* store *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 

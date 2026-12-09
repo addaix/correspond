@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e264953e"></script>
+    <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.77" />
+  <meta name="docsearch:version" content="0.0.78" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -808,7 +808,9 @@ so a name finds the messages that hold its surrogate. Each result carries its
 <dd><p>Follow <code class="docutils literal notranslate"><span class="pre">ref</span></code> (stored in its canonical form) under <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p>
 <p>Subscribing again under a name changes its context or <code class="docutils literal notranslate"><span class="pre">since</span></code>; a name already
 following another reference is refused (unsubscribe it first), so one copy never
-mixes two conversations.</p>
+mixes two conversations. An adapter with a <code class="docutils literal notranslate"><span class="pre">resolve(ref)</span></code> method (WhatsApp on a Mac,
+where a chat is named by a slug) stores the stable reference it returns, so a renamed
+chat is still followed; the name given stays the default subscription name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.subscriptions.Subscription" title="correspond.subscriptions.Subscription"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscription</span></code></a></span></p>

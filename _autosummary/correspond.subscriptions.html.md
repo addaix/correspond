@@ -253,7 +253,9 @@ Follow `ref` (stored in its canonical form) under `name`.
 
 Subscribing again under a name changes its context or `since`; a name already
 following another reference is refused (unsubscribe it first), so one copy never
-mixes two conversations.
+mixes two conversations. An adapter with a `resolve(ref)` method (WhatsApp on a Mac,
+where a chat is named by a slug) stores the stable reference it returns, so a renamed
+chat is still followed; the name given stays the default subscription name.
 
 * **Return type:**
   [`Subscription`](#correspond.subscriptions.Subscription)

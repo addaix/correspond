@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=e264953e"></script>
+    <script src="../../../_static/documentation_options.js?v=0a7e36fc"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.77" />
+  <meta name="docsearch:version" content="0.0.78" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -752,6 +752,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mimetypes</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
@@ -801,6 +803,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">COPY_PREFIX</span> <span class="o">=</span> <span class="s2">"correspond-wa-"</span>
 <span class="c1">#: How far back a first poll reads.</span>
 <span class="n">LISTEN_LOOKBACK</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: How long after it was sent a message is watched for an edit or a deletion for everyone.</span>
+<span class="n">EDIT_WINDOW</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<span class="c1">#: The most messages a cursor remembers a signature for (the newest ones), which bounds its size.</span>
+<span class="n">EDIT_WATCH_MAX</span> <span class="o">=</span> <span class="mi">2000</span>
 <span class="n">JID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^[0-9A-Za-z._:-]{1,64}@(s\.whatsapp\.net|g\.us|lid|broadcast|newsletter)$"</span>
 <span class="p">)</span>
@@ -995,6 +1001,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone"</span><span class="p">,</span>
                 <span class="s2">"the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy &amp; Security, Full Disk Access or App Management, for the terminal or app running it)"</span><span class="p">,</span>
                 <span class="s2">"each read copies the store (tens of MB) to a temporary folder and deletes it after; the live store is never opened"</span><span class="p">,</span>
+                <span class="s2">"listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed"</span><span class="p">,</span>
                 <span class="s2">"system rows (group events, notices) are left out unless the system setting is true"</span><span class="p">,</span>
                 <span class="s2">"what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted"</span><span class="p">,</span>
                 <span class="s2">"the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked"</span><span class="p">,</span>
@@ -1023,6 +1030,30 @@ window.runMermaid = runMermaid;</script>
             <span class="n">kind</span> <span class="o">=</span> <span class="s2">"group"</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"@g.us"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"chat"</span>
             <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"chat"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="WhatsAppDesktop.resolve">
+<a class="viewcode-back" href="../../../_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.WhatsAppDesktop.resolve">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``ref`` with a chat's name replaced by its JID, so a subscription survives the chat being renamed.</span>
+
+<span class="sd">        A name that matches no chat, or several, is refused now (``InvalidRef``) rather than at</span>
+<span class="sd">        every later sync. A JID or ``*`` is returned as it is; so is a name when the store</span>
+<span class="sd">        cannot be opened (the sync says why then).</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">ALL_CHATS</span> <span class="ow">or</span> <span class="n">JID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">ref</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+                <span class="p">(</span><span class="n">chat</span><span class="p">,)</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chats</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">MissingRequirement</span><span class="p">,</span> <span class="n">ChannelError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">ref</span>
+        <span class="n">jid</span> <span class="o">=</span> <span class="n">chat</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="nb">id</span><span class="o">=</span><span class="n">jid</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">jid</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"@g.us"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
     <span class="nd">@contextmanager</span>
@@ -1137,7 +1168,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">chat_jid</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">session_pk</span><span class="p">),</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">,</span>
-            <span class="n">parent</span><span class="o">=</span><span class="n">asked</span><span class="p">,</span>
+            <span class="n">parent</span><span class="o">=</span><span class="n">asked</span> <span class="ow">or</span> <span class="n">_named</span><span class="p">(</span><span class="n">chat_name</span><span class="p">,</span> <span class="n">conversation_kind</span><span class="o">=</span><span class="p">(</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">),</span> <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">),</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">from_me</span><span class="p">:</span>
             <span class="n">sender</span> <span class="o">=</span> <span class="s2">"me"</span>
@@ -1212,6 +1243,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">after_pk</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">up_to_pk</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">newest</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">first</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">]:</span>
@@ -1225,6 +1257,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">after_pk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">where</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"m.Z_PK &gt; ?"</span><span class="p">)</span>
             <span class="n">params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">after_pk</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">up_to_pk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">where</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"m.Z_PK &lt;= ?"</span><span class="p">)</span>
+            <span class="n">params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">up_to_pk</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">system</span><span class="p">:</span>
             <span class="n">where</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"m.ZMESSAGETYPE not in (</span><span class="si">{</span><span class="s1">','</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span><span class="w"> </span><span class="n">SYSTEM_TYPES</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="n">sql</span> <span class="o">=</span> <span class="n">_MESSAGES_SQL</span> <span class="o">+</span> <span class="p">(</span><span class="s2">" where "</span> <span class="o">+</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">where</span><span class="p">)</span> <span class="k">if</span> <span class="n">where</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
@@ -1261,31 +1296,72 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">"""Messages stored since ``cursor`` (the store's last row number seen); a first poll reads back a day."""</span>
+<span class="w">        </span><span class="sd">"""Messages stored since ``cursor``, and recent ones that were edited or deleted since; a first poll reads back a day.</span>
+
+<span class="sd">        The cursor holds the store's last row number seen and a short signature of every</span>
+<span class="sd">        message of the last :data:`EDIT_WINDOW` (at most :data:`EDIT_WATCH_MAX`), so a message</span>
+<span class="sd">        whose text, type or caption changed after it was polled comes again as</span>
+<span class="sd">        ``message.updated``, a deletion for everyone included (WhatsApp rewrites the row as</span>
+<span class="sd">        type ``deleted``). A bare row number, the older cursor, is accepted; it reports no</span>
+<span class="sd">        edits until the next poll has recorded the signatures.</span>
+<span class="sd">        """</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
             <span class="n">chats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chats</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
             <span class="n">names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_names</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">cursor</span> <span class="ow">and</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
-                <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">chats</span><span class="p">,</span> <span class="n">after_pk</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">cursor</span><span class="p">),</span> <span class="n">first</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+            <span class="n">after</span><span class="p">,</span> <span class="n">known</span> <span class="o">=</span> <span class="n">_decode_cursor</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">chats</span><span class="p">,</span> <span class="n">after_pk</span><span class="o">=</span><span class="n">after</span><span class="p">,</span> <span class="n">first</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">since</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span>
                 <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">chats</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">limit</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">limit</span> <span class="ow">and</span> <span class="n">cursor</span> <span class="ow">and</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">limit</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">limit</span> <span class="ow">and</span> <span class="n">after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">top</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># cut short: the next poll goes on from here</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">top</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"select max(Z_PK) from ZWAMESSAGE"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
-            <span class="n">events</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">Event</span><span class="p">(</span>
-                    <span class="n">kind</span><span class="o">=</span><span class="s2">"message.created"</span><span class="p">,</span>
-                    <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">m</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-                    <span class="n">message</span><span class="o">=</span><span class="n">m</span><span class="p">,</span>
+            <span class="n">watched</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span>
+                    <span class="n">db</span><span class="p">,</span>
+                    <span class="n">chats</span><span class="p">,</span>
+                    <span class="n">since</span><span class="o">=</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">EDIT_WINDOW</span><span class="p">,</span>
+                    <span class="n">up_to_pk</span><span class="o">=</span><span class="n">top</span><span class="p">,</span>
                 <span class="p">)</span>
-                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">_asked</span><span class="p">(</span><span class="n">ref</span><span class="p">))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">top</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="p">[]</span>
+            <span class="p">)[</span><span class="o">-</span><span class="n">EDIT_WATCH_MAX</span><span class="p">:]</span>
+            <span class="n">signatures</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span> <span class="n">_signature_of</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">watched</span><span class="p">}</span>
+            <span class="n">created</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">}</span>
+            <span class="n">changed</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">r</span>
+                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">watched</span>
+                <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">created</span>
+                <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">in</span> <span class="n">known</span>
+                <span class="ow">and</span> <span class="n">known</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span> <span class="o">!=</span> <span class="n">signatures</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
             <span class="p">]</span>
-        <span class="n">final</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">top</span><span class="p">)</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">top</span><span class="p">)</span> <span class="o">!=</span> <span class="n">cursor</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">)</span></div>
+            <span class="n">asked</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+            <span class="n">events</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span><span class="s2">"message.created"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">asked</span><span class="p">))</span>
+                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
+            <span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span>
+                    <span class="s2">"message.updated"</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">asked</span><span class="p">),</span>
+                    <span class="n">signatures</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])],</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">changed</span>
+            <span class="p">]</span>
+        <span class="n">final</span> <span class="o">=</span> <span class="n">_encode_cursor</span><span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="n">signatures</span><span class="p">)</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span> <span class="k">if</span> <span class="n">final</span> <span class="o">!=</span> <span class="n">cursor</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_event</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">signature</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Event</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``kind`` for ``message``; an update's delivery id carries the signature it changed to, so each edit is its own."""</span>
+        <span class="n">suffix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">":</span><span class="si">{</span><span class="n">signature</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">signature</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="k">return</span> <span class="n">Event</span><span class="p">(</span>
+            <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="WhatsAppDesktop.audience">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.WhatsAppDesktop.audience">[docs]</a>
@@ -1327,6 +1403,39 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_signature_of</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A short fingerprint of what a message says (its text, type and caption): it changes when the message is edited or deleted for everyone."""</span>
+    <span class="n">_pk</span><span class="p">,</span> <span class="n">_stanza</span><span class="p">,</span> <span class="n">_when</span><span class="p">,</span> <span class="n">_me</span><span class="p">,</span> <span class="n">type_</span><span class="p">,</span> <span class="n">_event</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="n">_rest</span> <span class="o">=</span> <span class="n">row</span>
+    <span class="n">caption</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="mi">14</span><span class="p">]</span>
+    <span class="n">text_form</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">type_</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">caption</span><span class="p">],</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">text_form</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decode_cursor</span><span class="p">(</span><span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(last row number seen, {row number: signature})``; a bare row number (the earlier form) has no signatures."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cursor</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">cursor</span><span class="p">),</span> <span class="p">{}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"pk"</span><span class="p">]),</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sig"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_encode_cursor</span><span class="p">(</span><span class="n">top</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">signatures</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"pk"</span><span class="p">:</span> <span class="n">top</span><span class="p">,</span> <span class="s2">"sig"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">signatures</span><span class="p">)},</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_named</span><span class="p">(</span><span class="n">chat_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">conversation_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The chat's current name as a slug reference, kept as a message's parent when the chat was asked for by its JID, so rules written against the slug still match."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">slug</span><span class="p">(</span><span class="n">chat_name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">channel</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">conversation_kind</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_asked</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
