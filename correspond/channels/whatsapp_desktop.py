@@ -38,6 +38,8 @@ is the reference for the message types.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import mimetypes
 import re
 import shutil
@@ -87,6 +89,10 @@ STALE_COPY = timedelta(hours=1)
 COPY_PREFIX = "correspond-wa-"
 #: How far back a first poll reads.
 LISTEN_LOOKBACK = timedelta(days=1)
+#: How long after it was sent a message is watched for an edit or a deletion for everyone.
+EDIT_WINDOW = timedelta(days=3)
+#: The most messages a cursor remembers a signature for (the newest ones), which bounds its size.
+EDIT_WATCH_MAX = 2000
 JID_RE = re.compile(
     r"^[0-9A-Za-z._:-]{1,64}@(s\.whatsapp\.net|g\.us|lid|broadcast|newsletter)$"
 )
@@ -273,6 +279,7 @@ class WhatsAppDesktop:
                 "reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone",
                 "the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy & Security, Full Disk Access or App Management, for the terminal or app running it)",
                 "each read copies the store (tens of MB) to a temporary folder and deletes it after; the live store is never opened",
+                "listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
                 "the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked",
@@ -299,6 +306,27 @@ class WhatsAppDesktop:
             kind = "group" if text.endswith("@g.us") else "chat"
             return ConversationRef(channel=self.name, id=text, kind=kind)
         return ConversationRef(channel=self.name, id=text, kind="chat")
+
+    def resolve(self, ref: ConversationRef) -> ConversationRef:
+        """``ref`` with a chat's name replaced by its JID, so a subscription survives the chat being renamed.
+
+        A name that matches no chat, or several, is refused now (``InvalidRef``) rather than at
+        every later sync. A JID or ``*`` is returned as it is; so is a name when the store
+        cannot be opened (the sync says why then).
+        """
+        if ref.id == ALL_CHATS or JID_RE.match(ref.id):
+            return ref
+        try:
+            with self._open() as db:
+                (chat,) = self._chats(db, ref)
+        except (MissingRequirement, ChannelError):
+            return ref
+        jid = chat[1]
+        return ConversationRef(
+            channel=self.name,
+            id=jid,
+            kind="group" if jid.endswith("@g.us") else "chat",
+        )
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -412,7 +440,7 @@ class WhatsAppDesktop:
             channel=self.name,
             id=chat_jid or str(session_pk),
             kind="group" if group else "chat",
-            parent=asked,
+            parent=asked or _named(chat_name, conversation_kind=("group" if group else "chat"), channel=self.name),
         )
         if from_me:
             sender = "me"
@@ -487,6 +515,7 @@ class WhatsAppDesktop:
         *,
         since: datetime | None = None,
         after_pk: int | None = None,
+        up_to_pk: int | None = None,
         newest: int | None = None,
         first: int | None = None,
     ) -> list[tuple]:
@@ -500,6 +529,9 @@ class WhatsAppDesktop:
         if after_pk is not None:
             where.append("m.Z_PK > ?")
             params.append(after_pk)
+        if up_to_pk is not None:
+            where.append("m.Z_PK <= ?")
+            params.append(up_to_pk)
         if not self.system:
             where.append(f"m.ZMESSAGETYPE not in ({','.join(map(str, SYSTEM_TYPES))})")
         sql = _MESSAGES_SQL + (" where " + " and ".join(where) if where else "")
@@ -531,30 +563,71 @@ class WhatsAppDesktop:
     def poll(
         self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
     ):
-        """Messages stored since ``cursor`` (the store's last row number seen); a first poll reads back a day."""
+        """Messages stored since ``cursor``, and recent ones that were edited or deleted since; a first poll reads back a day.
+
+        The cursor holds the store's last row number seen and a short signature of every
+        message of the last :data:`EDIT_WINDOW` (at most :data:`EDIT_WATCH_MAX`), so a message
+        whose text, type or caption changed after it was polled comes again as
+        ``message.updated``, a deletion for everyone included (WhatsApp rewrites the row as
+        type ``deleted``). A bare row number, the older cursor, is accepted; it reports no
+        edits until the next poll has recorded the signatures.
+        """
         with self._open() as db:
             chats = self._chats(db, ref)
             names = self._names(db)
-            if cursor and cursor.isdigit():
-                rows = self._rows(db, chats, after_pk=int(cursor), first=limit)
+            after, known = _decode_cursor(cursor)
+            if after is not None:
+                rows = self._rows(db, chats, after_pk=after, first=limit)
             else:
                 since = datetime.now(timezone.utc) - LISTEN_LOOKBACK
                 rows = self._rows(db, chats, since=since)
-            if limit and len(rows) >= limit and cursor and cursor.isdigit():
+            if limit and len(rows) >= limit and after is not None:
                 top = rows[-1][0]  # cut short: the next poll goes on from here
             else:
                 top = db.execute("select max(Z_PK) from ZWAMESSAGE").fetchone()[0]
-            events = [
-                Event(
-                    kind="message.created",
-                    channel=self.name,
-                    delivery_id=f"{self.name}:{m.conversation.id}:{m.id}",
-                    message=m,
+            watched = (
+                self._rows(
+                    db,
+                    chats,
+                    since=datetime.now(timezone.utc) - EDIT_WINDOW,
+                    up_to_pk=top,
                 )
-                for m in (self._message(r, names, asked=_asked(ref)) for r in rows)
+                if top is not None
+                else []
+            )[-EDIT_WATCH_MAX:]
+            signatures = {str(r[0]): _signature_of(r) for r in watched}
+            created = {r[0] for r in rows}
+            changed = [
+                r
+                for r in watched
+                if r[0] not in created
+                and str(r[0]) in known
+                and known[str(r[0])] != signatures[str(r[0])]
             ]
-        final = str(top) if top is not None and str(top) != cursor else None
-        return with_final_cursor(events, final)
+            asked = _asked(ref)
+            events = [
+                self._event("message.created", self._message(r, names, asked=asked))
+                for r in rows
+            ] + [
+                self._event(
+                    "message.updated",
+                    self._message(r, names, asked=asked),
+                    signatures[str(r[0])],
+                )
+                for r in changed
+            ]
+        final = _encode_cursor(top, signatures) if top is not None else None
+        return with_final_cursor(events, final if final != cursor else None)
+
+    def _event(self, kind: str, message: Message, signature: str = "") -> Event:
+        """``kind`` for ``message``; an update's delivery id carries the signature it changed to, so each edit is its own."""
+        suffix = f":{signature}" if signature else ""
+        return Event(
+            kind=kind,
+            channel=self.name,
+            delivery_id=f"{self.name}:{message.conversation.id}:{message.id}{suffix}",
+            message=message,
+        )
 
     def audience(self, ref: ConversationRef, *, draft: Any = None) -> Audience:
         """Who reads a chat: a person's chat is named; a group's members, as the store lists them."""
@@ -592,6 +665,39 @@ class WhatsAppDesktop:
                 f"{len(readers)} active member(s) of the group in the app's store",
             ),
         )
+
+
+def _signature_of(row: tuple) -> str:
+    """A short fingerprint of what a message says (its text, type and caption): it changes when the message is edited or deleted for everyone."""
+    _pk, _stanza, _when, _me, type_, _event, text, *_rest = row
+    caption = row[14]
+    text_form = json.dumps([type_, text, caption], ensure_ascii=False)
+    return hashlib.sha1(text_form.encode()).hexdigest()[:8]
+
+
+def _decode_cursor(cursor: str | None) -> tuple[int | None, dict[str, str]]:
+    """``(last row number seen, {row number: signature})``; a bare row number (the earlier form) has no signatures."""
+    if not cursor:
+        return None, {}
+    if cursor.isdigit():
+        return int(cursor), {}
+    try:
+        data = json.loads(cursor)
+        return int(data["pk"]), {str(k): str(v) for k, v in (data.get("sig") or {}).items()}
+    except (ValueError, KeyError, TypeError):
+        return None, {}
+
+
+def _encode_cursor(top: int, signatures: Mapping[str, str]) -> str:
+    return json.dumps({"pk": top, "sig": dict(signatures)}, separators=(",", ":"))
+
+
+def _named(chat_name: str | None, *, conversation_kind: str, channel: str) -> ConversationRef | None:
+    """The chat's current name as a slug reference, kept as a message's parent when the chat was asked for by its JID, so rules written against the slug still match."""
+    name = slug(chat_name or "")
+    if not name:
+        return None
+    return ConversationRef(channel=channel, id=name, kind=conversation_kind)
 
 
 def _asked(ref: ConversationRef) -> ConversationRef | None:
