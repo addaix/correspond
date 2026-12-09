@@ -185,12 +185,17 @@ class Webhook:
                 "http and https only; a redirect is never followed and the send is unconfirmed (the receiver may have accepted it)",
                 "signed with HMAC-SHA256 (sha256=<hex> in the signature_header, default X-Signature) when a secret is set",
                 "audience is public and incomplete: who reads depends on the receiver, which correspond does not ask",
-                "a dry run reads only the environment",
+                "a dry run reads the URL (environment or Keychain) to name its host in the plan and in the audience evidence, never the signing secret",
             ),
         )
 
     def audience(self, ref: ConversationRef, *, draft: Draft | None = None) -> Audience:
         """Public and incomplete: a webhook reaches whatever its receiver does, and nothing here can tell what."""
+        try:  # the destination host, when the URL can be read: what a before_send check weighs
+            url, _ = self._url(ref.id, dry_run=True)
+        except ChannelError:
+            url = None
+        host = (urlsplit(url).hostname if url else None) or None
         return Audience(
             ref=ref.encoded,
             scope=Scope.PUBLIC,
@@ -204,7 +209,9 @@ class Webhook:
             durability=DURABILITY,
             widening=WIDENING,
             evidence=(
-                f"alias {ref.id!r} names a webhook; the receiver was not asked",
+                f"alias {ref.id!r} names a webhook"
+                + (f" that posts to {host}" if host else "")
+                + "; the receiver was not asked",
                 "a webhook can end in one log file or in a public channel, so this is treated as public",
             ),
         )
@@ -215,24 +222,17 @@ class Webhook:
         return ConversationRef(channel=NAME, id=alias, kind="alias")
 
     def _url(self, alias: str, *, dry_run: bool) -> tuple[str | None, str]:
-        """``(url, source)``; a dry run reads a Keychain URL too, so the plan names its host (the secret is not read)."""
+        """``(url, source)``; a dry run reads a Keychain URL too, so the plan names its host (the signing secret is not read)."""
         found = _alias.lookup_url(
             NAME,
             alias,
             dry_run=dry_run,
             keychain_get=self._keychain_get,
             has_keychain=self._has_keychain,
+            read_keychain_in_dry_run=True,  # the plan names the host: the approver needs the destination
         )
         if found.url:
             return _checked_url(alias, found.url), found.source
-        if found.source == "pending":
-            try:
-                kept = self._keychain_get(found.service)
-            except Exception:  # an unreadable Keychain is the send's error to report, not the plan's
-                kept = ""
-            if kept:
-                return _checked_url(alias, kept), f"the Keychain ({found.service})"
-            return None, f"looked up when sending, in the Keychain ({found.service})"
         return None, "missing"
 
     def _secret(self, alias: str, *, dry_run: bool) -> tuple[str | None, bool]:

@@ -230,7 +230,7 @@ def test_the_keychain_holds_the_url_and_the_secret(receiver):
     channel = Webhook(keychain=lambda service: items.get(service, ""), keychain_available=lambda: True)
     ref = channel.parse_ref("ops")
     planned = channel.send(ref, correspond.Draft(text="hi"), dry_run=True)
-    assert planned.plan["source"].startswith("the Keychain")
+    assert planned.plan["source"] == "keychain"
     assert planned.plan["host"] == "127.0.0.1" and url not in str(planned.plan)
     assert planned.plan["signed"] == "looked up when sending, in the Keychain" and seen == []
     assert channel.send(ref, correspond.Draft(text="hi")).ok
@@ -258,11 +258,27 @@ def test_a_scripted_transport_sees_no_redirect_following(monkeypatch):
     assert calls[0]["max_body"] == wh.MAX_RESPONSE_BYTES  # only the status is read
 
 
-def test_a_keychain_url_that_cannot_be_read_in_a_dry_run_is_left_to_the_send():
-    def broken(service):
-        raise OSError("locked")
+def test_an_empty_keychain_fails_the_dry_run_as_a_missing_url_does():
+    channel = Webhook(keychain=lambda service: "", keychain_available=lambda: True)
+    with pytest.raises(MissingRequirement, match="names no webhook URL"):
+        channel.send(channel.parse_ref("ops"), correspond.Draft(text="hi"), dry_run=True)
 
-    channel = Webhook(keychain=broken, keychain_available=lambda: True)
-    planned = channel.send(channel.parse_ref("ops"), correspond.Draft(text="hi"), dry_run=True)
-    assert planned.ok and planned.plan["host"] == "(not resolved yet)"
-    assert planned.plan["source"].startswith("looked up when sending")
+
+def test_the_audience_evidence_names_the_host_a_check_can_weigh(monkeypatch, receiver):
+    url, _ = receiver
+    monkeypatch.setenv(alias_env("ops"), url + "/secret-path?q=1")
+    seen = []
+
+    def check(ref, draft, audience, **kwargs):
+        seen.append(" ".join(audience.evidence))
+
+    assert correspond.send("webhook:ops", "hi", dry_run=True, before_send=check).ok
+    assert "127.0.0.1" in seen[0] and "secret-path" not in seen[0]
+
+
+def test_a_malformed_keychain_url_fails_the_dry_run_without_echoing_it():
+    channel = Webhook(
+        keychain=lambda service: "ftp://user:" + "hunter2x" + "@example.org/hook?k=1", keychain_available=lambda: True
+    )
+    result = correspond.send("webhook:ops", "hi", dry_run=True, registry={"webhook": channel})
+    assert not result.ok and "hunter2x" not in str(result.error) and "example.org" not in str(result.error)
