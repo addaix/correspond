@@ -1,4 +1,4 @@
-> built 2026-12-09 23:18 UTC from 967be99 (main) · correspond 0.0.79. Details: build_info.json
+> built 2026-12-09 23:30 UTC from e409fd7 (main) · correspond 0.0.80. Details: build_info.json
 
 # index.html.md
 
@@ -46,6 +46,8 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 **Apprise** reaches the long tail (Discord and Slack webhooks, Matrix, Pushover, Gotify, SMS gateways…) for sending only. A reference names an *alias*, never an Apprise URL, because the URL carries the service’s credentials. An alias is 1-64 of `a-z`, `0-9` and `-` (case folded; `all` and `always` are Apprise’s match-everything tags and are refused). `apprise:<alias>` sends to the one URL in `CORRESPOND_APPRISE_URL_<ALIAS>` (upper case, `-` as `_`), else the Keychain item `correspond-apprise-url-<alias>`, else every URL tagged exactly `<alias>` in the local Apprise config file named by `config` under `[apprise]` (or `$CORRESPOND_APPRISE_CONFIG`); URLs tagged `always` are not added, so a mistyped alias reaches nobody. Apprise’s own logging, which prints URLs, is silenced while correspond calls it. A plan names the service (the URL’s scheme), never the URL. A partial delivery is `unconfirmed`, never retried blindly. A draft’s priority is not sent (Apprise services take one in their URL, if at all).
 
 **Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages (a dry run reads it, from the environment or the Keychain, to name only its host). With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
+
+**Replies to what you sent.** `correspond replies <ref> [--to <message id or rests_on>] [--code ADA-12] [--since T]` answers “who replied to what I sent”: the messages by other people in the sent message’s thread (`found_by: thread`), else those written after it that hold the code as a whole word (`found_by: code`, to confirm). Python: `correspond.replies(ref, to=..., code=...)`. GitHub issue comments carry no reply link, so there only the code finds them; a Slack channel’s thread is read when the sent message has replies.
 
 **GitHub notifications.** `correspond read github:notifications` (in Python, `correspond.read("github:notifications")`) lists the `gh` account’s unread notification threads across every repository, every page of them. Each thread is one message in the conversation it is about (`github:owner/repo#7`, or the repository when the subject has no number), with `url` the subject’s web page (`https://github.com/owner/repo/pull/7`, not the API’s `.../pulls/7`) and `repository`, `title`, `type`, `reason` (`review_requested`, `mention`, `assign`, …), `unread` and `updated_at` in `native`. Reading marks nothing read. An empty inbox is an empty list; an inbox that could not be read (no login, a token without the `notifications` scope) raises `ChannelError`.
 
@@ -3345,6 +3347,7 @@ the same verbs, through [`correspond.tools`](_autosummary/correspond.tools.html.
 | [`metadata_rule`](_autosummary/correspond.html.md#correspond.metadata_rule)(target, \*[, name])                  | A rule sending messages to `target` when every `field=glob` condition holds.                                                                                                                |
 | [`parse_ref`](_autosummary/correspond.html.md#correspond.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                              |
 | [`react`](_autosummary/correspond.html.md#correspond.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                                      |
+| [`replies`](_autosummary/correspond.html.md#correspond.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                           |
 | [`read`](_autosummary/correspond.html.md#correspond.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                          |
 | [`register_channel`](_autosummary/correspond.html.md#correspond.register_channel)(adapter, \*[, name, ...])         | Add an adapter (tests, or a channel defined outside correspond).                                                                                                                            |
 | [`reopen`](_autosummary/correspond.html.md#correspond.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                                    |
@@ -4123,6 +4126,34 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+
+The messages by other people that answer a message correspond sent, each marked how it was found.
+
+`to` names the sent message: its message id (an email’s with its angle brackets), or
+the `rests_on` reference kept with the send (the newest send that matches; with no
+`to`, the newest send that went out, one that may not have is passed over). The
+conversation may be the one asked or, for a new GitHub issue, the `#N` it became. A
+message is a reply when
+
+1. it is in the sent message’s thread (its `reply_to` or `thread_root` is the sent
+   message’s id: `found_by` `"thread"`, which a caller can trust), else
+2. it was written in the conversation after the send and holds `code` as a whole
+   token (not inside a longer word or hyphenated id; `ADA-12.` and `ADA-12/2` match,
+   `ADA-12-b` does not), case-insensitive (`found_by` `"code"`, which a caller
+   should show for confirmation: anyone may quote a code).
+
+Messages from this account (`is_self`) are left out; a person writing through the
+account’s bot token is not recognised as it. `since` reads from that time instead of
+an hour before the send. A conversation with no recorded send, or a `to` the log does not
+know, is an error. The result is `{"sent": {message_id, at, conversation}, "replies":
+[{"found_by", "message"}...] oldest first, "notes": [...]}`; the notes say what limits it
+(a read that may have been cut short, a thread that could not be read). A channel whose
+replies do not carry the sent message’s id (GitHub issue comments) finds them by code only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.route(message, , bindings=None, threads=None, rules=(), classifier=None)
 
@@ -5190,6 +5221,7 @@ check that refuses, holds for approval, cannot be loaded or fails stops the writ
 | [`react`](_autosummary/correspond.ops.html.md#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                            |
 | [`read`](_autosummary/correspond.ops.html.md#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                |
 | [`reopen`](_autosummary/correspond.ops.html.md#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                          |
+| [`replies`](_autosummary/correspond.ops.html.md#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                 |
 | [`send`](_autosummary/correspond.ops.html.md#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                   |
 | [`unlabel`](_autosummary/correspond.ops.html.md#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                        |
 | [`upload`](_autosummary/correspond.ops.html.md#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                    |
@@ -5415,6 +5447,34 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.ops.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+
+The messages by other people that answer a message correspond sent, each marked how it was found.
+
+`to` names the sent message: its message id (an email’s with its angle brackets), or
+the `rests_on` reference kept with the send (the newest send that matches; with no
+`to`, the newest send that went out, one that may not have is passed over). The
+conversation may be the one asked or, for a new GitHub issue, the `#N` it became. A
+message is a reply when
+
+1. it is in the sent message’s thread (its `reply_to` or `thread_root` is the sent
+   message’s id: `found_by` `"thread"`, which a caller can trust), else
+2. it was written in the conversation after the send and holds `code` as a whole
+   token (not inside a longer word or hyphenated id; `ADA-12.` and `ADA-12/2` match,
+   `ADA-12-b` does not), case-insensitive (`found_by` `"code"`, which a caller
+   should show for confirmation: anyone may quote a code).
+
+Messages from this account (`is_self`) are left out; a person writing through the
+account’s bot token is not recognised as it. `since` reads from that time instead of
+an hour before the send. A conversation with no recorded send, or a `to` the log does not
+know, is an error. The result is `{"sent": {message_id, at, conversation}, "replies":
+[{"found_by", "message"}...] oldest first, "notes": [...]}`; the notes say what limits it
+(a read that may have been cut short, a thread that could not be read). A channel whose
+replies do not carry the sent message’s id (GitHub issue comments) finds them by code only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
 
@@ -7055,7 +7115,7 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 | [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                 |
 | [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                              |
 
-### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'close': 'external', 'delete_webhook': 'external', 'done': 'local', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'requirements': 'read', 'rules': 'read', 'search': 'read', 'send': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'webhook_info': 'external-read', 'window': 'read'}*
+### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'close': 'external', 'delete_webhook': 'external', 'done': 'local', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'search': 'read', 'send': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'webhook_info': 'external-read', 'window': 'read'}*
 
 What each tool touches, for surfaces deciding what to expose. `read` stays on this
 machine (`import_export` writes only the local archive under the data root); `external-read` reads a remote service (`listen` also stores its cursor
@@ -7065,7 +7125,7 @@ processing rules); `external` writes to a remote service, where people see it;
 items); `local-exec` sets something correspond will later execute (a rule’s command),
 so no MCP server exposes it: the operator sets rules from the command line.
 
-### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function ref>, <function read>, <function listen>, <function audience>, <function send>, <function sent>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
+### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function ref>, <function read>, <function listen>, <function audience>, <function send>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
 
 Every tool, in the order surfaces list them.
 
@@ -7307,7 +7367,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-09 23:18 UTC** from commit <a href="https://github.com/addaix/correspond/commit/967be99f84ff66d69b1846bf3cdf24f49c9b260f"><code>967be99</code></a> on branch <code>main</code>, for **correspond 0.0.79** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 23:30 UTC** from commit <a href="https://github.com/addaix/correspond/commit/e409fd78f75bba42820851fbb46ca737cca6e8a5"><code>e409fd7</code></a> on branch <code>main</code>, for **correspond 0.0.80** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7316,7 +7376,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/967be99f84ff66d69b1846bf3cdf24f49c9b260f"><code>967be99f84ff66d69b1846bf3cdf24f49c9b260f</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/e409fd78f75bba42820851fbb46ca737cca6e8a5"><code>e409fd78f75bba42820851fbb46ca737cca6e8a5</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7327,9 +7387,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48428890439">48428890439</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48430705163">48430705163</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>967be99f84ff66d69b1846bf3cdf24f49c9b260f</code> (in the history of the built commit) |
+| Event commit | <code>e409fd78f75bba42820851fbb46ca737cca6e8a5</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7354,13 +7414,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.79/">0.0.79</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.80/">0.0.80</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 967be99f84ff66d69b1846bf3cdf24f49c9b260f
+git checkout e409fd78f75bba42820851fbb46ca737cca6e8a5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -21,6 +21,7 @@
       metadata_rule
       parse_ref
       react
+      replies
       read
       register_channel
       reopen

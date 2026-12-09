@@ -58,6 +58,7 @@ check that refuses, holds for approval, cannot be loaded or fails stops the writ
 | [`react`](#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                            |
 | [`read`](#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                |
 | [`reopen`](#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                          |
+| [`replies`](#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                 |
 | [`send`](#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                   |
 | [`unlabel`](#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                        |
 | [`upload`](#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                    |
@@ -283,6 +284,34 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.ops.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+
+The messages by other people that answer a message correspond sent, each marked how it was found.
+
+`to` names the sent message: its message id (an email’s with its angle brackets), or
+the `rests_on` reference kept with the send (the newest send that matches; with no
+`to`, the newest send that went out, one that may not have is passed over). The
+conversation may be the one asked or, for a new GitHub issue, the `#N` it became. A
+message is a reply when
+
+1. it is in the sent message’s thread (its `reply_to` or `thread_root` is the sent
+   message’s id: `found_by` `"thread"`, which a caller can trust), else
+2. it was written in the conversation after the send and holds `code` as a whole
+   token (not inside a longer word or hyphenated id; `ADA-12.` and `ADA-12/2` match,
+   `ADA-12-b` does not), case-insensitive (`found_by` `"code"`, which a caller
+   should show for confirmation: anyone may quote a code).
+
+Messages from this account (`is_self`) are left out; a person writing through the
+account’s bot token is not recognised as it. `since` reads from that time instead of
+an hour before the send. A conversation with no recorded send, or a `to` the log does not
+know, is an error. The result is `{"sent": {message_id, at, conversation}, "replies":
+[{"found_by", "message"}...] oldest first, "notes": [...]}`; the notes say what limits it
+(a read that may have been cut short, a thread that could not be read). A channel whose
+replies do not carry the sent message’s id (GitHub issue comments) finds them by code only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
 

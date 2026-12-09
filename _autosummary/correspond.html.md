@@ -40,6 +40,7 @@ the same verbs, through [`correspond.tools`](correspond.tools.html.md#module-cor
 | [`metadata_rule`](#correspond.metadata_rule)(target, \*[, name])                  | A rule sending messages to `target` when every `field=glob` condition holds.                                                                                                                |
 | [`parse_ref`](#correspond.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                              |
 | [`react`](#correspond.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                                      |
+| [`replies`](#correspond.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                           |
 | [`read`](#correspond.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                          |
 | [`register_channel`](#correspond.register_channel)(adapter, \*[, name, ...])         | Add an adapter (tests, or a channel defined outside correspond).                                                                                                                            |
 | [`reopen`](#correspond.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                                    |
@@ -818,6 +819,34 @@ Reopen a closed conversation; the `before_send` check sees `reopen` as the draft
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+
+The messages by other people that answer a message correspond sent, each marked how it was found.
+
+`to` names the sent message: its message id (an email’s with its angle brackets), or
+the `rests_on` reference kept with the send (the newest send that matches; with no
+`to`, the newest send that went out, one that may not have is passed over). The
+conversation may be the one asked or, for a new GitHub issue, the `#N` it became. A
+message is a reply when
+
+1. it is in the sent message’s thread (its `reply_to` or `thread_root` is the sent
+   message’s id: `found_by` `"thread"`, which a caller can trust), else
+2. it was written in the conversation after the send and holds `code` as a whole
+   token (not inside a longer word or hyphenated id; `ADA-12.` and `ADA-12/2` match,
+   `ADA-12-b` does not), case-insensitive (`found_by` `"code"`, which a caller
+   should show for confirmation: anyone may quote a code).
+
+Messages from this account (`is_self`) are left out; a person writing through the
+account’s bot token is not recognised as it. `since` reads from that time instead of
+an hour before the send. A conversation with no recorded send, or a `to` the log does not
+know, is an error. The result is `{"sent": {message_id, at, conversation}, "replies":
+[{"found_by", "message"}...] oldest first, "notes": [...]}`; the notes say what limits it
+(a read that may have been cut short, a thread that could not be read). A channel whose
+replies do not carry the sent message’s id (GitHub issue comments) finds them by code only.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.route(message, , bindings=None, threads=None, rules=(), classifier=None)
 

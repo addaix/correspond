@@ -26,6 +26,7 @@ correspond.ops
       react
       read
       reopen
+      replies
       send
       unlabel
       upload
