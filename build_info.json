@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T18:33:20Z",
+  "built_at": "2026-12-09T22:21:11Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.73",
+    "version": "0.0.74",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "d8fdd8f40a9743f746034bb662c9c2c16a150895",
-    "short_commit": "d8fdd8f",
+    "commit": "a2f74823c426e07097f6b4dc6d9b8cec0fc640de",
+    "short_commit": "a2f7482",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/correspond",
-    "commit_url": "https://github.com/addaix/correspond/commit/d8fdd8f40a9743f746034bb662c9c2c16a150895",
+    "commit_url": "https://github.com/addaix/correspond/commit/a2f74823c426e07097f6b4dc6d9b8cec0fc640de",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/correspond",
-    "sha": "d8fdd8f40a9743f746034bb662c9c2c16a150895",
+    "sha": "a2f74823c426e07097f6b4dc6d9b8cec0fc640de",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47891512884",
-    "run_url": "https://github.com/addaix/correspond/actions/runs/47891512884",
+    "run_id": "48418884848",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/48418884848",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.74",
+    "latest": "0.0.75",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout d8fdd8f40a9743f746034bb662c9c2c16a150895\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout a2f74823c426e07097f6b4dc6d9b8cec0fc640de\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.73) is behind the latest release on PyPI (0.0.74): `pip install correspond` gives newer code than these docs describe."
+      "The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install correspond` gives newer code than these docs describe."
     ]
   }
 }

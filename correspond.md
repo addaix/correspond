@@ -1,4 +1,4 @@
-> built 2026-12-07 18:33 UTC from d8fdd8f (main) · correspond 0.0.73. Details: build_info.json
+> built 2026-12-09 22:21 UTC from a2f7482 (main) · correspond 0.0.74. Details: build_info.json
 
 # index.html.md
 
@@ -7279,18 +7279,18 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-07 18:33 UTC** from commit <a href="https://github.com/addaix/correspond/commit/d8fdd8f40a9743f746034bb662c9c2c16a150895"><code>d8fdd8f</code></a> on branch <code>main</code>, for **correspond 0.0.73** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 22:21 UTC** from commit <a href="https://github.com/addaix/correspond/commit/a2f74823c426e07097f6b4dc6d9b8cec0fc640de"><code>a2f7482</code></a> on branch <code>main</code>, for **correspond 0.0.74** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.73) is behind the latest release on PyPI (0.0.74): `pip install correspond` gives newer code than these docs describe.
+- The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/d8fdd8f40a9743f746034bb662c9c2c16a150895"><code>d8fdd8f40a9743f746034bb662c9c2c16a150895</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/a2f74823c426e07097f6b4dc6d9b8cec0fc640de"><code>a2f74823c426e07097f6b4dc6d9b8cec0fc640de</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7301,9 +7301,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/47891512884">47891512884</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48418884848">48418884848</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d8fdd8f40a9743f746034bb662c9c2c16a150895</code> (in the history of the built commit) |
+| Event commit | <code>a2f74823c426e07097f6b4dc6d9b8cec0fc640de</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7328,13 +7328,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.74/">0.0.74</a>, newer than the documented version (0.0.73).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.75/">0.0.75</a>, newer than the documented version (0.0.74).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout d8fdd8f40a9743f746034bb662c9c2c16a150895
+git checkout a2f74823c426e07097f6b4dc6d9b8cec0fc640de
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
