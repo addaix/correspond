@@ -55,7 +55,7 @@ def usage() -> str:
         "usage: correspond auth email [--client CLIENT.json] [--user ADDRESS]\n"
         "       correspond auth gforms [--client CLIENT.json]\n"
         "Opens your browser for a one-time consent (loopback redirect, PKCE) and stores the\n"
-        "refresh token; then set auth = xoauth2 under [email] (gforms needs nothing more).\n"
+        "refresh token; then set auth = xoauth2 under [email] (gforms: set oauth_client under [gforms]).\n"
         "Prints only the token's length."
     )
 

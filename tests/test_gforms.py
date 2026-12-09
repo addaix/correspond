@@ -119,6 +119,11 @@ def test_a_failure_after_the_form_exists_names_the_form_and_hides_the_token():
         (Draft(text="x", title="t", native={"questions": [{"title": "q", "other": True}]}), "need choices"),
         (Draft(text="x", title="t", native={"questions": [{"title": "q", "choices": ["a"], "type": "dropdown", "other": True}]}), "dropdown"),
         (Draft(text="x", title="t", native={"questions": [{"title": "q", "colour": "red"}]}), "unknown keys"),
+        (Draft(text="x", title="t", native={"questions": [{"title": "q", "choices": ["a", "a"]}]}), "different"),
+        (Draft(text="x", title="t", native={"questions": [{"title": "two\nlines"}]}), "one-line"),
+        (Draft(text="x", title="t", native={"questions": [{"title": "q", "required": "false"}]}), "true or false"),
+        (Draft(text="x", title="t", native={"questions": [{"title": 7}]}), "title"),
+        (Draft(text="x", title="t", native={"questions": [{"title": "q", "choices": ["a"], "short": True}]}), "short is for a text"),
     ],
 )
 def test_a_badly_formed_draft_is_a_validation_error_before_any_call(draft, match):
@@ -221,7 +226,7 @@ def test_listen_delivers_new_responses_then_an_edited_one_as_an_update():
     seen["responses"] = [_response("r1", "2026-12-09T10:00:00Z", "2026-12-09T12:00:00Z")]
     events, cursor = _drain(channel.poll(ref, cursor=cursor))
     assert [(e.kind, e.message.id) for e in events] == [("message.updated", "r1")]
-    assert http.calls[-1]["query"]["filter"] == "timestamp > 2026-12-09T10:00:00Z"
+    assert http.calls[-1]["query"]["filter"] == "timestamp >= 2026-12-09T10:00:00Z"
     assert cursor == "2026-12-09T12:00:00Z"
     seen["responses"] = []
     events, same = _drain(channel.poll(ref, cursor=cursor))
@@ -237,7 +242,7 @@ def test_api_errors_are_classified_and_never_echo_the_token_or_the_form():
 
 
 def test_the_channel_is_listed_with_its_settings_and_needs_no_extra():
-    info = registry.CHANNELS_BY_NAME["gforms"] if hasattr(registry, "CHANNELS_BY_NAME") else next(c for c in registry.CHANNELS if c.name == "gforms")
+    info = next(c for c in registry.CHANNELS if c.name == "gforms")
     assert info.extra is None and info.modules == ()
     assert {s.key for s in info.settings} == {"oauth_client", "refresh_token"}
 
@@ -260,3 +265,35 @@ def test_auth_gforms_asks_for_the_two_scopes_and_stores_the_token_under_its_own_
     assert set(seen["scope"].split()) == set(SCOPES)
     assert "example-refresh-token" not in "\n".join(lines) and "[gforms]" in lines[-1]
     assert auth_main(["gforms", "--user", "x"], out=lines.append) == 2  # gforms takes no --user
+
+
+def test_a_response_stamped_with_a_fraction_of_a_second_is_not_delivered_twice():
+    fractional = _response("r1", "2026-12-09T10:00:00.500000Z")
+    http = ScriptedForms(
+        ("GET", f"forms/{FORM}", (200, _form())),
+        ("GET", f"forms/{FORM}/responses", lambda payload, query: (200, {"responses": [fractional]})),
+    )
+    channel = _channel(http)
+    ref = channel.parse_ref(FORM)
+    events, cursor = _drain(channel.poll(ref))
+    assert [e.message.id for e in events] == ["r1"] and cursor == "2026-12-09T10:00:00.500000Z"
+    again, same = _drain(channel.poll(ref, cursor=cursor))  # the whole-second filter returns it again: the cursor drops it
+    assert again == [] and same is None
+    assert http.calls[-1]["query"]["filter"] == "timestamp >= 2026-12-09T10:00:00Z"
+
+
+def test_an_untouched_response_is_not_an_edit_even_when_its_two_stamps_differ_by_a_hair():
+    http = ScriptedForms(
+        ("GET", f"forms/{FORM}", (200, _form())),
+        ("GET", f"forms/{FORM}/responses", (200, {"responses": [_response("r1", "2026-12-09T10:00:00.100Z", "2026-12-09T10:00:00.900Z")]})),
+    )
+    channel = _channel(http)
+    message = channel.read(channel.parse_ref(FORM))[0]
+    assert message.edited_at is None and message.native["last_submitted_at"].startswith("2026-12-09T10:00:00.9")
+
+
+def test_a_new_forms_audience_is_public_through_its_link_and_an_existing_forms_is_named():
+    channel = GoogleForms()
+    new = channel.audience(channel.parse_ref(""))
+    assert new.scope.value == "public" and "forwarding" in new.widening and not new.defaulted
+    assert channel.audience(channel.parse_ref(FORM)).scope.value == "named"
