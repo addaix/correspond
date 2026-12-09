@@ -329,8 +329,8 @@ class Webhook:
         host = plan["host"]
         if 300 <= response.status < 400:
             raise ChannelError(
-                f"{host} answered {response.status}, a redirect; a webhook is never followed to another address, so the message was not delivered",
-                kind="validation",
+                f"{host} answered {response.status}, a redirect; a webhook is never followed to another address, so it may have been accepted: ask the receiver before sending again",
+                kind="unconfirmed",
             )
         if response.status >= 400:
             raise classify(

@@ -55,10 +55,12 @@ def store_secret(
     ):
         return f"the Keychain item {service}"
     path = _settings.data_dir(data_dir) / TOKEN_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(secret)
+    os.replace(temporary, path)  # a crash mid-write never leaves an empty token file
     os.chmod(path, 0o600)
     return f'{path} (load it with: export CORRESPOND_EMAIL_REFRESH_TOKEN="$(cat {path})")'
 

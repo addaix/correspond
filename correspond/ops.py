@@ -1103,6 +1103,7 @@ def send(
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
         )
+    not_attempted: list[bool] = []  # set when the re-check stopped the send before the write
     if since is not None:
         moved = _moved_result(
             adapter, ref, since, dry_run=dry_run, registry=registry, sent_log=sent_log
@@ -1122,6 +1123,7 @@ def send(
                     sent_log=sent_log,
                 )
                 if again is not None:
+                    not_attempted.append(True)
                     return again
             return inner(rehearse)
 
@@ -1140,7 +1142,9 @@ def send(
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
-    if not dry_run and (result.ok or result.error_kind in MAY_HAVE_GONE_OUT):
+    if not dry_run and (
+        result.ok or (result.error_kind in MAY_HAVE_GONE_OUT and not not_attempted)
+    ):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
         record = sends.get(key)

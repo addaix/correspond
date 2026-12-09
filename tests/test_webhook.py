@@ -157,6 +157,7 @@ def test_a_redirect_is_not_followed_and_is_not_delivered(monkeypatch, receiver, 
         monkeypatch.setenv(alias_env("ops"), f"http://127.0.0.1:{server.server_port}/start")
         result = _send()
         assert not result.ok and "redirect" in str(result.error)
+        assert result.error_kind == "unconfirmed"
         assert len(seen) == 1 and landed == []
     finally:
         server.shutdown()

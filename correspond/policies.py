@@ -49,7 +49,11 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
     if _UNLISTED in found.classes:
         return "the collaborators cannot be listed, so the repository cannot be shown to have none"
     others = sorted(
-        {r.handle for r in found.readers if (r.handle or "").lower() != owner}
+        {
+            r.handle or r.native_id or "?"
+            for r in found.readers
+            if (r.handle or "").lower() != owner
+        }
     )
     if others:
         return f"the repository has other collaborators ({', '.join(map(str, others))})"
