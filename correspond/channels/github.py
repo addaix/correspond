@@ -394,13 +394,24 @@ def _moved_error(reply: _Reply, what: str) -> ChannelError:
     audience check was made for the old reference, so the write fails and names the target.
     """
     new = str(reply.headers.get("location") or "")
-    match = re.search(r"/repositories/(\d+)|repos/([^/]+/[^/]+)", new)
+    match = re.search(r"repos/([^/]+/[^/]+)", new)
     where = f" ({new})" if new else ""
-    to = f" to {match.group(2)}" if match and match.group(2) else ""
+    to = f" to {match.group(1)}" if match else ""
     return ChannelError(
         f"{what} was answered with a redirect (HTTP {reply.status}): the repository has moved{to}{where}; "
         "nothing was applied. Address it by its current owner/name",
         kind="not_found",
+    )
+
+
+def _confirmed(data: Any, key: str, what: str) -> Mapping:
+    """``data`` when it is a mapping carrying ``key``; otherwise the write is ``unconfirmed``, never a result with an id ending in ``None``."""
+    if isinstance(data, Mapping) and data.get(key):
+        return data
+    raise ChannelError(
+        f"GitHub answered {what} without {key!r}; it may have gone out: "
+        "read the conversation before trying again",
+        kind="unconfirmed",
     )
 
 
@@ -2010,12 +2021,7 @@ class GitHub:
                 ).json()
                 or {}
             )
-            if not data.get("number"):
-                raise ChannelError(
-                    f"GitHub answered POST repos/{owner}/{repo}/issues without the issue; "
-                    f"it may have been opened: read github:{owner}/{repo} before trying again",
-                    kind="unconfirmed",
-                )
+            data = _confirmed(data, "number", f"POST repos/{owner}/{repo}/issues")
             plan.update(_read_back(fields, data))
             return self._done(
                 f"github:{owner}/{repo}#{data.get('number')}",
@@ -2081,12 +2087,7 @@ class GitHub:
                 ).json()
                 or {}
             )
-            if not data.get("id"):
-                raise ChannelError(
-                    f"GitHub answered the comment on {target} without the comment; "
-                    "it may have been posted: read the conversation before trying again",
-                    kind="unconfirmed",
-                )
+            data = _confirmed(data, "id", f"the comment on {target}")
             return self._done(
                 ref.encoded,
                 "send",
@@ -2112,6 +2113,7 @@ class GitHub:
         comment = (self._graphql(query, variables).get("addDiscussionComment") or {}).get(
             "comment"
         ) or {}
+        comment = _confirmed(comment, "databaseId", "addDiscussionComment")
         return self._done(
             ref.encoded,
             "send",
@@ -2145,7 +2147,8 @@ class GitHub:
             "thread_root": f"discussion_r{root}",
             "body": draft.text,
         }
-        data = self._api(path, method="POST", payload={"body": draft.text}).json() or {}
+        data = self._api(path, method="POST", payload={"body": draft.text}).json()
+        data = _confirmed(data, "id", f"POST {path}")
         return self._done(
             ref.encoded,
             "send",
@@ -2229,7 +2232,7 @@ class GitHub:
             raise ChannelError(
                 f"GitHub answered createDiscussion without the discussion; it may have been "
                 f"opened: read github:{owner}/{repo} before trying again",
-                kind="unavailable",
+                kind="unconfirmed",
             )
         plan["landed"] = {
             DISCUSSION_FIELD: (created.get("category") or {}).get("name")

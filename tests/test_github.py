@@ -383,6 +383,36 @@ def test_a_send_to_a_moved_repository_fails_and_creates_nothing():
     assert "moved" in result.error
 
 
+def test_a_redirect_on_any_write_names_the_new_owner_and_applies_nothing():
+    gh = ScriptedGh(
+        WHOAMI,
+        (
+            "POST",
+            rf"repos/{REPO}/issues/1/comments",
+            (307, {}, {"Location": "https://api.github.com/repos/new-org/demo/issues/1/comments"}),
+        ),
+        ("GET", rf"repos/{REPO}/issues/1", (200, {"number": 1})),
+    )
+    result = correspond.send(
+        f"github:{REPO}#1", "hi", registry={"github": GitHub(run=gh)}
+    )
+    assert (result.ok, result.error_kind) == (False, "not_found")
+    assert "new-org/demo" in result.error and result.message_id is None
+
+
+def test_a_comment_or_review_reply_without_its_id_is_unconfirmed():
+    gh = ScriptedGh(
+        WHOAMI,
+        ("GET", rf"repos/{REPO}/issues/1", (200, {"number": 1})),
+        ("POST", rf"repos/{REPO}/issues/1/comments", (201, {})),
+    )
+    result = correspond.send(
+        f"github:{REPO}#1", "hi", registry={"github": GitHub(run=gh)}
+    )
+    assert (result.ok, result.error_kind) == (False, "unconfirmed")
+    assert result.message_id is None
+
+
 def test_an_issue_reply_without_a_number_is_unconfirmed_not_sent():
     gh = ScriptedGh(WHOAMI, ("POST", rf"repos/{REPO}/issues", (201, {})))
     result = correspond.send(
