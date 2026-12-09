@@ -1220,7 +1220,7 @@ def replies(ref: str, *, to: str = "", code: str = "", since: str = "") -> dict:
         "ok": True,
         **result,
         "summary": f"{len(found)} reply(ies): "
-        + ", ".join(sorted({f['found_by'] for f in found}) or ["none"]),
+        + ", ".join(sorted({f["found_by"] for f in found}) or ["none"]),
     }
 
 
