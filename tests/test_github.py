@@ -295,6 +295,41 @@ def test_reading_a_repository_lists_its_open_issues_oldest_first():
     assert messages[1].conversation.kind == "pull_request"
 
 
+def test_a_repository_reference_can_list_closed_issues_with_why_who_and_how_many():
+    closed = {
+        **_issue(5),
+        "state": "closed",
+        "state_reason": "not_planned",
+        "assignees": [{"login": "ada"}, {"login": "bob"}],
+        "comments": 3,
+    }
+    gh = ScriptedGh(
+        WHOAMI,
+        (
+            "GET",
+            rf"repos/{REPO}/issues\?state=closed&sort=created&direction=desc&per_page=2",
+            (200, [closed]),
+        ),
+    )
+    ref = f"github:{REPO}?state=closed"
+    messages = _read(gh, ref, limit=2)
+    native = messages[0].native
+    assert native["state"] == "closed" and native["state_reason"] == "not_planned"
+    assert native["assignees"] == ["ada", "bob"] and native["comments"] == 3
+    assert messages[0].conversation.encoded == f"github:{REPO}#5"
+    assert {"state_reason", "assignees", "comments"} <= set(
+        GitHub(run=gh).capabilities.native_fields
+    )
+
+
+def test_the_state_selector_is_normalised_and_bad_values_are_refused():
+    adapter = GitHub()
+    assert adapter.parse_ref(f"{REPO.upper()}?state=open").encoded == f"github:{REPO}"
+    assert adapter.parse_ref(f"{REPO}?state=all").encoded == f"github:{REPO}?state=all"
+    with pytest.raises(correspond.errors.InvalidRef):
+        adapter.parse_ref(f"{REPO}?state=merged")
+
+
 def test_dry_runs_run_no_gh_command_that_writes():
     """A dry run changes nothing on GitHub; the only calls a send or edit attempts are the audience's reads (liaise discussion 32, §3.4)."""
     gh = ScriptedGh()
