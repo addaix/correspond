@@ -330,6 +330,7 @@ def subscribe(
     stores = _stores(stores)
     canonical = ops.parse_ref(ref, registry=registry)
     name = _check_name(name or default_name(canonical.encoded), "subscription")
+    typed = canonical
     resolve = getattr(ops.get_channel(canonical.channel, registry=registry), "resolve", None)
     if callable(resolve):  # an adapter that can pin a name to a stable id does so now
         canonical = resolve(canonical)
@@ -343,7 +344,7 @@ def subscribe(
                 f"since must be an ISO 8601 time, not {since!r} (a subscription stores it, so an age such as 14d, which would drift, is not taken here)"
             )
     earlier = _get(stores["subscriptions"], name) or {}
-    if earlier.get("ref") not in (None, canonical.encoded):
+    if earlier.get("ref") not in (None, canonical.encoded, typed.encoded):  # the typed form: stored before the name was pinned, and now migrated
         raise CorrespondError(
             f"{name} already follows {earlier['ref']}: `correspond unsubscribe {name}` first, or choose another name"
         )

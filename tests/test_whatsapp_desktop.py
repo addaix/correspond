@@ -397,3 +397,25 @@ def test_subscribing_by_slug_stores_the_jid_and_survives_a_rename(store):
     assert sub.ref == f"whatsapp-desktop:{GROUP}" and sub.name == "whatsapp-desktop-book-club"
     _edit(store, "update ZWACHATSESSION set ZPARTNERNAME = 'Readers' where Z_PK = 1")
     assert adapter.read(adapter.parse_ref(GROUP))  # still found by its JID
+
+
+def test_a_chat_read_by_jid_still_matches_a_rule_written_against_its_slug(store):
+    adapter = WhatsAppDesktop(store=store)
+    by_jid = adapter.read(adapter.parse_ref(GROUP))
+    assert by_jid and all(m.conversation.parent.id == "book-club" for m in by_jid)
+
+
+def test_resubscribing_a_slug_subscription_stored_before_the_pin_migrates_it(store):
+    from correspond import subscriptions
+
+    adapter = WhatsAppDesktop(store=store)
+    registry = {"whatsapp-desktop": adapter}
+    stores = {"subscriptions": {}}
+    old = subscriptions.Subscription(
+        name="book", ref="whatsapp-desktop:book-club", context="", since=None, added_at="2026-01-01T00:00:00Z"
+    )
+    stores["subscriptions"]["book"] = old.to_dict()
+    again = subscriptions.subscribe(
+        "whatsapp-desktop:book-club", name="book", context="x", stores=stores, registry=registry
+    )
+    assert again.ref == f"whatsapp-desktop:{GROUP}" and again.context == "x"
