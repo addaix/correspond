@@ -63,11 +63,19 @@ def test_a_code_is_a_whole_token_and_older_messages_do_not_count(room):
 
 
 def test_to_picks_the_send_by_its_message_id_or_rests_on(room):
+    from datetime import datetime, timezone
+
+    from correspond import sendlog
+
     log = {}
-    first = correspond.send(REF, "first", sent_log=log, sends={}, rests_on="issue:example/demo#1")
-    correspond.send(REF, "second", sent_log=log, sends={})
-    _say(room, "answer", "m10", reply_to=first.message_id, minutes=9)
-    by_id = correspond.replies(REF, to=first.message_id, since=LONG_AGO, sent_log=log)["replies"]
+    t0 = datetime.now(timezone.utc)
+    for n, rests_on in ((1, "issue:example/demo#1"), (2, None)):  # explicit times: a coarse clock cannot tie them
+        sendlog.record_send(
+            log, REF, {"message_id": f"m{n}", "conversation": REF}, fingerprint=f"f{n}",
+            at=t0 + timedelta(seconds=n), rests_on=rests_on,
+        )
+    _say(room, "answer", "m10", reply_to="m1", minutes=9)
+    by_id = correspond.replies(REF, to="m1", since=LONG_AGO, sent_log=log)["replies"]
     by_rests_on = correspond.replies(REF, to="issue:example/demo#1", since=LONG_AGO, sent_log=log)["replies"]
     assert [f["message"]["id"] for f in by_id] == [f["message"]["id"] for f in by_rests_on] == ["m10"]
     assert correspond.replies(REF, since=LONG_AGO, sent_log=log)["replies"] == []  # the newest send has no answer
