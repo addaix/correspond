@@ -7,7 +7,8 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 1. ``$CORRESPOND_WEBHOOK_URL_<ALIAS>`` (upper case, ``-`` as ``_``);
 2. on macOS, the Keychain item ``correspond-webhook-url-<alias>``.
 
-A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
+A dry run reads the URL, from the environment or the Keychain, only to name its host in the plan
+(an approver needs the destination); the signing secret is looked up when sending, and the plan
 says so. The URL must be ``http`` or ``https`` with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
 is reported ``unconfirmed``: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and
@@ -214,7 +215,7 @@ class Webhook:
         return ConversationRef(channel=NAME, id=alias, kind="alias")
 
     def _url(self, alias: str, *, dry_run: bool) -> tuple[str | None, str]:
-        """``(url, source)``; in a dry run the Keychain is not read and the source says so."""
+        """``(url, source)``; a dry run reads a Keychain URL too, so the plan names its host (the secret is not read)."""
         found = _alias.lookup_url(
             NAME,
             alias,
@@ -225,6 +226,12 @@ class Webhook:
         if found.url:
             return _checked_url(alias, found.url), found.source
         if found.source == "pending":
+            try:
+                kept = self._keychain_get(found.service)
+            except Exception:  # an unreadable Keychain is the send's error to report, not the plan's
+                kept = ""
+            if kept:
+                return _checked_url(alias, kept), f"the Keychain ({found.service})"
             return None, f"looked up when sending, in the Keychain ({found.service})"
         return None, "missing"
 

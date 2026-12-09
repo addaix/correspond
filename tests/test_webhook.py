@@ -230,7 +230,8 @@ def test_the_keychain_holds_the_url_and_the_secret(receiver):
     channel = Webhook(keychain=lambda service: items.get(service, ""), keychain_available=lambda: True)
     ref = channel.parse_ref("ops")
     planned = channel.send(ref, correspond.Draft(text="hi"), dry_run=True)
-    assert planned.plan["source"].startswith("looked up when sending")
+    assert planned.plan["source"].startswith("the Keychain")
+    assert planned.plan["host"] == "127.0.0.1" and url not in str(planned.plan)
     assert planned.plan["signed"] == "looked up when sending, in the Keychain" and seen == []
     assert channel.send(ref, correspond.Draft(text="hi")).ok
     _, headers, body = seen[0]
@@ -255,3 +256,13 @@ def test_a_scripted_transport_sees_no_redirect_following(monkeypatch):
     Webhook(http=http).send(Webhook().parse_ref("ops"), correspond.Draft(text="x"))
     assert calls[0]["follow_redirects"] is False
     assert calls[0]["max_body"] == wh.MAX_RESPONSE_BYTES  # only the status is read
+
+
+def test_a_keychain_url_that_cannot_be_read_in_a_dry_run_is_left_to_the_send():
+    def broken(service):
+        raise OSError("locked")
+
+    channel = Webhook(keychain=broken, keychain_available=lambda: True)
+    planned = channel.send(channel.parse_ref("ops"), correspond.Draft(text="hi"), dry_run=True)
+    assert planned.ok and planned.plan["host"] == "(not resolved yet)"
+    assert planned.plan["source"].startswith("looked up when sending")
