@@ -42,13 +42,15 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
 
 from correspond import idempotency
 from correspond.errors import (
     ChannelError,
+    CorrespondError,
     InvalidRef,
     MissingRequirement,
     NotSupported,
@@ -110,6 +112,7 @@ __all__ = [
     "react",
     "read",
     "reopen",
+    "replies",
     "send",
     "unlabel",
     "upload",
@@ -938,6 +941,114 @@ def sent(
     if ref is not None:
         ref = ConversationRef.parse(ref).encoded
     return sendlog.sent(sent_log, ref, since=since)
+
+
+#: How far before a send's local time a read starts: the platform's clock and this one may differ.
+_CLOCK_SKEW = timedelta(hours=1)
+#: A read this long may have been cut short by the channel's own default (Slack and Discord keep 50, email its own).
+_READ_MAY_BE_CUT = 50
+
+
+def replies(
+    ref: str | ConversationRef,
+    *,
+    to: str | None = None,
+    code: str | None = None,
+    since: str | datetime | None = None,
+    sent_log: Mapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+) -> dict:
+    """The messages by other people that answer a message correspond sent, each marked how it was found.
+
+    ``to`` names the sent message: its message id (an email's with its angle brackets), or
+    the ``rests_on`` reference kept with the send (the newest send that matches; with no
+    ``to``, the newest send that went out, one that may not have is passed over). The
+    conversation may be the one asked or, for a new GitHub issue, the ``#N`` it became. A
+    message is a reply when
+
+    1. it is in the sent message's thread (its ``reply_to`` or ``thread_root`` is the sent
+       message's id: ``found_by`` ``"thread"``, which a caller can trust), else
+    2. it was written in the conversation after the send and holds ``code`` as a whole
+       token (not inside a longer word or hyphenated id; ``ADA-12.`` and ``ADA-12/2`` match,
+       ``ADA-12-b`` does not), case-insensitive (``found_by`` ``"code"``, which a caller
+       should show for confirmation: anyone may quote a code).
+
+    Messages from this account (``is_self``) are left out; a person writing through the
+    account's bot token is not recognised as it. ``since`` reads from that time instead of
+    an hour before the send. A conversation with no recorded send, or a ``to`` the log does not
+    know, is an error. The result is ``{"sent": {message_id, at, conversation}, "replies":
+    [{"found_by", "message"}...] oldest first, "notes": [...]}``; the notes say what limits it
+    (a read that may have been cut short, a thread that could not be read). A channel whose
+    replies do not carry the sent message's id (GitHub issue comments) finds them by code only.
+    """
+    canonical = parse_ref(ref, registry=registry)
+    asked = canonical.encoded
+    records = [
+        r
+        for r in sent(None, sent_log=sent_log)
+        if asked in (r.get("conversation"), r.get("sent_in"))
+    ]
+    if to:
+        records = [r for r in records if to in (r.get("message_id"), r.get("rests_on"))]
+    else:
+        records = [
+            r for r in records if r.get("state", "sent") == "sent" and r.get("message_id")
+        ]
+    if not records:
+        raise CorrespondError(
+            f"no recorded send in {asked}"
+            + (f" matches {to!r}" if to else " that went out")
+            + " (only a message posted through correspond send is in the log)"
+        )
+    record = records[-1]
+    message_id = record.get("message_id")
+    sent_at = parse_time(record["at"])
+    floor = parse_since(since) or sent_at - _CLOCK_SKEW
+    token = (
+        re.compile(rf"(?<![\w-]){re.escape(code)}(?![\w-])", re.IGNORECASE)
+        if code
+        else None
+    )
+    notes: list[str] = []
+    messages = read(canonical, since=floor, registry=registry)
+    if len(messages) >= _READ_MAY_BE_CUT:
+        notes.append(
+            f"the read returned {len(messages)} messages, which may be where the channel cuts a read: older replies may be missing (pass --since closer to the send)"
+        )
+    own = next((m for m in messages if m.id == message_id), None)
+    if own is not None and (own.native or {}).get("reply_count"):
+        thread = f"{canonical.channel}:{canonical.id.split('/')[0]}/{message_id}"
+        try:  # a channel read lists top-level messages; the replies are in the thread
+            messages += read(thread, since=floor, registry=registry)
+        except (ChannelError, InvalidRef) as error:
+            notes.append(f"the thread {thread} could not be read: {error}")
+    # After the send, by the platform's own clock when the sent message can be found in it.
+    after = own.sent_at if own is not None else sent_at
+    found, seen = [], set()
+    for message in messages:
+        if (
+            message.id == message_id
+            or message.id in seen
+            or getattr(message.author, "is_self", False)
+        ):
+            continue
+        seen.add(message.id)
+        if message_id and message_id in (message.reply_to, message.thread_root):
+            found.append({"found_by": "thread", "message": message})
+        elif token and message.sent_at >= after and token.search(message.text or ""):
+            found.append({"found_by": "code", "message": message})
+    found.sort(key=lambda f: f["message"].sent_at)
+    return {
+        "sent": {
+            "message_id": message_id,
+            "at": record["at"],
+            "conversation": record.get("sent_in") or record["conversation"],
+        },
+        "replies": [
+            {"found_by": f["found_by"], "message": f["message"].to_dict()} for f in found
+        ],
+        "notes": notes,
+    }
 
 
 def send(
