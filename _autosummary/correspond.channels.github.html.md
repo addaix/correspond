@@ -54,7 +54,9 @@ author’s `author_association` (`OWNER`, `MEMBER`, `CONTRIBUTOR`, `NONE`, …) 
 `X-Hub-Signature-256` matches the configured secret, `forged` otherwise.
 
 [`GitHub.audience()`](#correspond.channels.github.GitHub.audience) says who can read a conversation: the repository’s readership,
-from its visibility, and its collaborators when the account may list them.
+from its visibility, and its collaborators and pending invitations when the account may list
+them (an invited person reads the repository once they accept; listing invitations needs
+admin rights, so a token without them cannot show a repository to be the owner’s alone).
 
 ```pycon
 >>> GitHub().parse_ref("OctoCat/Hello-World#1").encoded

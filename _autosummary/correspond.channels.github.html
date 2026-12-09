@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=461c1127"></script>
+    <script src="../_static/documentation_options.js?v=e264953e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.76" />
+  <meta name="docsearch:version" content="0.0.77" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -478,7 +478,9 @@ author’s <code class="docutils literal notranslate"><span class="pre">author_a
 <code class="docutils literal notranslate"><span class="pre">authority</span></code>. A webhook delivery is graded by <a class="reference internal" href="#correspond.channels.github.GitHub.verify" title="correspond.channels.github.GitHub.verify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">GitHub.verify()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">crypto</span></code> when its
 <code class="docutils literal notranslate"><span class="pre">X-Hub-Signature-256</span></code> matches the configured secret, <code class="docutils literal notranslate"><span class="pre">forged</span></code> otherwise.</p>
 <p><a class="reference internal" href="#correspond.channels.github.GitHub.audience" title="correspond.channels.github.GitHub.audience"><code class="xref py py-meth docutils literal notranslate"><span class="pre">GitHub.audience()</span></code></a> says who can read a conversation: the repository’s readership,
-from its visibility, and its collaborators when the account may list them.</p>
+from its visibility, and its collaborators and pending invitations when the account may list
+them (an invited person reads the repository once they accept; listing invitations needs
+admin rights, so a token without them cannot show a repository to be the owner’s alone).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">GitHub</span><span class="p">()</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="s2">"OctoCat/Hello-World#1"</span><span class="p">)</span><span class="o">.</span><span class="n">encoded</span>
 <span class="go">'github:octocat/hello-world#1'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">signature</span><span class="p">(</span><span class="s2">"a-secret"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>

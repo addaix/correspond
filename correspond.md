@@ -1,4 +1,4 @@
-> built 2026-12-09 22:37 UTC from 6cae015 (main) · correspond 0.0.76. Details: build_info.json
+> built 2026-12-09 22:48 UTC from 5df95d9 (main) · correspond 0.0.77. Details: build_info.json
 
 # index.html.md
 
@@ -103,7 +103,7 @@ scope: public
 
 | Channel                    | How the audience is computed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 |----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `github` (full)            | The repository’s visibility; its collaborators, when the `gh` account may list them; the organisation’s base permission, when the account may read it (otherwise the documented default, read). Never `complete`: installed apps, webhooks and an organisation’s security managers read without being listable.                                                                                                                                                                                                                                     |
+| `github` (full)            | The repository’s visibility; its collaborators and pending invitations, when the `gh` account may list them (invitations need admin rights); the organisation’s base permission, when the account may read it (otherwise the documented default, read). Never `complete`: installed apps, webhooks and an organisation’s security managers read without being listable.                                                                                                                                                                             |
 | `email` (full)             | Scope `named`: the address plus `--cc` and `--bcc`, never `complete` (any address may be an alias, a shared mailbox or an auto-forward). A recipient outside the config’s `own_domains` makes it `external`. A list-shaped address (under `lists` in the config, or a local part such as `list`, `all`, `team`, `dev`, `announce`, `info`) adds a class for its unlistable members and `list_expansion`, and leaves `external` unknown when every address is internal. A Bcc address is a class of its own. Always `forwarding`, never retractable. |
 | `telegram` (partial)       | `getChat`. A private chat is `named`, its reader identified by account id. A chat with a public username is `public`. A group, or a channel without a username, is `group`, and members are never listed. A linked discussion group or channel is read too, and makes the audience public when it is. New members read the history unless the chat hides it; forwards widen it unless its content is protected. A chat `getChat` cannot read is public, defaulted.                                                                                  |
 | `signal` (partial)         | A person’s conversation is `named`. A group’s members come from the REST API (`complete` unless the group has an invite link, which makes it `public`). A lookup that fails is public, defaulted.                                                                                                                                                                                                                                                                                                                                                   |
@@ -1137,7 +1137,9 @@ author’s `author_association` (`OWNER`, `MEMBER`, `CONTRIBUTOR`, `NONE`, …) 
 `X-Hub-Signature-256` matches the configured secret, `forged` otherwise.
 
 [`GitHub.audience()`](_autosummary/correspond.channels.github.html.md#correspond.channels.github.GitHub.audience) says who can read a conversation: the repository’s readership,
-from its visibility, and its collaborators when the account may list them.
+from its visibility, and its collaborators and pending invitations when the account may list
+them (an invited person reads the repository once they accept; listing invitations needs
+admin rights, so a token without them cannot show a repository to be the owner’s alone).
 
 ```pycon
 >>> GitHub().parse_ref("OctoCat/Hello-World#1").encoded
@@ -5730,10 +5732,10 @@ Raise [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refus
 
 Allow only a private GitHub repository whose complete collaborator list is the owner alone.
 
-Not looked at: pending invitations, and apps or webhooks that read the repository (no
+Not looked at: apps or webhooks that read the repository (no
 audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation’s repository, a
-repository whose collaborators the account cannot list (nobody can show it is
-owner-only), one with any other collaborator, and any channel but GitHub.
+repository whose collaborators or pending invitations the account cannot list (nobody can show it is
+owner-only), one with any other collaborator or a pending invitation, and any channel but GitHub.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -7284,7 +7286,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-09 22:37 UTC** from commit <a href="https://github.com/addaix/correspond/commit/6cae01537bbb821a27f0dd96de2a9a446ae9eb27"><code>6cae015</code></a> on branch <code>main</code>, for **correspond 0.0.76** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 22:48 UTC** from commit <a href="https://github.com/addaix/correspond/commit/5df95d908d9be5a53c91933f2938106676e589cc"><code>5df95d9</code></a> on branch <code>main</code>, for **correspond 0.0.77** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7293,7 +7295,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/6cae01537bbb821a27f0dd96de2a9a446ae9eb27"><code>6cae01537bbb821a27f0dd96de2a9a446ae9eb27</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/5df95d908d9be5a53c91933f2938106676e589cc"><code>5df95d908d9be5a53c91933f2938106676e589cc</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7304,9 +7306,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48421817015">48421817015</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48423728835">48423728835</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6cae01537bbb821a27f0dd96de2a9a446ae9eb27</code> (in the history of the built commit) |
+| Event commit | <code>5df95d908d9be5a53c91933f2938106676e589cc</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7331,13 +7333,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.76/">0.0.76</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.77/">0.0.77</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 6cae01537bbb821a27f0dd96de2a9a446ae9eb27
+git checkout 5df95d908d9be5a53c91933f2938106676e589cc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

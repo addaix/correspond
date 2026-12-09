@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=461c1127"></script>
+    <script src="../../_static/documentation_options.js?v=e264953e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.76" />
+  <meta name="docsearch:version" content="0.0.77" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -743,6 +743,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The one reader class a listable private repository cannot rule out; see the GitHub adapter.</span>
 <span class="n">_UNLISTED</span> <span class="o">=</span> <span class="s2">"collaborators and team members the gh account cannot list"</span>
+<span class="c1">#: The same for invitations, and the ``authority`` of an invited reader; see the GitHub adapter.</span>
+<span class="n">_UNLISTED_INVITATIONS</span> <span class="o">=</span> <span class="s2">"invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"</span>
+<span class="n">_PENDING</span> <span class="o">=</span> <span class="s2">"pending invitation"</span>
 
 
 <div class="viewcode-block" id="owner_only">
@@ -750,10 +753,10 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">owner_only</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">found</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Allow only a private GitHub repository whose complete collaborator list is the owner alone.</span>
 
-<span class="sd">    Not looked at: pending invitations, and apps or webhooks that read the repository (no</span>
+<span class="sd">    Not looked at: apps or webhooks that read the repository (no</span>
 <span class="sd">    audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation's repository, a</span>
-<span class="sd">    repository whose collaborators the account cannot list (nobody can show it is</span>
-<span class="sd">    owner-only), one with any other collaborator, and any channel but GitHub.</span>
+<span class="sd">    repository whose collaborators or pending invitations the account cannot list (nobody can show it is</span>
+<span class="sd">    owner-only), one with any other collaborator or a pending invitation, and any channel but GitHub.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">channel</span> <span class="o">!=</span> <span class="s2">"github"</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"owner-only is defined for GitHub repositories, not </span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">channel</span><span class="si">}</span><span class="s2">"</span>
@@ -764,13 +767,24 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"the repository is not owned by a user (audience scope </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">scope</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">if</span> <span class="n">_UNLISTED</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">classes</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"the collaborators cannot be listed, so the repository cannot be shown to have none"</span>
+    <span class="k">if</span> <span class="n">_UNLISTED_INVITATIONS</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">classes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"the pending invitations cannot be listed, so the repository cannot be shown to have none"</span>
     <span class="n">others</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="n">r</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="n">r</span><span class="o">.</span><span class="n">native_id</span> <span class="ow">or</span> <span class="s2">"?"</span>
             <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">readers</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">owner</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">owner</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">authority</span> <span class="o">!=</span> <span class="n">_PENDING</span>
         <span class="p">}</span>
     <span class="p">)</span>
+    <span class="n">invited</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span>
+            <span class="n">r</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="n">r</span><span class="o">.</span><span class="n">native_id</span> <span class="ow">or</span> <span class="s2">"?"</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">readers</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">handle</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">owner</span> <span class="ow">and</span> <span class="n">r</span><span class="o">.</span><span class="n">authority</span> <span class="o">==</span> <span class="n">_PENDING</span>
+        <span class="p">}</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">invited</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"an invitation to </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">invited</span><span class="p">)</span><span class="si">}</span><span class="s2"> is pending: they read the repository once they accept"</span>
     <span class="k">if</span> <span class="n">others</span><span class="p">:</span>
         <span class="k">return</span> <span class="sa">f</span><span class="s2">"the repository has other collaborators (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span><span class="w"> </span><span class="n">others</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="o">.</span><span class="n">readers</span><span class="p">:</span>

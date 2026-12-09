@@ -63,10 +63,10 @@ Raise [`Refused`](correspond.errors.html.md#correspond.errors.Refused) unless `f
 
 Allow only a private GitHub repository whose complete collaborator list is the owner alone.
 
-Not looked at: pending invitations, and apps or webhooks that read the repository (no
+Not looked at: apps or webhooks that read the repository (no
 audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation’s repository, a
-repository whose collaborators the account cannot list (nobody can show it is
-owner-only), one with any other collaborator, and any channel but GitHub.
+repository whose collaborators or pending invitations the account cannot list (nobody can show it is
+owner-only), one with any other collaborator or a pending invitation, and any channel but GitHub.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
