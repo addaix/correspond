@@ -14,7 +14,7 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
 says so. The URL must be `http` or `https` with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
-is reported undelivered, not re-posted somewhere else). A URL is kept out of every plan and
+is reported `unconfirmed`: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and
 error message: they name the host at most.
 
 The body is one JSON object, `{"text": ..., "title": ..., "priority": ...}` (a key whose

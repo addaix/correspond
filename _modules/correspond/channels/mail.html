@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=d59c1f54"></script>
+    <script src="../../../_static/documentation_options.js?v=71e49b4d"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.74" />
+  <meta name="docsearch:version" content="0.0.75" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1331,7 +1331,8 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">oauth</span><span class="p">:</span>
-                <span class="n">conn</span><span class="o">.</span><span class="n">authenticate</span><span class="p">(</span><span class="s2">"XOAUTH2"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_challenge</span><span class="p">:</span> <span class="n">login</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+                <span class="n">replies</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">([</span><span class="n">login</span><span class="o">.</span><span class="n">encode</span><span class="p">()])</span>  <span class="c1"># the token once; an empty line answers an error challenge</span>
+                <span class="n">conn</span><span class="o">.</span><span class="n">authenticate</span><span class="p">(</span><span class="s2">"XOAUTH2"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">_challenge</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="n">replies</span><span class="p">,</span> <span class="sa">b</span><span class="s2">""</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">conn</span><span class="o">.</span><span class="n">login</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">password</span><span class="p">)</span>
         <span class="k">except</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
