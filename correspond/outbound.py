@@ -77,7 +77,6 @@ from correspond.errors import (
     BeforeSendUnavailable,
     CheckRequired,
     CorrespondError,
-    Refused,
     Stopped,
 )
 from correspond.model import Audience, ConversationRef, Draft
@@ -288,12 +287,6 @@ def check(
             except Stopped:
                 refused_by_policy = True
                 raise
-            except Exception as error:  # a policy that crashes refuses, never allows
-                refused_by_policy = True
-                raise Refused(
-                    f"audience {audience}: the policy raised {type(error).__name__}: {error}",
-                    audience_policy=audience,
-                ) from error
         func, name = resolve(before_send, require=require_check)
         answer = func(
             ref,

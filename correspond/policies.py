@@ -103,7 +103,13 @@ def enforce(name: str, ref: ConversationRef, found: Any) -> None:
             f"unknown audience policy {name!r}; known: {', '.join(sorted(AUDIENCE_POLICIES))}",
             audience_policy=name,
         )
-    reason = policy(ref, found)
+    try:
+        reason = policy(ref, found)
+    except Exception as error:  # a policy that crashes refuses, never allows
+        raise Refused(
+            f"audience {name}: the policy raised {type(error).__name__}: {error}",
+            audience_policy=name,
+        ) from error
     if reason is not None:
         raise Refused(f"audience {name}: {reason}", audience_policy=name)
 

@@ -142,7 +142,7 @@ def test_other_schemes_and_embedded_credentials_are_refused_without_echoing_the_
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
-def test_a_redirect_is_not_followed_and_is_not_delivered(monkeypatch, receiver, status):
+def test_a_redirect_is_not_followed_and_is_unconfirmed(monkeypatch, receiver, status):
     """301-303 are followed by urllib's default handler (as a GET), 307 and 308 are not: all five must stop here."""
     elsewhere, landed = receiver
 

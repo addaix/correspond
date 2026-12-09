@@ -10,7 +10,7 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
 says so. The URL must be ``http`` or ``https`` with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
-is reported undelivered, not re-posted somewhere else). A URL is kept out of every plan and
+is reported ``unconfirmed``: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and
 error message: they name the host at most.
 
 The body is one JSON object, ``{"text": ..., "title": ..., "priority": ...}`` (a key whose
@@ -181,7 +181,7 @@ class Webhook:
             notes=(
                 "send only: no read, listen, edit or sender identity",
                 "webhook:<alias> posts JSON {text, title, priority} to the URL in CORRESPOND_WEBHOOK_URL_<ALIAS> (or the Keychain item correspond-webhook-url-<alias>); a reference never holds the URL",
-                "http and https only; a redirect is never followed and counts as not delivered",
+                "http and https only; a redirect is never followed and the send is unconfirmed (the receiver may have accepted it)",
                 "signed with HMAC-SHA256 (sha256=<hex> in the signature_header, default X-Signature) when a secret is set",
                 "audience is public and incomplete: who reads depends on the receiver, which correspond does not ask",
                 "a dry run reads only the environment",
