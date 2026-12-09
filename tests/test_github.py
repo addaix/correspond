@@ -374,6 +374,23 @@ def test_opening_an_issue_needs_a_title():
     assert opened.conversation == f"github:{REPO}#7" and opened.message_id == "issue-7"
 
 
+def test_a_send_to_a_moved_repository_fails_and_creates_nothing():
+    gh = ScriptedGh(WHOAMI, ("POST", rf"repos/{REPO}/issues", (301, {"message": "Moved"})))
+    result = correspond.send(
+        f"github:{REPO}", "body", title="t", registry={"github": GitHub(run=gh)}
+    )
+    assert (result.ok, result.error_kind) == (False, "not_found")
+    assert "moved" in result.error
+
+
+def test_an_issue_reply_without_a_number_is_unconfirmed_not_sent():
+    gh = ScriptedGh(WHOAMI, ("POST", rf"repos/{REPO}/issues", (201, {})))
+    result = correspond.send(
+        f"github:{REPO}", "body", title="t", registry={"github": GitHub(run=gh)}
+    )
+    assert (result.ok, result.error_kind) == (False, "unconfirmed")
+
+
 def test_commenting_on_a_discussion_and_replying_to_a_comment():
     def graphql(payload):
         query = payload["query"]

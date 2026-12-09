@@ -387,6 +387,23 @@ def _parse_reply(output: str) -> _Reply | None:
     return _Reply(status, headers, body)
 
 
+def _moved_error(reply: _Reply, what: str) -> ChannelError:
+    """A write that GitHub answered with a redirect was not applied: the repository moved.
+
+    ``gh api`` does not repeat a POST or PATCH at the new address, and the caller's
+    audience check was made for the old reference, so the write fails and names the target.
+    """
+    new = str(reply.headers.get("location") or "")
+    match = re.search(r"/repositories/(\d+)|repos/([^/]+/[^/]+)", new)
+    where = f" ({new})" if new else ""
+    to = f" to {match.group(2)}" if match and match.group(2) else ""
+    return ChannelError(
+        f"{what} was answered with a redirect (HTTP {reply.status}): the repository has moved{to}{where}; "
+        "nothing was applied. Address it by its current owner/name",
+        kind="not_found",
+    )
+
+
 def _gh_error(stderr: str, returncode: int) -> ChannelError:
     text = stderr.strip() or f"gh exited with status {returncode}"
     lowered = text.lower()
@@ -1025,6 +1042,8 @@ class GitHub:
             raise _gh_error(proc.stderr or "", proc.returncode)
         if reply.status >= 400 and reply.status not in set(allow):
             raise _status_error(reply, f"{method} {path.split('?', 1)[0]}")
+        if method != "GET" and 300 <= reply.status < 400:
+            raise _moved_error(reply, f"{method} {path.split('?', 1)[0]}")
         return reply
 
     def _graphql(self, query: str, variables: Mapping[str, Any]) -> dict:
@@ -1991,6 +2010,12 @@ class GitHub:
                 ).json()
                 or {}
             )
+            if not data.get("number"):
+                raise ChannelError(
+                    f"GitHub answered POST repos/{owner}/{repo}/issues without the issue; "
+                    f"it may have been opened: read github:{owner}/{repo} before trying again",
+                    kind="unconfirmed",
+                )
             plan.update(_read_back(fields, data))
             return self._done(
                 f"github:{owner}/{repo}#{data.get('number')}",
@@ -2056,6 +2081,12 @@ class GitHub:
                 ).json()
                 or {}
             )
+            if not data.get("id"):
+                raise ChannelError(
+                    f"GitHub answered the comment on {target} without the comment; "
+                    "it may have been posted: read the conversation before trying again",
+                    kind="unconfirmed",
+                )
             return self._done(
                 ref.encoded,
                 "send",
