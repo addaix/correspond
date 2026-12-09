@@ -1103,7 +1103,9 @@ def send(
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
         )
-    not_attempted: list[bool] = []  # set when the re-check stopped the send before the write
+    not_attempted: list[
+        bool
+    ] = []  # set when the re-check stopped the send before the write
     if since is not None:
         moved = _moved_result(
             adapter, ref, since, dry_run=dry_run, registry=registry, sent_log=sent_log

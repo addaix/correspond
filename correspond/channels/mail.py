@@ -609,7 +609,9 @@ class Email:
             ) from None
         try:
             if oauth:
-                replies = iter([login.encode()])  # the token once; an empty line answers an error challenge
+                replies = iter(
+                    [login.encode()]
+                )  # the token once; an empty line answers an error challenge
                 conn.authenticate("XOAUTH2", lambda _challenge: next(replies, b""))
             else:
                 conn.login(user, password)
