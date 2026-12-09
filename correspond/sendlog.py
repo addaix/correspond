@@ -42,6 +42,7 @@ def record_send(
     """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""
     record = {
         "conversation": conversation,
+        "sent_in": result.get("conversation"),  # where the message really is: a new issue is #N of the repository asked
         "at": at.isoformat(),
         "message_id": result.get("message_id"),
         "url": result.get("url"),
