@@ -440,7 +440,12 @@ class WhatsAppDesktop:
             channel=self.name,
             id=chat_jid or str(session_pk),
             kind="group" if group else "chat",
-            parent=asked or _named(chat_name, conversation_kind=("group" if group else "chat"), channel=self.name),
+            parent=asked
+            or _named(
+                chat_name,
+                conversation_kind=("group" if group else "chat"),
+                channel=self.name,
+            ),
         )
         if from_me:
             sender = "me"
@@ -683,7 +688,9 @@ def _decode_cursor(cursor: str | None) -> tuple[int | None, dict[str, str]]:
         return int(cursor), {}
     try:
         data = json.loads(cursor)
-        return int(data["pk"]), {str(k): str(v) for k, v in (data.get("sig") or {}).items()}
+        return int(data["pk"]), {
+            str(k): str(v) for k, v in (data.get("sig") or {}).items()
+        }
     except (ValueError, KeyError, TypeError):
         return None, {}
 
@@ -692,7 +699,9 @@ def _encode_cursor(top: int, signatures: Mapping[str, str]) -> str:
     return json.dumps({"pk": top, "sig": dict(signatures)}, separators=(",", ":"))
 
 
-def _named(chat_name: str | None, *, conversation_kind: str, channel: str) -> ConversationRef | None:
+def _named(
+    chat_name: str | None, *, conversation_kind: str, channel: str
+) -> ConversationRef | None:
     """The chat's current name as a slug reference, kept as a message's parent when the chat was asked for by its JID, so rules written against the slug still match."""
     name = slug(chat_name or "")
     if not name:
