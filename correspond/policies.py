@@ -49,10 +49,10 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
         return "the repository is public or its audience could not be looked up"
     if found.scope != Scope.NAMED:
         return f"the repository is not owned by a user (audience scope {found.scope})"
-    if _UNLISTED_INVITATIONS in found.classes:
-        return "the pending invitations cannot be listed, so the repository cannot be shown to have none"
     if _UNLISTED in found.classes:
         return "the collaborators cannot be listed, so the repository cannot be shown to have none"
+    if _UNLISTED_INVITATIONS in found.classes:
+        return "the pending invitations cannot be listed, so the repository cannot be shown to have none"
     others = sorted(
         {
             r.handle or r.native_id or "?"

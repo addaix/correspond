@@ -283,3 +283,12 @@ def test_invitations_that_cannot_be_listed_refuse_owner_only():
     result = _send(gh)
     assert (result.ok, result.error_kind) == (False, "refused")
     assert "invitations cannot be listed" in result.error
+
+
+def test_the_policy_strings_match_the_adapter_that_produces_them():
+    """policies.py cannot import the adapter, so a copy that drifted would let a repository through."""
+    from correspond.channels import github
+
+    assert policies._UNLISTED == github.UNLISTED_COLLABORATORS
+    assert policies._UNLISTED_INVITATIONS == github.UNLISTED_INVITATIONS
+    assert policies._PENDING == github.PENDING_INVITATION

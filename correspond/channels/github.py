@@ -52,7 +52,9 @@ author's ``author_association`` (``OWNER``, ``MEMBER``, ``CONTRIBUTOR``, ``NONE`
 ``X-Hub-Signature-256`` matches the configured secret, ``forged`` otherwise.
 
 :meth:`GitHub.audience` says who can read a conversation: the repository's readership,
-from its visibility, and its collaborators when the account may list them.
+from its visibility, and its collaborators and pending invitations when the account may list
+them (an invited person reads the repository once they accept; listing invitations needs
+admin rights, so a token without them cannot show a repository to be the owner's alone).
 
 >>> GitHub().parse_ref("OctoCat/Hello-World#1").encoded
 'github:octocat/hello-world#1'
@@ -1700,7 +1702,7 @@ class GitHub:
         by_user = visibility == "private" and owner_data.get("type") == "User"
         readers = [_reader(owner_data)] if by_user else []
         classes = [WATCHERS, APPS_AND_WEBHOOKS]
-        listed = False
+        listed = invitations_listed = False
         permissions = data.get("permissions") or {}
         if any(permissions.get(p) for p in LISTING_PERMISSIONS):
             collaborators, listed, note = self._collaborators(path)
@@ -1709,8 +1711,6 @@ class GitHub:
             invited, invitations_listed, note = self._invitations(path)
             readers += invited
             evidence.append(note)
-            if not invitations_listed:
-                classes.append(UNLISTED_INVITATIONS)
             if not by_user:
                 evidence.append(self._teams(path))
         else:
@@ -1719,7 +1719,7 @@ class GitHub:
             )
         if not listed:
             classes.append(UNLISTED_COLLABORATORS)
-        if not any(permissions.get(p) for p in LISTING_PERMISSIONS):
+        if not invitations_listed:
             classes.append(UNLISTED_INVITATIONS)
         if not by_user:
             classes += self._organisation_classes(owner, evidence)
