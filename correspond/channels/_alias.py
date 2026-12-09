@@ -80,8 +80,9 @@ def lookup_url(
     dry_run: bool,
     keychain_get: Callable[[str], str],
     has_keychain: Callable[[], bool],
+    read_keychain_in_dry_run: bool = False,
 ) -> AliasLookup:
-    """The alias's URL from the environment, else the Keychain. A dry run reads only the environment.
+    """The alias's URL from the environment, else the Keychain. A dry run reads only the environment, unless ``read_keychain_in_dry_run`` (a channel whose plan must name the destination).
 
     The URL is returned as stored (stripped); checking it is the channel's own business.
     """
@@ -91,7 +92,7 @@ def lookup_url(
     if not has_keychain():
         return AliasLookup(None, "missing")
     service = keychain_service(channel, "url", alias)
-    if dry_run:
+    if dry_run and not read_keychain_in_dry_run:
         return AliasLookup(None, "pending", service)
     url = (keychain_get(service) or "").strip()
     return AliasLookup(url, "keychain") if url else AliasLookup(None, "missing")
