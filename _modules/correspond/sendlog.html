@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5c6fbccc"></script>
+    <script src="../../_static/documentation_options.js?v=f81738d5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.80" />
+  <meta name="docsearch:version" content="0.0.81" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -758,7 +758,9 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""</span>
     <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">conversation</span><span class="p">,</span>
-        <span class="s2">"sent_in"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">),</span>  <span class="c1"># where the message really is: a new issue is #N of the repository asked</span>
+        <span class="s2">"sent_in"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+            <span class="s2">"conversation"</span>
+        <span class="p">),</span>  <span class="c1"># where the message really is: a new issue is #N of the repository asked</span>
         <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span>
         <span class="s2">"url"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span>

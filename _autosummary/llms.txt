@@ -13,6 +13,7 @@
 - [correspond.channels.apprise](correspond.channels.apprise.html.md): Apprise: send-only notifications to the long tail of services (about 155), each named by an alias.
 - [correspond.channels.discord](correspond.channels.discord.html.md): Discord: a bot reading and posting in channels over REST, through discorddol.
 - [correspond.channels.gdrive](correspond.channels.gdrive.html.md): Google Drive: a shared folder, read only, where files that a conversation announces arrive.
+- [correspond.channels.gforms](correspond.channels.gforms.html.md): Google Forms: &#96;send&#96; creates a form from a list of questions, &#96;read&#96; and &#96;listen&#96; return its respons...
 - [correspond.channels.github](correspond.channels.github.html.md): GitHub: issues, pull request conversations and discussions, through the &#96;gh&#96; CLI.
 - [correspond.channels.github_webhook](correspond.channels.github_webhook.html.md): GitHub webhook receiver: &#96;discussion_comment&#96; deliveries, so listen sees every discussion reply.
 - [correspond.channels.macos](correspond.channels.macos.html.md): macOS Notification Centre: a banner on this Mac (send only).

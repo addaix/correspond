@@ -1,0 +1,18 @@
+correspond.channels.gforms
+==========================
+
+.. automodule:: correspond.channels.gforms
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      BODY_SCOPE
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      GoogleForms
+   

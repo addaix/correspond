@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5c6fbccc"></script>
+    <script src="../_static/documentation_options.js?v=f81738d5"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.80" />
+  <meta name="docsearch:version" content="0.0.81" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -327,6 +327,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.apprise.html">correspond.channels.apprise</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.discord.html">correspond.channels.discord</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.gdrive.html">correspond.channels.gdrive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gforms.html">correspond.channels.gforms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
@@ -451,9 +452,9 @@ its length.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.auth.auth_main" title="correspond.auth.auth_main"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auth_main</span></code></a>(argv, *[, callback, http, run, ...])</p></td>
-<td><p>Run <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">email</span></code>; the exit status (0 stored, 2 usage or a refusal).</p></td>
+<td><p>Run <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">email</span></code> or <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">gforms</span></code>; the exit status (0 stored, 2 usage or a refusal).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.auth.store_secret" title="correspond.auth.store_secret"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_secret</span></code></a>(service, secret, *[, run, data_dir])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.auth.store_secret" title="correspond.auth.store_secret"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store_secret</span></code></a>(service, secret, *[, run, ...])</p></td>
 <td><p>Keep <code class="docutils literal notranslate"><span class="pre">secret</span></code>: in the Keychain when it takes it (and reads it back), else a 0600 file.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">usage</span></code>()</p></td>
@@ -476,7 +477,7 @@ its length.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.auth.auth_main">
 <span class="sig-prename descclassname"><span class="pre">correspond.auth.</span></span><span class="sig-name descname"><span class="pre">auth_main</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">argv</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">callback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">http</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">urllib_http&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">function</span> <span class="pre">print&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/auth.html#auth_main"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.auth.auth_main" title="Link to this definition">#</a></dt>
-<dd><p>Run <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">email</span></code>; the exit status (0 stored, 2 usage or a refusal).</p>
+<dd><p>Run <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">email</span></code> or <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">gforms</span></code>; the exit status (0 stored, 2 usage or a refusal).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
@@ -486,7 +487,7 @@ its length.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.auth.store_secret">
-<span class="sig-prename descclassname"><span class="pre">correspond.auth.</span></span><span class="sig-name descname"><span class="pre">store_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">service</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">secret</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/auth.html#store_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.auth.store_secret" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.auth.</span></span><span class="sig-name descname"><span class="pre">store_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">service</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">secret</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'email-oauth/refresh_token'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'CORRESPOND_EMAIL_REFRESH_TOKEN'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/auth.html#store_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.auth.store_secret" title="Link to this definition">#</a></dt>
 <dd><p>Keep <code class="docutils literal notranslate"><span class="pre">secret</span></code>: in the Keychain when it takes it (and reads it back), else a 0600 file. Where, as words.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>

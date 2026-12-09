@@ -13,6 +13,7 @@ correspond.channels
    apprise
    discord
    gdrive
+   gforms
    github
    github_webhook
    macos

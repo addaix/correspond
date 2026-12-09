@@ -21,10 +21,10 @@ its length.
 
 ### Functions
 
-| [`auth_main`](#correspond.auth.auth_main)(argv, \*[, callback, http, run, ...])    | Run `auth email`; the exit status (0 stored, 2 usage or a refusal).                    |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`store_secret`](#correspond.auth.store_secret)(service, secret, \*[, run, data_dir]) | Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file. |
-| `usage`()                                                                                           |                                                                                        |
+| [`auth_main`](#correspond.auth.auth_main)(argv, \*[, callback, http, run, ...])   | Run `auth email` or `auth gforms`; the exit status (0 stored, 2 usage or a refusal).   |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`store_secret`](#correspond.auth.store_secret)(service, secret, \*[, run, ...])     | Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file. |
+| `usage`()                                                                                          |                                                                                        |
 
 ### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth'})*
 
@@ -35,12 +35,12 @@ no agent surface offers them.
 
 ### correspond.auth.auth_main(argv, \*, callback=None, http=<function urllib_http>, run=<function run>, data_dir=None, out=<built-in function print>)
 
-Run `auth email`; the exit status (0 stored, 2 usage or a refusal).
+Run `auth email` or `auth gforms`; the exit status (0 stored, 2 usage or a refusal).
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### correspond.auth.store_secret(service, secret, \*, run=<function run>, data_dir=None)
+### correspond.auth.store_secret(service, secret, \*, run=<function run>, data_dir=None, token_file='email-oauth/refresh_token', env='CORRESPOND_EMAIL_REFRESH_TOKEN')
 
 Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file. Where, as words.
 
