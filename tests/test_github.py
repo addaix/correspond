@@ -14,6 +14,7 @@ from correspond.channels.github import (
     BASE_PERMISSION_DEFAULT,
     SECURITY_MANAGERS,
     UNLISTED_COLLABORATORS,
+    UNLISTED_INVITATIONS,
     WATCHERS,
     GitHub,
     _parse_reply,
@@ -1301,6 +1302,7 @@ def _owned_by_example_bot(*collaborators, cut=False):
             rf"repos/example-bot/app/collaborators\?per_page=100&page={pages}",
             (200, list(collaborators)),
         ),
+        ("GET", rf"repos/example-bot/app/invitations\?per_page=100&page={pages}", (200, [])),
     )
 
 
@@ -1351,7 +1353,13 @@ def test_a_private_organisation_repository_reaches_members_through_the_base_perm
         None,
         False,
     )
-    expected = {WATCHERS, APPS_AND_WEBHOOKS, SECURITY_MANAGERS, UNLISTED_COLLABORATORS}
+    expected = {
+        WATCHERS,
+        APPS_AND_WEBHOOKS,
+        SECURITY_MANAGERS,
+        UNLISTED_COLLABORATORS,
+        UNLISTED_INVITATIONS,
+    }
     assert set(found.classes) == expected | (
         {BASE_PERMISSION_DEFAULT} if member_class else set()
     )
@@ -1385,6 +1393,7 @@ def test_collaborators_are_listed_with_write_access_and_stay_a_lower_bound():
             r"repos/example-org/app/collaborators\?per_page=100&page=1",
             (200, [_user("example-bot", 7), _user("ada", 3)]),
         ),
+        ("GET", r"repos/example-org/app/invitations\?per_page=100&page=1", (200, [])),
         (
             "GET",
             r"repos/example-org/app/teams\?per_page=100&page=1",
@@ -1440,6 +1449,7 @@ def test_the_audience_does_not_depend_on_who_asks_or_whether_gh_can_say():
             r"repos/example-bot/app/collaborators\?per_page=100&page=1",
             (200, [_user("example-bot", 7), _user("ada", 3)]),
         ),
+        ("GET", r"repos/example-bot/app/invitations\?per_page=100&page=1", (200, [])),
     )
     other_account = ScriptedGh(("GET", "user", (200, {"login": "ada"})), *routes)
     no_account = ScriptedGh(("GET", "user", (502, {"message": "Bad Gateway"})), *routes)
@@ -1454,7 +1464,12 @@ def test_a_users_private_repository_seen_by_a_reader_is_only_a_lower_bound():
     found = _audience(gh)
     assert (found.scope, found.complete, found.external) == ("named", False, None)
     assert [r.handle for r in found.readers] == ["example"]
-    assert set(found.classes) == {WATCHERS, APPS_AND_WEBHOOKS, UNLISTED_COLLABORATORS}
+    assert set(found.classes) == {
+        WATCHERS,
+        APPS_AND_WEBHOOKS,
+        UNLISTED_COLLABORATORS,
+        UNLISTED_INVITATIONS,
+    }
 
 
 def test_collaborators_refused_despite_write_access_leave_the_list_unknown():
@@ -1465,6 +1480,7 @@ def test_collaborators_refused_despite_write_access_leave_the_list_unknown():
             rf"repos/{APP}/collaborators\?per_page=100&page=1",
             (403, {"message": "Must have push access to view repository collaborators."}),
         ),
+        ("GET", rf"repos/{APP}/invitations\?per_page=100&page=1", (403, {"message": "admin"})),
     )
     found = _audience(gh)
     assert (found.complete, found.defaulted) == (False, False)

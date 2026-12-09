@@ -29,15 +29,18 @@ CACHE_TTL_S = 30.0
 
 #: The one reader class a listable private repository cannot rule out; see the GitHub adapter.
 _UNLISTED = "collaborators and team members the gh account cannot list"
+#: The same for invitations, and the ``authority`` of an invited reader; see the GitHub adapter.
+_UNLISTED_INVITATIONS = "invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"
+_PENDING = "pending invitation"
 
 
 def owner_only(ref: ConversationRef, found: Any) -> str | None:
     """Allow only a private GitHub repository whose complete collaborator list is the owner alone.
 
-    Not looked at: pending invitations, and apps or webhooks that read the repository (no
+    Not looked at: apps or webhooks that read the repository (no
     audience reader can list them). Refused: a public or unknown (defaulted) audience, an organisation's repository, a
-    repository whose collaborators the account cannot list (nobody can show it is
-    owner-only), one with any other collaborator, and any channel but GitHub.
+    repository whose collaborators or pending invitations the account cannot list (nobody can show it is
+    owner-only), one with any other collaborator or a pending invitation, and any channel but GitHub.
     """
     if ref.channel != "github":
         return f"owner-only is defined for GitHub repositories, not {ref.channel}"
@@ -48,13 +51,24 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
         return f"the repository is not owned by a user (audience scope {found.scope})"
     if _UNLISTED in found.classes:
         return "the collaborators cannot be listed, so the repository cannot be shown to have none"
+    if _UNLISTED_INVITATIONS in found.classes:
+        return "the pending invitations cannot be listed, so the repository cannot be shown to have none"
     others = sorted(
         {
             r.handle or r.native_id or "?"
             for r in found.readers
-            if (r.handle or "").lower() != owner
+            if (r.handle or "").lower() != owner and r.authority != _PENDING
         }
     )
+    invited = sorted(
+        {
+            r.handle or r.native_id or "?"
+            for r in found.readers
+            if (r.handle or "").lower() != owner and r.authority == _PENDING
+        }
+    )
+    if invited:
+        return f"an invitation to {', '.join(invited)} is pending: they read the repository once they accept"
     if others:
         return f"the repository has other collaborators ({', '.join(map(str, others))})"
     if not found.readers:

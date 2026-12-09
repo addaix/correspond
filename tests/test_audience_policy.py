@@ -40,11 +40,19 @@ def _repo_route(visibility="private", *, admin=True, owner="example"):
     )
 
 
-def _collaborators(*users):
+def _collaborators(*users, invited=()):
+    """The collaborators route and the pending-invitations route (empty unless ``invited``)."""
     return (
-        "GET",
-        rf"repos/{REPO}/collaborators\?per_page=100&page=1",
-        (200, list(users)),
+        (
+            "GET",
+            rf"repos/{REPO}/collaborators\?per_page=100&page=1",
+            (200, list(users)),
+        ),
+        (
+            "GET",
+            rf"repos/{REPO}/invitations\?per_page=100&page=1",
+            (200, [{"invitee": u} for u in invited]),
+        ),
     )
 
 
@@ -67,7 +75,7 @@ def test_a_public_repository_is_refused():
 
 def test_a_private_repository_with_a_collaborator_is_refused():
     gh = ScriptedGh(
-        WHOAMI, _repo_route(), _collaborators(_user("example", 10), _user("ada", 3)), POST
+        WHOAMI, _repo_route(), *_collaborators(_user("example", 10), _user("ada", 3)), POST
     )
     result = _send(gh)
     assert (result.ok, result.error_kind) == (False, "refused")
@@ -76,7 +84,7 @@ def test_a_private_repository_with_a_collaborator_is_refused():
 
 def test_a_private_repository_with_no_other_collaborator_is_allowed():
     gh = ScriptedGh(
-        WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST
+        WHOAMI, PROBE, _repo_route(), *_collaborators(_user("example", 10)), POST
     )
     result = _send(gh)
     assert result.ok and len(_posted(gh)) == 1
@@ -84,7 +92,7 @@ def test_a_private_repository_with_no_other_collaborator_is_allowed():
 
 def test_the_owner_is_compared_without_case():
     gh = ScriptedGh(
-        WHOAMI, PROBE, _repo_route(), _collaborators(_user("Example", 7)), POST
+        WHOAMI, PROBE, _repo_route(), *_collaborators(_user("Example", 7)), POST
     )
     assert _send(gh, "github:Example/app#12").ok
 
@@ -127,7 +135,7 @@ def test_without_a_policy_nothing_changes():
 
 def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
     gh = ScriptedGh(
-        WHOAMI, PROBE, _repo_route(), _collaborators(_user("example", 10)), POST
+        WHOAMI, PROBE, _repo_route(), *_collaborators(_user("example", 10)), POST
     )
     registry = {"github": GitHub(run=gh)}
     kwargs = dict(audience="owner-only", registry=registry)
@@ -147,7 +155,7 @@ def test_a_dry_run_then_the_send_look_up_once_and_a_stale_answer_expires():
 
 
 def test_the_cached_audience_expires():
-    gh = ScriptedGh(WHOAMI, _repo_route(), _collaborators(_user("example", 10)))
+    gh = ScriptedGh(WHOAMI, _repo_route(), *_collaborators(_user("example", 10)))
     registry = {"github": GitHub(run=gh)}
     ref = correspond.ConversationRef.parse(REF)
     times = iter([0.0, 1.0, policies.CACHE_TTL_S + 2, policies.CACHE_TTL_S + 2])
@@ -189,7 +197,7 @@ def test_a_collaborator_without_a_login_refuses_cleanly():
         WHOAMI,
         PROBE,
         _repo_route(),
-        _collaborators(_user("example", 10), {"id": 5, "type": "User"}),
+        *_collaborators(_user("example", 10), {"id": 5, "type": "User"}),
         POST,
     )
     result = _send(gh)
@@ -226,9 +234,9 @@ def test_owner_only_with_a_reader_who_has_no_login_refuses_instead_of_raising():
     from correspond.model import ConversationRef, Scope
 
     readers = [
-        NS(handle="example", native_id="1"),
-        NS(handle=None, native_id="2"),
-        NS(handle="other", native_id="3"),
+        NS(handle="example", native_id="1", authority=None),
+        NS(handle=None, native_id="2", authority=None),
+        NS(handle="other", native_id="3", authority=None),
     ]
     found = NS(defaulted=False, scope=Scope.NAMED, classes=(), readers=readers)
     reason = policies.owner_only(ConversationRef(channel="github", id="example/app"), found)
@@ -248,3 +256,39 @@ def test_a_policy_that_crashes_refuses_with_or_without_an_idempotency_key(
     )
     assert (result.ok, result.error_kind) == (False, "refused")
     assert "AttributeError" in result.error
+
+
+def test_a_pending_invitation_refuses_owner_only_and_names_the_invitee():
+    gh = ScriptedGh(
+        WHOAMI,
+        PROBE,
+        _repo_route(),
+        *_collaborators(_user("example", 10), invited=[_user("ada", 3)]),
+        POST,
+    )
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "invitation to ada is pending" in result.error and _posted(gh) == []
+
+
+def test_invitations_that_cannot_be_listed_refuse_owner_only():
+    gh = ScriptedGh(
+        WHOAMI,
+        PROBE,
+        _repo_route(),
+        _collaborators(_user("example", 10))[0],
+        ("GET", rf"repos/{REPO}/invitations\?per_page=100&page=1", (403, {"message": "admin"})),
+        POST,
+    )
+    result = _send(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "invitations cannot be listed" in result.error
+
+
+def test_the_policy_strings_match_the_adapter_that_produces_them():
+    """policies.py cannot import the adapter, so a copy that drifted would let a repository through."""
+    from correspond.channels import github
+
+    assert policies._UNLISTED == github.UNLISTED_COLLABORATORS
+    assert policies._UNLISTED_INVITATIONS == github.UNLISTED_INVITATIONS
+    assert policies._PENDING == github.PENDING_INVITATION

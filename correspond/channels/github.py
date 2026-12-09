@@ -52,7 +52,9 @@ author's ``author_association`` (``OWNER``, ``MEMBER``, ``CONTRIBUTOR``, ``NONE`
 ``X-Hub-Signature-256`` matches the configured secret, ``forged`` otherwise.
 
 :meth:`GitHub.audience` says who can read a conversation: the repository's readership,
-from its visibility, and its collaborators when the account may list them.
+from its visibility, and its collaborators and pending invitations when the account may list
+them (an invited person reads the repository once they accept; listing invitations needs
+admin rights, so a token without them cannot show a repository to be the owner's alone).
 
 >>> GitHub().parse_ref("OctoCat/Hello-World#1").encoded
 'github:octocat/hello-world#1'
@@ -62,6 +64,7 @@ from its visibility, and its collaborators when the account may list them.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import hmac
 import itertools
@@ -302,6 +305,9 @@ WATCHERS = "watchers and participants receive the body by email"
 BASE_PERMISSION_DEFAULT = "every member of the organisation through its base permission (documented default: read)"
 SECURITY_MANAGERS = "members of teams with the organisation's security manager role (read access to every repository)"
 UNLISTED_COLLABORATORS = "collaborators and team members the gh account cannot list"
+UNLISTED_INVITATIONS = "invitations to the repository that the gh account cannot list (an invited person reads it once they accept)"
+#: The ``authority`` of a reader who has been invited and has not accepted yet.
+PENDING_INVITATION = "pending invitation"
 APPS_AND_WEBHOOKS = "apps and webhooks with access to the repository, which can copy its conversations elsewhere"
 #: GitHub lists a repository's collaborators only to accounts with one of these permissions.
 LISTING_PERMISSIONS = ("admin", "maintain", "push")
@@ -1696,11 +1702,14 @@ class GitHub:
         by_user = visibility == "private" and owner_data.get("type") == "User"
         readers = [_reader(owner_data)] if by_user else []
         classes = [WATCHERS, APPS_AND_WEBHOOKS]
-        listed = False
+        listed = invitations_listed = False
         permissions = data.get("permissions") or {}
         if any(permissions.get(p) for p in LISTING_PERMISSIONS):
             collaborators, listed, note = self._collaborators(path)
             readers += collaborators
+            evidence.append(note)
+            invited, invitations_listed, note = self._invitations(path)
+            readers += invited
             evidence.append(note)
             if not by_user:
                 evidence.append(self._teams(path))
@@ -1710,6 +1719,8 @@ class GitHub:
             )
         if not listed:
             classes.append(UNLISTED_COLLABORATORS)
+        if not invitations_listed:
+            classes.append(UNLISTED_INVITATIONS)
         if not by_user:
             classes += self._organisation_classes(owner, evidence)
         if visibility == "internal":
@@ -1743,6 +1754,26 @@ class GitHub:
         if truncated:
             note += f", cut at {MAX_PAGES * PAGE_SIZE}, so the list is a lower bound"
         return [_reader(p) for p in people], not truncated, note
+
+    def _invitations(self, path: str) -> tuple[list[ChannelIdentity], bool, str]:
+        """``(the invited, whether that is all of them, evidence)``: people who will read once they accept; a refusal lists none."""
+        try:
+            invitations, truncated, _ = self._collect(f"{path}/invitations")
+        except ChannelError as error:
+            if error.kind not in _REFUSED_LISTING:
+                raise
+            return [], False, f"pending invitations could not be listed: {error}"
+        invited = [
+            dataclasses.replace(
+                _reader(i.get("invitee") or {}), authority=PENDING_INVITATION
+            )
+            for i in invitations
+            if isinstance(i, Mapping)
+        ]
+        note = f"GET {path}/invitations: {len(invited)} pending"
+        if truncated:
+            note += f", cut at {MAX_PAGES * PAGE_SIZE}, so the list is a lower bound"
+        return invited, not truncated, note
 
     def _teams(self, path: str) -> str:
         try:
