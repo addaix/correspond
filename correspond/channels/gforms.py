@@ -178,7 +178,10 @@ def _checked_questions(native: Mapping[str, Any]) -> list[dict[str, Any]]:
                 or not choices
                 or len(choices) > MAX_CHOICES
                 or not all(
-                    isinstance(c, str) and c.strip() and "\n" not in c and len(c) <= MAX_TITLE_CHARS
+                    isinstance(c, str)
+                    and c.strip()
+                    and "\n" not in c
+                    and len(c) <= MAX_TITLE_CHARS
                     for c in choices
                 )
                 or len({c.strip() for c in choices}) != len(choices)
@@ -281,7 +284,12 @@ class GoogleForms:
         return self._tokens.access_token()
 
     def _call(
-        self, method: str, path: str, payload: Any = None, *, query: Mapping[str, str] | None = None
+        self,
+        method: str,
+        path: str,
+        payload: Any = None,
+        *,
+        query: Mapping[str, str] | None = None,
     ) -> Any:
         """One Forms API call; the JSON answer. A failure names the call, never the token or the form's content."""
         url = f"{API}/{path}" + (f"?{urlencode(query)}" if query else "")
@@ -324,7 +332,14 @@ class GoogleForms:
             grades=(Grade.PLATFORM, Grade.CLAIMED),
             max_title_length=MAX_TITLE_CHARS,
             draft_fields=("questions",),
-            native_fields=("response_id", "answers", "respondent_email", "files", "created_at", "last_submitted_at"),
+            native_fields=(
+                "response_id",
+                "answers",
+                "respondent_email",
+                "files",
+                "created_at",
+                "last_submitted_at",
+            ),
             notes=(
                 "send creates a form (gforms: with a title and native questions) and answers with gforms:<form id> and its responder link; it sends nothing to anyone, and it cannot post to an existing form",
                 "read returns one message per response, the text each question with its answer; a form that lets the respondent type an address, or collects none, grades its responses claimed",
@@ -389,7 +404,8 @@ class GoogleForms:
             raise ChannelError("a form needs a title (--title)", kind="validation")
         if len(title) > MAX_TITLE_CHARS:
             raise ChannelError(
-                f"a form's title is at most {MAX_TITLE_CHARS} characters", kind="validation"
+                f"a form's title is at most {MAX_TITLE_CHARS} characters",
+                kind="validation",
             )
         questions = _checked_questions(draft.native)
         description = (draft.text or "").strip()
@@ -424,7 +440,9 @@ class GoogleForms:
                 dry_run=True,
                 plan=plan,
             )
-        form = self._call("POST", "forms", {"info": {"title": title, "documentTitle": title}})
+        form = self._call(
+            "POST", "forms", {"info": {"title": title, "documentTitle": title}}
+        )
         form_id = str(form.get("formId") or "")
         if not form_id:
             raise ChannelError(
@@ -516,7 +534,8 @@ class GoogleForms:
             ]
             names = [
                 str(f.get("fileName") or f.get("fileId") or "file")
-                for f in ((answer or {}).get("fileUploadAnswers") or {}).get("answers") or ()
+                for f in ((answer or {}).get("fileUploadAnswers") or {}).get("answers")
+                or ()
             ]
             files += names
             shown = values + [f"(file: {n})" for n in names]
@@ -556,9 +575,7 @@ class GoogleForms:
     ) -> list[Message]:
         form = self._form(ref.id)
         titles = self._titles(form)
-        verified = (
-            (form.get("settings") or {}).get("emailCollectionType") == "VERIFIED"
-        )
+        verified = (form.get("settings") or {}).get("emailCollectionType") == "VERIFIED"
         return [
             self._message(ref, r, titles, verified=verified)
             for r in self._responses(ref.id, after=after)
@@ -595,9 +612,13 @@ class GoogleForms:
         after = _time(cursor) if cursor else None
         first = after is None
         if first:
-            after = datetime.fromtimestamp(self.clock(), tz=timezone.utc) - LISTEN_LOOKBACK
+            after = (
+                datetime.fromtimestamp(self.clock(), tz=timezone.utc) - LISTEN_LOOKBACK
+            )
         messages = self._read_form(ref, after=after)
-        if not first:  # the filter is inclusive to the second: drop what the cursor already covers
+        if (
+            not first
+        ):  # the filter is inclusive to the second: drop what the cursor already covers
             messages = [m for m in messages if _submitted(m) > after]
         messages.sort(key=_submitted)
         if limit and limit > 0:
@@ -612,5 +633,7 @@ class GoogleForms:
             for m in messages
         ]
         newest = max((_submitted(m) for m in messages), default=None)
-        final = format_time(newest) if newest else (None if cursor else format_time(after))
+        final = (
+            format_time(newest) if newest else (None if cursor else format_time(after))
+        )
         return with_final_cursor(events, final)
