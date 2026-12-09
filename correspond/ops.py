@@ -42,13 +42,15 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
 
 from correspond import idempotency
 from correspond.errors import (
     ChannelError,
+    CorrespondError,
     InvalidRef,
     MissingRequirement,
     NotSupported,
@@ -110,6 +112,7 @@ __all__ = [
     "react",
     "read",
     "reopen",
+    "replies",
     "send",
     "unlabel",
     "upload",
@@ -938,6 +941,70 @@ def sent(
     if ref is not None:
         ref = ConversationRef.parse(ref).encoded
     return sendlog.sent(sent_log, ref, since=since)
+
+
+#: How far before a send's local time a read starts: the platform's clock and this one may differ.
+_CLOCK_SKEW = timedelta(hours=1)
+
+
+def replies(
+    ref: str | ConversationRef,
+    *,
+    to: str | None = None,
+    code: str | None = None,
+    since: str | datetime | None = None,
+    sent_log: Mapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+) -> list[dict]:
+    """The messages by other people that answer a message correspond sent, each marked how it was found.
+
+    ``to`` names the sent message: its message id, or the ``rests_on`` reference kept with
+    the send (the newest send in ``ref`` that matches; with no ``to``, the newest send
+    there). A message is a reply when
+
+    1. it is in the sent message's thread (its ``reply_to`` or ``thread_root`` is the sent
+       message's id: ``found_by`` ``"thread"``, which a caller can trust), else
+    2. it was written in the conversation after the send and holds ``code`` as a whole
+       token, case-insensitive (``found_by`` ``"code"``, which a caller should show for
+       confirmation: anyone may quote a code).
+
+    Messages from this account are left out. ``since`` reads from that time instead of the
+    send's. A conversation with no recorded send, or a ``to`` the log does not know, is an
+    error: there is no message to find replies to. Each result is
+    ``{"found_by": ..., "message": <Message.to_dict()>}``, oldest first.
+    """
+    canonical = parse_ref(ref, registry=registry)
+    records = sent(canonical, sent_log=sent_log)
+    if to:
+        records = [r for r in records if to in (r.get("message_id"), r.get("rests_on"))]
+    if not records:
+        raise CorrespondError(
+            f"no recorded send in {canonical.encoded}"
+            + (f" matches {to!r}" if to else "")
+            + " (only a message posted through correspond send is in the log)"
+        )
+    record = records[-1]
+    message_id = record.get("message_id")
+    sent_at = parse_time(record["at"])
+    floor = parse_since(since) or sent_at - _CLOCK_SKEW
+    token = (
+        re.compile(rf"(?<![\w-]){re.escape(code)}(?![\w-])", re.IGNORECASE)
+        if code
+        else None
+    )
+    messages = read(canonical, since=floor, registry=registry)
+    # After the send, by the platform's own clock when the sent message can be found in it.
+    own = next((m for m in messages if m.id == message_id), None)
+    after = own.sent_at if own is not None else sent_at
+    found = []
+    for message in messages:
+        if message.id == message_id or getattr(message.author, "is_self", False):
+            continue
+        if message_id and message_id in (message.reply_to, message.thread_root):
+            found.append({"found_by": "thread", "message": message.to_dict()})
+        elif token and message.sent_at >= after and token.search(message.text or ""):
+            found.append({"found_by": "code", "message": message.to_dict()})
+    return found
 
 
 def send(

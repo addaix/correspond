@@ -22,6 +22,7 @@ TOOL_NAMES = [
     "audience",
     "send",
     "sent",
+    "replies",
     "edit",
     "react",
     "upload",

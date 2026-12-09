@@ -98,6 +98,16 @@ HELP = {
         "ref": {"help": "only this conversation (default: all)"},
         "since": {"help": "only sends at or after this time"},
     },
+    "replies": {
+        "ref": {"help": "the conversation the message was sent to"},
+        "to": {
+            "help": "the sent message's id, or the rests_on kept with it (default: the newest send there)"
+        },
+        "code": {
+            "help": "a short token the sent text carried (ADA-12): replies that quote it are found as 'code', to confirm"
+        },
+        "since": {"help": "read from this time instead of the send's"},
+    },
     "edit": {
         "ref": _REF,
         "message_id": {"help": "the message id, as read shows it"},
