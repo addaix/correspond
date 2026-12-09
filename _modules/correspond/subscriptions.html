@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1077,7 +1077,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">canonical</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">_check_name</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="n">default_name</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="p">),</span> <span class="s2">"subscription"</span><span class="p">)</span>
     <span class="n">typed</span> <span class="o">=</span> <span class="n">canonical</span>
-    <span class="n">resolve</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ops</span><span class="o">.</span><span class="n">get_channel</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">),</span> <span class="s2">"resolve"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">resolve</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+        <span class="n">ops</span><span class="o">.</span><span class="n">get_channel</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">),</span> <span class="s2">"resolve"</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">resolve</span><span class="p">):</span>  <span class="c1"># an adapter that can pin a name to a stable id does so now</span>
         <span class="n">canonical</span> <span class="o">=</span> <span class="n">resolve</span><span class="p">(</span><span class="n">canonical</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1090,7 +1092,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"since must be an ISO 8601 time, not </span><span class="si">{</span><span class="n">since</span><span class="si">!r}</span><span class="s2"> (a subscription stores it, so an age such as 14d, which would drift, is not taken here)"</span>
             <span class="p">)</span>
     <span class="n">earlier</span> <span class="o">=</span> <span class="n">_get</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"subscriptions"</span><span class="p">],</span> <span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">typed</span><span class="o">.</span><span class="n">encoded</span><span class="p">):</span>  <span class="c1"># the typed form: stored before the name was pinned, and now migrated</span>
+    <span class="k">if</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="kc">None</span><span class="p">,</span>
+        <span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+        <span class="n">typed</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+    <span class="p">):</span>  <span class="c1"># the typed form: stored before the name was pinned, and now migrated</span>
         <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> already follows </span><span class="si">{</span><span class="n">earlier</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">: `correspond unsubscribe </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">` first, or choose another name"</span>
         <span class="p">)</span>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -439,7 +439,8 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 <li><p><code class="docutils literal notranslate"><span class="pre">$CORRESPOND_WEBHOOK_URL_&lt;ALIAS&gt;</span></code> (upper case, <code class="docutils literal notranslate"><span class="pre">-</span></code> as <code class="docutils literal notranslate"><span class="pre">_</span></code>);</p></li>
 <li><p>on macOS, the Keychain item <code class="docutils literal notranslate"><span class="pre">correspond-webhook-url-&lt;alias&gt;</span></code>.</p></li>
 </ol>
-<p>A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
+<p>A dry run reads the URL, from the environment or the Keychain, only to name its host in the plan
+(an approver needs the destination); the signing secret is looked up when sending, and the plan
 says so. The URL must be <code class="docutils literal notranslate"><span class="pre">http</span></code> or <code class="docutils literal notranslate"><span class="pre">https</span></code> with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
 is reported <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and

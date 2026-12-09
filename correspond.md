@@ -1,4 +1,4 @@
-> built 2026-12-09 22:58 UTC from 7507c57 (main) · correspond 0.0.78. Details: build_info.json
+> built 2026-12-09 23:18 UTC from 967be99 (main) · correspond 0.0.79. Details: build_info.json
 
 # index.html.md
 
@@ -45,7 +45,7 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 
 **Apprise** reaches the long tail (Discord and Slack webhooks, Matrix, Pushover, Gotify, SMS gateways…) for sending only. A reference names an *alias*, never an Apprise URL, because the URL carries the service’s credentials. An alias is 1-64 of `a-z`, `0-9` and `-` (case folded; `all` and `always` are Apprise’s match-everything tags and are refused). `apprise:<alias>` sends to the one URL in `CORRESPOND_APPRISE_URL_<ALIAS>` (upper case, `-` as `_`), else the Keychain item `correspond-apprise-url-<alias>`, else every URL tagged exactly `<alias>` in the local Apprise config file named by `config` under `[apprise]` (or `$CORRESPOND_APPRISE_CONFIG`); URLs tagged `always` are not added, so a mistyped alias reaches nobody. Apprise’s own logging, which prints URLs, is silenced while correspond calls it. A plan names the service (the URL’s scheme), never the URL. A partial delivery is `unconfirmed`, never retried blindly. A draft’s priority is not sent (Apprise services take one in their URL, if at all).
 
-**Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages. With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
+**Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages (a dry run reads it, from the environment or the Keychain, to name only its host). With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
 
 **GitHub notifications.** `correspond read github:notifications` (in Python, `correspond.read("github:notifications")`) lists the `gh` account’s unread notification threads across every repository, every page of them. Each thread is one message in the conversation it is about (`github:owner/repo#7`, or the repository when the subject has no number), with `url` the subject’s web page (`https://github.com/owner/repo/pull/7`, not the API’s `.../pulls/7`) and `repository`, `title`, `type`, `reason` (`review_requested`, `mention`, `assign`, …), `unread` and `updated_at` in `native`. Reading marks nothing read. An empty inbox is an empty list; an inbox that could not be read (no login, a token without the `notifications` scope) raises `ChannelError`.
 
@@ -113,7 +113,7 @@ scope: public
 
 ## Writing: dry run first
 
-- `--dry-run` on `send`, `edit` and `react` sends nothing and changes nothing. It checks the reference and the draft against the channel’s capabilities and prints the plan, with secrets such as an ntfy topic masked. A dry run reads only the environment and the config file, plus the audience lookup (a `gh api` call for GitHub, `getChat` with the bot token for Telegram): a value kept in the Keychain or on a remote host is otherwise looked up when sending, and the plan says so.
+- `--dry-run` on `send`, `edit` and `react` sends nothing and changes nothing. It checks the reference and the draft against the channel’s capabilities and prints the plan, with secrets such as an ntfy topic masked. A dry run reads only the environment and the config file, plus the audience lookup (a `gh api` call for GitHub, `getChat` with the bot token for Telegram): a value kept in the Keychain or on a remote host is otherwise looked up when sending, and the plan says so (the one exception is a webhook’s URL, read to name its host).
 - `--cc` and `--bcc` (comma-separated) copy further recipients on channels that grade `cc` (email); elsewhere they are refused by name. Bcc addresses go on the envelope only, never in a header, and they count in the audience.
 - `--notify` (comma-separated, `notify=` in Python) names who must be notified, and the writer guarantees it: on GitHub (and Telegram, for a member of the chat with a public username) a mention (`@octocat`) the text lacks is added on a closing `cc` line; on email an address that is neither To nor Cc goes in Cc, and so counts in the audience. The plan shows what was added (`mentions_added`, `cc_added`). A channel that cannot guarantee it refuses the draft with `NotSupported("notify")` rather than sending without it.
 - **Files.** `correspond upload <ref> <path>` sends one file; `correspond send <ref> "text" --attach a.pdf,b.csv` sends files with the text (email: each attached; Telegram: one, the text its caption). Paths are read only when they are regular files outside hidden folders (`--include-hidden` to allow one), and the plan names each file’s real path. `--idempotency-key` keeps a retried upload from posting twice, and on Telegram `--native '{"as_document": true}'` sends an image as the file it is.
@@ -2522,7 +2522,8 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 1. `$CORRESPOND_WEBHOOK_URL_<ALIAS>` (upper case, `-` as `_`);
 2. on macOS, the Keychain item `correspond-webhook-url-<alias>`.
 
-A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
+A dry run reads the URL, from the environment or the Keychain, only to name its host in the plan
+(an approver needs the destination); the signing secret is looked up when sending, and the plan
 says so. The URL must be `http` or `https` with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
 is reported `unconfirmed`: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and
@@ -7306,7 +7307,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-09 22:58 UTC** from commit <a href="https://github.com/addaix/correspond/commit/7507c57d32485a16c6848ee33adc72e14e50891e"><code>7507c57</code></a> on branch <code>main</code>, for **correspond 0.0.78** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 23:18 UTC** from commit <a href="https://github.com/addaix/correspond/commit/967be99f84ff66d69b1846bf3cdf24f49c9b260f"><code>967be99</code></a> on branch <code>main</code>, for **correspond 0.0.79** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7315,7 +7316,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/7507c57d32485a16c6848ee33adc72e14e50891e"><code>7507c57d32485a16c6848ee33adc72e14e50891e</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/967be99f84ff66d69b1846bf3cdf24f49c9b260f"><code>967be99f84ff66d69b1846bf3cdf24f49c9b260f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7326,9 +7327,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48425451545">48425451545</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48428890439">48428890439</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7507c57d32485a16c6848ee33adc72e14e50891e</code> (in the history of the built commit) |
+| Event commit | <code>967be99f84ff66d69b1846bf3cdf24f49c9b260f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7353,13 +7354,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.78/">0.0.78</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.79/">0.0.79</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 7507c57d32485a16c6848ee33adc72e14e50891e
+git checkout 967be99f84ff66d69b1846bf3cdf24f49c9b260f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

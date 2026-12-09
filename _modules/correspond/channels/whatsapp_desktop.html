@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../../../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1168,7 +1168,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">chat_jid</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">session_pk</span><span class="p">),</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">,</span>
-            <span class="n">parent</span><span class="o">=</span><span class="n">asked</span> <span class="ow">or</span> <span class="n">_named</span><span class="p">(</span><span class="n">chat_name</span><span class="p">,</span> <span class="n">conversation_kind</span><span class="o">=</span><span class="p">(</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">),</span> <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">),</span>
+            <span class="n">parent</span><span class="o">=</span><span class="n">asked</span>
+            <span class="ow">or</span> <span class="n">_named</span><span class="p">(</span>
+                <span class="n">chat_name</span><span class="p">,</span>
+                <span class="n">conversation_kind</span><span class="o">=</span><span class="p">(</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">),</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="p">),</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">from_me</span><span class="p">:</span>
             <span class="n">sender</span> <span class="o">=</span> <span class="s2">"me"</span>
@@ -1421,7 +1426,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">cursor</span><span class="p">),</span> <span class="p">{}</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
-        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"pk"</span><span class="p">]),</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sig"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"pk"</span><span class="p">]),</span> <span class="p">{</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sig"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
 
@@ -1430,7 +1437,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"pk"</span><span class="p">:</span> <span class="n">top</span><span class="p">,</span> <span class="s2">"sig"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">signatures</span><span class="p">)},</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_named</span><span class="p">(</span><span class="n">chat_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">conversation_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_named</span><span class="p">(</span>
+    <span class="n">chat_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">conversation_kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The chat's current name as a slug reference, kept as a message's parent when the chat was asked for by its JID, so rules written against the slug still match."""</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">slug</span><span class="p">(</span><span class="n">chat_name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>

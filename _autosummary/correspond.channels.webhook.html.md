@@ -11,7 +11,8 @@ folded). A reference never holds the URL, because a webhook URL is often a beare
 1. `$CORRESPOND_WEBHOOK_URL_<ALIAS>` (upper case, `-` as `_`);
 2. on macOS, the Keychain item `correspond-webhook-url-<alias>`.
 
-A dry run reads only the environment: a Keychain alias is looked up when sending, and the plan
+A dry run reads the URL, from the environment or the Keychain, only to name its host in the plan
+(an approver needs the destination); the signing secret is looked up when sending, and the plan
 says so. The URL must be `http` or `https` with a host and no embedded credentials; any
 other scheme is refused, and a redirect is never followed (the answer is a 3xx, so the message
 is reported `unconfirmed`: the receiver may have accepted it, and it is not re-posted somewhere else). A URL is kept out of every plan and
