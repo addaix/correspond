@@ -190,6 +190,7 @@ AUDIENCE_GRADES = {
     "apprise": "partial",
     "webhook": "partial",
     "gdrive": "partial",
+    "gforms": "partial",
     "discord": "partial",
     "slack": "partial",
     "signal": "partial",
