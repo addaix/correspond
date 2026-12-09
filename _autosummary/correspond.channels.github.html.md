@@ -39,6 +39,11 @@ carries (`landed`) and what did not stick (`not_applied`). `Draft.native`
 `category` (a discussion category’s name or slug) opens a discussion instead, through
 GraphQL `createDiscussion`; it takes none of the issue fields.
 
+`github:owner/repo` lists the repository’s open issues and pull requests;
+`github:owner/repo?state=closed` or `?state=all` lists the closed ones, or both. An
+issue’s opening message carries `native` `state`, `state_reason` (`completed`,
+`not_planned`, `reopened` or `None`), `assignees` (logins) and `comments` (the count; a pull request’s counts conversation comments, not review comments on the diff). The `?state=` selector is for `read` (and `audience`); `listen`, `send` and the other writes refuse it and take `github:owner/repo`.
+
 Message ids match the anchors in GitHub’s own URLs: `issue-N` (the opening post of issue
 or pull request N), `issuecomment-ID`, `discussion_rID` (a review comment on a pull
 request’s diff), `discussion-N`, `discussioncomment-ID`.

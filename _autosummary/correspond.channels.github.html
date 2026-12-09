@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=71e49b4d"></script>
+    <script src="../_static/documentation_options.js?v=461c1127"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.75" />
+  <meta name="docsearch:version" content="0.0.76" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -466,6 +466,10 @@ assignee who cannot be assigned, so the plan reports what the created issue actu
 carries (<code class="docutils literal notranslate"><span class="pre">landed</span></code>) and what did not stick (<code class="docutils literal notranslate"><span class="pre">not_applied</span></code>). <code class="docutils literal notranslate"><span class="pre">Draft.native</span></code>
 <code class="docutils literal notranslate"><span class="pre">category</span></code> (a discussion category’s name or slug) opens a discussion instead, through
 GraphQL <code class="docutils literal notranslate"><span class="pre">createDiscussion</span></code>; it takes none of the issue fields.</p>
+<p><code class="docutils literal notranslate"><span class="pre">github:owner/repo</span></code> lists the repository’s open issues and pull requests;
+<code class="docutils literal notranslate"><span class="pre">github:owner/repo?state=closed</span></code> or <code class="docutils literal notranslate"><span class="pre">?state=all</span></code> lists the closed ones, or both. An
+issue’s opening message carries <code class="docutils literal notranslate"><span class="pre">native</span></code> <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">state_reason</span></code> (<code class="docutils literal notranslate"><span class="pre">completed</span></code>,
+<code class="docutils literal notranslate"><span class="pre">not_planned</span></code>, <code class="docutils literal notranslate"><span class="pre">reopened</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>), <code class="docutils literal notranslate"><span class="pre">assignees</span></code> (logins) and <code class="docutils literal notranslate"><span class="pre">comments</span></code> (the count; a pull request’s counts conversation comments, not review comments on the diff). The <code class="docutils literal notranslate"><span class="pre">?state=</span></code> selector is for <code class="docutils literal notranslate"><span class="pre">read</span></code> (and <code class="docutils literal notranslate"><span class="pre">audience</span></code>); <code class="docutils literal notranslate"><span class="pre">listen</span></code>, <code class="docutils literal notranslate"><span class="pre">send</span></code> and the other writes refuse it and take <code class="docutils literal notranslate"><span class="pre">github:owner/repo</span></code>.</p>
 <p>Message ids match the anchors in GitHub’s own URLs: <code class="docutils literal notranslate"><span class="pre">issue-N</span></code> (the opening post of issue
 or pull request N), <code class="docutils literal notranslate"><span class="pre">issuecomment-ID</span></code>, <code class="docutils literal notranslate"><span class="pre">discussion_rID</span></code> (a review comment on a pull
 request’s diff), <code class="docutils literal notranslate"><span class="pre">discussion-N</span></code>, <code class="docutils literal notranslate"><span class="pre">discussioncomment-ID</span></code>.</p>

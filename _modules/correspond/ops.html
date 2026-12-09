@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=71e49b4d"></script>
+    <script src="../../_static/documentation_options.js?v=461c1127"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.75" />
+  <meta name="docsearch:version" content="0.0.76" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1906,7 +1906,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">bound_to</span><span class="o">=</span><span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">draft</span><span class="p">),</span>
             <span class="n">taken</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">_earlier_send</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">draft</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
         <span class="p">)</span>
-    <span class="n">not_attempted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># set when the re-check stopped the send before the write</span>
+    <span class="n">not_attempted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span>
+        <span class="nb">bool</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># set when the re-check stopped the send before the write</span>
     <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">moved</span> <span class="o">=</span> <span class="n">_moved_result</span><span class="p">(</span>
             <span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">sent_log</span><span class="o">=</span><span class="n">sent_log</span>

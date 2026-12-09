@@ -1,4 +1,4 @@
-> built 2026-12-09 22:33 UTC from 0a890ef (main) · correspond 0.0.75. Details: build_info.json
+> built 2026-12-09 22:37 UTC from 6cae015 (main) · correspond 0.0.76. Details: build_info.json
 
 # index.html.md
 
@@ -25,7 +25,7 @@ correspond knows no people. Linking `github:someone` to a person is a people reg
 
 | Channel            | References                                                                                                                                                                                                                                                                                                        | Operations                                                                                                                                                                                                                                                                             | Built on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 |--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `github`           | `github:owner/repo`, `github:owner/repo#12`, `github:notifications` (the account’s inbox, read only)                                                                                                                                                                                                              | read, listen (issues, comments, pull request review threads, discussions), send (opening an issue takes `native` labels, assignees, milestone; `native` category opens a discussion instead), edit, react, label, unlabel, close, reopen, verify (webhooks), audience                  | the `gh` CLI and its login; correspond holds no token                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `github`           | `github:owner/repo` (`?state=closed` or `?state=all` to read closed issues), `github:owner/repo#12`, `github:notifications` (the account’s inbox, read only)                                                                                                                                                      | read, listen (issues, comments, pull request review threads, discussions), send (opening an issue takes `native` labels, assignees, milestone; `native` category opens a discussion instead), edit, react, label, unlabel, close, reopen, verify (webhooks), audience                  | the `gh` CLI and its login; correspond holds no token                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `email`            | `email:` (the folder), `email:someone@example.org`; either takes `?folder=<name>` (a Gmail label is a folder), and `email:` takes `?from=<address or domain>,...` (a domain as `@example.org`); on Gmail, `?gmail=<search>` adds Gmail’s search syntax; quote such a reference in a shell: `'email:?folder=News'` | read, listen, send (with cc and bcc), upload (an attachment), audience                                                                                                                                                                                                                 | `imaplib`, `smtplib`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `ntfy`             | `ntfy:` (the default topic), `ntfy:<topic>`                                                                                                                                                                                                                                                                       | send (with `--native` `at`, `sequence_id`, `click`: scheduled delivery, replace by id, tap URL), audience; `Ntfy.cancel` asks for a delete (ntfy.sh still delivers a scheduled original: measured 2026-11-19)                                                                          | `urllib`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `macos`            | `macos:`                                                                                                                                                                                                                                                                                                          | send, audience                                                                                                                                                                                                                                                                         | `terminal-notifier` or `osascript`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -1121,6 +1121,11 @@ assignee who cannot be assigned, so the plan reports what the created issue actu
 carries (`landed`) and what did not stick (`not_applied`). `Draft.native`
 `category` (a discussion category’s name or slug) opens a discussion instead, through
 GraphQL `createDiscussion`; it takes none of the issue fields.
+
+`github:owner/repo` lists the repository’s open issues and pull requests;
+`github:owner/repo?state=closed` or `?state=all` lists the closed ones, or both. An
+issue’s opening message carries `native` `state`, `state_reason` (`completed`,
+`not_planned`, `reopened` or `None`), `assignees` (logins) and `comments` (the count; a pull request’s counts conversation comments, not review comments on the diff). The `?state=` selector is for `read` (and `audience`); `listen`, `send` and the other writes refuse it and take `github:owner/repo`.
 
 Message ids match the anchors in GitHub’s own URLs: `issue-N` (the opening post of issue
 or pull request N), `issuecomment-ID`, `discussion_rID` (a review comment on a pull
@@ -7279,7 +7284,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-09 22:33 UTC** from commit <a href="https://github.com/addaix/correspond/commit/0a890ef515976feb576507622c6c393c1656aa36"><code>0a890ef</code></a> on branch <code>main</code>, for **correspond 0.0.75** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-09 22:37 UTC** from commit <a href="https://github.com/addaix/correspond/commit/6cae01537bbb821a27f0dd96de2a9a446ae9eb27"><code>6cae015</code></a> on branch <code>main</code>, for **correspond 0.0.76** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7288,7 +7293,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/0a890ef515976feb576507622c6c393c1656aa36"><code>0a890ef515976feb576507622c6c393c1656aa36</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/6cae01537bbb821a27f0dd96de2a9a446ae9eb27"><code>6cae01537bbb821a27f0dd96de2a9a446ae9eb27</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7299,9 +7304,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48421132458">48421132458</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48421817015">48421817015</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0a890ef515976feb576507622c6c393c1656aa36</code> (in the history of the built commit) |
+| Event commit | <code>6cae01537bbb821a27f0dd96de2a9a446ae9eb27</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7326,13 +7331,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.75/">0.0.75</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.76/">0.0.76</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 0a890ef515976feb576507622c6c393c1656aa36
+git checkout 6cae01537bbb821a27f0dd96de2a9a446ae9eb27
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
