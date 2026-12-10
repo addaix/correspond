@@ -275,7 +275,9 @@ A subscription that fails is reported in its result (`ok` false, `error_kind`,
 `retryable`) and the others still sync. Every new or changed message a rule matches
 is queued; with `process`, each rule with a command is then run on its pending
 items (`run` starts it: `subprocess.run` by default). `limit` caps the events
-one listen takes. The caller serialises runs over the same stores.
+one listen takes. The caller serialises runs over the same stores. The fetches share
+one run (`ops.one_run()`: one copy of a local store, #159), which ends before any
+rule’s command runs, so no command finds that copy.
 
 `deidentify` (default: what the config file names, else nothing) rewrites the text
 of each new or changed message before it is stored, so the copies, the queue and

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=f81738d5"></script>
+    <script src="../../../_static/documentation_options.js?v=cfefb2bf"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.81" />
+  <meta name="docsearch:version" content="0.0.82" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -892,7 +892,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">or</span> <span class="ow">not</span> <span class="n">choices</span>
                 <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">choices</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_CHOICES</span>
                 <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
-                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">MAX_TITLE_CHARS</span>
+                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                    <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span>
+                    <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">MAX_TITLE_CHARS</span>
                     <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">choices</span>
                 <span class="p">)</span>
                 <span class="ow">or</span> <span class="nb">len</span><span class="p">({</span><span class="n">c</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">choices</span><span class="p">})</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">choices</span><span class="p">)</span>
@@ -997,7 +1000,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span><span class="o">.</span><span class="n">access_token</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_call</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">payload</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">method</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">payload</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">query</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""One Forms API call; the JSON answer. A failure names the call, never the token or the form's content."""</span>
         <span class="n">url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">API</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"?</span><span class="si">{</span><span class="n">urlencode</span><span class="p">(</span><span class="n">query</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">query</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
@@ -1040,7 +1048,14 @@ window.runMermaid = runMermaid;</script>
             <span class="n">grades</span><span class="o">=</span><span class="p">(</span><span class="n">Grade</span><span class="o">.</span><span class="n">PLATFORM</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">CLAIMED</span><span class="p">),</span>
             <span class="n">max_title_length</span><span class="o">=</span><span class="n">MAX_TITLE_CHARS</span><span class="p">,</span>
             <span class="n">draft_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">"questions"</span><span class="p">,),</span>
-            <span class="n">native_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">"response_id"</span><span class="p">,</span> <span class="s2">"answers"</span><span class="p">,</span> <span class="s2">"respondent_email"</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">,</span> <span class="s2">"created_at"</span><span class="p">,</span> <span class="s2">"last_submitted_at"</span><span class="p">),</span>
+            <span class="n">native_fields</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"response_id"</span><span class="p">,</span>
+                <span class="s2">"answers"</span><span class="p">,</span>
+                <span class="s2">"respondent_email"</span><span class="p">,</span>
+                <span class="s2">"files"</span><span class="p">,</span>
+                <span class="s2">"created_at"</span><span class="p">,</span>
+                <span class="s2">"last_submitted_at"</span><span class="p">,</span>
+            <span class="p">),</span>
             <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
                 <span class="s2">"send creates a form (gforms: with a title and native questions) and answers with gforms:&lt;form id&gt; and its responder link; it sends nothing to anyone, and it cannot post to an existing form"</span><span class="p">,</span>
                 <span class="s2">"read returns one message per response, the text each question with its answer; a form that lets the respondent type an address, or collects none, grades its responses claimed"</span><span class="p">,</span>
@@ -1113,7 +1128,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span><span class="s2">"a form needs a title (--title)"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_TITLE_CHARS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"a form's title is at most </span><span class="si">{</span><span class="n">MAX_TITLE_CHARS</span><span class="si">}</span><span class="s2"> characters"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
+                <span class="sa">f</span><span class="s2">"a form's title is at most </span><span class="si">{</span><span class="n">MAX_TITLE_CHARS</span><span class="si">}</span><span class="s2"> characters"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">questions</span> <span class="o">=</span> <span class="n">_checked_questions</span><span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">native</span><span class="p">)</span>
         <span class="n">description</span> <span class="o">=</span> <span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
@@ -1148,7 +1164,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">form</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="s2">"POST"</span><span class="p">,</span> <span class="s2">"forms"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"info"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span> <span class="s2">"documentTitle"</span><span class="p">:</span> <span class="n">title</span><span class="p">}})</span>
+        <span class="n">form</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span>
+            <span class="s2">"POST"</span><span class="p">,</span> <span class="s2">"forms"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"info"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span> <span class="s2">"documentTitle"</span><span class="p">:</span> <span class="n">title</span><span class="p">}}</span>
+        <span class="p">)</span>
         <span class="n">form_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"formId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">form_id</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
@@ -1241,7 +1259,8 @@ window.runMermaid = runMermaid;</script>
             <span class="p">]</span>
             <span class="n">names</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fileName"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fileId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"file"</span><span class="p">)</span>
-                <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">((</span><span class="n">answer</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fileUploadAnswers"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"answers"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+                <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">((</span><span class="n">answer</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fileUploadAnswers"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"answers"</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">()</span>
             <span class="p">]</span>
             <span class="n">files</span> <span class="o">+=</span> <span class="n">names</span>
             <span class="n">shown</span> <span class="o">=</span> <span class="n">values</span> <span class="o">+</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"(file: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
@@ -1281,9 +1300,7 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
         <span class="n">form</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
         <span class="n">titles</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_titles</span><span class="p">(</span><span class="n">form</span><span class="p">)</span>
-        <span class="n">verified</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"emailCollectionType"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"VERIFIED"</span>
-        <span class="p">)</span>
+        <span class="n">verified</span> <span class="o">=</span> <span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"emailCollectionType"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"VERIFIED"</span>
         <span class="k">return</span> <span class="p">[</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">titles</span><span class="p">,</span> <span class="n">verified</span><span class="o">=</span><span class="n">verified</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_responses</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="n">after</span><span class="p">)</span>
@@ -1325,9 +1342,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">after</span> <span class="o">=</span> <span class="n">_time</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span> <span class="k">if</span> <span class="n">cursor</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">first</span> <span class="o">=</span> <span class="n">after</span> <span class="ow">is</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">first</span><span class="p">:</span>
-            <span class="n">after</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">(),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span>
+            <span class="n">after</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">(),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span>
+            <span class="p">)</span>
         <span class="n">messages</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_form</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="n">after</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">first</span><span class="p">:</span>  <span class="c1"># the filter is inclusive to the second: drop what the cursor already covers</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="ow">not</span> <span class="n">first</span>
+        <span class="p">):</span>  <span class="c1"># the filter is inclusive to the second: drop what the cursor already covers</span>
             <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">messages</span> <span class="k">if</span> <span class="n">_submitted</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">after</span><span class="p">]</span>
         <span class="n">messages</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">_submitted</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">limit</span> <span class="ow">and</span> <span class="n">limit</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
@@ -1342,7 +1363,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">messages</span>
         <span class="p">]</span>
         <span class="n">newest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">_submitted</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-        <span class="n">final</span> <span class="o">=</span> <span class="n">format_time</span><span class="p">(</span><span class="n">newest</span><span class="p">)</span> <span class="k">if</span> <span class="n">newest</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span> <span class="k">if</span> <span class="n">cursor</span> <span class="k">else</span> <span class="n">format_time</span><span class="p">(</span><span class="n">after</span><span class="p">))</span>
+        <span class="n">final</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">format_time</span><span class="p">(</span><span class="n">newest</span><span class="p">)</span> <span class="k">if</span> <span class="n">newest</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span> <span class="k">if</span> <span class="n">cursor</span> <span class="k">else</span> <span class="n">format_time</span><span class="p">(</span><span class="n">after</span><span class="p">))</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">)</span></div>
 </div>
 

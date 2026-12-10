@@ -1,4 +1,4 @@
-> built 2026-12-09 23:54 UTC from 25206ef (main) · correspond 0.0.81. Details: build_info.json
+> built 2026-12-10 03:31 UTC from 713af26 (main) · correspond 0.0.82. Details: build_info.json
 
 # index.html.md
 
@@ -3184,7 +3184,7 @@ is the reference for the message types.
 
 | [`slug`](_autosummary/correspond.channels.whatsapp_desktop.html.md#correspond.channels.whatsapp_desktop.slug)(name)      | A chat name as a reference writes it: lower case, accents dropped, runs of anything but letters and digits as `-`.   |
 |------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`snapshot`](_autosummary/correspond.channels.whatsapp_desktop.html.md#correspond.channels.whatsapp_desktop.snapshot)(store) | A connection to a private copy of the app's store (contacts attached as `c`), removed on exit.                       |
+| [`snapshot`](_autosummary/correspond.channels.whatsapp_desktop.html.md#correspond.channels.whatsapp_desktop.snapshot)(store) | A connection to a private copy of the app's store (contacts attached as `c`).                                        |
 
 ### Classes
 
@@ -3261,10 +3261,16 @@ A chat name as a reference writes it: lower case, accents dropped, runs of anyth
 
 ### correspond.channels.whatsapp_desktop.snapshot(store)
 
-A connection to a private copy of the app’s store (contacts attached as `c`), removed on exit.
+A connection to a private copy of the app’s store (contacts attached as `c`).
 
 The live files are only read (`shutil.copyfile`): never opened by SQLite, so never
 locked or written. A copy made while the app was writing is made again.
+
+Outside a run the copy is removed on exit. Inside `correspond.ops.one_run()`
+(`subscriptions.sync` opens one around its fetches), the copy is kept and reused
+while the store’s files keep the size and modification time they had when it was
+made; a store that changed is copied again and the older copy removed at once, so a
+run holds one copy of a store at most; it is removed when the run ends (#159).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Connection`](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection)]
@@ -7022,7 +7028,9 @@ A subscription that fails is reported in its result (`ok` false, `error_kind`,
 `retryable`) and the others still sync. Every new or changed message a rule matches
 is queued; with `process`, each rule with a command is then run on its pending
 items (`run` starts it: `subprocess.run` by default). `limit` caps the events
-one listen takes. The caller serialises runs over the same stores.
+one listen takes. The caller serialises runs over the same stores. The fetches share
+one run (`ops.one_run()`: one copy of a local store, #159), which ends before any
+rule’s command runs, so no command finds that copy.
 
 `deidentify` (default: what the config file names, else nothing) rewrites the text
 of each new or changed message before it is stored, so the copies, the queue and
@@ -7479,7 +7487,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-09 23:54 UTC** from commit <a href="https://github.com/addaix/correspond/commit/25206ef623f5f3925cc14bc24de59cf70d8eee2a"><code>25206ef</code></a> on branch <code>main</code>, for **correspond 0.0.81** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 03:31 UTC** from commit <a href="https://github.com/addaix/correspond/commit/713af2690a77e348b346b7f0f9525510ee74a655"><code>713af26</code></a> on branch <code>main</code>, for **correspond 0.0.82** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7488,7 +7496,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/25206ef623f5f3925cc14bc24de59cf70d8eee2a"><code>25206ef623f5f3925cc14bc24de59cf70d8eee2a</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/713af2690a77e348b346b7f0f9525510ee74a655"><code>713af2690a77e348b346b7f0f9525510ee74a655</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7499,9 +7507,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48434493460">48434493460</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48464722600">48464722600</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>25206ef623f5f3925cc14bc24de59cf70d8eee2a</code> (in the history of the built commit) |
+| Event commit | <code>713af2690a77e348b346b7f0f9525510ee74a655</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7526,13 +7534,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.81/">0.0.81</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.82/">0.0.82</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 25206ef623f5f3925cc14bc24de59cf70d8eee2a
+git checkout 713af2690a77e348b346b7f0f9525510ee74a655
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f81738d5"></script>
+    <script src="../../_static/documentation_options.js?v=cfefb2bf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.81" />
+  <meta name="docsearch:version" content="0.0.82" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1505,7 +1505,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``retryable``) and the others still sync. Every new or changed message a rule matches</span>
 <span class="sd">    is queued; with ``process``, each rule with a command is then run on its pending</span>
 <span class="sd">    items (``run`` starts it: ``subprocess.run`` by default). ``limit`` caps the events</span>
-<span class="sd">    one listen takes. The caller serialises runs over the same stores.</span>
+<span class="sd">    one listen takes. The caller serialises runs over the same stores. The fetches share</span>
+<span class="sd">    one run (:func:`ops.one_run`: one copy of a local store, #159), which ends before any</span>
+<span class="sd">    rule's command runs, so no command finds that copy.</span>
 
 <span class="sd">    ``deidentify`` (default: what the config file names, else nothing) rewrites the text</span>
 <span class="sd">    of each new or changed message before it is stored, so the copies, the queue and</span>
@@ -1520,39 +1522,40 @@ window.runMermaid = runMermaid;</script>
     <span class="n">chosen</span> <span class="o">=</span> <span class="n">found</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span> <span class="k">else</span> <span class="p">[</span><span class="n">find</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
     <span class="n">active_rules</span><span class="p">,</span> <span class="n">rule_problems</span> <span class="o">=</span> <span class="n">_records</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"rules"</span><span class="p">],</span> <span class="n">Rule</span><span class="p">,</span> <span class="s2">"rule"</span><span class="p">)</span>
     <span class="n">report</span><span class="o">.</span><span class="n">problems</span> <span class="o">+=</span> <span class="n">rule_problems</span>
-    <span class="k">for</span> <span class="n">subscription</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">:</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">SyncResult</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">subscription</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
-        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># an unreadable state: start it again</span>
-            <span class="n">state</span> <span class="o">=</span> <span class="p">{}</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: its sync state was reset (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span>
-            <span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">_rewrite_copies</span><span class="p">(</span>
-                    <span class="n">subscription</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">,</span> <span class="n">_deidentify_tag</span><span class="p">(</span><span class="n">deidentify</span><span class="p">),</span> <span class="n">state</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>  <span class="c1"># what is stored now is original: switching it on again rewrites it</span>
-                <span class="n">state</span><span class="p">[</span><span class="s2">"deidentified_by"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
-            <span class="n">fetched</span> <span class="o">=</span> <span class="n">_fetch</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">fetched</span><span class="o">.</span><span class="n">method</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">notes</span> <span class="o">+=</span> <span class="n">fetched</span><span class="o">.</span><span class="n">notes</span>
-            <span class="n">_store</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">fetched</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">active_rules</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># one subscription's failure never stops the others</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
-            <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">retryable</span> <span class="o">=</span> <span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">ops</span><span class="o">.</span><span class="n">one_run</span><span class="p">():</span>  <span class="c1"># one copy of a local store for every fetch, gone before commands run</span>
+        <span class="k">for</span> <span class="n">subscription</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">SyncResult</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">subscription</span><span class="o">.</span><span class="n">ref</span><span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="n">failed</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
-            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-                <span class="n">failed</span> <span class="o">=</span> <span class="p">{}</span>
-            <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">failed</span><span class="p">,</span> <span class="s2">"last_error"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="p">}</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+            <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># an unreadable state: start it again</span>
+                <span class="n">state</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: its sync state was reset (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span>
+                <span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">_rewrite_copies</span><span class="p">(</span>
+                        <span class="n">subscription</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">,</span> <span class="n">_deidentify_tag</span><span class="p">(</span><span class="n">deidentify</span><span class="p">),</span> <span class="n">state</span>
+                    <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>  <span class="c1"># what is stored now is original: switching it on again rewrites it</span>
+                    <span class="n">state</span><span class="p">[</span><span class="s2">"deidentified_by"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span>
+                <span class="n">fetched</span> <span class="o">=</span> <span class="n">_fetch</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="n">fetched</span><span class="o">.</span><span class="n">method</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">notes</span> <span class="o">+=</span> <span class="n">fetched</span><span class="o">.</span><span class="n">notes</span>
+                <span class="n">_store</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">fetched</span><span class="p">,</span> <span class="n">result</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">active_rules</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># one subscription's failure never stops the others</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">retryable</span> <span class="o">=</span> <span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">failed</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_get</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+                <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+                    <span class="n">failed</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">failed</span><span class="p">,</span> <span class="s2">"last_error"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="p">}</span>
+                <span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">state</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">synced_at</span><span class="o">=</span><span class="n">format_time</span><span class="p">(</span><span class="n">_now</span><span class="p">()),</span> <span class="n">last_error</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span>
             <span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-            <span class="k">continue</span>
-        <span class="n">state</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">synced_at</span><span class="o">=</span><span class="n">format_time</span><span class="p">(</span><span class="n">_now</span><span class="p">()),</span> <span class="n">last_error</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-        <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span>
-        <span class="n">report</span><span class="o">.</span><span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">process</span><span class="p">:</span>
         <span class="n">report</span><span class="o">.</span><span class="n">commands</span> <span class="o">=</span> <span class="n">_run_commands</span><span class="p">(</span><span class="n">active_rules</span><span class="p">,</span> <span class="n">stores</span><span class="p">,</span> <span class="n">run</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">report</span></div>

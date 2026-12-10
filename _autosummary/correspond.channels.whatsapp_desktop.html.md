@@ -43,7 +43,7 @@ is the reference for the message types.
 
 | [`slug`](#correspond.channels.whatsapp_desktop.slug)(name)      | A chat name as a reference writes it: lower case, accents dropped, runs of anything but letters and digits as `-`.   |
 |------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| [`snapshot`](#correspond.channels.whatsapp_desktop.snapshot)(store) | A connection to a private copy of the app's store (contacts attached as `c`), removed on exit.                       |
+| [`snapshot`](#correspond.channels.whatsapp_desktop.snapshot)(store) | A connection to a private copy of the app's store (contacts attached as `c`).                                        |
 
 ### Classes
 
@@ -120,10 +120,16 @@ A chat name as a reference writes it: lower case, accents dropped, runs of anyth
 
 ### correspond.channels.whatsapp_desktop.snapshot(store)
 
-A connection to a private copy of the app’s store (contacts attached as `c`), removed on exit.
+A connection to a private copy of the app’s store (contacts attached as `c`).
 
 The live files are only read (`shutil.copyfile`): never opened by SQLite, so never
 locked or written. A copy made while the app was writing is made again.
+
+Outside a run the copy is removed on exit. Inside `correspond.ops.one_run()`
+(`subscriptions.sync` opens one around its fetches), the copy is kept and reused
+while the store’s files keep the size and modification time they had when it was
+made; a store that changed is copied again and the older copy removed at once, so a
+run holds one copy of a store at most; it is removed when the run ends (#159).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Connection`](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection)]

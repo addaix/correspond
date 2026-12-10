@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f81738d5"></script>
+    <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.81" />
+  <meta name="docsearch:version" content="0.0.82" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -469,7 +469,7 @@ is the reference for the message types.</p>
 <td><p>A chat name as a reference writes it: lower case, accents dropped, runs of anything but letters and digits as <code class="docutils literal notranslate"><span class="pre">-</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.channels.whatsapp_desktop.snapshot" title="correspond.channels.whatsapp_desktop.snapshot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snapshot</span></code></a>(store)</p></td>
-<td><p>A connection to a private copy of the app's store (contacts attached as <code class="docutils literal notranslate"><span class="pre">c</span></code>), removed on exit.</p></td>
+<td><p>A connection to a private copy of the app's store (contacts attached as <code class="docutils literal notranslate"><span class="pre">c</span></code>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -585,9 +585,14 @@ cannot be opened (the sync says why then).</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.channels.whatsapp_desktop.snapshot">
 <span class="sig-prename descclassname"><span class="pre">correspond.channels.whatsapp_desktop.</span></span><span class="sig-name descname"><span class="pre">snapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/whatsapp_desktop.html#snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.whatsapp_desktop.snapshot" title="Link to this definition">#</a></dt>
-<dd><p>A connection to a private copy of the app’s store (contacts attached as <code class="docutils literal notranslate"><span class="pre">c</span></code>), removed on exit.</p>
+<dd><p>A connection to a private copy of the app’s store (contacts attached as <code class="docutils literal notranslate"><span class="pre">c</span></code>).</p>
 <p>The live files are only read (<code class="docutils literal notranslate"><span class="pre">shutil.copyfile</span></code>): never opened by SQLite, so never
 locked or written. A copy made while the app was writing is made again.</p>
+<p>Outside a run the copy is removed on exit. Inside <code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.ops.one_run()</span></code>
+(<code class="docutils literal notranslate"><span class="pre">subscriptions.sync</span></code> opens one around its fetches), the copy is kept and reused
+while the store’s files keep the size and modification time they had when it was
+made; a store that changed is copied again and the older copy removed at once, so a
+run holds one copy of a store at most; it is removed when the run ends (#159).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Connection</span></code></a>]</span></p>
