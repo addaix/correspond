@@ -666,7 +666,11 @@ class WhatsAppDesktop:
             asked = _asked(ref)
             seen_at = datetime.now(timezone.utc)
             events = [
-                self._event("message.created", self._message(r, names, asked=asked))
+                # a row already deleted for everyone when first seen is a deletion too:
+                # never an empty message, and never one that replaces a kept copy (#161)
+                self._deleted(message)
+                if (message := self._message(r, names, asked=asked)).native.get("revoked")
+                else self._event("message.created", message)
                 for r in rows
             ] + [
                 self._changed_event(
@@ -686,17 +690,22 @@ class WhatsAppDesktop:
         ``message.updated``, its ``edited_at`` the time this poll saw the change (the
         store keeps no time for an edit)."""
         if message.native.get("revoked"):
-            return Event(
-                kind="message.deleted",
-                channel=self.name,
-                delivery_id=f"{self.name}:{message.conversation.id}:{message.id}:deleted",
-                payload={
-                    "message_id": message.id,
-                    "conversation": message.conversation.encoded,
-                },
-            )
+            return self._deleted(message)
         return self._event(
             "message.updated", dataclasses.replace(message, edited_at=seen_at), signature
+        )
+
+    def _deleted(self, message: Message) -> Event:
+        """``message.deleted`` for a row WhatsApp rewrote as deleted for everyone: its id and
+        conversation, the words a stored copy keeps."""
+        return Event(
+            kind="message.deleted",
+            channel=self.name,
+            delivery_id=f"{self.name}:{message.conversation.id}:{message.id}:deleted",
+            payload={
+                "message_id": message.id,
+                "conversation": message.conversation.encoded,
+            },
         )
 
     def _event(self, kind: str, message: Message, signature: str = "") -> Event:
@@ -759,14 +768,14 @@ def _decode_cursor(cursor: str | None) -> tuple[int | None, dict[str, str]]:
     """``(last row number seen, {row number: signature})``; a bare row number (the earlier form) has no signatures."""
     if not cursor:
         return None, {}
-    if cursor.isdigit():
+    if cursor.isascii() and cursor.isdigit():
         return int(cursor), {}
     try:
         data = json.loads(cursor)
         return int(data["pk"]), {
             str(k): str(v) for k, v in (data.get("sig") or {}).items()
         }
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
         _log.warning(
             "whatsapp-desktop: a cursor that cannot be read (%s): reading back %s instead",
             type(error).__name__,

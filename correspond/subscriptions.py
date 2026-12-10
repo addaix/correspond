@@ -710,11 +710,12 @@ def _digest(record: Mapping[str, Any], tag: str = "") -> str:
 
 
 def _content(record: Mapping[str, Any]) -> tuple:
-    """What makes a message worth processing again when it changes (not labels, state or signed URLs)."""
+    """What makes a message worth processing again when it changes (not labels, state,
+    signed URLs, or ``edited_at`` alone: an edit changes the words, and a channel that can
+    only say when it saw an edit gives another time on every replay, #161)."""
     return (
         record.get("text"),
         record.get("body"),
-        record.get("edited_at"),
         tuple(
             (a.get("name"), a.get("size"), a.get("media_type"))
             for a in record.get("attachments") or ()

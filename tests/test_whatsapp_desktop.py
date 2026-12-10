@@ -388,11 +388,42 @@ def test_a_deletion_keeps_the_stored_words_and_queues_nothing_again(store):
     assert len(subs.pending("all", stores=stores)) == pending  # not queued again
 
 
-def test_a_cursor_that_cannot_be_read_is_logged(store, caplog):
+@pytest.mark.parametrize(
+    "cursor", ["{not json", '{"pk":3,"sig":[1]}', '{"pk":3,"sig":"x"}', '{"pk":Infinity}', "\u00b2"]
+)
+def test_a_cursor_that_cannot_be_read_is_logged(store, caplog, cursor):
     adapter = WhatsAppDesktop(store=store, system=False)
     with caplog.at_level("WARNING"):
-        _drain(adapter.poll(adapter.parse_ref("*"), cursor="{not json"))
+        _drain(adapter.poll(adapter.parse_ref("*"), cursor=cursor))
     assert "cursor that cannot be read" in caplog.text
+    assert cursor not in caplog.text or len(cursor) < 3  # the cursor itself is not logged
+
+
+def test_a_row_deleted_before_it_was_first_seen_is_a_deletion(store):
+    adapter = WhatsAppDesktop(store=store, system=False)
+    ref = adapter.parse_ref("*")
+    _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
+    events, _ = _drain(adapter.poll(ref))
+    assert ("message.deleted", None) in [(e.kind, e.message) for e in events]
+    assert "S8" not in [e.message.id for e in events if e.message]
+
+
+def test_a_replayed_edit_is_not_processed_again(store):
+    from correspond import subscriptions as subs
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
+    stores = subs.memory_stores()
+    subs.subscribe("whatsapp-desktop:ada-example", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    subs.sync(stores=stores, registry=registry, process=False)
+    _edit(store, "update ZWAMESSAGE set ZTEXT = 'edited' where Z_PK = 8")
+    name = next(iter(stores["state"]))
+    saved = dict(stores["state"][name])  # the cursor before the edit was seen
+    first = subs.sync(stores=stores, registry=registry, process=False).results[0]
+    assert (first.changed, first.queued) == (1, 1)
+    stores["state"][name] = saved  # a crash before the state was saved: replayed
+    again = subs.sync(stores=stores, registry=registry, process=False).results[0]
+    assert (again.changed, again.queued) == (0, 0)
 
 
 def test_an_old_row_number_cursor_reports_no_edits_and_is_upgraded(store):
