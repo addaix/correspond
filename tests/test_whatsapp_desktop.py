@@ -356,15 +356,43 @@ def test_an_edited_or_deleted_message_comes_again_as_an_update_once(store):
     quiet, same = _drain(adapter.poll(ref, cursor=cursor))
     assert quiet == [] and same is None  # nothing changed: no event, no new cursor
     _edit(store, "update ZWAMESSAGE set ZTEXT = 'new one, corrected' where Z_PK = 8")
+    before = datetime.now(timezone.utc)
     updated, cursor = _drain(adapter.poll(ref, cursor=cursor))
     assert [(e.kind, e.message.id, e.message.text) for e in updated] == [
         ("message.updated", "S8", "new one, corrected")
     ]
+    assert updated[0].message.edited_at >= before  # when the poll saw the edit (#161)
     assert _drain(adapter.poll(ref, cursor=cursor))[0] == []  # reported once
     _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
     gone, _ = _drain(adapter.poll(ref, cursor=cursor))
-    assert [(e.kind, e.message.id) for e in gone] == [("message.updated", "S8")]
-    assert gone[0].message.native["revoked"] is True
+    # a deletion for everyone is a deletion, with no new words (#161)
+    assert [(e.kind, e.message, e.payload) for e in gone] == [
+        ("message.deleted", None, {"message_id": "S8", "conversation": f"whatsapp-desktop:{ADA}"})
+    ]
+
+
+def test_a_deletion_keeps_the_stored_words_and_queues_nothing_again(store):
+    from correspond import subscriptions as subs
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
+    stores = subs.memory_stores()
+    subs.subscribe("whatsapp-desktop:ada-example", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    subs.sync(stores=stores, registry=registry, process=False)
+    pending = len(subs.pending("all", stores=stores))
+    _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
+    report = subs.sync(stores=stores, registry=registry, process=False)
+    assert report.results[0].deleted == 1
+    [kept] = [m for m in subs.search("new one to one", stores=stores)]
+    assert kept["text"] == "new one to one" and kept["native"]["deleted"] is True
+    assert len(subs.pending("all", stores=stores)) == pending  # not queued again
+
+
+def test_a_cursor_that_cannot_be_read_is_logged(store, caplog):
+    adapter = WhatsAppDesktop(store=store, system=False)
+    with caplog.at_level("WARNING"):
+        _drain(adapter.poll(adapter.parse_ref("*"), cursor="{not json"))
+    assert "cursor that cannot be read" in caplog.text
 
 
 def test_an_old_row_number_cursor_reports_no_edits_and_is_upgraded(store):
