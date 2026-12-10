@@ -43,6 +43,8 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import re
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
@@ -309,6 +311,48 @@ def implemented(adapter: Any) -> tuple[str, ...]:
 
 
 # ------------------------------------------------------------------ adapter helpers
+
+
+@dataclasses.dataclass
+class RunScope:
+    """What adapters may share within one pass (one :func:`one_run`): ``shared`` holds
+    their reusable state by a key each adapter chooses, ``stack`` releases it at the end."""
+
+    shared: dict = dataclasses.field(default_factory=dict)
+    stack: ExitStack = dataclasses.field(default_factory=ExitStack)
+
+
+_RUN: ContextVar[RunScope | None] = ContextVar("correspond_run", default=None)
+
+
+@contextmanager
+def one_run() -> Iterator[RunScope]:
+    """A scope in which adapters may reuse what several calls of one pass need (a copied
+    store, say), released when it ends. A nested call joins the scope already open. As a
+    decorator it suits a plain function only: a generator's scope would close before its
+    first item is read.
+
+    >>> with one_run() as scope:
+    ...     run_scope() is scope
+    True
+    >>> run_scope() is None
+    True
+    """
+    if (open_scope := _RUN.get()) is not None:
+        yield open_scope
+        return
+    scope = RunScope()
+    token = _RUN.set(scope)
+    try:
+        with scope.stack:
+            yield scope
+    finally:
+        _RUN.reset(token)
+
+
+def run_scope() -> RunScope | None:
+    """The :func:`one_run` scope open here, if any (adapters call this; outside a run, None)."""
+    return _RUN.get()
 
 
 def window(

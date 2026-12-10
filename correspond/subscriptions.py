@@ -738,7 +738,9 @@ def sync(
     ``retryable``) and the others still sync. Every new or changed message a rule matches
     is queued; with ``process``, each rule with a command is then run on its pending
     items (``run`` starts it: ``subprocess.run`` by default). ``limit`` caps the events
-    one listen takes. The caller serialises runs over the same stores.
+    one listen takes. The caller serialises runs over the same stores. The fetches share
+    one run (:func:`ops.one_run`: one copy of a local store, #159), which ends before any
+    rule's command runs, so no command finds that copy.
 
     ``deidentify`` (default: what the config file names, else nothing) rewrites the text
     of each new or changed message before it is stored, so the copies, the queue and
@@ -753,39 +755,40 @@ def sync(
     chosen = found if not names else [find(n, stores=stores) for n in names]
     active_rules, rule_problems = _records(stores["rules"], Rule, "rule")
     report.problems += rule_problems
-    for subscription in chosen:
-        result = SyncResult(name=subscription.name, ref=subscription.ref)
-        try:
-            state = dict(_get(stores["state"], subscription.name) or {})
-        except ValueError as error:  # an unreadable state: start it again
-            state = {}
-            result.notes.append(
-                f"{subscription.name}: its sync state was reset ({error})"
-            )
-        try:
-            if deidentify is not None:
-                _rewrite_copies(
-                    subscription, stores, deidentify, _deidentify_tag(deidentify), state
-                )
-            else:  # what is stored now is original: switching it on again rewrites it
-                state["deidentified_by"] = ""
-            fetched = _fetch(subscription, state, registry=registry, limit=limit)
-            result.method = fetched.method
-            result.notes += fetched.notes
-            _store(subscription, fetched, result, state, stores, active_rules, deidentify)
-        except Exception as error:  # one subscription's failure never stops the others
-            result.ok, result.error = False, str(error) or type(error).__name__
-            result.error_kind, result.retryable = _error_kind(error)
+    with ops.one_run():  # one copy of a local store for every fetch, gone before commands run
+        for subscription in chosen:
+            result = SyncResult(name=subscription.name, ref=subscription.ref)
             try:
-                failed = dict(_get(stores["state"], subscription.name) or {})
-            except ValueError:
-                failed = {}
-            stores["state"][subscription.name] = {**failed, "last_error": result.error}
+                state = dict(_get(stores["state"], subscription.name) or {})
+            except ValueError as error:  # an unreadable state: start it again
+                state = {}
+                result.notes.append(
+                    f"{subscription.name}: its sync state was reset ({error})"
+                )
+            try:
+                if deidentify is not None:
+                    _rewrite_copies(
+                        subscription, stores, deidentify, _deidentify_tag(deidentify), state
+                    )
+                else:  # what is stored now is original: switching it on again rewrites it
+                    state["deidentified_by"] = ""
+                fetched = _fetch(subscription, state, registry=registry, limit=limit)
+                result.method = fetched.method
+                result.notes += fetched.notes
+                _store(subscription, fetched, result, state, stores, active_rules, deidentify)
+            except Exception as error:  # one subscription's failure never stops the others
+                result.ok, result.error = False, str(error) or type(error).__name__
+                result.error_kind, result.retryable = _error_kind(error)
+                try:
+                    failed = dict(_get(stores["state"], subscription.name) or {})
+                except ValueError:
+                    failed = {}
+                stores["state"][subscription.name] = {**failed, "last_error": result.error}
+                report.results.append(result)
+                continue
+            state.update(synced_at=format_time(_now()), last_error=None)
+            stores["state"][subscription.name] = state
             report.results.append(result)
-            continue
-        state.update(synced_at=format_time(_now()), last_error=None)
-        stores["state"][subscription.name] = state
-        report.results.append(result)
     if process:
         report.commands = _run_commands(active_rules, stores, run)
     return report

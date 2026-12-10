@@ -67,7 +67,7 @@ from correspond.model import (
     Scope,
     Support,
 )
-from correspond.ops import window, with_final_cursor
+from correspond.ops import run_scope, window, with_final_cursor
 
 __all__ = ["NAME", "WhatsAppDesktop", "slug", "snapshot"]
 
@@ -174,45 +174,94 @@ def _sweep_stale_copies() -> None:
             continue
 
 
+def _copy(sources: list[Path], root: Path) -> tuple[Path, tuple]:
+    """A consistent copy of *sources* in a fresh folder under *root*, with the files'
+    signature it was made at; copied again while the app writes, a
+    :class:`ChannelError` if it never holds still."""
+    for attempt in range(COPY_ATTEMPTS):
+        # each attempt in a fresh folder, so a write-ahead log from an earlier
+        # attempt can never be replayed over a newer database
+        folder = root / str(attempt)
+        folder.mkdir()
+        before = _signature(sources)
+        for source in sources:
+            try:
+                shutil.copyfile(source, folder / source.name)
+            except FileNotFoundError:
+                continue  # no log, or removed as we copied: the signatures tell
+        if _signature(sources) == before:
+            return folder, before
+    raise ChannelError(
+        "WhatsApp kept writing its store while it was copied; try again",
+        kind="unavailable",
+        retryable=True,
+    )
+
+
+@contextmanager
+def _connected(copy: Path) -> Iterator[sqlite3.Connection]:
+    connection = sqlite3.connect(copy / CHATS_DB)
+    try:
+        if (copy / CONTACTS_DB).exists():
+            connection.execute("attach database ? as c", (str(copy / CONTACTS_DB),))
+        yield connection
+    finally:
+        connection.close()
+
+
+def _sources(store: Path) -> list[Path]:
+    return [
+        store / n
+        for n in (CHATS_DB, CHATS_DB + "-wal", CONTACTS_DB, CONTACTS_DB + "-wal")
+    ]
+
+
 @contextmanager
 def snapshot(store: Path) -> Iterator[sqlite3.Connection]:
-    """A connection to a private copy of the app's store (contacts attached as ``c``), removed on exit.
+    """A connection to a private copy of the app's store (contacts attached as ``c``).
 
     The live files are only read (``shutil.copyfile``): never opened by SQLite, so never
     locked or written. A copy made while the app was writing is made again.
+
+    Outside a run the copy is removed on exit. Inside :func:`correspond.ops.one_run`
+    (``subscriptions.sync`` opens one around its fetches), the copy is kept and reused
+    while the store's files keep the size and modification time they had when it was
+    made; a store that changed is copied again and the older copy removed at once, so a
+    run holds one copy of a store at most; it is removed when the run ends (#159).
     """
-    names = [CHATS_DB, CHATS_DB + "-wal", CONTACTS_DB, CONTACTS_DB + "-wal"]
-    sources = [store / n for n in names]
-    _sweep_stale_copies()
-    with tempfile.TemporaryDirectory(prefix=COPY_PREFIX) as root:
-        copy = None
-        for attempt in range(COPY_ATTEMPTS):
-            # each attempt in a fresh folder, so a write-ahead log from an earlier
-            # attempt can never be replayed over a newer database
-            folder = Path(root) / str(attempt)
-            folder.mkdir()
-            before = _signature(sources)
-            for source in sources:
-                try:
-                    shutil.copyfile(source, folder / source.name)
-                except FileNotFoundError:
-                    continue  # no log, or removed as we copied: the signatures tell
-            if _signature(sources) == before:
-                copy = folder
-                break
-        if copy is None:
-            raise ChannelError(
-                "WhatsApp kept writing its store while it was copied; try again",
-                kind="unavailable",
-                retryable=True,
-            )
-        connection = sqlite3.connect(copy / CHATS_DB)
+    sources = _sources(store)
+    scope = run_scope()
+    if scope is None:
+        _sweep_stale_copies()
+        with tempfile.TemporaryDirectory(prefix=COPY_PREFIX) as root:
+            with _connected(_copy(sources, Path(root))[0]) as connection:
+                yield connection
+        return
+    key = (NAME, "snapshot", str(store))
+    held = scope.shared.get(key)
+    if held is None:
+        _sweep_stale_copies()
+
+        def release() -> None:  # the run's last copy of this store
+            if last := scope.shared.pop(key, None):
+                last[2].cleanup()
+
+        scope.stack.callback(release)
+    if held is None or held[0] != _signature(sources) or not (held[1] / CHATS_DB).exists():
+        # first use, a store that changed, or a copy another process swept as stale
+        folder = tempfile.TemporaryDirectory(
+            prefix=COPY_PREFIX, ignore_cleanup_errors=True
+        )
         try:
-            if (copy / CONTACTS_DB).exists():
-                connection.execute("attach database ? as c", (str(copy / CONTACTS_DB),))
-            yield connection
-        finally:
-            connection.close()
+            copy, signature = _copy(sources, Path(folder.name))
+        except BaseException:
+            folder.cleanup()
+            raise
+        if held is not None:
+            held[2].cleanup()  # one copy of a store at most, even while it changes
+        scope.shared[key] = held = (signature, copy, folder)
+    with _connected(held[1]) as connection:
+        yield connection
 
 
 # ---------------------------------------------------------------------- adapter
@@ -278,7 +327,7 @@ class WhatsAppDesktop:
             notes=(
                 "reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone",
                 "the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy & Security, Full Disk Access or App Management, for the terminal or app running it)",
-                "each read copies the store (tens of MB) to a temporary folder and deletes it after; the live store is never opened",
+                "each read copies the store (tens of MB) to a temporary folder and deletes it after; within one subscriptions sync one copy serves every subscription, is made again only when the store changes, and is deleted before any rule's command runs; the live store is never opened",
                 "listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
