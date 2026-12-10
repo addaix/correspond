@@ -826,11 +826,16 @@ def _store(
     changed = []
     tag = _deidentify_tag(deidentify)
     placeholders: set[str] = set()
+    live = {  # this batch's messages not reported deleted: a deletion of one of them is one
+        f"{subscription.name}/{_key_of(m)}"
+        for m in fetched.messages
+        if not ((m.native or {}).get("revoked") or (m.native or {}).get("deleted"))
+    }
     for message in fetched.messages:
         key = f"{subscription.name}/{_key_of(message)}"
         native = message.native or {}
         if native.get("revoked") or native.get("deleted"):
-            if native.get("revoked") or _get(copies, key) is not None:
+            if native.get("revoked") or key in live or _get(copies, key) is not None:
                 # a message its channel reports as deleted (a WhatsApp row revoked for
                 # everyone, read by a backfill): a deletion, never an empty copy that
                 # replaces the kept words or a new item queued for the rules (#161)
@@ -851,11 +856,15 @@ def _store(
             earlier is not None
             and not record.get("edited_at")
             and earlier.get("edited_at")
-            and _content(earlier) == _content(record)
         ):
             # a re-read that no longer says it was edited (a cursor read back a day
-            # emits it as created): the same words keep the edit time seen (#167)
-            record["edited_at"] = earlier["edited_at"]
+            # emits it as created): the same words keep the edit time seen (#167). The
+            # digest is of the original, so this holds when the copy is de-identified
+            kept = {**record, "edited_at": earlier["edited_at"]}
+            if _digest(kept, tag) == earlier.get("digest") or (
+                not earlier.get(DEIDENTIFIED_BY) and _content(earlier) == _content(record)
+            ):
+                record = kept
         record["digest"] = _digest(record, tag)  # unchanged: no new pass
         if earlier is not None and earlier.get("digest") == record["digest"]:
             continue

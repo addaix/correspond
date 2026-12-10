@@ -797,3 +797,42 @@ def test_a_reread_without_its_edit_time_keeps_the_one_its_copy_had(stores):
     thread[0] = dataclasses.replace(thread[0], text="edited again")  # new words: no time
     _sync(stores, registry)
     assert stores["copies"][key]["edited_at"] is None
+
+
+@pytest.mark.parametrize("deleted_first", [False, True])
+def test_a_message_and_its_deletion_in_one_read_keep_the_words_marked_deleted(
+    stores, deleted_first
+):
+    """#167 review: ``native`` ``deleted`` on a message whose created twin is in the same
+    read is a deletion, in either order, never an empty placeholder over the words."""
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    created = demo_message(
+        conversation="fake:example/demo",
+        text="the words",
+        message_id="m7",
+        sent_at=thread[0].sent_at + timedelta(minutes=30),
+    )
+    gone = dataclasses.replace(created, text="", native={"deleted": True})
+    thread.extend([gone, created] if deleted_first else [created, gone])
+    (result,) = _sync(stores, registry)
+    copy = stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'm7')}"]
+    assert (copy["text"], copy["native"].get("deleted"), result.deleted) == ("the words", True, 1)
+
+
+def test_a_reread_keeps_its_edit_time_when_the_copy_is_deidentified(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it", edited_at=edited)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    assert stores["copies"][key]["text"] != "Ada edited it"  # de-identified
+    thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
+    (result,) = _sync(stores, registry, deidentify=deid)
+    assert result.changed == 0 and stores["copies"][key]["edited_at"]
