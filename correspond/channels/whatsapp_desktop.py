@@ -67,7 +67,7 @@ from correspond.model import (
     Scope,
     Support,
 )
-from correspond.ops import window, with_final_cursor
+from correspond.ops import run_scope, window, with_final_cursor
 
 __all__ = ["NAME", "WhatsAppDesktop", "slug", "snapshot"]
 
@@ -174,45 +174,80 @@ def _sweep_stale_copies() -> None:
             continue
 
 
+def _copy(sources: list[Path], root: Path) -> tuple[Path, tuple]:
+    """A consistent copy of *sources* in a fresh folder under *root*, with the files'
+    signature it was made at; copied again while the app writes, a
+    :class:`ChannelError` if it never holds still."""
+    for attempt in range(COPY_ATTEMPTS):
+        # each attempt in a fresh folder, so a write-ahead log from an earlier
+        # attempt can never be replayed over a newer database
+        folder = root / str(attempt)
+        folder.mkdir()
+        before = _signature(sources)
+        for source in sources:
+            try:
+                shutil.copyfile(source, folder / source.name)
+            except FileNotFoundError:
+                continue  # no log, or removed as we copied: the signatures tell
+        if _signature(sources) == before:
+            return folder, before
+    raise ChannelError(
+        "WhatsApp kept writing its store while it was copied; try again",
+        kind="unavailable",
+        retryable=True,
+    )
+
+
+@contextmanager
+def _connected(copy: Path) -> Iterator[sqlite3.Connection]:
+    connection = sqlite3.connect(copy / CHATS_DB)
+    try:
+        if (copy / CONTACTS_DB).exists():
+            connection.execute("attach database ? as c", (str(copy / CONTACTS_DB),))
+        yield connection
+    finally:
+        connection.close()
+
+
+def _sources(store: Path) -> list[Path]:
+    return [
+        store / n
+        for n in (CHATS_DB, CHATS_DB + "-wal", CONTACTS_DB, CONTACTS_DB + "-wal")
+    ]
+
+
 @contextmanager
 def snapshot(store: Path) -> Iterator[sqlite3.Connection]:
     """A connection to a private copy of the app's store (contacts attached as ``c``), removed on exit.
 
     The live files are only read (``shutil.copyfile``): never opened by SQLite, so never
     locked or written. A copy made while the app was writing is made again.
+
+    Inside :func:`correspond.ops.one_run` (``subscriptions.sync`` opens one), the copy is
+    kept for the rest of the run and reused while the store's files keep the size and
+    modification time they had when it was made; a store that changed is copied again
+    (#159). The copies are removed when the run ends.
     """
-    names = [CHATS_DB, CHATS_DB + "-wal", CONTACTS_DB, CONTACTS_DB + "-wal"]
-    sources = [store / n for n in names]
-    _sweep_stale_copies()
-    with tempfile.TemporaryDirectory(prefix=COPY_PREFIX) as root:
-        copy = None
-        for attempt in range(COPY_ATTEMPTS):
-            # each attempt in a fresh folder, so a write-ahead log from an earlier
-            # attempt can never be replayed over a newer database
-            folder = Path(root) / str(attempt)
-            folder.mkdir()
-            before = _signature(sources)
-            for source in sources:
-                try:
-                    shutil.copyfile(source, folder / source.name)
-                except FileNotFoundError:
-                    continue  # no log, or removed as we copied: the signatures tell
-            if _signature(sources) == before:
-                copy = folder
-                break
-        if copy is None:
-            raise ChannelError(
-                "WhatsApp kept writing its store while it was copied; try again",
-                kind="unavailable",
-                retryable=True,
-            )
-        connection = sqlite3.connect(copy / CHATS_DB)
-        try:
-            if (copy / CONTACTS_DB).exists():
-                connection.execute("attach database ? as c", (str(copy / CONTACTS_DB),))
-            yield connection
-        finally:
-            connection.close()
+    sources = _sources(store)
+    scope = run_scope()
+    if scope is None:
+        _sweep_stale_copies()
+        with tempfile.TemporaryDirectory(prefix=COPY_PREFIX) as root:
+            with _connected(_copy(sources, Path(root))[0]) as connection:
+                yield connection
+        return
+    key = (NAME, "snapshot", str(store))
+    held = scope.shared.get(key)
+    if held is None or held[0] != _signature(sources):
+        if held is None:
+            _sweep_stale_copies()
+        root = Path(
+            scope.stack.enter_context(tempfile.TemporaryDirectory(prefix=COPY_PREFIX))
+        )
+        copy, signature = _copy(sources, root)
+        scope.shared[key] = held = (signature, copy)
+    with _connected(held[1]) as connection:
+        yield connection
 
 
 # ---------------------------------------------------------------------- adapter

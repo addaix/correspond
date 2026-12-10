@@ -3,7 +3,9 @@
 import hashlib
 import json
 import sqlite3
+import tempfile
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -419,3 +421,85 @@ def test_resubscribing_a_slug_subscription_stored_before_the_pin_migrates_it(sto
         "whatsapp-desktop:book-club", name="book", context="x", stores=stores, registry=registry
     )
     assert again.ref == f"whatsapp-desktop:{GROUP}" and again.context == "x"
+
+
+# ------------------------------------------------- one copy per sync (#159)
+
+
+def _count_copies(monkeypatch):
+    """Count the copies of the chats database (the shared ``shutil.copyfile``)."""
+    import shutil
+
+    copies, real = [], shutil.copyfile
+
+    def counting(source, target, *args, **kwargs):
+        if Path(source).name == CHATS_DB:
+            copies.append(Path(source))
+        return real(source, target, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "copyfile", counting)
+    return copies
+
+
+def _watch_connects(monkeypatch):
+    opened, real = [], sqlite3.connect
+
+    def watching(database, *args, **kwargs):
+        opened.append(Path(database))
+        return real(database, *args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", watching)
+    return opened
+
+
+def test_a_sync_over_several_subscriptions_copies_the_store_once(store, monkeypatch):
+    from correspond import subscriptions as subs
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
+    stores = subs.memory_stores()
+    for name in ("book-club", "gardening", "ada-example"):
+        subs.subscribe(f"whatsapp-desktop:{name}", stores=stores, registry=registry)
+    before = _digest(store)
+    copies = _count_copies(monkeypatch)
+    opened = _watch_connects(monkeypatch)
+    results = subs.sync(stores=stores, registry=registry).results
+    assert [r.ok for r in results] == [True, True, True], [r.error for r in results]
+    assert len(copies) == 1  # three subscriptions, a first read and a listen each
+    assert not [p for p in opened if store in p.parents]  # the live store: never opened
+    assert _digest(store) == before
+    texts = {m["text"] for m in subs.search("one to one", stores=stores)}
+    assert "new one to one" in texts
+
+    # a change between two syncs is seen by the second, which copies again
+    monkeypatch.undo()
+    _edit(
+        store,
+        "insert into ZWAMESSAGE values (9, 2, null, null, 'S9', ?, 0, 0, 0, 'after the first sync', ?, 0)",
+        _t(0.1),
+        ADA,
+    )
+    copies = _count_copies(monkeypatch)
+    assert all(r.ok for r in subs.sync(stores=stores, registry=registry).results)
+    assert len(copies) == 1
+    assert subs.search("after the first sync", stores=stores)
+
+
+def test_within_one_run_a_store_that_changed_is_copied_again(store, monkeypatch):
+    adapter = WhatsAppDesktop(store=store, system=False)
+    copies = _count_copies(monkeypatch)
+    with ops.one_run():
+        assert len(adapter.read(adapter.parse_ref("ada-example"))) == 2
+        assert len(adapter.read(adapter.parse_ref("book-club"))) == 4
+        assert len(copies) == 1
+        _edit(
+            store,
+            "insert into ZWAMESSAGE values (9, 2, null, null, 'S9', ?, 0, 0, 0, 'later', ?, 0)",
+            _t(0.1),
+            ADA,
+        )
+        assert len(adapter.read(adapter.parse_ref("ada-example"))) == 3
+        assert len(copies) == 2
+    assert not list(Path(tempfile.gettempdir()).glob("correspond-wa-*/0"))  # removed
+    adapter.read(adapter.parse_ref("ada-example"))  # outside a run: one copy a call
+    adapter.read(adapter.parse_ref("ada-example"))
+    assert len(copies) == 4

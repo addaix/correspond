@@ -722,6 +722,7 @@ def _content(record: Mapping[str, Any]) -> tuple:
     )
 
 
+@ops.one_run()  # adapters share one copy of a store across the subscriptions (#159)
 def sync(
     names: Iterable[str] | None = None,
     *,
@@ -738,7 +739,8 @@ def sync(
     ``retryable``) and the others still sync. Every new or changed message a rule matches
     is queued; with ``process``, each rule with a command is then run on its pending
     items (``run`` starts it: ``subprocess.run`` by default). ``limit`` caps the events
-    one listen takes. The caller serialises runs over the same stores.
+    one listen takes. The caller serialises runs over the same stores. Within one sync,
+    adapters may share what their calls need (one copy of a local store, #159).
 
     ``deidentify`` (default: what the config file names, else nothing) rewrites the text
     of each new or changed message before it is stored, so the copies, the queue and
