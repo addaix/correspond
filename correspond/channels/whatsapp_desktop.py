@@ -687,7 +687,9 @@ class WhatsAppDesktop:
         final = _encode_cursor(top, signatures) if top is not None else None
         return with_final_cursor(events, final if final != cursor else None)
 
-    def _changed_event(self, message: Message, signature: str, *, seen_at: datetime) -> Event:
+    def _changed_event(
+        self, message: Message, signature: str, *, seen_at: datetime
+    ) -> Event:
         """A message changed since it was polled: deleted for everyone (WhatsApp rewrites
         the row as type ``deleted``, its words gone) as ``message.deleted`` with no new
         text, so a stored copy keeps the original as Slack's deletions do; otherwise
