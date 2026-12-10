@@ -38,8 +38,10 @@ is the reference for the message types.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
+import logging
 import mimetypes
 import re
 import shutil
@@ -72,6 +74,7 @@ from correspond.ops import run_scope, window, with_final_cursor
 __all__ = ["NAME", "WhatsAppDesktop", "slug", "snapshot"]
 
 NAME = "whatsapp-desktop"
+_log = logging.getLogger(__name__)
 #: Every chat the app holds.
 ALL_CHATS = "*"
 #: Where WhatsApp for Mac keeps its store.
@@ -332,7 +335,7 @@ class WhatsAppDesktop:
                 "reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone",
                 "the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy & Security, Full Disk Access or App Management, for the terminal or app running it)",
                 "each read copies the store (tens of MB) to a temporary folder and deletes it after; within one subscriptions sync one copy serves every subscription, is made again only when the store changes, and is deleted before any rule's command runs; the live store is never opened",
-                "listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
+                "listen also reports a message edited (message.updated, edited_at the time the poll saw it) or deleted for everyone (message.deleted: a stored copy keeps the original words) within three days of being sent (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
                 "the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked",
@@ -625,10 +628,12 @@ class WhatsAppDesktop:
 
         The cursor holds the store's last row number seen and a short signature of every
         message of the last :data:`EDIT_WINDOW` (at most :data:`EDIT_WATCH_MAX`), so a message
-        whose text, type or caption changed after it was polled comes again as
-        ``message.updated``, a deletion for everyone included (WhatsApp rewrites the row as
-        type ``deleted``). A bare row number, the older cursor, is accepted; it reports no
-        edits until the next poll has recorded the signatures.
+        whose text, type or caption changed after it was polled comes again: as
+        ``message.updated`` with ``edited_at`` set, or, deleted for everyone (WhatsApp
+        rewrites the row as type ``deleted``), as ``message.deleted``. A bare row number,
+        the older cursor, is accepted; it reports no edits until the next poll has
+        recorded the signatures. A cursor that cannot be read is logged and the poll
+        reads back a day.
         """
         with self._open() as db:
             chats = self._chats(db, ref)
@@ -663,19 +668,49 @@ class WhatsAppDesktop:
                 and known[str(r[0])] != signatures[str(r[0])]
             ]
             asked = _asked(ref)
+            seen_at = datetime.now(timezone.utc)
             events = [
-                self._event("message.created", self._message(r, names, asked=asked))
+                # a row already deleted for everyone when first seen is a deletion too:
+                # never an empty message, and never one that replaces a kept copy (#161)
+                self._deleted(message)
+                if (message := self._message(r, names, asked=asked)).native.get("revoked")
+                else self._event("message.created", message)
                 for r in rows
             ] + [
-                self._event(
-                    "message.updated",
+                self._changed_event(
                     self._message(r, names, asked=asked),
                     signatures[str(r[0])],
+                    seen_at=seen_at,
                 )
                 for r in changed
             ]
         final = _encode_cursor(top, signatures) if top is not None else None
         return with_final_cursor(events, final if final != cursor else None)
+
+    def _changed_event(self, message: Message, signature: str, *, seen_at: datetime) -> Event:
+        """A message changed since it was polled: deleted for everyone (WhatsApp rewrites
+        the row as type ``deleted``, its words gone) as ``message.deleted`` with no new
+        text, so a stored copy keeps the original as Slack's deletions do; otherwise
+        ``message.updated``, its ``edited_at`` the time this poll saw the change (the
+        store keeps no time for an edit)."""
+        if message.native.get("revoked"):
+            return self._deleted(message)
+        return self._event(
+            "message.updated", dataclasses.replace(message, edited_at=seen_at), signature
+        )
+
+    def _deleted(self, message: Message) -> Event:
+        """``message.deleted`` for a row WhatsApp rewrote as deleted for everyone: its id and
+        conversation, the words a stored copy keeps."""
+        return Event(
+            kind="message.deleted",
+            channel=self.name,
+            delivery_id=f"{self.name}:{message.conversation.id}:{message.id}:deleted",
+            payload={
+                "message_id": message.id,
+                "conversation": message.conversation.encoded,
+            },
+        )
 
     def _event(self, kind: str, message: Message, signature: str = "") -> Event:
         """``kind`` for ``message``; an update's delivery id carries the signature it changed to, so each edit is its own."""
@@ -737,14 +772,19 @@ def _decode_cursor(cursor: str | None) -> tuple[int | None, dict[str, str]]:
     """``(last row number seen, {row number: signature})``; a bare row number (the earlier form) has no signatures."""
     if not cursor:
         return None, {}
-    if cursor.isdigit():
+    if cursor.isascii() and cursor.isdigit():
         return int(cursor), {}
     try:
         data = json.loads(cursor)
         return int(data["pk"]), {
             str(k): str(v) for k, v in (data.get("sig") or {}).items()
         }
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
+        _log.warning(
+            "whatsapp-desktop: a cursor that cannot be read (%s): reading back %s instead",
+            type(error).__name__,
+            LISTEN_LOOKBACK,
+        )
         return None, {}
 
 

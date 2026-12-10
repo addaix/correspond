@@ -710,11 +710,12 @@ def _digest(record: Mapping[str, Any], tag: str = "") -> str:
 
 
 def _content(record: Mapping[str, Any]) -> tuple:
-    """What makes a message worth processing again when it changes (not labels, state or signed URLs)."""
+    """What makes a message worth processing again when it changes (not labels, state,
+    signed URLs, or ``edited_at`` alone: an edit changes the words, and a channel that can
+    only say when it saw an edit gives another time on every replay, #161)."""
     return (
         record.get("text"),
         record.get("body"),
-        record.get("edited_at"),
         tuple(
             (a.get("name"), a.get("size"), a.get("media_type"))
             for a in record.get("attachments") or ()
@@ -822,6 +823,12 @@ def _store(
     changed = []
     tag = _deidentify_tag(deidentify)
     for message in fetched.messages:
+        if (message.native or {}).get("revoked") or (message.native or {}).get("deleted"):
+            # a message its channel reports as deleted (a WhatsApp row revoked for
+            # everyone, read by a backfill): a deletion, never an empty copy that
+            # replaces the kept words or a new item queued for the rules (#161)
+            fetched.deletions.append((message.conversation.encoded, message.id))
+            continue
         key = f"{subscription.name}/{_key_of(message)}"
         if key in seen:
             continue
