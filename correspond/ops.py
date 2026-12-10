@@ -328,7 +328,9 @@ _RUN: ContextVar[RunScope | None] = ContextVar("correspond_run", default=None)
 @contextmanager
 def one_run() -> Iterator[RunScope]:
     """A scope in which adapters may reuse what several calls of one pass need (a copied
-    store, say), released when it ends. A nested call joins the scope already open.
+    store, say), released when it ends. A nested call joins the scope already open. As a
+    decorator it suits a plain function only: a generator's scope would close before its
+    first item is read.
 
     >>> with one_run() as scope:
     ...     run_scope() is scope

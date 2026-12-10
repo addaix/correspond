@@ -3,7 +3,9 @@
 import hashlib
 import json
 import sqlite3
+import subprocess
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -459,10 +461,19 @@ def test_a_sync_over_several_subscriptions_copies_the_store_once(store, monkeypa
     stores = subs.memory_stores()
     for name in ("book-club", "gardening", "ada-example"):
         subs.subscribe(f"whatsapp-desktop:{name}", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", command="true", stores=stores)
     before = _digest(store)
+    started = time.time() - 1
     copies = _count_copies(monkeypatch)
     opened = _watch_connects(monkeypatch)
-    results = subs.sync(stores=stores, registry=registry).results
+    seen = []  # the copies a rule's command could find while it runs
+
+    def run(*args, **kwargs):
+        seen.append(sorted(Path(tempfile.gettempdir()).glob("correspond-wa-*")))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    results = subs.sync(stores=stores, registry=registry, run=run).results
+    assert seen and not [p for p in seen[0] if p.stat().st_mtime >= started]
     assert [r.ok for r in results] == [True, True, True], [r.error for r in results]
     assert len(copies) == 1  # three subscriptions, a first read and a listen each
     assert not [p for p in opened if store in p.parents]  # the live store: never opened
@@ -487,7 +498,7 @@ def test_a_sync_over_several_subscriptions_copies_the_store_once(store, monkeypa
 def test_within_one_run_a_store_that_changed_is_copied_again(store, monkeypatch):
     adapter = WhatsAppDesktop(store=store, system=False)
     copies = _count_copies(monkeypatch)
-    with ops.one_run():
+    with ops.one_run() as scope:
         assert len(adapter.read(adapter.parse_ref("ada-example"))) == 2
         assert len(adapter.read(adapter.parse_ref("book-club"))) == 4
         assert len(copies) == 1
@@ -497,9 +508,16 @@ def test_within_one_run_a_store_that_changed_is_copied_again(store, monkeypatch)
             _t(0.1),
             ADA,
         )
+        first = next(v for k, v in scope.shared.items() if k[0] == "whatsapp-desktop")
         assert len(adapter.read(adapter.parse_ref("ada-example"))) == 3
         assert len(copies) == 2
-    assert not list(Path(tempfile.gettempdir()).glob("correspond-wa-*/0"))  # removed
+        held = next(v for k, v in scope.shared.items() if k[0] == "whatsapp-desktop")
+        assert not first[1].exists() and held[1].exists()  # one copy at most
+        held[2].cleanup()  # swept by another process as stale: copied again
+        assert len(adapter.read(adapter.parse_ref("ada-example"))) == 3
+        assert len(copies) == 3
+        held = next(v for k, v in scope.shared.items() if k[0] == "whatsapp-desktop")
+    assert not held[1].exists() and not scope.shared  # removed when the run ends
     adapter.read(adapter.parse_ref("ada-example"))  # outside a run: one copy a call
     adapter.read(adapter.parse_ref("ada-example"))
-    assert len(copies) == 4
+    assert len(copies) == 5

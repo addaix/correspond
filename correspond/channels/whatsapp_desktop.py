@@ -218,15 +218,16 @@ def _sources(store: Path) -> list[Path]:
 
 @contextmanager
 def snapshot(store: Path) -> Iterator[sqlite3.Connection]:
-    """A connection to a private copy of the app's store (contacts attached as ``c``), removed on exit.
+    """A connection to a private copy of the app's store (contacts attached as ``c``).
 
     The live files are only read (``shutil.copyfile``): never opened by SQLite, so never
     locked or written. A copy made while the app was writing is made again.
 
-    Inside :func:`correspond.ops.one_run` (``subscriptions.sync`` opens one), the copy is
-    kept for the rest of the run and reused while the store's files keep the size and
-    modification time they had when it was made; a store that changed is copied again
-    (#159). The copies are removed when the run ends.
+    Outside a run the copy is removed on exit. Inside :func:`correspond.ops.one_run`
+    (``subscriptions.sync`` opens one around its fetches), the copy is kept and reused
+    while the store's files keep the size and modification time they had when it was
+    made; a store that changed is copied again and the older copy removed at once, so a
+    run holds one copy of a store at most; it is removed when the run ends (#159).
     """
     sources = _sources(store)
     scope = run_scope()
@@ -238,14 +239,27 @@ def snapshot(store: Path) -> Iterator[sqlite3.Connection]:
         return
     key = (NAME, "snapshot", str(store))
     held = scope.shared.get(key)
-    if held is None or held[0] != _signature(sources):
-        if held is None:
-            _sweep_stale_copies()
-        root = Path(
-            scope.stack.enter_context(tempfile.TemporaryDirectory(prefix=COPY_PREFIX))
+    if held is None:
+        _sweep_stale_copies()
+
+        def release() -> None:  # the run's last copy of this store
+            if last := scope.shared.pop(key, None):
+                last[2].cleanup()
+
+        scope.stack.callback(release)
+    if held is None or held[0] != _signature(sources) or not (held[1] / CHATS_DB).exists():
+        # first use, a store that changed, or a copy another process swept as stale
+        folder = tempfile.TemporaryDirectory(
+            prefix=COPY_PREFIX, ignore_cleanup_errors=True
         )
-        copy, signature = _copy(sources, root)
-        scope.shared[key] = held = (signature, copy)
+        try:
+            copy, signature = _copy(sources, Path(folder.name))
+        except BaseException:
+            folder.cleanup()
+            raise
+        if held is not None:
+            held[2].cleanup()  # one copy of a store at most, even while it changes
+        scope.shared[key] = held = (signature, copy, folder)
     with _connected(held[1]) as connection:
         yield connection
 
@@ -313,7 +327,7 @@ class WhatsAppDesktop:
             notes=(
                 "reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone",
                 "the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy & Security, Full Disk Access or App Management, for the terminal or app running it)",
-                "each read copies the store (tens of MB) to a temporary folder and deletes it after; the live store is never opened",
+                "each read copies the store (tens of MB) to a temporary folder and deletes it after; within one subscriptions sync one copy serves every subscription, is made again only when the store changes, and is deleted before any rule's command runs; the live store is never opened",
                 "listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
