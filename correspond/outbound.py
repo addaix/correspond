@@ -20,7 +20,9 @@ Which check runs:
 1. the ``before_send=`` argument, when a Python caller passes one;
 2. else ``before_send = "module:attr"`` at the top of the config file, imported when a write
    first needs it. A value that does not import, or is not callable, stops every write
-   (``before_send_unavailable``): a configured check that cannot run is never skipped. So
+   (``before_send_unavailable``, naming the interpreter it did not import in, since one
+   machine often runs correspond from several environments): a configured check that
+   cannot run is never skipped. So
    does a ``before_send`` key inside a table, where TOML puts a line written after one;
 3. else :func:`notice`, which lets the write go ahead: the audience line it adds to the plan
    is the whole of it.
@@ -56,10 +58,10 @@ made without correspond never meets it. liaise's hook covers those.
 Traceback (most recent call last):
     ...
 correspond.errors.CheckRequired: no check configured, and this caller requires one (require_check, --require-check or $CORRESPOND_REQUIRE_CHECK): name one with before_send = "module:attr" at the top of the config; until then nothing is sent
->>> resolve(None, config={"before_send": "no.such.module:check"})
+>>> resolve(None, config={"before_send": "no.such.module:check"})  # doctest: +ELLIPSIS
 Traceback (most recent call last):
     ...
-correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import (ModuleNotFoundError: No module named 'no'), so nothing is sent
+correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from
 """
 
 from __future__ import annotations
@@ -68,6 +70,7 @@ import functools
 import importlib
 import inspect
 import os
+import sys
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -163,7 +166,8 @@ def _load(reference: Any) -> BeforeSend:
             found = getattr(found, part)
     except Exception as error:  # an import can fail in any way; each one means no check
         raise BeforeSendUnavailable(
-            f"{where} does not import ({type(error).__name__}: {error}), so nothing is sent"
+            f"{where} does not import in {sys.executable} ({type(error).__name__}: {error}), "
+            "so nothing is sent: install it into the environment correspond runs from"
         ) from None
     if not callable(found):
         raise BeforeSendUnavailable(
