@@ -1,4 +1,4 @@
-> built 2026-12-10 03:58 UTC from 0d8e5a6 (main) · correspond 0.0.83. Details: build_info.json
+> built 2026-12-10 06:53 UTC from 0a87d60 (main) · correspond 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -149,6 +149,8 @@ correspond done decisions             # settle them
 ```
 
 A subscription follows a reference under a name and a context. `sync` brings each one’s local copy up to date (one record per message, under the data root’s `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, reads only, and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally a command that gets the items as JSON on stdin) turn new and changed messages into work items. With `deidentify = "module:attr"` at the top of the config file (for example `"nyms.text:pseudonymise_texts"`, with `deidentify_project = "correspond"`), every new or changed message’s text, title, author names and attachment names are de-identified before they are stored, so the copies, the queue and the rules’ commands never hold the original; rules still match the original, a search de-identifies its query the same way, and switching it on or changing it rewrites what is already kept. correspond has no scheduler: a scheduler runs `python -m correspond sync`, which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
+
+**How a channel reports a deletion, for every channel, plugins included:** a `message.deleted` event from `listen` (Slack, Discord), or a read message whose `native` sets `revoked` or `deleted` (WhatsApp desktop, wacli, WhatsApp exports). A fetched message whose `native` has `revoked` set means: the message with this id was deleted. `sync` marks its stored copy `native["deleted"]` (the words are kept) and queues nothing. `native` `deleted` means the same when a copy with that id is stored or comes in the same read. Otherwise it is a placeholder for a deletion that names no stored message, such as a WhatsApp export’s “This message was deleted.” row, whose id is its own: it is kept, shown by `search` and `thread` with `include_deleted`, and never queued for the rules. A message read again without its edit time keeps the `edited_at` its copy had, as long as its words are unchanged.
 
 ## Configuration
 
@@ -6769,7 +6771,10 @@ How a subscription is brought up to date depends on what its channel can do:
 - a channel that **listens** is polled from the subscription’s own cursor, apart from
   `correspond listen`’s; until a first read of the conversation (from the subscription’s
   `since`) has worked, each sync tries it again. A message the channel reports deleted
-  keeps its copy, marked `native["deleted"]`.
+  keeps its copy, marked `native["deleted"]`. A channel says a message is deleted in
+  its `native`: `revoked` (the message with this id was deleted: its copy is marked)
+  or `deleted` (the same for a stored copy; otherwise a placeholder of a deletion that
+  names no stored message, kept and never queued for the rules).
 - a channel that only **reads**, or whose listen hands each message to one consumer only
   ([`CONSUMING_LISTEN`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.CONSUMING_LISTEN): Signal, Telegram’s `getUpdates`; polling them here would
   take messages from `correspond listen`), is read from the newest time already copied.
@@ -7489,16 +7494,18 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-10 03:58 UTC** from commit <a href="https://github.com/addaix/correspond/commit/0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e"><code>0d8e5a6</code></a> on branch <code>main</code>, for **correspond 0.0.83** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 06:53 UTC** from commit <a href="https://github.com/addaix/correspond/commit/0a87d6098cc31f9b5615ad198f363fa1342442cc"><code>0a87d60</code></a> on branch <code>main</code>, for **correspond 0.0.84** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e"><code>0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/0a87d6098cc31f9b5615ad198f363fa1342442cc"><code>0a87d6098cc31f9b5615ad198f363fa1342442cc</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7509,9 +7516,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48468108328">48468108328</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48490778407">48490778407</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e</code> (in the history of the built commit) |
+| Event commit | <code>0a87d6098cc31f9b5615ad198f363fa1342442cc</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7536,13 +7543,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.83/">0.0.83</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.85/">0.0.85</a>, newer than the documented version (0.0.84).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e
+git checkout 0a87d6098cc31f9b5615ad198f363fa1342442cc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

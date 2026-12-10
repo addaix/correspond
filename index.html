@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="_static/documentation_options.js?v=a01ea66b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -575,6 +575,7 @@ correspond<span class="w"> </span><span class="k">done</span><span class="w"> </
 </pre></div>
 </div>
 <p>A subscription follows a reference under a name and a context. <code class="docutils literal notranslate"><span class="pre">sync</span></code> brings each one’s local copy up to date (one record per message, under the data root’s <code class="docutils literal notranslate"><span class="pre">copies/</span></code>), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, reads only, and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally a command that gets the items as JSON on stdin) turn new and changed messages into work items. With <code class="docutils literal notranslate"><span class="pre">deidentify</span> <span class="pre">=</span> <span class="pre">&quot;module:attr&quot;</span></code> at the top of the config file (for example <code class="docutils literal notranslate"><span class="pre">&quot;nyms.text:pseudonymise_texts&quot;</span></code>, with <code class="docutils literal notranslate"><span class="pre">deidentify_project</span> <span class="pre">=</span> <span class="pre">&quot;correspond&quot;</span></code>), every new or changed message’s text, title, author names and attachment names are de-identified before they are stored, so the copies, the queue and the rules’ commands never hold the original; rules still match the original, a search de-identifies its query the same way, and switching it on or changing it rewrites what is already kept. correspond has no scheduler: a scheduler runs <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">correspond</span> <span class="pre">sync</span></code>, which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The <code class="docutils literal notranslate"><span class="pre">correspond-subscriptions</span></code> skill has the whole procedure, the environment an unattended run needs included.</p>
+<p><strong>How a channel reports a deletion, for every channel, plugins included:</strong> a <code class="docutils literal notranslate"><span class="pre">message.deleted</span></code> event from <code class="docutils literal notranslate"><span class="pre">listen</span></code> (Slack, Discord), or a read message whose <code class="docutils literal notranslate"><span class="pre">native</span></code> sets <code class="docutils literal notranslate"><span class="pre">revoked</span></code> or <code class="docutils literal notranslate"><span class="pre">deleted</span></code> (WhatsApp desktop, wacli, WhatsApp exports). A fetched message whose <code class="docutils literal notranslate"><span class="pre">native</span></code> has <code class="docutils literal notranslate"><span class="pre">revoked</span></code> set means: the message with this id was deleted. <code class="docutils literal notranslate"><span class="pre">sync</span></code> marks its stored copy <code class="docutils literal notranslate"><span class="pre">native[&quot;deleted&quot;]</span></code> (the words are kept) and queues nothing. <code class="docutils literal notranslate"><span class="pre">native</span></code> <code class="docutils literal notranslate"><span class="pre">deleted</span></code> means the same when a copy with that id is stored or comes in the same read. Otherwise it is a placeholder for a deletion that names no stored message, such as a WhatsApp export’s “This message was deleted.” row, whose id is its own: it is kept, shown by <code class="docutils literal notranslate"><span class="pre">search</span></code> and <code class="docutils literal notranslate"><span class="pre">thread</span></code> with <code class="docutils literal notranslate"><span class="pre">include_deleted</span></code>, and never queued for the rules. A message read again without its edit time keeps the <code class="docutils literal notranslate"><span class="pre">edited_at</span></code> its copy had, as long as its words are unchanged.</p>
 </section>
 <section id="configuration">
 <h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">#</a></h2>
@@ -722,7 +723,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 03:58 UTC from <a href="https://github.com/addaix/correspond/commit/0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e">0d8e5a6</a> (main) · correspond 0.0.83 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 06:53 UTC from <a href="https://github.com/addaix/correspond/commit/0a87d6098cc31f9b5615ad198f363fa1342442cc">0a87d60</a> (main) · correspond 0.0.84 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

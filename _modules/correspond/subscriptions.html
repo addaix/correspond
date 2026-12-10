@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -726,7 +726,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">- a channel that **listens** is polled from the subscription's own cursor, apart from</span>
 <span class="sd">  ``correspond listen``'s; until a first read of the conversation (from the subscription's</span>
 <span class="sd">  ``since``) has worked, each sync tries it again. A message the channel reports deleted</span>
-<span class="sd">  keeps its copy, marked ``native["deleted"]``.</span>
+<span class="sd">  keeps its copy, marked ``native["deleted"]``. A channel says a message is deleted in</span>
+<span class="sd">  its ``native``: ``revoked`` (the message with this id was deleted: its copy is marked)</span>
+<span class="sd">  or ``deleted`` (the same for a stored copy; otherwise a placeholder of a deletion that</span>
+<span class="sd">  names no stored message, kept and never queued for the rules).</span>
 <span class="sd">- a channel that only **reads**, or whose listen hands each message to one consumer only</span>
 <span class="sd">  (:data:`CONSUMING_LISTEN`: Signal, Telegram's ``getUpdates``; polling them here would</span>
 <span class="sd">  take messages from ``correspond listen``), is read from the newest time already copied.</span>
@@ -1590,22 +1593,47 @@ window.runMermaid = runMermaid;</script>
     <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"count"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
     <span class="n">changed</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">tag</span> <span class="o">=</span> <span class="n">_deidentify_tag</span><span class="p">(</span><span class="n">deidentify</span><span class="p">)</span>
+    <span class="n">placeholders</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># this batch's messages not reported deleted: a deletion of one of them is one</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">_key_of</span><span class="p">(</span><span class="n">m</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">fetched</span><span class="o">.</span><span class="n">messages</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">((</span><span class="n">m</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deleted"</span><span class="p">))</span>
+    <span class="p">}</span>
     <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">fetched</span><span class="o">.</span><span class="n">messages</span><span class="p">:</span>
-        <span class="k">if</span> <span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deleted"</span><span class="p">):</span>
-            <span class="c1"># a message its channel reports as deleted (a WhatsApp row revoked for</span>
-            <span class="c1"># everyone, read by a backfill): a deletion, never an empty copy that</span>
-            <span class="c1"># replaces the kept words or a new item queued for the rules (#161)</span>
-            <span class="n">fetched</span><span class="o">.</span><span class="n">deletions</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">message</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">))</span>
-            <span class="k">continue</span>
         <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">_key_of</span><span class="p">(</span><span class="n">message</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">native</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deleted"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">live</span> <span class="ow">or</span> <span class="n">_get</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="c1"># a message its channel reports as deleted (a WhatsApp row revoked for</span>
+                <span class="c1"># everyone, read by a backfill): a deletion, never an empty copy that</span>
+                <span class="c1"># replaces the kept words or a new item queued for the rules (#161)</span>
+                <span class="n">fetched</span><span class="o">.</span><span class="n">deletions</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">message</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">))</span>
+                <span class="k">continue</span>
+            <span class="c1"># a deletion that names no stored message (a WhatsApp export's "This</span>
+            <span class="c1"># message was deleted." row, whose id is its own): kept as a placeholder,</span>
+            <span class="c1"># shown with include_deleted, never queued for the rules (#167)</span>
+            <span class="n">placeholders</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
         <span class="n">result</span><span class="o">.</span><span class="n">seen</span> <span class="o">+=</span> <span class="mi">1</span>
         <span class="c1"># as the store will give it back, so an unchanged message compares equal</span>
         <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
-        <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span>  <span class="c1"># unchanged: no new pass</span>
         <span class="n">earlier</span> <span class="o">=</span> <span class="n">_get</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="c1"># a re-read that no longer says it was edited (a cursor read back a day</span>
+            <span class="c1"># emits it as created): the same words keep the edit time seen (#167). The</span>
+            <span class="c1"># digest is of the original, so this holds when the copy is de-identified</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"edited_at"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]}</span>
+            <span class="k">if</span> <span class="n">_digest</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span> <span class="o">==</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"digest"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+                <span class="ow">not</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">DEIDENTIFIED_BY</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_content</span><span class="p">(</span><span class="n">earlier</span><span class="p">)</span> <span class="o">==</span> <span class="n">_content</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">record</span> <span class="o">=</span> <span class="n">kept</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span>  <span class="c1"># unchanged: no new pass</span>
         <span class="k">if</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"digest"</span><span class="p">)</span> <span class="o">==</span> <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]:</span>
             <span class="k">continue</span>
         <span class="n">changed</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">key</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">earlier</span><span class="p">))</span>
@@ -1617,7 +1645,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">earlier</span> <span class="o">==</span> <span class="n">record</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">fresh</span> <span class="o">=</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">_content</span><span class="p">(</span><span class="n">earlier</span><span class="p">)</span> <span class="o">!=</span> <span class="n">_content</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">fresh</span><span class="p">:</span>  <span class="c1"># queued before the copy is written: a crash in between loses nothing</span>
+        <span class="k">if</span> <span class="n">fresh</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">placeholders</span><span class="p">:</span>  <span class="c1"># queued before the copy is written</span>
             <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">active_rules</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">applies</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>  <span class="c1"># the original message</span>
                     <span class="n">queue</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">_key_of</span><span class="p">(</span><span class="n">message</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>

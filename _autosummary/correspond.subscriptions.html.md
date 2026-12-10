@@ -14,7 +14,10 @@ How a subscription is brought up to date depends on what its channel can do:
 - a channel that **listens** is polled from the subscription’s own cursor, apart from
   `correspond listen`’s; until a first read of the conversation (from the subscription’s
   `since`) has worked, each sync tries it again. A message the channel reports deleted
-  keeps its copy, marked `native["deleted"]`.
+  keeps its copy, marked `native["deleted"]`. A channel says a message is deleted in
+  its `native`: `revoked` (the message with this id was deleted: its copy is marked)
+  or `deleted` (the same for a stored copy; otherwise a placeholder of a deletion that
+  names no stored message, kept and never queued for the rules).
 - a channel that only **reads**, or whose listen hands each message to one consumer only
   ([`CONSUMING_LISTEN`](#correspond.subscriptions.CONSUMING_LISTEN): Signal, Telegram’s `getUpdates`; polling them here would
   take messages from `correspond listen`), is read from the newest time already copied.

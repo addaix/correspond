@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -440,7 +440,10 @@ replaces its earlier copy. It reads only: nothing is sent anywhere.</p>
 <li><p>a channel that <strong>listens</strong> is polled from the subscription’s own cursor, apart from
 <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">listen</span></code>’s; until a first read of the conversation (from the subscription’s
 <code class="docutils literal notranslate"><span class="pre">since</span></code>) has worked, each sync tries it again. A message the channel reports deleted
-keeps its copy, marked <code class="docutils literal notranslate"><span class="pre">native[&quot;deleted&quot;]</span></code>.</p></li>
+keeps its copy, marked <code class="docutils literal notranslate"><span class="pre">native[&quot;deleted&quot;]</span></code>. A channel says a message is deleted in
+its <code class="docutils literal notranslate"><span class="pre">native</span></code>: <code class="docutils literal notranslate"><span class="pre">revoked</span></code> (the message with this id was deleted: its copy is marked)
+or <code class="docutils literal notranslate"><span class="pre">deleted</span></code> (the same for a stored copy; otherwise a placeholder of a deletion that
+names no stored message, kept and never queued for the rules).</p></li>
 <li><p>a channel that only <strong>reads</strong>, or whose listen hands each message to one consumer only
 (<a class="reference internal" href="#correspond.subscriptions.CONSUMING_LISTEN" title="correspond.subscriptions.CONSUMING_LISTEN"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONSUMING_LISTEN</span></code></a>: Signal, Telegram’s <code class="docutils literal notranslate"><span class="pre">getUpdates</span></code>; polling them here would
 take messages from <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">listen</span></code>), is read from the newest time already copied.
