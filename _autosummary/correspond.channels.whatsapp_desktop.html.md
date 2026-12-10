@@ -80,10 +80,12 @@ Messages stored since `cursor`, and recent ones that were edited or deleted sinc
 
 The cursor holds the store’s last row number seen and a short signature of every
 message of the last `EDIT_WINDOW` (at most `EDIT_WATCH_MAX`), so a message
-whose text, type or caption changed after it was polled comes again as
-`message.updated`, a deletion for everyone included (WhatsApp rewrites the row as
-type `deleted`). A bare row number, the older cursor, is accepted; it reports no
-edits until the next poll has recorded the signatures.
+whose text, type or caption changed after it was polled comes again: as
+`message.updated` with `edited_at` set, or, deleted for everyone (WhatsApp
+rewrites the row as type `deleted`), as `message.deleted`. A bare row number,
+the older cursor, is accepted; it reports no edits until the next poll has
+recorded the signatures. A cursor that cannot be read is logged and the poll
+reads back a day.
 
 #### read(ref, , since=None, limit=None)
 

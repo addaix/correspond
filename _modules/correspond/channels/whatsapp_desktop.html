@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="../../../_static/documentation_options.js?v=6b9736a6"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -752,8 +752,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mimetypes</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
@@ -786,6 +788,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"NAME"</span><span class="p">,</span> <span class="s2">"WhatsAppDesktop"</span><span class="p">,</span> <span class="s2">"slug"</span><span class="p">,</span> <span class="s2">"snapshot"</span><span class="p">]</span>
 
 <span class="n">NAME</span> <span class="o">=</span> <span class="s2">"whatsapp-desktop"</span>
+<span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 <span class="c1">#: Every chat the app holds.</span>
 <span class="n">ALL_CHATS</span> <span class="o">=</span> <span class="s2">"*"</span>
 <span class="c1">#: Where WhatsApp for Mac keeps its store.</span>
@@ -966,7 +969,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">last</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">cleanup</span><span class="p">()</span>
 
         <span class="n">scope</span><span class="o">.</span><span class="n">stack</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">release</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">_signature</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">CHATS_DB</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">held</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="ow">or</span> <span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">_signature</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">CHATS_DB</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+    <span class="p">):</span>
         <span class="c1"># first use, a store that changed, or a copy another process swept as stale</span>
         <span class="n">folder</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span>
             <span class="n">prefix</span><span class="o">=</span><span class="n">COPY_PREFIX</span><span class="p">,</span> <span class="n">ignore_cleanup_errors</span><span class="o">=</span><span class="kc">True</span>
@@ -1050,7 +1057,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"reads a copy of WhatsApp for Mac's local store: WhatsApp installed and signed in on this Mac; it holds what the app has synced from the phone"</span><span class="p">,</span>
                 <span class="s2">"the process running correspond needs macOS's permission to read another app's data (System Settings, Privacy &amp; Security, Full Disk Access or App Management, for the terminal or app running it)"</span><span class="p">,</span>
                 <span class="s2">"each read copies the store (tens of MB) to a temporary folder and deletes it after; within one subscriptions sync one copy serves every subscription, is made again only when the store changes, and is deleted before any rule's command runs; the live store is never opened"</span><span class="p">,</span>
-                <span class="s2">"listen also reports a message edited or deleted for everyone within three days of being sent, as message.updated (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed"</span><span class="p">,</span>
+                <span class="s2">"listen also reports a message edited (message.updated, edited_at the time the poll saw it) or deleted for everyone (message.deleted: a stored copy keeps the original words) within three days of being sent (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed"</span><span class="p">,</span>
                 <span class="s2">"system rows (group events, notices) are left out unless the system setting is true"</span><span class="p">,</span>
                 <span class="s2">"what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted"</span><span class="p">,</span>
                 <span class="s2">"the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked"</span><span class="p">,</span>
@@ -1354,10 +1361,12 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">        The cursor holds the store's last row number seen and a short signature of every</span>
 <span class="sd">        message of the last :data:`EDIT_WINDOW` (at most :data:`EDIT_WATCH_MAX`), so a message</span>
-<span class="sd">        whose text, type or caption changed after it was polled comes again as</span>
-<span class="sd">        ``message.updated``, a deletion for everyone included (WhatsApp rewrites the row as</span>
-<span class="sd">        type ``deleted``). A bare row number, the older cursor, is accepted; it reports no</span>
-<span class="sd">        edits until the next poll has recorded the signatures.</span>
+<span class="sd">        whose text, type or caption changed after it was polled comes again: as</span>
+<span class="sd">        ``message.updated`` with ``edited_at`` set, or, deleted for everyone (WhatsApp</span>
+<span class="sd">        rewrites the row as type ``deleted``), as ``message.deleted``. A bare row number,</span>
+<span class="sd">        the older cursor, is accepted; it reports no edits until the next poll has</span>
+<span class="sd">        recorded the signatures. A cursor that cannot be read is logged and the poll</span>
+<span class="sd">        reads back a day.</span>
 <span class="sd">        """</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
             <span class="n">chats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chats</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
@@ -1392,20 +1401,50 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">and</span> <span class="n">known</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span> <span class="o">!=</span> <span class="n">signatures</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
             <span class="p">]</span>
             <span class="n">asked</span> <span class="o">=</span> <span class="n">_asked</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+            <span class="n">seen_at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
             <span class="n">events</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span><span class="s2">"message.created"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">asked</span><span class="p">))</span>
+                <span class="c1"># a row already deleted for everyone when first seen is a deletion too:</span>
+                <span class="c1"># never an empty message, and never one that replaces a kept copy (#161)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_deleted</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">message</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">asked</span><span class="p">))</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span>
+                <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span><span class="s2">"message.created"</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span>
             <span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span>
-                    <span class="s2">"message.updated"</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_changed_event</span><span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">asked</span><span class="p">),</span>
                     <span class="n">signatures</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">])],</span>
+                    <span class="n">seen_at</span><span class="o">=</span><span class="n">seen_at</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">changed</span>
             <span class="p">]</span>
         <span class="n">final</span> <span class="o">=</span> <span class="n">_encode_cursor</span><span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="n">signatures</span><span class="p">)</span> <span class="k">if</span> <span class="n">top</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span> <span class="k">if</span> <span class="n">final</span> <span class="o">!=</span> <span class="n">cursor</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_changed_event</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">signature</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">seen_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Event</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A message changed since it was polled: deleted for everyone (WhatsApp rewrites</span>
+<span class="sd">        the row as type ``deleted``, its words gone) as ``message.deleted`` with no new</span>
+<span class="sd">        text, so a stored copy keeps the original as Slack's deletions do; otherwise</span>
+<span class="sd">        ``message.updated``, its ``edited_at`` the time this poll saw the change (the</span>
+<span class="sd">        store keeps no time for an edit)."""</span>
+        <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deleted</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_event</span><span class="p">(</span>
+            <span class="s2">"message.updated"</span><span class="p">,</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">edited_at</span><span class="o">=</span><span class="n">seen_at</span><span class="p">),</span> <span class="n">signature</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_deleted</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Event</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``message.deleted`` for a row WhatsApp rewrote as deleted for everyone: its id and</span>
+<span class="sd">        conversation, the words a stored copy keeps."""</span>
+        <span class="k">return</span> <span class="n">Event</span><span class="p">(</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"message.deleted"</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:deleted"</span><span class="p">,</span>
+            <span class="n">payload</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+                <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">message</span><span class="o">.</span><span class="n">conversation</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_event</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">signature</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Event</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""``kind`` for ``message``; an update's delivery id carries the signature it changed to, so each edit is its own."""</span>
@@ -1471,14 +1510,19 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""``(last row number seen, {row number: signature})``; a bare row number (the earlier form) has no signatures."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">cursor</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+    <span class="k">if</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isascii</span><span class="p">()</span> <span class="ow">and</span> <span class="n">cursor</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
         <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">cursor</span><span class="p">),</span> <span class="p">{}</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"pk"</span><span class="p">]),</span> <span class="p">{</span>
             <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sig"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">}</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"whatsapp-desktop: a cursor that cannot be read (</span><span class="si">%s</span><span class="s2">): reading back </span><span class="si">%s</span><span class="s2"> instead"</span><span class="p">,</span>
+            <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+            <span class="n">LISTEN_LOOKBACK</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}</span>
 
 

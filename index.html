@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="_static/documentation_options.js?v=6b9736a6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -427,7 +427,7 @@ correspond<span class="w"> </span>requirements<span class="w"> </span>email<span
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">whatsapp-desktop</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:&lt;jid&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:&lt;chat</span> <span class="pre">name</span> <span class="pre">as</span> <span class="pre">a</span> <span class="pre">slug&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:book-club</span></code> for a chat shown as “Book Club!”), <code class="docutils literal notranslate"><span class="pre">whatsapp-desktop:*</span></code> (every chat)</p></td>
 <td><p>read (every message the app holds, with sender names from the address book or profile names, and media as references to the files in place), listen (polling the store), audience (a group’s members); read only, nothing is ever sent</p></td>
-<td><p>the WhatsApp app for Mac, installed and signed in: correspond copies its local store to a temporary folder and reads the copy, so the live store is never opened. The process running correspond needs Full Disk Access. Macs only. <code class="docutils literal notranslate"><span class="pre">listen</span></code> also reports a message edited or deleted for everyone within three days as <code class="docutils literal notranslate"><span class="pre">message.updated</span></code>, and <code class="docutils literal notranslate"><span class="pre">subscribe</span></code> by a chat’s name stores its JID so a rename is followed (a message keeps the chat’s current name as its parent, so a rule written against the slug still matches). No protocol, no linked device; the store’s format is WhatsApp’s private schema and can change with an app update. What is read includes other people’s messages and names, which an agent reading them sends to its model provider. <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">read</span> <span class="pre">whatsapp-desktop:book-club</span> <span class="pre">--since</span> <span class="pre">14d</span></code></p></td>
+<td><p>the WhatsApp app for Mac, installed and signed in: correspond copies its local store to a temporary folder and reads the copy, so the live store is never opened. The process running correspond needs Full Disk Access. Macs only. <code class="docutils literal notranslate"><span class="pre">listen</span></code> also reports a message edited within three days as <code class="docutils literal notranslate"><span class="pre">message.updated</span></code> (with <code class="docutils literal notranslate"><span class="pre">edited_at</span></code>, the time it was seen) and one deleted for everyone as <code class="docutils literal notranslate"><span class="pre">message.deleted</span></code> (a synced copy keeps its words), and <code class="docutils literal notranslate"><span class="pre">subscribe</span></code> by a chat’s name stores its JID so a rename is followed (a message keeps the chat’s current name as its parent, so a rule written against the slug still matches). No protocol, no linked device; the store’s format is WhatsApp’s private schema and can change with an app update. What is read includes other people’s messages and names, which an agent reading them sends to its model provider. <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">read</span> <span class="pre">whatsapp-desktop:book-club</span> <span class="pre">--since</span> <span class="pre">14d</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">discord</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">discord:&lt;channel</span> <span class="pre">id&gt;</span></code> (a channel or a thread), or <code class="docutils literal notranslate"><span class="pre">discord:&lt;server</span> <span class="pre">id&gt;/#&lt;channel</span> <span class="pre">name&gt;</span></code> (looked up on the server)</p></td>
@@ -722,7 +722,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 03:31 UTC from <a href="https://github.com/addaix/correspond/commit/713af2690a77e348b346b7f0f9525510ee74a655">713af26</a> (main) · correspond 0.0.82 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-10 03:58 UTC from <a href="https://github.com/addaix/correspond/commit/0d8e5a61b6d4e7d909ec8bef45fa5737fffe701e">0d8e5a6</a> (main) · correspond 0.0.83 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

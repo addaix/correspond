@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -524,10 +524,12 @@ is the reference for the message types.</p>
 <dd><p>Messages stored since <code class="docutils literal notranslate"><span class="pre">cursor</span></code>, and recent ones that were edited or deleted since; a first poll reads back a day.</p>
 <p>The cursor holds the store’s last row number seen and a short signature of every
 message of the last <code class="xref py py-data docutils literal notranslate"><span class="pre">EDIT_WINDOW</span></code> (at most <code class="xref py py-data docutils literal notranslate"><span class="pre">EDIT_WATCH_MAX</span></code>), so a message
-whose text, type or caption changed after it was polled comes again as
-<code class="docutils literal notranslate"><span class="pre">message.updated</span></code>, a deletion for everyone included (WhatsApp rewrites the row as
-type <code class="docutils literal notranslate"><span class="pre">deleted</span></code>). A bare row number, the older cursor, is accepted; it reports no
-edits until the next poll has recorded the signatures.</p>
+whose text, type or caption changed after it was polled comes again: as
+<code class="docutils literal notranslate"><span class="pre">message.updated</span></code> with <code class="docutils literal notranslate"><span class="pre">edited_at</span></code> set, or, deleted for everyone (WhatsApp
+rewrites the row as type <code class="docutils literal notranslate"><span class="pre">deleted</span></code>), as <code class="docutils literal notranslate"><span class="pre">message.deleted</span></code>. A bare row number,
+the older cursor, is accepted; it reports no edits until the next poll has
+recorded the signatures. A cursor that cannot be read is logged and the poll
+reads back a day.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
