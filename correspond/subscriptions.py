@@ -755,7 +755,9 @@ def sync(
     chosen = found if not names else [find(n, stores=stores) for n in names]
     active_rules, rule_problems = _records(stores["rules"], Rule, "rule")
     report.problems += rule_problems
-    with ops.one_run():  # one copy of a local store for every fetch, gone before commands run
+    with (
+        ops.one_run()
+    ):  # one copy of a local store for every fetch, gone before commands run
         for subscription in chosen:
             result = SyncResult(name=subscription.name, ref=subscription.ref)
             try:
@@ -768,22 +770,33 @@ def sync(
             try:
                 if deidentify is not None:
                     _rewrite_copies(
-                        subscription, stores, deidentify, _deidentify_tag(deidentify), state
+                        subscription,
+                        stores,
+                        deidentify,
+                        _deidentify_tag(deidentify),
+                        state,
                     )
                 else:  # what is stored now is original: switching it on again rewrites it
                     state["deidentified_by"] = ""
                 fetched = _fetch(subscription, state, registry=registry, limit=limit)
                 result.method = fetched.method
                 result.notes += fetched.notes
-                _store(subscription, fetched, result, state, stores, active_rules, deidentify)
-            except Exception as error:  # one subscription's failure never stops the others
+                _store(
+                    subscription, fetched, result, state, stores, active_rules, deidentify
+                )
+            except (
+                Exception
+            ) as error:  # one subscription's failure never stops the others
                 result.ok, result.error = False, str(error) or type(error).__name__
                 result.error_kind, result.retryable = _error_kind(error)
                 try:
                     failed = dict(_get(stores["state"], subscription.name) or {})
                 except ValueError:
                     failed = {}
-                stores["state"][subscription.name] = {**failed, "last_error": result.error}
+                stores["state"][subscription.name] = {
+                    **failed,
+                    "last_error": result.error,
+                }
                 report.results.append(result)
                 continue
             state.update(synced_at=format_time(_now()), last_error=None)

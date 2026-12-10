@@ -247,7 +247,11 @@ def snapshot(store: Path) -> Iterator[sqlite3.Connection]:
                 last[2].cleanup()
 
         scope.stack.callback(release)
-    if held is None or held[0] != _signature(sources) or not (held[1] / CHATS_DB).exists():
+    if (
+        held is None
+        or held[0] != _signature(sources)
+        or not (held[1] / CHATS_DB).exists()
+    ):
         # first use, a store that changed, or a copy another process swept as stale
         folder = tempfile.TemporaryDirectory(
             prefix=COPY_PREFIX, ignore_cleanup_errors=True
