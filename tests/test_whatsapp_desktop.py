@@ -581,3 +581,34 @@ def test_within_one_run_a_store_that_changed_is_copied_again(store, monkeypatch)
     adapter.read(adapter.parse_ref("ada-example"))  # outside a run: one copy a call
     adapter.read(adapter.parse_ref("ada-example"))
     assert len(copies) == 5
+
+
+def test_a_backfill_read_of_a_revoked_row_keeps_the_copy_and_queues_nothing(store):
+    from correspond import subscriptions as subs
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
+    stores = subs.memory_stores()
+    subs.subscribe("whatsapp-desktop:ada-example", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    subs.sync(stores=stores, registry=registry, process=False)
+    pending = len(subs.pending("all", stores=stores))
+    _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
+    name = next(iter(stores["state"]))
+    stores["state"][name] = {}  # an unreadable state was reset: the backfill reads again
+    result = subs.sync(stores=stores, registry=registry, process=False).results[0]
+    assert (result.changed, result.queued, result.deleted) == (0, 0, 1)
+    [kept] = subs.search("new one to one", stores=stores)
+    assert kept["text"] == "new one to one" and kept["native"]["deleted"] is True
+    assert len(subs.pending("all", stores=stores)) == pending
+
+
+def test_a_row_revoked_before_the_first_sync_is_neither_stored_nor_queued(store):
+    from correspond import subscriptions as subs
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
+    stores = subs.memory_stores()
+    subs.subscribe("whatsapp-desktop:ada-example", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
+    subs.sync(stores=stores, registry=registry, process=False)
+    assert all(item["message"]["id"] != "S8" for item in subs.pending("all", stores=stores))

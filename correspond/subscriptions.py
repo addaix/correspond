@@ -810,6 +810,12 @@ def _store(
     changed = []
     tag = _deidentify_tag(deidentify)
     for message in fetched.messages:
+        if (message.native or {}).get("revoked") or (message.native or {}).get("deleted"):
+            # a message its channel reports as deleted (a WhatsApp row revoked for
+            # everyone, read by a backfill): a deletion, never an empty copy that
+            # replaces the kept words or a new item queued for the rules (#161)
+            fetched.deletions.append((message.conversation.encoded, message.id))
+            continue
         key = f"{subscription.name}/{_key_of(message)}"
         if key in seen:
             continue
