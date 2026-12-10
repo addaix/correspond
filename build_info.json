@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-10T18:10:20Z",
+  "built_at": "2026-12-10T18:10:28Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.85",
+    "version": "0.0.86",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e",
-    "short_commit": "4ac2b66",
+    "commit": "b2ef27935e6092c160a5c06c6656081bfcd311bd",
+    "short_commit": "b2ef279",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/correspond",
-    "commit_url": "https://github.com/addaix/correspond/commit/4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e",
+    "commit_url": "https://github.com/addaix/correspond/commit/b2ef27935e6092c160a5c06c6656081bfcd311bd",
     "error": null
   },
   "ci": {
@@ -25,8 +25,8 @@
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48612540773",
-    "run_url": "https://github.com/addaix/correspond/actions/runs/48612540773",
+    "run_id": "48612545144",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/48612545144",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.86",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout b2ef27935e6092c160a5c06c6656081bfcd311bd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.85) is behind the latest release on PyPI (0.0.86): `pip install correspond` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
