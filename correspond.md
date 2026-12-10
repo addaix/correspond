@@ -1,4 +1,4 @@
-> built 2026-12-10 06:53 UTC from 0a87d60 (main) · correspond 0.0.84. Details: build_info.json
+> built 2026-12-10 18:10 UTC from 4ac2b66 (main) · correspond 0.0.85. Details: build_info.json
 
 # index.html.md
 
@@ -5736,7 +5736,9 @@ Which check runs:
 1. the `before_send=` argument, when a Python caller passes one;
 2. else `before_send = "module:attr"` at the top of the config file, imported when a write
    first needs it. A value that does not import, or is not callable, stops every write
-   (`before_send_unavailable`): a configured check that cannot run is never skipped. So
+   (`before_send_unavailable`, naming the interpreter it did not import in, since one
+   machine often runs correspond from several environments): a configured check that
+   cannot run is never skipped. So
    does a `before_send` key inside a table, where TOML puts a line written after one;
 3. else [`notice()`](_autosummary/correspond.outbound.html.md#correspond.outbound.notice), which lets the write go ahead: the audience line it adds to the plan
    is the whole of it.
@@ -5776,7 +5778,7 @@ correspond.errors.CheckRequired: no check configured, and this caller requires o
 >>> resolve(None, config={"before_send": "no.such.module:check"})
 Traceback (most recent call last):
     ...
-correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import (ModuleNotFoundError: No module named 'no'), so nothing is sent
+correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from
 ```
 
 ### Module Attributes
@@ -7494,18 +7496,18 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-10 06:53 UTC** from commit <a href="https://github.com/addaix/correspond/commit/0a87d6098cc31f9b5615ad198f363fa1342442cc"><code>0a87d60</code></a> on branch <code>main</code>, for **correspond 0.0.84** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 18:10 UTC** from commit <a href="https://github.com/addaix/correspond/commit/4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e"><code>4ac2b66</code></a> on branch <code>main</code>, for **correspond 0.0.85** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install correspond` gives newer code than these docs describe.
+- The documented version (0.0.85) is behind the latest release on PyPI (0.0.86): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/0a87d6098cc31f9b5615ad198f363fa1342442cc"><code>0a87d6098cc31f9b5615ad198f363fa1342442cc</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e"><code>4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7516,9 +7518,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48490778407">48490778407</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48612540773">48612540773</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>0a87d6098cc31f9b5615ad198f363fa1342442cc</code> (in the history of the built commit) |
+| Event commit | <code>4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7543,13 +7545,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.85/">0.0.85</a>, newer than the documented version (0.0.84).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.86/">0.0.86</a>, newer than the documented version (0.0.85).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 0a87d6098cc31f9b5615ad198f363fa1342442cc
+git checkout 4ac2b66f9c0f434ad1d58bd247cdf99e8bd2026e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

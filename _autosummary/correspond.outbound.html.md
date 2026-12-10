@@ -24,7 +24,9 @@ Which check runs:
 1. the `before_send=` argument, when a Python caller passes one;
 2. else `before_send = "module:attr"` at the top of the config file, imported when a write
    first needs it. A value that does not import, or is not callable, stops every write
-   (`before_send_unavailable`): a configured check that cannot run is never skipped. So
+   (`before_send_unavailable`, naming the interpreter it did not import in, since one
+   machine often runs correspond from several environments): a configured check that
+   cannot run is never skipped. So
    does a `before_send` key inside a table, where TOML puts a line written after one;
 3. else [`notice()`](#correspond.outbound.notice), which lets the write go ahead: the audience line it adds to the plan
    is the whole of it.
@@ -64,7 +66,7 @@ correspond.errors.CheckRequired: no check configured, and this caller requires o
 >>> resolve(None, config={"before_send": "no.such.module:check"})
 Traceback (most recent call last):
     ...
-correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import (ModuleNotFoundError: No module named 'no'), so nothing is sent
+correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from
 ```
 
 ### Module Attributes

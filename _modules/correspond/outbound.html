@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../../_static/documentation_options.js?v=04662272"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.84" />
+  <meta name="docsearch:version" content="0.0.85" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -734,7 +734,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">1. the ``before_send=`` argument, when a Python caller passes one;</span>
 <span class="sd">2. else ``before_send = "module:attr"`` at the top of the config file, imported when a write</span>
 <span class="sd">   first needs it. A value that does not import, or is not callable, stops every write</span>
-<span class="sd">   (``before_send_unavailable``): a configured check that cannot run is never skipped. So</span>
+<span class="sd">   (``before_send_unavailable``, naming the interpreter it did not import in, since one</span>
+<span class="sd">   machine often runs correspond from several environments): a configured check that</span>
+<span class="sd">   cannot run is never skipped. So</span>
 <span class="sd">   does a ``before_send`` key inside a table, where TOML puts a line written after one;</span>
 <span class="sd">3. else :func:`notice`, which lets the write go ahead: the audience line it adds to the plan</span>
 <span class="sd">   is the whole of it.</span>
@@ -770,10 +772,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Traceback (most recent call last):</span>
 <span class="sd">    ...</span>
 <span class="sd">correspond.errors.CheckRequired: no check configured, and this caller requires one (require_check, --require-check or $CORRESPOND_REQUIRE_CHECK): name one with before_send = "module:attr" at the top of the config; until then nothing is sent</span>
-<span class="sd">&gt;&gt;&gt; resolve(None, config={"before_send": "no.such.module:check"})</span>
+<span class="sd">&gt;&gt;&gt; resolve(None, config={"before_send": "no.such.module:check"})  # doctest: +ELLIPSIS</span>
 <span class="sd">Traceback (most recent call last):</span>
 <span class="sd">    ...</span>
-<span class="sd">correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import (ModuleNotFoundError: No module named 'no'), so nothing is sent</span>
+<span class="sd">correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -782,6 +784,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">importlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
@@ -883,7 +886,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">found</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># an import can fail in any way; each one means no check</span>
         <span class="k">raise</span> <span class="n">BeforeSendUnavailable</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> does not import (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">), so nothing is sent"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> does not import in </span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">), "</span>
+            <span class="s2">"so nothing is sent: install it into the environment correspond runs from"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
         <span class="k">raise</span> <span class="n">BeforeSendUnavailable</span><span class="p">(</span>

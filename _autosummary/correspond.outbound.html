@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../_static/documentation_options.js?v=04662272"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.84" />
+  <meta name="docsearch:version" content="0.0.85" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -448,7 +448,9 @@ so a dry run shows the verdict a send would get.</p>
 <li><p>the <code class="docutils literal notranslate"><span class="pre">before_send=</span></code> argument, when a Python caller passes one;</p></li>
 <li><p>else <code class="docutils literal notranslate"><span class="pre">before_send</span> <span class="pre">=</span> <span class="pre">&quot;module:attr&quot;</span></code> at the top of the config file, imported when a write
 first needs it. A value that does not import, or is not callable, stops every write
-(<code class="docutils literal notranslate"><span class="pre">before_send_unavailable</span></code>): a configured check that cannot run is never skipped. So
+(<code class="docutils literal notranslate"><span class="pre">before_send_unavailable</span></code>, naming the interpreter it did not import in, since one
+machine often runs correspond from several environments): a configured check that
+cannot run is never skipped. So
 does a <code class="docutils literal notranslate"><span class="pre">before_send</span></code> key inside a table, where TOML puts a line written after one;</p></li>
 <li><p>else <a class="reference internal" href="#correspond.outbound.notice" title="correspond.outbound.notice"><code class="xref py py-func docutils literal notranslate"><span class="pre">notice()</span></code></a>, which lets the write go ahead: the audience line it adds to the plan
 is the whole of it.</p></li>
@@ -482,7 +484,7 @@ made without correspond never meets it. liaise’s hook covers those.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">resolve</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="p">{</span><span class="s2">"before_send"</span><span class="p">:</span> <span class="s2">"no.such.module:check"</span><span class="p">})</span>
 <span class="gt">Traceback (most recent call last):</span>
 <span class="w">    </span><span class="o">...</span>
-<span class="gr">correspond.errors.BeforeSendUnavailable</span>: <span class="n">before_send = 'no.such.module:check' in the config does not import (ModuleNotFoundError: No module named 'no'), so nothing is sent</span>
+<span class="gr">correspond.errors.BeforeSendUnavailable</span>: <span class="n">before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from</span>
 </pre></div>
 </div>
 <p class="rubric">Module Attributes</p>
