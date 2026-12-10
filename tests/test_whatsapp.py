@@ -148,3 +148,26 @@ def test_credentials_are_redacted_before_anything_is_stored():
     assert texts[4] == "Version2.0beta is out"  # no credential mentioned nearby: kept
     kept = WhatsAppExport(store={})
     assert kept.import_export(kept.parse_ref("raw"), text.encode(), tz="UTC", redact=None)["redacted"] == 0
+
+
+def test_an_exports_deleted_row_is_kept_as_a_placeholder_and_never_queued():
+    """#167: the row "This message was deleted." names no stored message (its id hashes
+    time, sender and text), so sync keeps it as a placeholder, shown with include_deleted."""
+    from correspond import subscriptions as subs
+
+    adapter = WhatsAppExport(store={}, self_names=["Bram"])
+    ref = adapter.parse_ref("ada-example")
+    adapter.import_export(ref, IOS.encode(), tz="UTC")
+    stores = subs.memory_stores()
+    registry = {"whatsapp": adapter}
+    subs.subscribe("whatsapp:ada-example", name="ada", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    (result,) = subs.sync(stores=stores, registry=registry).results
+    assert result.ok and result.new == 6 and result.queued == 5  # the placeholder is not
+    kept = [r for r in stores["copies"].values() if (r.get("native") or {}).get("deleted")]
+    assert len(kept) == 1 and kept[0]["sent_at"].startswith("2026-02-13T09:07")
+    at = "2026-02-13T09:07:00+00:00"
+    every = subs.window("ada", at, minutes=1, include_deleted=True, stores=stores)
+    assert len(every) == len(subs.window("ada", at, minutes=1, stores=stores)) + 1
+    (again,) = subs.sync(stores=stores, registry=registry).results
+    assert (again.new, again.changed, again.queued, again.deleted) == (0, 0, 0, 0)

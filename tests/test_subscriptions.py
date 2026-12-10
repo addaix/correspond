@@ -755,3 +755,45 @@ def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_hug
         subs.window("demo", naive, minutes=1e12, stores=stores)
     result = tools.window("demo", naive.isoformat(), minutes=10**9)
     assert not result["ok"] and "minutes" in result["error"]
+
+
+class RereadAll(FakeChannel):
+    """Reads everything every time, as a cursor read back a day does."""
+
+    def read(self, ref, *, since=None, limit=None):
+        return super().read(ref, since=None, limit=limit)
+
+
+def test_deleted_marks_a_stored_copy_and_revoked_never_stores_one(stores):
+    """#167: ``native`` ``deleted`` on a message already copied is a deletion, as ``revoked``
+    is; ``revoked`` on a message never copied stores nothing."""
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    thread = channel.conversations["example/demo"]
+    thread[0] = dataclasses.replace(thread[0], text="", native={"deleted": True})
+    gone = _post(channel, "", "m9", minutes=40)
+    thread[-1] = dataclasses.replace(gone, native={"revoked": True})
+    (result,) = _sync(stores, registry)
+    assert result.deleted == 1 and result.new == 0
+    first = stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'm1')}"]
+    assert first["text"] == "The export drops the last row." and first["native"]["deleted"]
+    assert f"demo/{subs.message_key('fake:example/demo', 'm9')}" not in stores["copies"]
+
+
+def test_a_reread_without_its_edit_time_keeps_the_one_its_copy_had(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="edited", edited_at=edited)
+    _sync(stores, registry)
+    thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
+    (result,) = _sync(stores, registry)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    assert result.changed == 0 and stores["copies"][key]["edited_at"]
+    thread[0] = dataclasses.replace(thread[0], text="edited again")  # new words: no time
+    _sync(stores, registry)
+    assert stores["copies"][key]["edited_at"] is None

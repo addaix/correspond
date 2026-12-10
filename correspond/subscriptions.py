@@ -12,7 +12,10 @@ How a subscription is brought up to date depends on what its channel can do:
 - a channel that **listens** is polled from the subscription's own cursor, apart from
   ``correspond listen``'s; until a first read of the conversation (from the subscription's
   ``since``) has worked, each sync tries it again. A message the channel reports deleted
-  keeps its copy, marked ``native["deleted"]``.
+  keeps its copy, marked ``native["deleted"]``. A channel says a message is deleted in
+  its ``native``: ``revoked`` (the message with this id was deleted: its copy is marked)
+  or ``deleted`` (the same for a stored copy; otherwise a placeholder of a deletion that
+  names no stored message, kept and never queued for the rules).
 - a channel that only **reads**, or whose listen hands each message to one consumer only
   (:data:`CONSUMING_LISTEN`: Signal, Telegram's ``getUpdates``; polling them here would
   take messages from ``correspond listen``), is read from the newest time already copied.
@@ -822,22 +825,38 @@ def _store(
     count = int(state.get("count") or 0)
     changed = []
     tag = _deidentify_tag(deidentify)
+    placeholders: set[str] = set()
     for message in fetched.messages:
-        if (message.native or {}).get("revoked") or (message.native or {}).get("deleted"):
-            # a message its channel reports as deleted (a WhatsApp row revoked for
-            # everyone, read by a backfill): a deletion, never an empty copy that
-            # replaces the kept words or a new item queued for the rules (#161)
-            fetched.deletions.append((message.conversation.encoded, message.id))
-            continue
         key = f"{subscription.name}/{_key_of(message)}"
+        native = message.native or {}
+        if native.get("revoked") or native.get("deleted"):
+            if native.get("revoked") or _get(copies, key) is not None:
+                # a message its channel reports as deleted (a WhatsApp row revoked for
+                # everyone, read by a backfill): a deletion, never an empty copy that
+                # replaces the kept words or a new item queued for the rules (#161)
+                fetched.deletions.append((message.conversation.encoded, message.id))
+                continue
+            # a deletion that names no stored message (a WhatsApp export's "This
+            # message was deleted." row, whose id is its own): kept as a placeholder,
+            # shown with include_deleted, never queued for the rules (#167)
+            placeholders.add(key)
         if key in seen:
             continue
         seen.add(key)
         result.seen += 1
         # as the store will give it back, so an unchanged message compares equal
         record = json.loads(json.dumps(message.to_dict(), default=str))
-        record["digest"] = _digest(record, tag)  # unchanged: no new pass
         earlier = _get(copies, key)
+        if (
+            earlier is not None
+            and not record.get("edited_at")
+            and earlier.get("edited_at")
+            and _content(earlier) == _content(record)
+        ):
+            # a re-read that no longer says it was edited (a cursor read back a day
+            # emits it as created): the same words keep the edit time seen (#167)
+            record["edited_at"] = earlier["edited_at"]
+        record["digest"] = _digest(record, tag)  # unchanged: no new pass
         if earlier is not None and earlier.get("digest") == record["digest"]:
             continue
         changed.append((key, message, record, earlier))
@@ -849,7 +868,7 @@ def _store(
         if earlier == record:
             continue
         fresh = earlier is None or _content(earlier) != _content(record)
-        if fresh:  # queued before the copy is written: a crash in between loses nothing
+        if fresh and key not in placeholders:  # queued before the copy is written
             for rule in active_rules:
                 if rule.applies(subscription, message):  # the original message
                     queue[f"{rule.name}/{subscription.name}/{_key_of(message)}"] = {
