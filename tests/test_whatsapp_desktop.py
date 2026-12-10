@@ -5,7 +5,6 @@ import json
 import sqlite3
 import subprocess
 import tempfile
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -454,7 +453,9 @@ def _watch_connects(monkeypatch):
     return opened
 
 
-def test_a_sync_over_several_subscriptions_copies_the_store_once(store, monkeypatch):
+def test_a_sync_over_several_subscriptions_copies_the_store_once(
+    store, monkeypatch, tmp_path
+):
     from correspond import subscriptions as subs
 
     registry = {"whatsapp-desktop": WhatsAppDesktop(store=store, system=False)}
@@ -463,17 +464,17 @@ def test_a_sync_over_several_subscriptions_copies_the_store_once(store, monkeypa
         subs.subscribe(f"whatsapp-desktop:{name}", stores=stores, registry=registry)
     subs.set_rule("all", "Everything.", command="true", stores=stores)
     before = _digest(store)
-    started = time.time() - 1
     copies = _count_copies(monkeypatch)
     opened = _watch_connects(monkeypatch)
-    seen = []  # the copies a rule's command could find while it runs
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # this test's copies only
+    seen = []  # what a rule's command could find while it runs
 
     def run(*args, **kwargs):
-        seen.append(sorted(Path(tempfile.gettempdir()).glob("correspond-wa-*")))
+        seen.append((ops.run_scope(), list(tmp_path.glob("correspond-wa-*"))))
         return subprocess.CompletedProcess(args, 0, "", "")
 
     results = subs.sync(stores=stores, registry=registry, run=run).results
-    assert seen and not [p for p in seen[0] if p.stat().st_mtime >= started]
+    assert seen and seen[0] == (None, [])  # the run, and its copy, ended before
     assert [r.ok for r in results] == [True, True, True], [r.error for r in results]
     assert len(copies) == 1  # three subscriptions, a first read and a listen each
     assert not [p for p in opened if store in p.parents]  # the live store: never opened
