@@ -268,7 +268,7 @@ def check(
     aside, which stops everything).
 
     ``audience`` names a policy from :data:`correspond.policies.AUDIENCE_POLICIES`
-    (``owner-only``): when the conversation's audience does not satisfy it, the write is
+    (``owner-only``, ``not-public``): when the conversation's audience does not satisfy it, the write is
     refused before the check runs, and a failed lookup refuses it too.
     """
     from correspond import policies

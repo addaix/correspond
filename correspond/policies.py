@@ -1,7 +1,9 @@
 """Named audience policies: a caller's promise about who may read what it writes, enforced at send time.
 
 ``send(..., audience="owner-only")`` (``--audience owner-only`` on the command line) lets a
-write through only to a conversation nobody but its owner can read. The policy is judged
+write through only to a conversation nobody but its owner can read; ``audience="not-public"``
+lets it through to any conversation whose readers are known not to be the world (a private
+repository, shared or not, an organisation's), and refuses a public one. The policy is judged
 from the conversation's :class:`~correspond.model.Audience`, computed when the write is
 made (and reused for :data:`CACHE_TTL_S` seconds), so a repository that was shared or made
 public after a list was written is caught, and a lookup that fails resolves to public,
@@ -12,7 +14,7 @@ The promise is the caller's own and covers the writes that take ``audience`` (``
 string refuses it. :data:`AUDIENCE_POLICIES` is the registry; add a name there to add a policy.
 
 >>> sorted(AUDIENCE_POLICIES)
-['owner-only']
+['not-public', 'owner-only']
 """
 
 from __future__ import annotations
@@ -76,9 +78,25 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
     return None
 
 
+def not_public(ref: ConversationRef, found: Any) -> str | None:
+    """Allow any audience that is known not to be public, on any channel.
+
+    For a caller that may write to shared conversations (an organisation's repository, one
+    with collaborators) but not to the world: a reader there is someone the conversation's
+    owner let in. Refused: a public audience, and one that could not be looked up, which
+    resolves to public (fail closed).
+    """
+    if found.defaulted:
+        return "its audience could not be looked up, so it is taken as public"
+    if found.scope == Scope.PUBLIC:
+        return f"{ref.encoded} is public: anyone can read it"
+    return None
+
+
 #: Policy name to its check.
 AUDIENCE_POLICIES: Mapping[str, Callable[[ConversationRef, Any], str | None]] = {
     "owner-only": owner_only,
+    "not-public": not_public,
 }
 
 _cache: dict[tuple, tuple[float, Any]] = {}
