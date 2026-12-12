@@ -824,6 +824,7 @@ def _store(
     seen: set[str] = set()
     count = int(state.get("count") or 0)
     changed = []
+    restored: dict[str, str] = {}  # key -> the digest of the original with its edit time back
     tag = _deidentify_tag(deidentify)
     placeholders: set[str] = set()
     live = {  # this batch's messages not reported deleted: a deletion of one of them is one
@@ -852,27 +853,28 @@ def _store(
         # as the store will give it back, so an unchanged message compares equal
         record = json.loads(json.dumps(message.to_dict(), default=str))
         earlier = _get(copies, key)
-        if (
-            earlier is not None
-            and not record.get("edited_at")
-            and earlier.get("edited_at")
-        ):
-            # a re-read that no longer says it was edited (a cursor read back a day
-            # emits it as created): the same words keep the edit time seen (#167). The
-            # digest is of the original, so this holds when the copy is de-identified
-            kept = {**record, "edited_at": earlier["edited_at"]}
-            if _digest(kept, tag) == earlier.get("digest") or (
-                not earlier.get(DEIDENTIFIED_BY) and _content(earlier) == _content(record)
-            ):
-                record = kept
-        record["digest"] = _digest(record, tag)  # unchanged: no new pass
+        # a re-read that no longer says it was edited (a cursor read back a day emits it as
+        # created): decided once the words are de-identified, below (#167, #169)
+        unedited = earlier is not None and not record.get("edited_at") and earlier.get("edited_at")
+        if unedited and _digest({**record, "edited_at": earlier["edited_at"]}, tag) == earlier.get("digest"):
+            record["edited_at"] = earlier["edited_at"]  # nothing else moved: unchanged, no new pass
+            unedited = False
+        record["digest"] = _digest(record, tag)
         if earlier is not None and earlier.get("digest") == record["digest"]:
             continue
         changed.append((key, message, record, earlier))
+        if unedited:
+            restored[key] = _digest({**record, "edited_at": earlier["edited_at"]}, tag)
     if deidentify is not None:
         _deidentified([record for _, _, record, _ in changed], deidentify)
         for _, _, record, _ in changed:
             record[DEIDENTIFIED_BY] = tag
+    for key, _, record, earlier in changed:
+        # the same words keep the edit time seen, whatever else (labels, native fields, the
+        # de-identifier) moved: the content is compared after de-identifying, as stored
+        if key in restored and _content(earlier) == _content(record):
+            record["edited_at"] = earlier["edited_at"]
+            record["digest"] = restored[key]
     for key, message, record, earlier in changed:
         if earlier == record:
             continue
