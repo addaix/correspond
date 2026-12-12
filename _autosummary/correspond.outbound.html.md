@@ -66,7 +66,7 @@ correspond.errors.CheckRequired: no check configured, and this caller requires o
 >>> resolve(None, config={"before_send": "no.such.module:check"})
 Traceback (most recent call last):
     ...
-correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in .../python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from
+correspond.errors.BeforeSendUnavailable: before_send = 'no.such.module:check' in the config does not import in ...python... (ModuleNotFoundError: No module named 'no'), so nothing is sent: install it into the environment correspond runs from
 ```
 
 ### Module Attributes
