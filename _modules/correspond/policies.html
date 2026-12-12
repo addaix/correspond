@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=339ea818"></script>
+    <script src="../../_static/documentation_options.js?v=97e62c01"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.86" />
+  <meta name="docsearch:version" content="0.0.87" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -715,7 +715,9 @@ window.runMermaid = runMermaid;</script>
 <span></span><span class="sd">"""Named audience policies: a caller's promise about who may read what it writes, enforced at send time.</span>
 
 <span class="sd">``send(..., audience="owner-only")`` (``--audience owner-only`` on the command line) lets a</span>
-<span class="sd">write through only to a conversation nobody but its owner can read. The policy is judged</span>
+<span class="sd">write through only to a conversation nobody but its owner can read; ``audience="not-public"``</span>
+<span class="sd">lets it through to any conversation whose readers are known not to be the world (a private</span>
+<span class="sd">repository, shared or not, an organisation's), and refuses a public one. The policy is judged</span>
 <span class="sd">from the conversation's :class:`~correspond.model.Audience`, computed when the write is</span>
 <span class="sd">made (and reused for :data:`CACHE_TTL_S` seconds), so a repository that was shared or made</span>
 <span class="sd">public after a list was written is caught, and a lookup that fails resolves to public,</span>
@@ -726,7 +728,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">string refuses it. :data:`AUDIENCE_POLICIES` is the registry; add a name there to add a policy.</span>
 
 <span class="sd">&gt;&gt;&gt; sorted(AUDIENCE_POLICIES)</span>
-<span class="sd">['owner-only']</span>
+<span class="sd">['not-public', 'owner-only']</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -793,9 +795,28 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="not_public">
+<a class="viewcode-back" href="../../_autosummary/correspond.policies.html#correspond.policies.not_public">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">not_public</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">found</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Allow any audience that is known not to be public, on any channel.</span>
+
+<span class="sd">    For a caller that may write to shared conversations (an organisation's repository, one</span>
+<span class="sd">    with collaborators) but not to the world: a reader there is someone the conversation's</span>
+<span class="sd">    owner let in. Refused: a public audience, and one that could not be looked up, which</span>
+<span class="sd">    resolves to public (fail closed).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">defaulted</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"its audience could not be looked up, so it is taken as public"</span>
+    <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">scope</span> <span class="o">==</span> <span class="n">Scope</span><span class="o">.</span><span class="n">PUBLIC</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="si">}</span><span class="s2"> is public: anyone can read it"</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
 <span class="c1">#: Policy name to its check.</span>
 <span class="n">AUDIENCE_POLICIES</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ConversationRef</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"owner-only"</span><span class="p">:</span> <span class="n">owner_only</span><span class="p">,</span>
+    <span class="s2">"not-public"</span><span class="p">:</span> <span class="n">not_public</span><span class="p">,</span>
 <span class="p">}</span>
 
 <span class="n">_cache</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>

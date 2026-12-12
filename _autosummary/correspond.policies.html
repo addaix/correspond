@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=339ea818"></script>
+    <script src="../_static/documentation_options.js?v=97e62c01"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.86" />
+  <meta name="docsearch:version" content="0.0.87" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -430,7 +430,9 @@
 <span id="correspond-policies"></span><h1>correspond.policies<a class="headerlink" href="#module-correspond.policies" title="Link to this heading">#</a></h1>
 <p>Named audience policies: a caller’s promise about who may read what it writes, enforced at send time.</p>
 <p><code class="docutils literal notranslate"><span class="pre">send(...,</span> <span class="pre">audience=&quot;owner-only&quot;)</span></code> (<code class="docutils literal notranslate"><span class="pre">--audience</span> <span class="pre">owner-only</span></code> on the command line) lets a
-write through only to a conversation nobody but its owner can read. The policy is judged
+write through only to a conversation nobody but its owner can read; <code class="docutils literal notranslate"><span class="pre">audience=&quot;not-public&quot;</span></code>
+lets it through to any conversation whose readers are known not to be the world (a private
+repository, shared or not, an organisation’s), and refuses a public one. The policy is judged
 from the conversation’s <a class="reference internal" href="correspond.model.html#correspond.model.Audience" title="correspond.model.Audience"><code class="xref py py-class docutils literal notranslate"><span class="pre">Audience</span></code></a>, computed when the write is
 made (and reused for <a class="reference internal" href="#correspond.policies.CACHE_TTL_S" title="correspond.policies.CACHE_TTL_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">CACHE_TTL_S</span></code></a> seconds), so a repository that was shared or made
 public after a list was written is caught, and a lookup that fails resolves to public,
@@ -439,7 +441,7 @@ which no policy lets through (fail closed).</p>
 <code class="docutils literal notranslate"><span class="pre">edit</span></code> or <code class="docutils literal notranslate"><span class="pre">label</span></code>. A policy is a function <code class="docutils literal notranslate"><span class="pre">(ref,</span> <span class="pre">audience)</span> <span class="pre">-&gt;</span> <span class="pre">reason</span> <span class="pre">|</span> <span class="pre">None</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> allows the write, a
 string refuses it. <a class="reference internal" href="#correspond.policies.AUDIENCE_POLICIES" title="correspond.policies.AUDIENCE_POLICIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">AUDIENCE_POLICIES</span></code></a> is the registry; add a name there to add a policy.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">AUDIENCE_POLICIES</span><span class="p">)</span>
-<span class="go">['owner-only']</span>
+<span class="go">['not-public', 'owner-only']</span>
 </pre></div>
 </div>
 <p class="rubric">Module Attributes</p>
@@ -466,10 +468,13 @@ string refuses it. <a class="reference internal" href="#correspond.policies.AUDI
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.policies.enforce" title="correspond.policies.enforce"><code class="xref py py-obj docutils literal notranslate"><span class="pre">enforce</span></code></a>(name, ref, found)</p></td>
 <td><p>Raise <a class="reference internal" href="correspond.errors.html#correspond.errors.Refused" title="correspond.errors.Refused"><code class="xref py py-class docutils literal notranslate"><span class="pre">Refused</span></code></a> unless <code class="docutils literal notranslate"><span class="pre">found</span></code> satisfies the policy <code class="docutils literal notranslate"><span class="pre">name</span></code> (an unknown name refuses, too).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.policies.owner_only" title="correspond.policies.owner_only"><code class="xref py py-obj docutils literal notranslate"><span class="pre">owner_only</span></code></a>(ref, found)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.policies.not_public" title="correspond.policies.not_public"><code class="xref py py-obj docutils literal notranslate"><span class="pre">not_public</span></code></a>(ref, found)</p></td>
+<td><p>Allow any audience that is known not to be public, on any channel.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.policies.owner_only" title="correspond.policies.owner_only"><code class="xref py py-obj docutils literal notranslate"><span class="pre">owner_only</span></code></a>(ref, found)</p></td>
 <td><p>Allow only a private GitHub repository whose complete collaborator list is the owner alone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.policies.refusal" title="correspond.policies.refusal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refusal</span></code></a>(name, ref, draft, *, registry)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.policies.refusal" title="correspond.policies.refusal"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refusal</span></code></a>(name, ref, draft, *, registry)</p></td>
 <td><p>The <a class="reference internal" href="correspond.errors.html#correspond.errors.Refused" title="correspond.errors.Refused"><code class="xref py py-class docutils literal notranslate"><span class="pre">Refused</span></code></a> the policy <code class="docutils literal notranslate"><span class="pre">name</span></code> gives for <code class="docutils literal notranslate"><span class="pre">ref</span></code> now, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it allows the write.</p></td>
 </tr>
 </tbody>
@@ -477,7 +482,7 @@ string refuses it. <a class="reference internal" href="#correspond.policies.AUDI
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="correspond.policies.AUDIENCE_POLICIES">
-<span class="sig-prename descclassname"><span class="pre">correspond.policies.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_POLICIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="correspond.model.html#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><span class="pre">ConversationRef</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'owner-only':</span> <span class="pre">&lt;function</span> <span class="pre">owner_only&gt;}</span></span><a class="headerlink" href="#correspond.policies.AUDIENCE_POLICIES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.policies.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_POLICIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="correspond.model.html#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><span class="pre">ConversationRef</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'not-public':</span> <span class="pre">&lt;function</span> <span class="pre">not_public&gt;,</span> <span class="pre">'owner-only':</span> <span class="pre">&lt;function</span> <span class="pre">owner_only&gt;}</span></span><a class="headerlink" href="#correspond.policies.AUDIENCE_POLICIES" title="Link to this definition">#</a></dt>
 <dd><p>Policy name to its check.</p>
 </dd></dl>
 
@@ -513,6 +518,21 @@ string refuses it. <a class="reference internal" href="#correspond.policies.AUDI
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.policies.not_public">
+<span class="sig-prename descclassname"><span class="pre">correspond.policies.</span></span><span class="sig-name descname"><span class="pre">not_public</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/policies.html#not_public"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.policies.not_public" title="Link to this definition">#</a></dt>
+<dd><p>Allow any audience that is known not to be public, on any channel.</p>
+<p>For a caller that may write to shared conversations (an organisation’s repository, one
+with collaborators) but not to the world: a reader there is someone the conversation’s
+owner let in. Refused: a public audience, and one that could not be looked up, which
+resolves to public (fail closed).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -597,6 +617,7 @@ owner-only), one with any other collaborator or a pending invitation, and any ch
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.audience_for"><code class="docutils literal notranslate"><span class="pre">audience_for()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.clear_cache"><code class="docutils literal notranslate"><span class="pre">clear_cache()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.enforce"><code class="docutils literal notranslate"><span class="pre">enforce()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.not_public"><code class="docutils literal notranslate"><span class="pre">not_public()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.owner_only"><code class="docutils literal notranslate"><span class="pre">owner_only()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.policies.refusal"><code class="docutils literal notranslate"><span class="pre">refusal()</span></code></a></li>
 </ul>

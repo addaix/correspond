@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=339ea818"></script>
+    <script src="../_static/documentation_options.js?v=97e62c01"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.86" />
+  <meta name="docsearch:version" content="0.0.87" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -562,7 +562,7 @@ would have reached. <code class="docutils literal notranslate"><span class="pre"
 (see <a class="reference internal" href="#correspond.outbound.resolve" title="correspond.outbound.resolve"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve()</span></code></a>). Never raises for anything the check does (<code class="docutils literal notranslate"><span class="pre">KeyboardInterrupt</span></code>
 aside, which stops everything).</p>
 <p><code class="docutils literal notranslate"><span class="pre">audience</span></code> names a policy from <a class="reference internal" href="correspond.policies.html#correspond.policies.AUDIENCE_POLICIES" title="correspond.policies.AUDIENCE_POLICIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">correspond.policies.AUDIENCE_POLICIES</span></code></a>
-(<code class="docutils literal notranslate"><span class="pre">owner-only</span></code>): when the conversation’s audience does not satisfy it, the write is
+(<code class="docutils literal notranslate"><span class="pre">owner-only</span></code>, <code class="docutils literal notranslate"><span class="pre">not-public</span></code>): when the conversation’s audience does not satisfy it, the write is
 refused before the check runs, and a failed lookup refuses it too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>

@@ -18,6 +18,7 @@ correspond.policies
       audience_for
       clear_cache
       enforce
+      not_public
       owner_only
       refusal
    
