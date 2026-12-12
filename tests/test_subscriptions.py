@@ -836,3 +836,55 @@ def test_a_reread_keeps_its_edit_time_when_the_copy_is_deidentified(stores):
     thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
     (result,) = _sync(stores, registry, deidentify=deid)
     assert result.changed == 0 and stores["copies"][key]["edited_at"]
+
+
+def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified_copy(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it", edited_at=edited)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    kept = stores["copies"][key]["edited_at"]
+    assert kept
+    # read back as created, and a label moved: the digest of the whole record differs
+    thread[0] = dataclasses.replace(thread[0], edited_at=None, native={"labels": ["new"]})
+    (result,) = _sync(stores, registry, deidentify=deid)
+    copy = stores["copies"][key]
+    assert result.changed == 0 and copy["edited_at"] == kept
+    assert copy["native"] == {"labels": ["new"]}  # the new native fields are stored
+
+
+def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_time(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    # words the de-identifier leaves alone, so the copy's content is the same before and after
+    thread[0] = dataclasses.replace(thread[0], text="nothing private here", edited_at=edited)
+    _sync(stores, registry)  # no de-identifier: the stored digest was made with the empty tag
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    kept = stores["copies"][key]["edited_at"]
+    assert kept
+    thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
+    (result,) = _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert result.changed == 0 and stores["copies"][key]["edited_at"] == kept
+
+
+def test_new_words_still_drop_the_edit_time_of_a_deidentified_copy(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it", edited_at=edited)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it again", edited_at=None)
+    (result,) = _sync(stores, registry, deidentify=deid)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    assert result.changed == 1 and stores["copies"][key]["edited_at"] is None
