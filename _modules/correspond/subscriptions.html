@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=7ffc8fc3"></script>
+    <script src="../../_static/documentation_options.js?v=db840bda"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.88" />
+  <meta name="docsearch:version" content="0.0.89" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1592,6 +1592,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">count</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"count"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
     <span class="n">changed</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">restored</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># key -&gt; the digest of the original with its edit time back</span>
     <span class="n">tag</span> <span class="o">=</span> <span class="n">_deidentify_tag</span><span class="p">(</span><span class="n">deidentify</span><span class="p">)</span>
     <span class="n">placeholders</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
     <span class="n">live</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># this batch's messages not reported deleted: a deletion of one of them is one</span>
@@ -1620,27 +1621,28 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># as the store will give it back, so an unchanged message compares equal</span>
         <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="nb">str</span><span class="p">))</span>
         <span class="n">earlier</span> <span class="o">=</span> <span class="n">_get</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="ow">not</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span>
-        <span class="p">):</span>
-            <span class="c1"># a re-read that no longer says it was edited (a cursor read back a day</span>
-            <span class="c1"># emits it as created): the same words keep the edit time seen (#167). The</span>
-            <span class="c1"># digest is of the original, so this holds when the copy is de-identified</span>
-            <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"edited_at"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]}</span>
-            <span class="k">if</span> <span class="n">_digest</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span> <span class="o">==</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"digest"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
-                <span class="ow">not</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">DEIDENTIFIED_BY</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_content</span><span class="p">(</span><span class="n">earlier</span><span class="p">)</span> <span class="o">==</span> <span class="n">_content</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-            <span class="p">):</span>
-                <span class="n">record</span> <span class="o">=</span> <span class="n">kept</span>
-        <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span>  <span class="c1"># unchanged: no new pass</span>
+        <span class="c1"># a re-read that no longer says it was edited (a cursor read back a day emits it as</span>
+        <span class="c1"># created): decided once the words are de-identified, below (#167, #169)</span>
+        <span class="n">unedited</span> <span class="o">=</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"edited_at"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unedited</span> <span class="ow">and</span> <span class="n">_digest</span><span class="p">({</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"edited_at"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]},</span> <span class="n">tag</span><span class="p">)</span> <span class="o">==</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"digest"</span><span class="p">):</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]</span>  <span class="c1"># nothing else moved: unchanged, no new pass</span>
+            <span class="n">unedited</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">tag</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"digest"</span><span class="p">)</span> <span class="o">==</span> <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]:</span>
             <span class="k">continue</span>
         <span class="n">changed</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">key</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">earlier</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">unedited</span><span class="p">:</span>
+            <span class="n">restored</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">({</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"edited_at"</span><span class="p">:</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]},</span> <span class="n">tag</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">_deidentified</span><span class="p">([</span><span class="n">record</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">changed</span><span class="p">],</span> <span class="n">deidentify</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">changed</span><span class="p">:</span>
             <span class="n">record</span><span class="p">[</span><span class="n">DEIDENTIFIED_BY</span><span class="p">]</span> <span class="o">=</span> <span class="n">tag</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">earlier</span> <span class="ow">in</span> <span class="n">changed</span><span class="p">:</span>
+        <span class="c1"># the same words keep the edit time seen, whatever else (labels, native fields, the</span>
+        <span class="c1"># de-identifier) moved: the content is compared after de-identifying, as stored</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">restored</span> <span class="ow">and</span> <span class="n">_content</span><span class="p">(</span><span class="n">earlier</span><span class="p">)</span> <span class="o">==</span> <span class="n">_content</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">earlier</span><span class="p">[</span><span class="s2">"edited_at"</span><span class="p">]</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span> <span class="o">=</span> <span class="n">restored</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
     <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">earlier</span> <span class="ow">in</span> <span class="n">changed</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">earlier</span> <span class="o">==</span> <span class="n">record</span><span class="p">:</span>
             <span class="k">continue</span>
