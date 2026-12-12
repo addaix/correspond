@@ -91,7 +91,7 @@ HELP = {
             "help": "a reference kept with the record of this send, e.g. the message it answers"
         },
         "audience": {
-            "help": "refuse the send unless the conversation's readers satisfy this policy; owner-only: a private GitHub repository with no collaborator but its owner (looked up now, refused when the lookup fails)"
+            "help": "refuse the send unless the conversation's readers satisfy this policy; owner-only: a private GitHub repository with no collaborator but its owner; not-public: any conversation that is not public (both looked up now, refused when the lookup fails)"
         },
     },
     "sent": {

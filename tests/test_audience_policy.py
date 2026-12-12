@@ -292,3 +292,69 @@ def test_the_policy_strings_match_the_adapter_that_produces_them():
     assert policies._UNLISTED == github.UNLISTED_COLLABORATORS
     assert policies._UNLISTED_INVITATIONS == github.UNLISTED_INVITATIONS
     assert policies._PENDING == github.PENDING_INVITATION
+
+
+# --- not-public: shared conversations yes, the world no --------------------------------
+
+
+def _send_not_public(gh, ref=REF):
+    return correspond.send(
+        ref, "hello", audience="not-public", registry={"github": GitHub(run=gh)}
+    )
+
+
+def test_not_public_refuses_a_public_repository_and_posts_nothing():
+    gh = ScriptedGh(WHOAMI, _repo_route("public"), POST)
+    result = _send_not_public(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "not-public" in result.error and "public" in result.error
+    assert _posted(gh) == []
+
+
+def test_not_public_refuses_a_failed_lookup():
+    for reply in ((404, {"message": "Not Found"}), RATE_LIMITED):
+        gh = ScriptedGh(WHOAMI, ("GET", rf"repos/{REPO}", reply), POST)
+        result = _send_not_public(gh)
+        assert (result.ok, result.error_kind) == (False, "refused"), reply
+        assert _posted(gh) == []
+
+
+def test_not_public_allows_a_private_repository_with_collaborators():
+    gh = ScriptedGh(
+        WHOAMI,
+        _repo_route(),
+        *_collaborators(_user("example", 10), _user("ada", 3)),
+        PROBE,
+        POST,
+    )
+    assert _send_not_public(gh).ok
+    assert _posted(gh) == [f"repos/{REPO}/issues/12/comments"]
+
+
+def test_not_public_allows_an_organisations_private_repository():
+    ref = "github:example-org/app#12"
+    gh = ScriptedGh(
+        WHOAMI,
+        _org_repository(),
+        ("GET", r"orgs/example-org", (200, {"login": "example-org"})),
+        ("GET", r"repos/example-org/app/issues/12", (200, _issue())),
+        (
+            "POST",
+            r"repos/example-org/app/issues/12/comments",
+            (201, {"id": 99, "html_url": "https://example.org/c99"}),
+        ),
+    )
+    assert _send_not_public(gh, ref).ok
+    assert _posted(gh) == ["repos/example-org/app/issues/12/comments"]
+
+
+def test_the_command_line_takes_not_public(monkeypatch, capsys):
+    from correspond import registry
+    from correspond.__main__ import main
+
+    gh = ScriptedGh(WHOAMI, PROBE, _repo_route("public"), POST)
+    monkeypatch.setattr(registry, "channels", lambda: {"github": GitHub(run=gh)})
+    with pytest.raises(SystemExit) as done:
+        main(["send", REF, "hello", "--audience", "not-public"])
+    assert done.value.code != 0 and "not-public" in capsys.readouterr().out
+    assert _posted(gh) == []
