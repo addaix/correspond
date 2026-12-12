@@ -824,7 +824,9 @@ def _store(
     seen: set[str] = set()
     count = int(state.get("count") or 0)
     changed = []
-    restored: dict[str, str] = {}  # key -> the digest of the original with its edit time back
+    restored: dict[
+        str, str
+    ] = {}  # key -> the digest of the original with its edit time back
     tag = _deidentify_tag(deidentify)
     placeholders: set[str] = set()
     live = {  # this batch's messages not reported deleted: a deletion of one of them is one
@@ -855,9 +857,17 @@ def _store(
         earlier = _get(copies, key)
         # a re-read that no longer says it was edited (a cursor read back a day emits it as
         # created): decided once the words are de-identified, below (#167, #169)
-        unedited = earlier is not None and not record.get("edited_at") and earlier.get("edited_at")
-        if unedited and _digest({**record, "edited_at": earlier["edited_at"]}, tag) == earlier.get("digest"):
-            record["edited_at"] = earlier["edited_at"]  # nothing else moved: unchanged, no new pass
+        unedited = (
+            earlier is not None
+            and not record.get("edited_at")
+            and earlier.get("edited_at")
+        )
+        if unedited and _digest(
+            {**record, "edited_at": earlier["edited_at"]}, tag
+        ) == earlier.get("digest"):
+            record["edited_at"] = earlier[
+                "edited_at"
+            ]  # nothing else moved: unchanged, no new pass
             unedited = False
         record["digest"] = _digest(record, tag)
         if earlier is not None and earlier.get("digest") == record["digest"]:
