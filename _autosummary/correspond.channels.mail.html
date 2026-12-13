@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -591,6 +591,41 @@ there, or unknown). Never raises: the message already went out.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.mail.Email.read_drafts">
+<span class="sig-name descname"><span class="pre">read_drafts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">adopt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback_match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.read_drafts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.read_drafts" title="Link to this definition">#</a></dt>
+<dd><p>What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by <a class="reference internal" href="correspond.drafts.html#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.drafts.reconcile()</span></code></a>. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">in_drafts</span></code>: every <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> in Drafts, with its UIDs, and the folder’s
+<code class="docutils literal notranslate"><span class="pre">drafts_uidvalidity</span></code>. A FETCH that returns fewer drafts than the SEARCH listed
+makes Drafts unreadable rather than some drafts gone.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">drafts</span></code>: each draft of <code class="docutils literal notranslate"><span class="pre">refresh</span></code> (<code class="docutils literal notranslate"><span class="pre">{Message-ID:</span> <span class="pre">the</span> <span class="pre">UID</span> <span class="pre">last</span> <span class="pre">read}</span></code>) whose
+UID changed, parsed (<code class="xref py py-class docutils literal notranslate"><span class="pre">Message</span></code>): an unchanged one is not downloaded again.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unknown_drafts</span></code> (with <code class="docutils literal notranslate"><span class="pre">adopt</span></code>): each draft whose <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> is not in
+<code class="docutils literal notranslate"><span class="pre">known</span></code>, parsed (<code class="docutils literal notranslate"><span class="pre">{&quot;message&quot;,</span> <span class="pre">&quot;bcc&quot;,</span> <span class="pre">&quot;uidvalidity&quot;}</span></code>); a draft without a
+<code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> is only counted in <code class="docutils literal notranslate"><span class="pre">problems</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">in_sent</span></code>: each of <code class="docutils literal notranslate"><span class="pre">sent_ids</span></code> whose <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> is in Sent (Gmail: <code class="docutils literal notranslate"><span class="pre">X-GM-RAW</span>
+<span class="pre">rfc822msgid:</span></code>; elsewhere <code class="docutils literal notranslate"><span class="pre">SEARCH</span> <span class="pre">HEADER</span> <span class="pre">Message-ID</span></code>, then an exact check of the
+header), with its <code class="docutils literal notranslate"><span class="pre">Date</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">candidates</span></code>: for the fallback match of the drafts of <code class="docutils literal notranslate"><span class="pre">fallback</span></code> (<code class="docutils literal notranslate"><span class="pre">{Message-ID:</span>
+<span class="pre">the</span> <span class="pre">earliest</span> <span class="pre">a</span> <span class="pre">copy</span> <span class="pre">of</span> <span class="pre">it</span> <span class="pre">may</span> <span class="pre">be</span> <span class="pre">dated}</span></code>) that are not in Drafts, the messages in
+Sent since the earliest of those (by the server’s SINCE), the newest <code class="xref py py-data docutils literal notranslate"><span class="pre">FALLBACK_SCAN</span></code>
+by UID, read by their headers first, kept when <code class="docutils literal notranslate"><span class="pre">fallback_match(their</span> <span class="pre">To</span> <span class="pre">and</span> <span class="pre">Cc)</span></code> says so, each as
+<code class="docutils literal notranslate"><span class="pre">{message_id,</span> <span class="pre">sent_at,</span> <span class="pre">to,</span> <span class="pre">cc,</span> <span class="pre">in_reply_to,</span> <span class="pre">references,</span> <span class="pre">text_hash,</span>
+<span class="pre">attachments}</span></code> (<code class="docutils literal notranslate"><span class="pre">attachments</span></code>: their SHA-256s); <code class="docutils literal notranslate"><span class="pre">truncated</span></code> when Sent held
+more since then, and <code class="docutils literal notranslate"><span class="pre">truncated_for</span></code> (<code class="docutils literal notranslate"><span class="pre">{Message-ID:</span> <span class="pre">bool}</span></code>): whether a message
+Sent holds since that draft’s own floor was left out of the comparison (asked of
+the server, by UID: a message’s Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">drafts_error</span></code> and <code class="docutils literal notranslate"><span class="pre">sent_error</span></code> say a folder could not be read. Raises
+<code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelError</span></code> only when the mailbox cannot be reached at all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="correspond.channels.mail.Email.save_draft">
 <span class="sig-name descname"><span class="pre">save_draft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.save_draft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.save_draft" title="Link to this definition">#</a></dt>
 <dd><p>Save <code class="docutils literal notranslate"><span class="pre">draft</span></code> in the Drafts folder (IMAP <code class="docutils literal notranslate"><span class="pre">APPEND</span></code>, flagged <code class="docutils literal notranslate"><span class="pre">\Draft</span></code>), as it would be sent.</p>
@@ -706,6 +741,7 @@ added to Cc (and so leaves Bcc, which would hide it); the plan lists it under
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.poll"><code class="docutils literal notranslate"><span class="pre">Email.poll()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.prepare"><code class="docutils literal notranslate"><span class="pre">Email.prepare()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.read"><code class="docutils literal notranslate"><span class="pre">Email.read()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.read_drafts"><code class="docutils literal notranslate"><span class="pre">Email.read_drafts()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.save_draft"><code class="docutils literal notranslate"><span class="pre">Email.save_draft()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.send"><code class="docutils literal notranslate"><span class="pre">Email.send()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.upload"><code class="docutils literal notranslate"><span class="pre">Email.upload()</span></code></a></li>

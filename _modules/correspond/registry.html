@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -950,6 +950,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"drafts_folder"</span><span class="p">,</span>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_DRAFTS_FOLDER"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"the folder `correspond draft` saves drafts in (default: the one the server marks </span><span class="se">\\</span><span class="s2">Drafts, else Drafts)"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"sent_folder"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_SENT_FOLDER"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the folder `correspond drafts-sync` looks for sent drafts in (default: the one the server marks </span><span class="se">\\</span><span class="s2">Sent, else Sent)"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"adopt_drafts"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_EMAIL_ADOPT_DRAFTS"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"true to let `correspond drafts-sync` adopt drafts made by other tools in this mailbox's Drafts folder (a record, the rulebook's verdict; the text stays in the mailbox)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"false"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"trusted_authserv_ids"</span><span class="p">,</span>

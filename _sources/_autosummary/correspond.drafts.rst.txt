@@ -10,6 +10,7 @@ correspond.drafts
    
       OPEN_STATES
       CONVERSATION_MOVED
+      ADOPTED
    
    .. rubric:: Functions
 
@@ -19,5 +20,8 @@ correspond.drafts
       drafts
       get
       mark
+      hash_key
+      key_id
+      reconcile
       send_draft
    

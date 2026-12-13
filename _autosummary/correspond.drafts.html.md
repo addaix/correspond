@@ -8,7 +8,9 @@ time ([`correspond.rulebook`](correspond.rulebook.html.md#module-correspond.rule
 where the channel has one (email: an IMAP `APPEND` to the Drafts folder with the `\Draft`
 flag and a `Message-ID` correspond chose, so the sent copy can be found again) and stores
 the record. [`send_draft()`](#correspond.drafts.send_draft) re-runs every send-time check against the record and sends it
-through [`correspond.ops.send()`](correspond.ops.html.md#correspond.ops.send); [`drafts()`](#correspond.drafts.drafts) lists the records.
+through [`correspond.ops.send()`](correspond.ops.html.md#correspond.ops.send); [`drafts()`](#correspond.drafts.drafts) lists the records. [`reconcile()`](#correspond.drafts.reconcile)
+reads the records back from the mailbox (a draft sent or deleted in a mail client), and
+adopts drafts other tools saved where the config allows it.
 
 **States:** `drafted` → `ready` → `sent`, plus `stale`, `abandoned` and `failed`.
 `ready` means the send-time rules pass, every pinned attachment is attached, and every
@@ -44,9 +46,10 @@ True
 
 ### Module Attributes
 
-| [`OPEN_STATES`](#correspond.drafts.OPEN_STATES)        | The states a record may still be sent from.                                       |
-|---------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`CONVERSATION_MOVED`](#correspond.drafts.CONVERSATION_MOVED) | `stale_when` naming a conversation that others wrote in after the draft was made. |
+| [`OPEN_STATES`](#correspond.drafts.OPEN_STATES)        | The states a record may still be sent from.                                                                                |
+|---------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`CONVERSATION_MOVED`](#correspond.drafts.CONVERSATION_MOVED) | `stale_when` naming a conversation that others wrote in after the draft was made.                                          |
+| [`ADOPTED`](#correspond.drafts.ADOPTED)            | The `origin` of a record [`reconcile()`](#correspond.drafts.reconcile) made for a draft another tool saved. |
 
 ### Functions
 
@@ -55,7 +58,14 @@ True
 | [`drafts`](#correspond.drafts.drafts)(\*[, state, expects_reply, since, store])   | The records, oldest first, without their text: in one `state`, only those that do (or do not) `expects_reply`, changed since a time. |
 | [`get`](#correspond.drafts.get)(draft_id, \*[, store])                         | The record `draft_id` as listed (without its text); `CorrespondError` when there is none.                                            |
 | [`mark`](#correspond.drafts.mark)(draft_id, \*[, shown, met, abandon, ...])     | Record what an agent or the operator established about a draft, and recompute its state.                                             |
+| [`hash_key`](#correspond.drafts.hash_key)(\*[, data_dir])                           | The key of the keyed hashes the records keep, made once under the data root (mode 600).                                              |
+| [`key_id`](#correspond.drafts.key_id)(key)                                        | A short name for a key, kept in each record it hashed: a record kept under another key is never compared (it would match nothing).   |
+| [`reconcile`](#correspond.drafts.reconcile)([account, store, sent_log, ...])         | Bring the records up to date with what the mailbox shows: `correspond drafts-sync`.                                                  |
 | [`send_draft`](#correspond.drafts.send_draft)(draft_id, \*[, dry_run, store, ...])    | Send the record `draft_id`: every send-time check runs again, against the record.                                                    |
+
+### correspond.drafts.ADOPTED *= 'adopted'*
+
+The `origin` of a record [`reconcile()`](#correspond.drafts.reconcile) made for a draft another tool saved.
 
 ### correspond.drafts.CONVERSATION_MOVED *= 'conversation_moved'*
 
@@ -96,6 +106,25 @@ The record `draft_id` as listed (without its text); `CorrespondError` when there
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### correspond.drafts.hash_key(, data_dir=None)
+
+The key of the keyed hashes the records keep, made once under the data root (mode 600).
+
+A plain hash of an address or a short text is reversed by trying likely ones; a hash
+keyed with a secret that never leaves the machine is not. The file appears whole or not
+at all (written aside, then linked into place), and one that is not exactly a key stops
+the run: a record hashed under one key matches nothing under another.
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### correspond.drafts.key_id(key)
+
+A short name for a key, kept in each record it hashed: a record kept under another key is never compared (it would match nothing).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, store=None, registry=None, rulebook=None, now=None)
 
 Record what an agent or the operator established about a draft, and recompute its state.
@@ -106,6 +135,47 @@ the record. `retry` reopens a `failed` record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
 one stays bound to the attempt that may have gone out). A sent or abandoned record
 changes no more.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### correspond.drafts.reconcile(account=None, , store=None, sent_log=None, registry=None, rulebook=None, deidentify='configured', key=None, data_dir=None, cursors=None, now=None)
+
+Bring the records up to date with what the mailbox shows: `correspond drafts-sync`.
+
+For each channel with a `read_drafts` adapter (`account`, or every channel a record
+to follow is on, plus every one whose `adopt_drafts` setting is true), the adapter
+reports what Drafts and Sent hold and `_observe()` decides, record by record:
+
+- found in Sent (by its `Message-ID`, or by the fallback match): `sent`, its text
+  dropped, its send-log entry settled (or one made, `rests_on` `draft:<id>`), so
+  `replies --to draft:<id>` finds the answers;
+- still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);
+- gone from Drafts with nothing in Sent that could be it: `abandoned` with
+  `discarded` once it has stayed so for `DISCARD_AFTER` (listed `gone` until
+  then), never `sent`; it is looked for in Sent by its `Message-ID` alone for
+  `DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A `failed`
+  > record stays failed: its send may have gone out with no copy in Sent;
+- `unknown` (a folder not read, an ambiguous match): said in the record’s `mailbox`
+  field and the report, and nothing else changes.
+
+With `adopt_drafts`, a draft in Drafts whose `Message-ID` no record knows becomes a
+record with `origin` `adopted`: keyed hashes ([`hash_key()`](#correspond.drafts.hash_key)) of whom, which
+thread and what text, its files’ SHA-256s and the ids of the rules that fire (never
+the words they matched); its subject, recipients and file names through
+`deidentify` (seam 6: the config’s, loaded only when there is a draft to adopt;
+`None` keeps them as they are). Its text stays in the mailbox; correspond never edits,
+deletes or sends it. Every blocked adopted draft still in Drafts is listed under
+`reported` on every run. An adopted draft under a de-identifier names no conversation
+(its `ref` is the bare channel), so `replies --to draft:<id>` has no thread to read.
+
+Running it again with nothing changed in the mailbox changes nothing in the records or
+the send log. `key` is the hashing key (default [`hash_key()`](#correspond.drafts.hash_key) under `data_dir`: pass
+the data root of `store` with it). `cursors` keeps, per account, when Drafts was last
+read (default `drafts-sync/` under `data_dir`): a draft found there then was not sent
+before then, so no earlier message in Sent is taken as its copy. A discarded record is
+followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy
+that reaches Sent more than `DISCARD_AFTER` after the draft left Drafts is not found.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

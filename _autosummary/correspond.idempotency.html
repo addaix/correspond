@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -508,8 +508,14 @@ two processes exactly one sends;</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.idempotency.now" title="correspond.idempotency.now"><code class="xref py py-obj docutils literal notranslate"><span class="pre">now</span></code></a>()</p></td>
 <td><p>The moment a key is claimed (UTC).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.idempotency.settled" title="correspond.idempotency.settled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settled</span></code></a>(record, state, result)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.idempotency.recipients_hash" title="correspond.idempotency.recipients_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recipients_hash</span></code></a>(addresses)</p></td>
+<td><p>SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.idempotency.settled" title="correspond.idempotency.settled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settled</span></code></a>(record, state, result)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">record</span></code> moved to <code class="docutils literal notranslate"><span class="pre">state</span></code> (<a class="reference internal" href="#correspond.idempotency.SENT" title="correspond.idempotency.SENT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SENT</span></code></a> or <a class="reference internal" href="#correspond.idempotency.FAILED" title="correspond.idempotency.FAILED"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAILED</span></code></a>), with the write's <code class="docutils literal notranslate"><span class="pre">result</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.idempotency.text_hash" title="correspond.idempotency.text_hash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text_hash</span></code></a>(text)</p></td>
+<td><p>SHA-256 hex of a message's words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.</p></td>
 </tr>
 </tbody>
 </table>
@@ -627,12 +633,45 @@ added, <a class="reference internal" href="correspond.notify.html#correspond.not
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.idempotency.recipients_hash">
+<span class="sig-prename descclassname"><span class="pre">correspond.idempotency.</span></span><span class="sig-name descname"><span class="pre">recipients_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">addresses</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/idempotency.html#recipients_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.idempotency.recipients_hash" title="Link to this definition">#</a></dt>
+<dd><p>SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">recipients_hash</span><span class="p">([</span><span class="s2">"Ada@example.org"</span><span class="p">,</span> <span class="s2">"grace@example.org"</span><span class="p">])</span> <span class="o">==</span> <span class="n">recipients_hash</span><span class="p">([</span><span class="s2">"grace@example.org"</span><span class="p">,</span> <span class="s2">"ada@example.org"</span><span class="p">])</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.idempotency.settled">
 <span class="sig-prename descclassname"><span class="pre">correspond.idempotency.</span></span><span class="sig-name descname"><span class="pre">settled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/idempotency.html#settled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.idempotency.settled" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">record</span></code> moved to <code class="docutils literal notranslate"><span class="pre">state</span></code> (<a class="reference internal" href="#correspond.idempotency.SENT" title="correspond.idempotency.SENT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SENT</span></code></a> or <a class="reference internal" href="#correspond.idempotency.FAILED" title="correspond.idempotency.FAILED"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAILED</span></code></a>), with the write’s <code class="docutils literal notranslate"><span class="pre">result</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.idempotency.text_hash">
+<span class="sig-prename descclassname"><span class="pre">correspond.idempotency.</span></span><span class="sig-name descname"><span class="pre">text_hash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/idempotency.html#text_hash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.idempotency.text_hash" title="Link to this definition">#</a></dt>
+<dd><p>SHA-256 hex of a message’s words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.</p>
+<p>It is how a sent copy is recognised when its <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> was rewritten: a mail client
+may add a final newline or send <code class="docutils literal notranslate"><span class="pre">\r\n</span></code>. A client that re-wraps the text or adds a
+signature changes the hash, and then the copy is not recognised.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">text_hash</span><span class="p">(</span><span class="s2">"Hello</span><span class="se">\r\n</span><span class="s2">Ada  </span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">==</span> <span class="n">text_hash</span><span class="p">(</span><span class="s2">"Hello</span><span class="se">\n</span><span class="s2">Ada"</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -698,7 +737,9 @@ added, <a class="reference internal" href="correspond.notify.html#correspond.not
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.fingerprint"><code class="docutils literal notranslate"><span class="pre">fingerprint()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.matching_message"><code class="docutils literal notranslate"><span class="pre">matching_message()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.now"><code class="docutils literal notranslate"><span class="pre">now()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.recipients_hash"><code class="docutils literal notranslate"><span class="pre">recipients_hash()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.settled"><code class="docutils literal notranslate"><span class="pre">settled()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.idempotency.text_hash"><code class="docutils literal notranslate"><span class="pre">text_hash()</span></code></a></li>
 </ul>
   </nav></div>
 

@@ -55,7 +55,9 @@ A dry run reads the store and writes nothing. Nothing is added to the text poste
 | [`fingerprint`](#correspond.idempotency.fingerprint)(conversation, draft)                | What a key is bound to: the conversation and everything the draft says, as SHA-256 hex.                                                                                     |
 | [`matching_message`](#correspond.idempotency.matching_message)(messages, draft, \*, since)    | The latest of `messages` written by correspond's own account with `draft`'s text, at or after `since` less [`READ_BACK_SKEW`](#correspond.idempotency.READ_BACK_SKEW). |
 | [`now`](#correspond.idempotency.now)()                                           | The moment a key is claimed (UTC).                                                                                                                                          |
+| [`recipients_hash`](#correspond.idempotency.recipients_hash)(addresses)                      | SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.                                                                        |
 | [`settled`](#correspond.idempotency.settled)(record, state, result)                  | `record` moved to `state` ([`SENT`](#correspond.idempotency.SENT) or [`FAILED`](#correspond.idempotency.FAILED)), with the write's `result`.    |
+| [`text_hash`](#correspond.idempotency.text_hash)(text)                                 | SHA-256 hex of a message's words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.                                                 |
 
 ### correspond.idempotency.ATTEMPTED *= 'attempted'*
 
@@ -135,9 +137,37 @@ The moment a key is claimed (UTC).
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
+### correspond.idempotency.recipients_hash(addresses)
+
+SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.
+
+```pycon
+>>> recipients_hash(["Ada@example.org", "grace@example.org"]) == recipients_hash(["grace@example.org", "ada@example.org"])
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### correspond.idempotency.settled(record, state, result)
 
 `record` moved to `state` ([`SENT`](#correspond.idempotency.SENT) or [`FAILED`](#correspond.idempotency.FAILED)), with the write’s `result`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### correspond.idempotency.text_hash(text)
+
+SHA-256 hex of a message’s words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.
+
+It is how a sent copy is recognised when its `Message-ID` was rewritten: a mail client
+may add a final newline or send `\r\n`. A client that re-wraps the text or adds a
+signature changes the hash, and then the copy is not recognised.
+
+```pycon
+>>> text_hash("Hello\r\nAda  \n\n") == text_hash("Hello\nAda")
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -125,6 +125,37 @@ Messages in the reference’s folder (from its address or senders, if it names a
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
+#### read_drafts(, sent_ids=(), refresh=None, known=(), adopt=False, fallback=None, fallback_match=None)
+
+What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by [`correspond.drafts.reconcile()`](correspond.drafts.html.md#correspond.drafts.reconcile). Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
+
+- `in_drafts`: every `Message-ID` in Drafts, with its UIDs, and the folder’s
+  `drafts_uidvalidity`. A FETCH that returns fewer drafts than the SEARCH listed
+  makes Drafts unreadable rather than some drafts gone.
+- `drafts`: each draft of `refresh` (`{Message-ID: the UID last read}`) whose
+  UID changed, parsed (`Message`): an unchanged one is not downloaded again.
+- `unknown_drafts` (with `adopt`): each draft whose `Message-ID` is not in
+  `known`, parsed (`{"message", "bcc", "uidvalidity"}`); a draft without a
+  `Message-ID` is only counted in `problems`.
+- `in_sent`: each of `sent_ids` whose `Message-ID` is in Sent (Gmail: `X-GM-RAW
+  rfc822msgid:`; elsewhere `SEARCH HEADER Message-ID`, then an exact check of the
+  header), with its `Date`.
+- `candidates`: for the fallback match of the drafts of `fallback` (`{Message-ID:
+  the earliest a copy of it may be dated}`) that are not in Drafts, the messages in
+  Sent since the earliest of those (by the server’s SINCE), the newest `FALLBACK_SCAN`
+  by UID, read by their headers first, kept when `fallback_match(their To and Cc)` says so, each as
+  `{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
+  attachments}` (`attachments`: their SHA-256s); `truncated` when Sent held
+  more since then, and `truncated_for` (`{Message-ID: bool}`): whether a message
+  Sent holds since that draft’s own floor was left out of the comparison (asked of
+  the server, by UID: a message’s Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.
+
+`drafts_error` and `sent_error` say a folder could not be read. Raises
+`ChannelError` only when the mailbox cannot be reached at all.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### save_draft(ref, draft, , dry_run=False)
 
 Save `draft` in the Drafts folder (IMAP `APPEND`, flagged `\Draft`), as it would be sent.

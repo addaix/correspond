@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -720,7 +720,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">where the channel has one (email: an IMAP ``APPEND`` to the Drafts folder with the ``\\Draft``</span>
 <span class="sd">flag and a ``Message-ID`` correspond chose, so the sent copy can be found again) and stores</span>
 <span class="sd">the record. :func:`send_draft` re-runs every send-time check against the record and sends it</span>
-<span class="sd">through :func:`correspond.ops.send`; :func:`drafts` lists the records.</span>
+<span class="sd">through :func:`correspond.ops.send`; :func:`drafts` lists the records. :func:`reconcile`</span>
+<span class="sd">reads the records back from the mailbox (a draft sent or deleted in a mail client), and</span>
+<span class="sd">adopts drafts other tools saved where the config allows it.</span>
 
 <span class="sd">**States:** ``drafted`` → ``ready`` → ``sent``, plus ``stale``, ``abandoned`` and ``failed``.</span>
 <span class="sd">``ready`` means the send-time rules pass, every pinned attachment is attached, and every</span>
@@ -760,8 +762,9 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">stat</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">CorrespondError</span>
@@ -769,6 +772,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ABANDONED"</span><span class="p">,</span>
+    <span class="s2">"ADOPTED"</span><span class="p">,</span>
     <span class="s2">"CONVERSATION_MOVED"</span><span class="p">,</span>
     <span class="s2">"DRAFT_STATES"</span><span class="p">,</span>
     <span class="s2">"OPEN_STATES"</span><span class="p">,</span>
@@ -777,6 +781,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"drafts"</span><span class="p">,</span>
     <span class="s2">"get"</span><span class="p">,</span>
     <span class="s2">"mark"</span><span class="p">,</span>
+    <span class="s2">"hash_key"</span><span class="p">,</span>
+    <span class="s2">"key_id"</span><span class="p">,</span>
+    <span class="s2">"reconcile"</span><span class="p">,</span>
     <span class="s2">"send_draft"</span><span class="p">,</span>
 <span class="p">]</span>
 
@@ -792,6 +799,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">MAX_PRECONDITION_CHARS</span> <span class="o">=</span> <span class="mi">300</span>
 <span class="c1">#: What a record keeps of the operator's words besides the text: references, not prose.</span>
 <span class="n">MAX_INTENT_CHARS</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="c1">#: The ``origin`` of a record :func:`reconcile` made for a draft another tool saved.</span>
+<span class="n">ADOPTED</span> <span class="o">=</span> <span class="s2">"adopted"</span>
+<span class="c1">#: The channel setting that lets :func:`reconcile` adopt drafts made elsewhere.</span>
+<span class="n">ADOPT_SETTING</span> <span class="o">=</span> <span class="s2">"adopt_drafts"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">(</span><span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
@@ -1266,6 +1277,10 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Re-run the send-time rules on a record and set its state (a failure dict when the rules cannot run)."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">rulebook</span> <span class="k">as</span> <span class="n">rules</span>
 
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span>
+    <span class="p">):</span>  <span class="c1"># its text is in the mailbox: drafts-sync checks it</span>
+        <span class="k">return</span> <span class="kc">None</span>
     <span class="n">ref</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"stale"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">why</span> <span class="o">:=</span> <span class="n">_moved</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">now</span><span class="p">)):</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"stale_reason"</span><span class="p">]</span> <span class="o">=</span> <span class="n">why</span>
@@ -1322,6 +1337,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">draft_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no draft </span><span class="si">{</span><span class="n">draft_id</span><span class="si">!r}</span><span class="s2"> (`correspond drafts` lists them)"</span><span class="p">)</span>
     <span class="n">record</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span><span class="p">:</span>  <span class="c1"># its text is in the mailbox, never held here</span>
+        <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+            <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span>
+            <span class="n">conversation</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
+            <span class="n">operation</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> was adopted from the mailbox's Drafts: correspond does not hold its text, so send it from the mail client (`drafts-sync` then marks it sent)"</span><span class="p">,</span>
+            <span class="n">error_kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">OPEN_STATES</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
             <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
@@ -1398,6 +1423,862 @@ window.runMermaid = runMermaid;</script>
         <span class="p">}</span>
     <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
     <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"draft"</span><span class="p">:</span> <span class="n">draft_id</span><span class="p">})</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------ reconcile against the mailbox (#177)</span>
+
+<span class="c1">#: How far a sent copy's Date may be before its draft was made and still be its copy (clocks differ).</span>
+<span class="n">CLOCK_SKEW</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="c1">#: How far before a record was made a message in Sent may be dated and still be looked at as</span>
+<span class="c1">#: possibly its copy (never taken as it: that needs :data:`CLOCK_SKEW`): a sender's clock far behind.</span>
+<span class="n">NEAR_SLACK</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: How long a record found discarded is still looked for in Sent, by its Message-ID only.</span>
+<span class="n">DISCARDED_FOLLOWED</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+<span class="c1">#: How long a draft must stay gone from Drafts, with nothing in Sent, before it counts as discarded</span>
+<span class="c1">#: (a mail client's outbox may hold a sent message a while before its copy reaches Sent).</span>
+<span class="n">DISCARD_AFTER</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: The data-root file holding the key of the record's keyed hashes (who, what thread, what text).</span>
+<span class="n">HASH_KEY_FILE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"keys"</span><span class="p">,</span> <span class="s2">"drafts-hmac"</span><span class="p">)</span>
+<span class="c1">#: How long the key is, in bytes.</span>
+<span class="n">HASH_KEY_BYTES</span> <span class="o">=</span> <span class="mi">32</span>
+<span class="c1">#: How long an empty key file is waited for (another run writing it in place) before it is made again.</span>
+<span class="n">_EMPTY_KEY_TRIES</span><span class="p">,</span> <span class="n">_EMPTY_KEY_WAIT</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="mf">0.05</span>
+<span class="n">_GONE</span> <span class="o">=</span> <span class="s2">"not in Drafts, and nothing in Sent matches"</span>
+
+
+<div class="viewcode-block" id="hash_key">
+<a class="viewcode-back" href="../../_autosummary/correspond.drafts.html#correspond.drafts.hash_key">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">hash_key</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The key of the keyed hashes the records keep, made once under the data root (mode 600).</span>
+
+<span class="sd">    A plain hash of an address or a short text is reversed by trying likely ones; a hash</span>
+<span class="sd">    keyed with a secret that never leaves the machine is not. The file appears whole or not</span>
+<span class="sd">    at all (written aside, then linked into place), and one that is not exactly a key stops</span>
+<span class="sd">    the run: a record hashed under one key matches nothing under another.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span> <span class="k">as</span> <span class="n">root</span>
+
+    <span class="n">path</span> <span class="o">=</span> <span class="n">root</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span><span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="o">*</span><span class="n">HASH_KEY_FILE</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The key; ``None`` when the file stays empty (a first run that died while writing it)."""</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_EMPTY_KEY_TRIES</span><span class="p">):</span>  <span class="c1"># another run may be writing it in place, or have it aside</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+            <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+                <span class="n">text</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
+            <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">break</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_EMPTY_KEY_WAIT</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># never held a key, so nothing was hashed with it: made again</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">UnicodeDecodeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">!=</span> <span class="n">HASH_KEY_BYTES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not a </span><span class="si">{</span><span class="n">HASH_KEY_BYTES</span><span class="si">}</span><span class="s2">-byte key: restore it from a backup (a new one "</span>
+                <span class="s2">"would make every record kept with the old one unrecognisable)"</span>
+            <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o077</span><span class="p">:</span>
+                <span class="n">path</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># readable by others: made private again</span>
+        <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>  <span class="c1"># taken aside by another run meanwhile: the key read is still the key</span>
+            <span class="k">pass</span>
+        <span class="k">return</span> <span class="n">key</span>
+
+    <span class="n">empty</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">read</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">key</span>
+        <span class="n">empty</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
+    <span class="n">aside</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">aside</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_EXCL</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+        <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="n">HASH_KEY_BYTES</span><span class="p">))</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">empty</span><span class="p">:</span>  <span class="c1"># one run only takes the empty file aside; the others then find a key or link theirs</span>
+            <span class="n">taken</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.empty.</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">taken</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+                <span class="k">pass</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">taken</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span><span class="p">:</span>  <span class="c1"># another run's key, made since: put it back (if a third was quicker, it won)</span>
+                    <span class="n">aside</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">taken</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">)</span>  <span class="c1"># theirs, not a new one</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">taken</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+                    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+                        <span class="k">pass</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">aside</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>  <span class="c1"># fails if another run linked its key first: that one wins</span>
+    <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+        <span class="k">pass</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># no hard links here (exFAT, some network mounts): made in place instead</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">made</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_EXCL</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
+            <span class="k">pass</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+                <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">aside</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">))</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">aside</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">aside</span><span class="p">)</span>  <span class="c1"># the key's own name stays</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">read</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="p">:</span>  <span class="c1"># never hash with no key: those hashes could be reversed</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> could not be made (an empty or missing key file after writing it): run again"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">key</span></div>
+
+
+
+<div class="viewcode-block" id="key_id">
+<a class="viewcode-back" href="../../_autosummary/correspond.drafts.html#correspond.drafts.key_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">key_id</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A short name for a key, kept in each record it hashed: a record kept under another key is never compared (it would match nothing)."""</span>
+    <span class="k">return</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"correspond drafts key"</span><span class="p">)[:</span><span class="mi">16</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">*</span><span class="n">parts</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""HMAC-SHA-256 of ``parts`` (an address set is given sorted and lower-cased)."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
+
+    <span class="k">return</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"</span><span class="se">\x1f</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">),</span> <span class="s2">"sha256"</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_who</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">addresses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whom a message is to (To and Cc), case and order ignored, as a keyed hash."""</span>
+    <span class="k">return</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="o">*</span><span class="nb">sorted</span><span class="p">({</span><span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">addresses</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">and</span> <span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()}))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_each</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">addresses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Each address (case ignored) as a keyed hash, sorted: what two messages' recipients share."""</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">addresses</span> <span class="k">if</span> <span class="n">a</span> <span class="ow">and</span> <span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_adopting</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the config lets :func:`reconcile` adopt drafts made elsewhere in ``channel``'s mailbox (``adopt_drafts``)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">value</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">setting</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">ADOPT_SETTING</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="n">CorrespondError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">setting</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"true"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">,</span> <span class="s2">"on"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_discarded_at</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"history"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()):</span>
+        <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_followed</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether :func:`reconcile` reads ``record`` back: an open one with a ``Message-ID``, or one it found discarded, for :data:`DISCARDED_FOLLOWED`."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">OPEN_STATES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">):</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="n">_discarded_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&lt;=</span> <span class="n">DISCARDED_FOLLOWED</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_to_and_cc</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">unquote</span>
+
+    <span class="n">to</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"?"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>  <span class="c1"># o%27brien: o'brien</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="n">to</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cc"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()))</span> <span class="k">if</span> <span class="n">a</span><span class="p">]</span>  <span class="c1"># cc is kept as written</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fingerprint</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the fallback match compares of a record: keyed hashes of whom, which thread and what text, and its files' SHA-256s."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
+
+    <span class="n">files</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sha256"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attachments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"who"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"who"</span><span class="p">),</span>
+            <span class="s2">"each"</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to_keys"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+            <span class="s2">"thread"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thread_key"</span><span class="p">),</span>
+            <span class="s2">"text"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text_key"</span><span class="p">),</span>
+            <span class="s2">"files"</span><span class="p">:</span> <span class="n">files</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"who"</span><span class="p">:</span> <span class="n">_who</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">_to_and_cc</span><span class="p">(</span><span class="n">record</span><span class="p">)),</span>
+        <span class="s2">"each"</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">_to_and_cc</span><span class="p">(</span><span class="n">record</span><span class="p">))),</span>
+        <span class="s2">"thread"</span><span class="p">:</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">])</span> <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"thread"</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">text_hash</span><span class="p">(</span><span class="n">held</span><span class="p">))</span> <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"files"</span><span class="p">:</span> <span class="n">files</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_floor</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">last_read</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">low</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How a sent copy of ``record`` is dated (:data:`CLOCK_SKEW` allowed). ``low``: not before a</span>
+<span class="sd">    day before it was made (:data:`NEAR_SLACK`: where Sent is searched, and what may be it). Otherwise not before it was last found</span>
+<span class="sd">    in Drafts either: ``last_read`` (the last run that read Drafts) while its observation is</span>
+<span class="sd">    ``draft``, else the time frozen when it left Drafts (what is taken as its copy). A copy dated</span>
+<span class="sd">    between the two is the sender's clock or a phone that synced late, or another message:</span>
+<span class="sd">    told apart by hand, never decided."""</span>
+    <span class="n">mailbox</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mailbox"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">low</span><span class="p">:</span>  <span class="c1"># what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)</span>
+        <span class="k">return</span> <span class="n">made</span> <span class="o">-</span> <span class="n">NEAR_SLACK</span> <span class="k">if</span> <span class="n">made</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">times</span> <span class="o">=</span> <span class="p">[</span><span class="n">made</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">low</span><span class="p">:</span>
+        <span class="n">times</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parse_time</span><span class="p">(</span><span class="n">mailbox</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_in_drafts"</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">low</span> <span class="ow">and</span> <span class="p">(</span><span class="n">mailbox</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"observed"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"draft"</span><span class="p">:</span>
+        <span class="n">times</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">last_read</span><span class="p">)</span>
+    <span class="n">times</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">times</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">times</span><span class="p">)</span> <span class="o">-</span> <span class="n">CLOCK_SKEW</span> <span class="k">if</span> <span class="n">times</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_candidate</span><span class="p">(</span><span class="n">copy</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span>
+        <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">),</span>
+        <span class="s2">"who"</span><span class="p">:</span> <span class="n">_who</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">,</span> <span class="p">()),</span> <span class="o">*</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cc"</span><span class="p">,</span> <span class="p">())]),</span>
+        <span class="s2">"each"</span><span class="p">:</span> <span class="nb">set</span><span class="p">(</span><span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">,</span> <span class="p">()),</span> <span class="o">*</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cc"</span><span class="p">,</span> <span class="p">())])),</span>
+        <span class="s2">"threads"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_reply_to"</span><span class="p">),</span> <span class="o">*</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"references"</span><span class="p">,</span> <span class="p">()))</span>
+            <span class="k">if</span> <span class="n">t</span>
+        <span class="p">},</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">copy</span><span class="p">[</span><span class="s2">"text_hash"</span><span class="p">]),</span>
+        <span class="s2">"files"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attachments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_observe</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="n">known</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">last_read</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What the mailbox shows of each record (``sent``, ``draft``, ``gone`` or ``unknown``), from the adapter's observations. Pure: the safety rules of the read-back live here.</span>
+
+<span class="sd">    1. ``sent`` by ``message_id``: its ``Message-ID`` is in Sent (a copy left in Drafts</span>
+<span class="sd">       does not change that).</span>
+<span class="sd">    2. ``draft``: its ``Message-ID`` is in Drafts.</span>
+<span class="sd">    3. ``sent`` by ``fallback`` (open records only, never one found discarded): exactly one</span>
+<span class="sd">       message in Sent, matched by no other record and by no ``Message-ID`` correspond knows</span>
+<span class="sd">       (``known``), dated after the draft was made and last seen in Drafts</span>
+<span class="sd">       (:data:`CLOCK_SKEW` allowed), to the same To and Cc, on its thread when it has one,</span>
+<span class="sd">       with the same text and the same files.</span>
+<span class="sd">    4. ``gone``: not in Drafts, and no message in Sent to any of its recipients has its text</span>
+<span class="sd">       (from a day before it was made) or other text dated after it was made (except one</span>
+<span class="sd">       plainly on another thread). A message to none of its recipients is never</span>
+<span class="sd">       fetched, so it is never taken for it.</span>
+
+<span class="sd">    ``unknown`` whenever that cannot be said for sure: a folder not read, several messages</span>
+<span class="sd">    matching, a message that could be it (its text to only some of its recipients, or</span>
+<span class="sd">    other text to them since it was made), one message matching several records, more messages</span>
+<span class="sd">    in Sent than were compared, or a record the fallback cannot compare (kept under another</span>
+<span class="sd">    key, or with no recipients to compare). Only a candidate a person can look at (a</span>
+<span class="sd">    message that could be it, several matching, one matching several) is ``by_hand``.</span>
+<span class="sd">    """</span>
+    <span class="n">drafts_folder</span><span class="p">,</span> <span class="n">sent_folder</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_folder"</span><span class="p">),</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_folder"</span><span class="p">)</span>
+    <span class="c1"># a copy whose Message-ID correspond knows (a record's, the send log's) is not another's</span>
+    <span class="n">claimed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">known</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)}</span>
+    <span class="n">every</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"candidates"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+    <span class="n">candidates</span> <span class="o">=</span> <span class="p">[</span><span class="n">_candidate</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">claimed</span><span class="p">]</span>
+    <span class="c1"># a record's own copy in the scan, when the server's Message-ID search missed it</span>
+    <span class="n">scanned</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]:</span> <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)}</span>
+    <span class="n">ours</span> <span class="o">=</span> <span class="n">key_id</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">pending</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="n">rid</span><span class="p">,</span> <span class="n">mid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">unknown</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">rid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">rid</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">reason</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">mid</span> <span class="ow">in</span> <span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_sent"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span> <span class="ow">or</span> <span class="n">mid</span> <span class="ow">in</span> <span class="n">scanned</span><span class="p">:</span>
+            <span class="n">hit</span> <span class="o">=</span> <span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_sent"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mid</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{</span>
+                <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">scanned</span><span class="p">[</span><span class="n">mid</span><span class="p">][</span><span class="s2">"sent_at"</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">scanned</span><span class="p">[</span><span class="n">mid</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">)</span>
+                <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">}</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"sent"</span><span class="p">,</span>
+                <span class="s2">"by"</span><span class="p">:</span> <span class="s2">"message_id"</span><span class="p">,</span>
+                <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">mid</span><span class="p">,</span>
+                <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">hit</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">),</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"its Message-ID is in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="o">+</span> <span class="p">(</span><span class="s2">"; a copy is still in Drafts"</span> <span class="k">if</span> <span class="n">mid</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_drafts"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_error"</span><span class="p">):</span>
+            <span class="n">unknown</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="s2">"drafts_error"</span><span class="p">])</span>
+        <span class="k">elif</span> <span class="n">mid</span> <span class="ow">in</span> <span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_drafts"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}):</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"draft"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"in Drafts"</span><span class="p">}</span>
+        <span class="k">elif</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_error"</span><span class="p">):</span>
+            <span class="n">unknown</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="s2">"sent_error"</span><span class="p">])</span>
+        <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>  <span class="c1"># found discarded: its Message-ID only</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"gone"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">_GONE</span><span class="p">}</span>
+        <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ours</span><span class="p">:</span>
+            <span class="n">unknown</span><span class="p">(</span><span class="s2">"kept under another hashing key: it can be found in Sent by its Message-ID only"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">mine</span> <span class="o">=</span> <span class="n">_fingerprint</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]:</span>
+                <span class="n">unknown</span><span class="p">(</span><span class="s2">"no recipients to compare: it can be found in Sent by its Message-ID only"</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">floor</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">_floor</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">low</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">_floor</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">last_read</span><span class="p">)</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">after</span><span class="p">(</span><span class="n">c</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">when</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">when</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"sent_at"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"sent_at"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">when</span><span class="p">)</span>
+
+            <span class="n">dated</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">if</span> <span class="n">after</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">floor</span><span class="p">)]</span>
+            <span class="n">made</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">))</span>
+            <span class="n">made</span> <span class="o">=</span> <span class="n">made</span> <span class="o">-</span> <span class="n">CLOCK_SKEW</span> <span class="k">if</span> <span class="n">made</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="c1"># the same text from the day of slack; other text to its people from when it was made: a copy's</span>
+            <span class="c1"># Date is the sender's (an offline phone dates it when tapped), so one dated before the draft was</span>
+            <span class="c1"># last seen in Drafts may still be it. By hand, never decided.</span>
+            <span class="n">near</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">c</span>
+                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">dated</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">mine</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">==</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span>
+                <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">c</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]</span> <span class="o">&amp;</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]</span>
+                    <span class="ow">and</span> <span class="n">after</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">made</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">])</span>
+                <span class="p">)</span>
+            <span class="p">]</span>
+            <span class="n">full</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">c</span>
+                <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">near</span>
+                <span class="k">if</span> <span class="n">c</span><span class="p">[</span><span class="s2">"who"</span><span class="p">]</span> <span class="o">==</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"who"</span><span class="p">]</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">or</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">])</span>
+                <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+                <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">==</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+                <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span> <span class="o">==</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]</span>
+            <span class="p">]</span>
+            <span class="n">early</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">full</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">after</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">high</span><span class="p">)]</span>
+            <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">record</span><span class="p">,</span> <span class="n">near</span><span class="p">,</span> <span class="n">full</span><span class="p">,</span> <span class="n">early</span><span class="p">,</span> <span class="n">floor</span><span class="p">))</span>
+    <span class="n">taken</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># every full match counts, an early one too: a copy is one draft's at most</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">full</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">full</span><span class="p">:</span>
+            <span class="n">taken</span><span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">taken</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">truncated_for</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"truncated_for"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">near</span><span class="p">,</span> <span class="n">full</span><span class="p">,</span> <span class="n">early</span><span class="p">,</span> <span class="n">floor</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
+        <span class="n">rid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+        <span class="c1"># whether Sent holds a message since this record's own floor that was not compared</span>
+        <span class="n">truncated</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">truncated_for</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">],</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"truncated"</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">early</span><span class="p">:</span>  <span class="c1"># a copy from before it was last seen in Drafts: by hand</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"by_hand"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"a message in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> has its text and recipients but is dated before "</span>
+                <span class="s2">"the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">full</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">taken</span><span class="p">[</span><span class="n">full</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"message_id"</span><span class="p">]]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"by_hand"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"one message in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> matches </span><span class="si">{</span><span class="n">taken</span><span class="p">[</span><span class="n">full</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">'message_id'</span><span class="p">]]</span><span class="si">}</span><span class="s2"> drafts: check by hand which one went"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">full</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">truncated</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"one message in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> matches, but more messages were there since than were compared: the mailbox cannot settle it"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">full</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">copy</span> <span class="o">=</span> <span class="n">full</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"sent"</span><span class="p">,</span>
+                <span class="s2">"by"</span><span class="p">:</span> <span class="s2">"fallback"</span><span class="p">,</span>
+                <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">copy</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">],</span>
+                <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">copy</span><span class="p">[</span><span class="s2">"sent_at"</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span> <span class="k">if</span> <span class="n">copy</span><span class="p">[</span><span class="s2">"sent_at"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"one message in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> on its thread, to its recipients, after it was drafted, has its text and files (its Message-ID was rewritten)"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="n">full</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"by_hand"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">full</span><span class="p">)</span><span class="si">}</span><span class="s2"> messages in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> match it: check by hand which one it is"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="n">near</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"by_hand"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"a message in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> since it was made could be it (its text to some of its recipients, or other text to them): check by hand"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="n">truncated</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+                <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"more messages in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2"> since it was drafted than were compared: the mailbox cannot settle it"</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"gone"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">_GONE</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settle_sent_log</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The send log says what the mailbox showed: the record's own entry settled, or a new one, so ``replies --to draft:&lt;id&gt;`` finds the answers."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.sendlog</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_send</span>
+
+    <span class="n">key</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">sent_log</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="n">sent_log</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">entry</span><span class="p">,</span>
+            <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"sent"</span><span class="p">,</span>
+            <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span>
+            <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"mailbox"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">record_send</span><span class="p">(</span>
+        <span class="n">sent_log</span><span class="p">,</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span>
+        <span class="p">{</span><span class="s2">"message_id"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span> <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]},</span>
+        <span class="n">fingerprint</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text_key"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="n">at</span><span class="o">=</span><span class="n">parse_time</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">now</span><span class="p">,</span>
+        <span class="n">rests_on</span><span class="o">=</span><span class="n">REPLY_REFERENCE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span>
+    <span class="p">)</span>
+    <span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]],</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"mailbox"</span><span class="p">}</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_apply</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">refreshed</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">registry</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="n">last_read</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Move ``record`` to what the mailbox shows; returns what happened (``sent``, ``discarded``, ``gone``, ``reopened``, ``rechecked``, ``unknown`` or ``unchanged``). When it leaves Drafts, ``last_read`` (the last run that found it there) is frozen into its ``mailbox`` field as ``last_in_drafts``: a sent copy is never dated before it."""</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span><span class="p">:</span>
+        <span class="c1"># its send may have gone out with no copy in Sent (not every server keeps one)</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+            <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_GONE</span><span class="si">}</span><span class="s2">; a failed send may have gone out without a copy in Sent"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="s2">"unknown"</span>
+    <span class="n">observed</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">seen</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">"by"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">)</span> <span class="k">if</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)}</span>
+    <span class="n">box</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mailbox"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="n">box</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"observed"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">observed</span><span class="p">:</span>
+        <span class="n">was_draft</span> <span class="o">=</span> <span class="p">(</span><span class="n">box</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"observed"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"draft"</span>
+        <span class="k">if</span> <span class="n">was_draft</span> <span class="ow">and</span> <span class="n">state</span> <span class="o">!=</span> <span class="s2">"draft"</span> <span class="ow">and</span> <span class="n">last_read</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">box</span><span class="p">[</span><span class="s2">"last_in_drafts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">last_read</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+        <span class="n">box</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">observed</span><span class="o">=</span><span class="n">observed</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">())</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"mailbox"</span><span class="p">]</span> <span class="o">=</span> <span class="n">box</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"unchanged"</span>  <span class="c1"># still discarded</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>  <span class="c1"># discarded once it stays gone a while (an outbox may still hold it)</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"mailbox"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"since"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">now</span>
+        <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&lt;</span> <span class="n">DISCARD_AFTER</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"gone"</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"sent"</span><span class="p">:</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"sent_via"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"mailbox"</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">_settle_sent_log</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">sent_log</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"found in Sent by </span><span class="si">{</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'by'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"sent"</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"discarded"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ABANDONED</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"discarded: </span><span class="si">{</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'reason'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"discarded"</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="s2">"draft"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"unknown"</span>
+    <span class="n">what</span> <span class="o">=</span> <span class="s2">"unchanged"</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">):</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"drafted"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"found in Drafts again"</span><span class="p">)</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="s2">"reopened"</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">refreshed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">failed</span> <span class="o">=</span> <span class="n">_assess</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">refreshed</span><span class="p">,</span> <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">failed</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"reopened"</span> <span class="k">if</span> <span class="n">what</span> <span class="o">==</span> <span class="s2">"reopened"</span> <span class="k">else</span> <span class="s2">"rechecked"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">what</span>
+    <span class="k">if</span> <span class="n">what</span> <span class="o">==</span> <span class="s2">"reopened"</span> <span class="ow">and</span> <span class="n">_recheck</span><span class="p">(</span>
+        <span class="n">record</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span> <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span>
+    <span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"unknown"</span>
+    <span class="k">return</span> <span class="n">what</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_assess</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run the send-time rulebook on an adopted draft as the mailbox holds it and set the record's state; ``None``, or ``unknown`` when the rules cannot run. Only the rules' ids are kept, never the words they matched."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">rulebook</span> <span class="k">as</span> <span class="n">rules</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
+
+    <span class="n">native</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"text_key"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">text_hash</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"key_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">key_id</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"platform_draft_id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform_draft_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
+        <span class="s2">"uid"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uid"</span><span class="p">)),</span>
+    <span class="p">}</span>
+    <span class="n">html</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">body</span> <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">body_format</span> <span class="o">==</span> <span class="s2">"html"</span> <span class="k">else</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>
+    <span class="n">subject</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="c1"># the reader sees the HTML when there is one: the text made from it keeps its quotes (#179)</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">html</span> <span class="k">else</span> <span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+        <span class="s2">"title"</span><span class="p">:</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subject"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"attachments"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">attachments</span><span class="p">),</span>
+        <span class="s2">"html"</span><span class="p">:</span> <span class="n">html</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">verdict</span> <span class="o">=</span> <span class="n">_verdict</span><span class="p">(</span>
+            <span class="n">subject</span><span class="p">,</span>
+            <span class="n">record</span><span class="p">,</span>
+            <span class="n">when</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
+            <span class="n">ref</span><span class="o">=</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]),</span>
+            <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+            <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># RulebookUnavailable included</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"when"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">,</span>
+            <span class="s2">"outcome"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span>
+            <span class="s2">"line"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not run: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="s2">"unknown"</span>
+    <span class="n">fired</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">rule</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">f</span><span class="o">.</span><span class="n">overridden</span><span class="p">]</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"when"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">,</span>
+        <span class="s2">"outcome"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">outcome</span><span class="p">,</span>
+        <span class="s2">"line"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">outcome</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">fired</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">fired</span> <span class="k">else</span> <span class="n">verdict</span><span class="o">.</span><span class="n">outcome</span><span class="p">,</span>
+        <span class="s2">"rules"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">rules</span><span class="p">),</span>
+        <span class="s2">"blocking"</span><span class="p">:</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">rule</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">blocking</span><span class="p">],</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"drafted"</span><span class="p">,</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"drafted"</span> <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">blocked</span> <span class="k">else</span> <span class="s2">"ready"</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_adopt</span><span class="p">(</span>
+    <span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">deidentify</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A record for a draft made by another tool: keyed hashes, the files' SHA-256s and the rulebook's verdict; the subject, recipients and file names through ``deidentify``; the text stays in the mailbox."""</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"message"</span><span class="p">]</span>
+    <span class="n">native</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">to</span><span class="p">,</span> <span class="n">cc</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()),</span> <span class="nb">list</span><span class="p">(</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cc"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="n">recipients</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">to</span><span class="p">,</span> <span class="o">*</span><span class="n">cc</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bcc"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()))]</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">message</span><span class="o">.</span><span class="n">attachments</span><span class="p">]</span>
+    <span class="n">subject</span> <span class="o">=</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subject"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">texts</span> <span class="o">=</span> <span class="p">[</span><span class="n">subject</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="n">recipients</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">]</span>
+        <span class="n">cleaned</span> <span class="o">=</span> <span class="n">deidentify</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span> <span class="n">learn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cleaned</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">cleaned</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">texts</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                <span class="s2">"the de-identifier did not return one text per text given"</span>
+            <span class="p">)</span>
+        <span class="n">subject</span> <span class="o">=</span> <span class="n">cleaned</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span>
+        <span class="n">recipients</span> <span class="o">=</span> <span class="n">cleaned</span><span class="p">[</span><span class="mi">1</span> <span class="p">:</span> <span class="mi">1</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">recipients</span><span class="p">)]</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="n">cleaned</span><span class="p">[</span><span class="mi">1</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">recipients</span><span class="p">)</span> <span class="p">:]</span>
+    <span class="n">clear</span> <span class="o">=</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="kc">None</span>  <span class="c1"># with a de-identifier, nothing names a person in clear</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"d"</span> <span class="o">+</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">6</span><span class="p">),</span>
+        <span class="s2">"ref"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">to</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">to</span> <span class="ow">and</span> <span class="n">clear</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">:"</span><span class="p">,</span>
+        <span class="s2">"account"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"platform_draft_id"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"folder"</span><span class="p">:</span> <span class="n">folder</span><span class="p">,</span>
+            <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uidvalidity"</span><span class="p">),</span>
+            <span class="s2">"uid"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+        <span class="s2">"thread"</span><span class="p">:</span> <span class="n">message</span><span class="o">.</span><span class="n">reply_to</span> <span class="k">if</span> <span class="n">clear</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"thread_key"</span><span class="p">:</span> <span class="n">_keyed</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">reply_to</span><span class="p">)</span> <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">reply_to</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"recipients"</span><span class="p">:</span> <span class="n">recipients</span><span class="p">,</span>
+        <span class="s2">"who"</span><span class="p">:</span> <span class="n">_who</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">to</span><span class="p">,</span> <span class="o">*</span><span class="n">cc</span><span class="p">]),</span>
+        <span class="s2">"to_keys"</span><span class="p">:</span> <span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">to</span><span class="p">,</span> <span class="o">*</span><span class="n">cc</span><span class="p">]),</span>
+        <span class="s2">"key_id"</span><span class="p">:</span> <span class="n">key_id</span><span class="p">(</span><span class="n">key</span><span class="p">),</span>
+        <span class="s2">"subject"</span><span class="p">:</span> <span class="n">subject</span><span class="p">,</span>
+        <span class="s2">"body_hash"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"text_key"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"path"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"sha256"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">sha256</span><span class="p">,</span>
+                <span class="s2">"size"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">size</span><span class="p">,</span>
+                <span class="s2">"media_type"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">media_type</span><span class="p">,</span>
+                <span class="s2">"source"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">"shown"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="p">}</span>  <span class="c1"># fmt: skip</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">attachments</span><span class="p">)</span>
+        <span class="p">],</span>
+        <span class="s2">"intent"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"send_by"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"origin"</span><span class="p">:</span> <span class="n">ADOPTED</span><span class="p">,</span>
+        <span class="s2">"preconditions"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"stale_when"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"seen_through"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"expects_reply"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"require_check"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"check"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"state"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"state_at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"sent"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"attempt"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="c1"># the draft's Date (a missing one reads as 1970): what a sent copy must come after</span>
+        <span class="s2">"created_at"</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">message</span><span class="o">.</span><span class="n">sent_at</span> <span class="k">if</span> <span class="n">message</span><span class="o">.</span><span class="n">sent_at</span> <span class="ow">and</span> <span class="n">message</span><span class="o">.</span><span class="n">sent_at</span><span class="o">.</span><span class="n">year</span> <span class="o">&gt;</span> <span class="mi">1970</span> <span class="k">else</span> <span class="n">now</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+        <span class="s2">"history"</span><span class="p">:</span> <span class="p">[],</span>
+    <span class="p">}</span>
+    <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"drafted"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"adopted from </span><span class="si">{</span><span class="n">folder</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"mailbox"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># what the next read-back sees: a second run changes nothing</span>
+        <span class="s2">"observed"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"draft"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"in Drafts"</span><span class="p">},</span>
+        <span class="s2">"since"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+    <span class="p">}</span>
+    <span class="n">_assess</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">record</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_blocked_adopted</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span>
+        <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"drafted"</span>
+        <span class="ow">and</span> <span class="nb">bool</span><span class="p">((</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"check"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"blocking"</span><span class="p">))</span>
+    <span class="p">)</span>
+
+
+<div class="viewcode-block" id="reconcile">
+<a class="viewcode-back" href="../../_autosummary/correspond.drafts.html#correspond.drafts.reconcile">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">reconcile</span><span class="p">(</span>
+    <span class="n">account</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">deidentify</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"configured"</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cursors</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Bring the records up to date with what the mailbox shows: ``correspond drafts-sync``.</span>
+
+<span class="sd">    For each channel with a ``read_drafts`` adapter (``account``, or every channel a record</span>
+<span class="sd">    to follow is on, plus every one whose ``adopt_drafts`` setting is true), the adapter</span>
+<span class="sd">    reports what Drafts and Sent hold and :func:`_observe` decides, record by record:</span>
+
+<span class="sd">    - found in Sent (by its ``Message-ID``, or by the fallback match): ``sent``, its text</span>
+<span class="sd">      dropped, its send-log entry settled (or one made, ``rests_on`` ``draft:&lt;id&gt;``), so</span>
+<span class="sd">      ``replies --to draft:&lt;id&gt;`` finds the answers;</span>
+<span class="sd">    - still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);</span>
+<span class="sd">    - gone from Drafts with nothing in Sent that could be it: ``abandoned`` with</span>
+<span class="sd">      ``discarded`` once it has stayed so for :data:`DISCARD_AFTER` (listed ``gone`` until</span>
+<span class="sd">      then), never ``sent``; it is looked for in Sent by its ``Message-ID`` alone for</span>
+<span class="sd">      :data:`DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A ``failed``</span>
+<span class="sd">      record stays failed: its send may have gone out with no copy in Sent;</span>
+<span class="sd">    - ``unknown`` (a folder not read, an ambiguous match): said in the record's ``mailbox``</span>
+<span class="sd">      field and the report, and nothing else changes.</span>
+
+<span class="sd">    With ``adopt_drafts``, a draft in Drafts whose ``Message-ID`` no record knows becomes a</span>
+<span class="sd">    record with ``origin`` ``adopted``: keyed hashes (:func:`hash_key`) of whom, which</span>
+<span class="sd">    thread and what text, its files' SHA-256s and the ids of the rules that fire (never</span>
+<span class="sd">    the words they matched); its subject, recipients and file names through</span>
+<span class="sd">    ``deidentify`` (seam 6: the config's, loaded only when there is a draft to adopt;</span>
+<span class="sd">    ``None`` keeps them as they are). Its text stays in the mailbox; correspond never edits,</span>
+<span class="sd">    deletes or sends it. Every blocked adopted draft still in Drafts is listed under</span>
+<span class="sd">    ``reported`` on every run. An adopted draft under a de-identifier names no conversation</span>
+<span class="sd">    (its ``ref`` is the bare channel), so ``replies --to draft:&lt;id&gt;`` has no thread to read.</span>
+
+<span class="sd">    Running it again with nothing changed in the mailbox changes nothing in the records or</span>
+<span class="sd">    the send log. ``key`` is the hashing key (default :func:`hash_key` under ``data_dir``: pass</span>
+<span class="sd">    the data root of ``store`` with it). ``cursors`` keeps, per account, when Drafts was last</span>
+<span class="sd">    read (default ``drafts-sync/`` under ``data_dir``): a draft found there then was not sent</span>
+<span class="sd">    before then, so no earlier message in Sent is taken as its copy. A discarded record is</span>
+<span class="sd">    followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy</span>
+<span class="sd">    that reaches Sent more than :data:`DISCARD_AFTER` after the draft left Drafts is not found.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span>
+
+    <span class="n">current</span> <span class="o">=</span> <span class="n">_now</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sent_log</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">sent_store</span>
+
+        <span class="n">sent_log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
+    <span class="n">reg</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">_registry</span><span class="p">(</span><span class="n">registry</span><span class="p">)</span>
+    <span class="n">followed</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">known</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># what correspond itself sent is no other draft's copy</span>
+        <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">sent_log</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">record_id</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">records</span><span class="p">):</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="n">records</span><span class="p">[</span><span class="n">record_id</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">):</span>
+            <span class="n">known</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">_followed</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">current</span><span class="p">):</span>
+            <span class="n">followed</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">record</span>
+            <span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">[</span><span class="n">account</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">account</span>
+        <span class="k">else</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">followed</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">reg</span><span class="p">)</span> <span class="k">if</span> <span class="n">_adopting</span><span class="p">(</span><span class="n">n</span><span class="p">)})</span>
+    <span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">key</span> <span class="ow">or</span> <span class="n">hash_key</span><span class="p">(</span><span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">))</span> <span class="k">if</span> <span class="n">names</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">""</span>  <span class="c1"># beside the records</span>
+    <span class="n">report</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"accounts"</span><span class="p">:</span> <span class="p">[]}</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"account"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"sent"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"discarded"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"gone"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"reopened"</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s2">"rechecked"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"unknown"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"adopted"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"reported"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"by_hand"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"problems"</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s2">"unchanged"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="p">}</span>  <span class="c1"># fmt: skip</span>
+        <span class="n">report</span><span class="p">[</span><span class="s2">"accounts"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">failed</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">retryable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">entry</span><span class="o">=</span><span class="n">entry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">entry</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span> <span class="n">error_kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span> <span class="n">retryable</span><span class="o">=</span><span class="n">retryable</span><span class="p">)</span>
+            <span class="n">report</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">adapter</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">get_channel</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">reg</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">CorrespondError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">failed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span> <span class="s2">"validation"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">read_drafts</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="s2">"read_drafts"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">read_drafts</span><span class="p">):</span>
+            <span class="n">failed</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has no mailbox to read drafts back from"</span><span class="p">,</span> <span class="s2">"not_supported"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">mine</span> <span class="o">=</span> <span class="n">followed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">adopted_uid</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]:</span> <span class="nb">str</span><span class="p">((</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform_draft_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"uid"</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">mine</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span>
+        <span class="p">}</span>
+        <span class="c1"># the fallback looks only for open records: one found discarded goes by its Message-ID</span>
+        <span class="n">open_ones</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">mine</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">OPEN_STATES</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">cursors</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">json_folder</span>
+
+            <span class="n">cursors</span> <span class="o">=</span> <span class="n">json_folder</span><span class="p">(</span><span class="s2">"drafts-sync"</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">)</span>
+        <span class="n">cursor_problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">last_read</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">((</span><span class="n">cursors</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_read_at"</span><span class="p">))</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># the floor stays lower: safe</span>
+            <span class="n">cursor_problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not read when Drafts was last read: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">last_read</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">_fingerprint</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">key</span><span class="p">)[</span><span class="s2">"each"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">open_ones</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">seen</span> <span class="o">=</span> <span class="n">read_drafts</span><span class="p">(</span>
+                <span class="n">sent_ids</span><span class="o">=</span><span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">],</span>
+                <span class="n">refresh</span><span class="o">=</span><span class="n">adopted_uid</span><span class="p">,</span>
+                <span class="n">known</span><span class="o">=</span><span class="n">known</span><span class="p">,</span>
+                <span class="n">adopt</span><span class="o">=</span><span class="n">_adopting</span><span class="p">(</span><span class="n">name</span><span class="p">),</span>
+                <span class="n">fallback</span><span class="o">=</span><span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]:</span> <span class="n">_floor</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">low</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="n">current</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">open_ones</span><span class="p">},</span>
+                <span class="n">fallback_match</span><span class="o">=</span><span class="k">lambda</span> <span class="n">addresses</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">wanted</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">addresses</span><span class="p">))),</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">failed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"retryable"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)))</span>
+            <span class="n">entry</span><span class="p">[</span><span class="s2">"unknown"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">]</span>
+            <span class="k">continue</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">cursor_problems</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"problems"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())]</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">"folders"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"drafts"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_folder"</span><span class="p">),</span>
+            <span class="s2">"sent"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_folder"</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="n">observed</span> <span class="o">=</span> <span class="n">_observe</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">known</span><span class="o">=</span><span class="n">known</span><span class="p">,</span> <span class="n">last_read</span><span class="o">=</span><span class="n">last_read</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">old</span> <span class="ow">in</span> <span class="n">mine</span><span class="p">:</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
+            <span class="n">mid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span>
+            <span class="n">what</span> <span class="o">=</span> <span class="n">_apply</span><span class="p">(</span>
+                <span class="n">record</span><span class="p">,</span>
+                <span class="n">observed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+                <span class="ow">or</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"the mailbox did not say"</span><span class="p">},</span>
+                <span class="n">refreshed</span><span class="o">=</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">mid</span><span class="p">),</span>
+                <span class="n">sent_log</span><span class="o">=</span><span class="n">sent_log</span><span class="p">,</span>
+                <span class="n">registry</span><span class="o">=</span><span class="n">reg</span><span class="p">,</span>
+                <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+                <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
+                <span class="n">now</span><span class="o">=</span><span class="n">current</span><span class="p">,</span>
+                <span class="n">last_read</span><span class="o">=</span><span class="n">last_read</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">what</span> <span class="o">!=</span> <span class="s2">"unchanged"</span><span class="p">:</span>
+                <span class="n">entry</span><span class="p">[</span><span class="n">what</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+            <span class="n">seen_now</span> <span class="o">=</span> <span class="n">observed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">seen_now</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"unknown"</span> <span class="ow">and</span> <span class="n">seen_now</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"by_hand"</span><span class="p">):</span>
+                <span class="c1"># every run until someone looks: an open record nothing will settle on its own</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"by_hand"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">seen_now</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]})</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">_blocked_adopted</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="n">observed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"draft"</span>
+            <span class="p">):</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"reported"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"line"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">][</span><span class="s2">"line"</span><span class="p">]}</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">record</span> <span class="o">!=</span> <span class="n">old</span><span class="p">:</span>
+                <span class="n">records</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">record</span>
+            <span class="k">elif</span> <span class="n">what</span> <span class="o">==</span> <span class="s2">"unchanged"</span><span class="p">:</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"unchanged"</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_error"</span><span class="p">):</span>  <span class="c1"># every draft found now was unsent until now</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">cursors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"drafts_read_at"</span><span class="p">:</span> <span class="n">current</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()}</span>
+            <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># the floor stays lower: the safe side</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not note when Drafts was read: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unknown_drafts"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+        <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">deidentify</span> <span class="o">==</span> <span class="s2">"configured"</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.subscriptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">configured_deidentify</span>
+
+                <span class="n">deidentify</span> <span class="o">=</span> <span class="n">configured_deidentify</span><span class="p">()</span>
+            <span class="k">except</span> <span class="n">CorrespondError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no draft adopted: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="n">failed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span> <span class="s2">"validation"</span><span class="p">)</span>
+                <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">draft_found</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">record</span> <span class="o">=</span> <span class="n">_adopt</span><span class="p">(</span>
+                    <span class="n">draft_found</span><span class="p">,</span>
+                    <span class="n">channel</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">folder</span><span class="o">=</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_folder"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="n">deidentify</span><span class="o">=</span><span class="n">deidentify</span><span class="p">,</span>
+                    <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+                    <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
+                    <span class="n">now</span><span class="o">=</span><span class="n">current</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - a de-identifier may raise anything: store nothing</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"a draft was not adopted: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
+                <span class="p">)</span>
+                <span class="n">failed</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"validation"</span><span class="p">)</span>
+                <span class="k">break</span>
+            <span class="k">while</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+                <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"d"</span> <span class="o">+</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+            <span class="n">records</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">record</span>
+            <span class="n">entry</span><span class="p">[</span><span class="s2">"adopted"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">_blocked_adopted</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"reported"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"line"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">][</span><span class="s2">"line"</span><span class="p">]}</span>
+                <span class="p">)</span>
+    <span class="k">return</span> <span class="n">report</span></div>
 
 </pre></div>
 

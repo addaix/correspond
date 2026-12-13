@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -771,7 +771,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"fingerprint"</span><span class="p">,</span>
     <span class="s2">"matching_message"</span><span class="p">,</span>
     <span class="s2">"now"</span><span class="p">,</span>
+    <span class="s2">"recipients_hash"</span><span class="p">,</span>
     <span class="s2">"settled"</span><span class="p">,</span>
+    <span class="s2">"text_hash"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The key was claimed for a real write whose outcome is not known yet (or never became known).</span>
@@ -822,6 +824,37 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""What a key is bound to: the conversation and everything the draft says, as SHA-256 hex."""</span>
     <span class="n">data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"conversation"</span><span class="p">:</span> <span class="n">conversation</span><span class="p">,</span> <span class="s2">"draft"</span><span class="p">:</span> <span class="n">draft</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()}</span>
     <span class="n">canonical</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">sha256</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="text_hash">
+<a class="viewcode-back" href="../../_autosummary/correspond.idempotency.html#correspond.idempotency.text_hash">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">text_hash</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""SHA-256 hex of a message's words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.</span>
+
+<span class="sd">    It is how a sent copy is recognised when its ``Message-ID`` was rewritten: a mail client</span>
+<span class="sd">    may add a final newline or send ``\\r\\n``. A client that re-wraps the text or adds a</span>
+<span class="sd">    signature changes the hash, and then the copy is not recognised.</span>
+
+<span class="sd">    &gt;&gt;&gt; text_hash("Hello\\r\\nAda  \\n\\n") == text_hash("Hello\\nAda")</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">canonical</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sha256</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="recipients_hash">
+<a class="viewcode-back" href="../../_autosummary/correspond.idempotency.html#correspond.idempotency.recipients_hash">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">recipients_hash</span><span class="p">(</span><span class="n">addresses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.</span>
+
+<span class="sd">    &gt;&gt;&gt; recipients_hash(["Ada@example.org", "grace@example.org"]) == recipients_hash(["grace@example.org", "ada@example.org"])</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">canonical</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">addresses</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">strip</span><span class="p">()}))</span>
     <span class="k">return</span> <span class="n">sha256</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
 
 

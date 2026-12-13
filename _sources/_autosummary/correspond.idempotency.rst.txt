@@ -25,5 +25,7 @@ correspond.idempotency
       fingerprint
       matching_message
       now
+      recipients_hash
       settled
+      text_hash
    

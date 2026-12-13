@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -767,7 +767,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
@@ -783,6 +783,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._oauth</span><span class="w"> </span><span class="kn">import</span> <span class="n">OAuthClient</span><span class="p">,</span> <span class="n">TokenSource</span><span class="p">,</span> <span class="n">xoauth2_initial_response</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">media_type</span> <span class="k">as</span> <span class="n">_media_type</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">NotSupported</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Account</span><span class="p">,</span>
     <span class="n">Attachment</span><span class="p">,</span>
@@ -835,6 +836,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">FETCH_BATCH</span> <span class="o">=</span> <span class="mi">50</span>
 <span class="n">DEFAULT_READ_LIMIT</span> <span class="o">=</span> <span class="mi">50</span>
 <span class="n">LISTEN_LOOKBACK</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: How many messages in Sent, newest first, ``read_drafts`` looks at for the fallback match of a draft.</span>
+<span class="n">FALLBACK_SCAN</span> <span class="o">=</span> <span class="mi">200</span>
 <span class="n">TIMEOUT_S</span> <span class="o">=</span> <span class="mi">60</span>
 <span class="n">_UID_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"UID (\d+)"</span><span class="p">)</span>
 <span class="n">_MONTHS</span> <span class="o">=</span> <span class="p">(</span>
@@ -1205,6 +1208,29 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="n">cc</span><span class="o">=</span><span class="n">cc</span><span class="p">,</span> <span class="n">bcc</span><span class="o">=</span><span class="n">bcc</span><span class="p">),</span> <span class="n">cc</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">cc</span><span class="p">)</span> <span class="p">:]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_header</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One header of a raw message (or of its fetched headers), stripped; ``None`` when absent."""</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">headersonly</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">found</span> <span class="ow">or</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_header_addresses</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">headersonly</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">address</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">name</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_header</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"Date"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">when</span> <span class="o">=</span> <span class="n">parsedate_to_datetime</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">when</span>
+
+
 <div class="viewcode-block" id="Email">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Email</span><span class="p">:</span>
@@ -1273,6 +1299,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"native html is the HTML part when plain text won as the body (an HTML body is in body only); list_id, list_unsubscribe and list_post are the List-* headers when present"</span><span class="p">,</span>
                 <span class="s2">"audience: the address plus cc and bcc; a list-shaped address has members nobody can list"</span><span class="p">,</span>
                 <span class="s2">"draft saves the message in the Drafts folder (IMAP APPEND, flagged </span><span class="se">\\</span><span class="s2">Draft) with a Message-ID correspond chose; the send of that draft carries the same Message-ID (native message_id), so the sent copy can be found"</span><span class="p">,</span>
+                <span class="s2">"drafts-sync reads Drafts and Sent back (read-only): a Message-ID in Sent, or one message in Sent matching thread, To and Cc, date and text, is sent; gone from Drafts with nothing in Sent is discarded, never sent; Sent is sent_folder, else the folder marked </span><span class="se">\\</span><span class="s2">Sent, else Sent; adopt_drafts = true adopts drafts other tools saved"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">)</span>
 
@@ -1484,13 +1511,14 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">((</span><span class="n">data</span> <span class="ow">or</span> <span class="p">[</span><span class="sa">b</span><span class="s2">""</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
 
     <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch</span><span class="p">(</span>
+        <span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"(UID BODY.PEEK[])"</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""``(uid, bytes)`` for each of ``uids`` the server returns: the whole message, or ``what`` names a part (never marked seen)."""</span>
         <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">),</span> <span class="n">FETCH_BATCH</span><span class="p">):</span>
             <span class="n">chunk</span> <span class="o">=</span> <span class="n">uids</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">FETCH_BATCH</span><span class="p">]</span>
-            <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span>
-                <span class="s2">"FETCH"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">chunk</span><span class="p">),</span> <span class="s2">"(UID BODY.PEEK[])"</span>
-            <span class="p">)</span>
+            <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span><span class="s2">"FETCH"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">chunk</span><span class="p">),</span> <span class="n">what</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">typ</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the IMAP fetch failed: </span><span class="si">{</span><span class="n">data</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span><span class="p">)</span>
             <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="ow">or</span> <span class="p">[]</span>
@@ -1610,9 +1638,7 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_require_gmail</span><span class="p">(</span><span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Refuse ``?gmail=`` unless the server says, once logged in, that it takes ``X-GM-RAW``."""</span>
-        <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">capability</span><span class="p">()</span>
-        <span class="n">words</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">typ</span> <span class="o">!=</span> <span class="s2">"OK"</span> <span class="ow">or</span> <span class="n">GMAIL_CAPABILITY</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">Email</span><span class="o">.</span><span class="n">_has_gmail</span><span class="p">(</span><span class="n">conn</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>
                 <span class="s2">"gmail search"</span><span class="p">,</span>
                 <span class="n">NAME</span><span class="p">,</span>
@@ -1903,9 +1929,14 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_drafts_folder</span><span class="p">(</span><span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The folder the server marks ``\\Drafts`` (RFC 6154), else ``Drafts``."""</span>
+        <span class="k">return</span> <span class="n">Email</span><span class="o">.</span><span class="n">_special_folder</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">drafts"</span><span class="p">,</span> <span class="s2">"Drafts"</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_special_folder</span><span class="p">(</span><span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">use</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The folder the server marks with the special use ``use`` (RFC 6154, lower case: ``\\sent``), else ``default``."""</span>
         <span class="n">typ</span><span class="p">,</span> <span class="n">listing</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">list</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">typ</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
-            <span class="k">return</span> <span class="s2">"Drafts"</span>
+            <span class="k">return</span> <span class="n">default</span>
         <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">listing</span> <span class="ow">or</span> <span class="p">[]:</span>
             <span class="n">literal</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span>
@@ -1918,7 +1949,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span>
                 <span class="sa">r</span><span class="s1">'\((?P&lt;flags&gt;[^)]*)\) (?:"(?:[^"</span><span class="se">\\</span><span class="s1">]|</span><span class="se">\\</span><span class="s1">.)*"|NIL) (?P&lt;name&gt;.*)$'</span><span class="p">,</span> <span class="n">text</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">drafts"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"flags"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span> <span class="ow">or</span> <span class="n">use</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"flags"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
                 <span class="k">continue</span>
             <span class="n">name</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">literal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1933,7 +1964,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">name</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"</span><span class="se">\\</span><span class="s2">(.)"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\1"</span><span class="p">,</span> <span class="n">name</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
             <span class="k">if</span> <span class="n">name</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">_folder_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-        <span class="k">return</span> <span class="s2">"Drafts"</span>
+        <span class="k">return</span> <span class="n">default</span>
 
 <div class="viewcode-block" id="Email.discard_draft">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email.discard_draft">[docs]</a>
@@ -1988,6 +2019,246 @@ window.runMermaid = runMermaid;</script>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the message went out: report, never raise</span>
             <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
+
+<div class="viewcode-block" id="Email.read_drafts">
+<a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email.read_drafts">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">read_drafts</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">sent_ids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+        <span class="n">refresh</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">known</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+        <span class="n">adopt</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">fallback</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">fallback_match</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by :func:`correspond.drafts.reconcile`. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.</span>
+
+<span class="sd">        - ``in_drafts``: every ``Message-ID`` in Drafts, with its UIDs, and the folder's</span>
+<span class="sd">          ``drafts_uidvalidity``. A FETCH that returns fewer drafts than the SEARCH listed</span>
+<span class="sd">          makes Drafts unreadable rather than some drafts gone.</span>
+<span class="sd">        - ``drafts``: each draft of ``refresh`` (``{Message-ID: the UID last read}``) whose</span>
+<span class="sd">          UID changed, parsed (:class:`Message`): an unchanged one is not downloaded again.</span>
+<span class="sd">        - ``unknown_drafts`` (with ``adopt``): each draft whose ``Message-ID`` is not in</span>
+<span class="sd">          ``known``, parsed (``{"message", "bcc", "uidvalidity"}``); a draft without a</span>
+<span class="sd">          ``Message-ID`` is only counted in ``problems``.</span>
+<span class="sd">        - ``in_sent``: each of ``sent_ids`` whose ``Message-ID`` is in Sent (Gmail: ``X-GM-RAW</span>
+<span class="sd">          rfc822msgid:``; elsewhere ``SEARCH HEADER Message-ID``, then an exact check of the</span>
+<span class="sd">          header), with its ``Date``.</span>
+<span class="sd">        - ``candidates``: for the fallback match of the drafts of ``fallback`` (``{Message-ID:</span>
+<span class="sd">          the earliest a copy of it may be dated}``) that are not in Drafts, the messages in</span>
+<span class="sd">          Sent since the earliest of those (by the server's SINCE), the newest :data:`FALLBACK_SCAN`</span>
+<span class="sd">          by UID, read by their headers first, kept when ``fallback_match(their To and Cc)`` says so, each as</span>
+<span class="sd">          ``{message_id, sent_at, to, cc, in_reply_to, references, text_hash,</span>
+<span class="sd">          attachments}`` (``attachments``: their SHA-256s); ``truncated`` when Sent held</span>
+<span class="sd">          more since then, and ``truncated_for`` (``{Message-ID: bool}``): whether a message</span>
+<span class="sd">          Sent holds since that draft's own floor was left out of the comparison (asked of</span>
+<span class="sd">          the server, by UID: a message's Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.</span>
+
+<span class="sd">        ``drafts_error`` and ``sent_error`` say a folder could not be read. Raises</span>
+<span class="sd">        :class:`ChannelError` only when the mailbox cannot be reached at all.</span>
+<span class="sd">        """</span>
+        <span class="n">sent_ids</span><span class="p">,</span> <span class="n">refresh</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">sent_ids</span><span class="p">)),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">refresh</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">known</span><span class="p">,</span> <span class="n">fallback</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">known</span><span class="p">),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">fallback</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">user</span><span class="p">,</span> <span class="n">trusted</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">_csv</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"trusted_authserv_ids"</span><span class="p">))</span>
+        <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"in_sent"</span><span class="p">:</span> <span class="p">{},</span>
+            <span class="s2">"in_drafts"</span><span class="p">:</span> <span class="p">{},</span>
+            <span class="s2">"drafts"</span><span class="p">:</span> <span class="p">{},</span>
+            <span class="s2">"unknown_drafts"</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s2">"candidates"</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s2">"truncated"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"drafts_error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"sent_error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"drafts_uidvalidity"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"problems"</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="p">}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">unread</span><span class="p">(</span><span class="n">which</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">abort</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">error</span>  <span class="c1"># the connection dropped: nothing here can be trusted</span>
+            <span class="n">seen</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">which</span><span class="si">}</span><span class="s2">_error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">folder</span><span class="si">!r}</span><span class="s2"> could not be read: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">seen</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">which</span><span class="si">}</span><span class="s2">_error"</span><span class="p">])</span>
+
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_imap</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+            <span class="n">drafts_setting</span><span class="p">,</span> <span class="n">sent_setting</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"drafts_folder"</span><span class="p">),</span>
+                <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"sent_folder"</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="n">drafts_folder</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_folder_name</span><span class="p">(</span><span class="n">drafts_setting</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">drafts_setting</span>
+                <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_special_folder</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">drafts"</span><span class="p">,</span> <span class="s2">"Drafts"</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">sent_folder</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">_folder_name</span><span class="p">(</span><span class="n">sent_setting</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">sent_setting</span>
+                <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_special_folder</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">sent"</span><span class="p">,</span> <span class="s2">"Sent"</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">seen</span><span class="p">[</span><span class="s2">"drafts_folder"</span><span class="p">],</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"sent_folder"</span><span class="p">]</span> <span class="o">=</span> <span class="n">drafts_folder</span><span class="p">,</span> <span class="n">sent_folder</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_read_drafts_folder</span><span class="p">(</span>
+                    <span class="n">conn</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">drafts_folder</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">,</span> <span class="n">known</span><span class="o">=</span><span class="n">known</span><span class="p">,</span> <span class="n">adopt</span><span class="o">=</span><span class="n">adopt</span><span class="p">,</span>
+                    <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span> <span class="n">trusted</span><span class="o">=</span><span class="n">trusted</span><span class="p">,</span>
+                <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+            <span class="k">except</span> <span class="p">(</span><span class="n">ChannelError</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="n">unread</span><span class="p">(</span><span class="s2">"drafts"</span><span class="p">,</span> <span class="n">drafts_folder</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">pending</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">message_id</span><span class="p">:</span> <span class="n">at</span>
+                <span class="k">for</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">at</span> <span class="ow">in</span> <span class="n">fallback</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">message_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"in_drafts"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="p">}</span>
+            <span class="n">floors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+            <span class="n">scan</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">floors</span> <span class="ow">and</span> <span class="n">fallback_match</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"drafts_error"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">sent_ids</span> <span class="ow">or</span> <span class="n">scan</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_select</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">sent_folder</span><span class="p">)</span>
+                    <span class="n">gmail</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_gmail</span><span class="p">(</span><span class="n">conn</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">message_id</span> <span class="ow">in</span> <span class="n">sent_ids</span><span class="p">:</span>
+                        <span class="n">found</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_message_id</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">gmail</span><span class="o">=</span><span class="n">gmail</span><span class="p">)</span>
+                        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                            <span class="n">seen</span><span class="p">[</span><span class="s2">"in_sent"</span><span class="p">][</span><span class="n">message_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span>
+                    <span class="k">if</span> <span class="n">scan</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_sent_candidates</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">pending</span><span class="p">,</span> <span class="n">fallback_match</span><span class="p">)</span>
+                <span class="k">except</span> <span class="p">(</span><span class="n">ChannelError</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                    <span class="n">unread</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">,</span> <span class="n">sent_folder</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">seen</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_read_drafts_folder</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+        <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">refresh</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+        <span class="n">known</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">adopt</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">user</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">trusted</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fill ``seen`` with what Drafts holds: every ``Message-ID`` by its headers, whole drafts only for those to (re)read."""</span>
+        <span class="n">validity</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">folder</span><span class="p">)</span>
+        <span class="n">seen</span><span class="p">[</span><span class="s2">"drafts_uidvalidity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">validity</span>
+        <span class="n">uids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">uids</span><span class="p">,</span> <span class="s2">"(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"the server returned </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span><span class="si">}</span><span class="s2"> of the </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">)</span><span class="si">}</span><span class="s2"> drafts it listed"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">no_id</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">uid</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">:</span>
+            <span class="n">found_id</span> <span class="o">=</span> <span class="n">_header</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"Message-ID"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">found_id</span><span class="p">:</span>
+                <span class="n">seen</span><span class="p">[</span><span class="s2">"in_drafts"</span><span class="p">]</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">found_id</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">no_id</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="p">{</span><span class="n">mid</span><span class="p">:</span> <span class="n">uids</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">mid</span><span class="p">,</span> <span class="n">uids</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"in_drafts"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">again</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">refresh</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">last</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">])</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="p">{</span><span class="n">u</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">last</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">}</span> <span class="k">if</span> <span class="n">adopt</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">bodies</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">again</span> <span class="o">|</span> <span class="n">new</span><span class="p">)))</span> <span class="k">if</span> <span class="n">again</span> <span class="o">|</span> <span class="n">new</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">last</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">uid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">bodies</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span>
+                <span class="n">uid</span><span class="p">,</span> <span class="n">bodies</span><span class="p">[</span><span class="n">uid</span><span class="p">],</span> <span class="n">folder</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span> <span class="n">trusted</span><span class="o">=</span><span class="n">trusted</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">again</span><span class="p">:</span>
+                <span class="n">seen</span><span class="p">[</span><span class="s2">"drafts"</span><span class="p">][</span><span class="n">message_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">message</span>
+            <span class="k">if</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">new</span><span class="p">:</span>
+                <span class="n">seen</span><span class="p">[</span><span class="s2">"unknown_drafts"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span>
+                        <span class="s2">"message"</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span>
+                        <span class="s2">"bcc"</span><span class="p">:</span> <span class="n">_header_addresses</span><span class="p">(</span><span class="n">bodies</span><span class="p">[</span><span class="n">uid</span><span class="p">],</span> <span class="s2">"Bcc"</span><span class="p">),</span>
+                        <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="n">validity</span><span class="p">,</span>
+                    <span class="p">}</span>
+                <span class="p">)</span>
+        <span class="k">if</span> <span class="n">adopt</span> <span class="ow">and</span> <span class="n">no_id</span><span class="p">:</span>
+            <span class="n">seen</span><span class="p">[</span><span class="s2">"problems"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">no_id</span><span class="si">}</span><span class="s2"> draft(s) in </span><span class="si">{</span><span class="n">folder</span><span class="si">!r}</span><span class="s2"> have no Message-ID: they cannot be followed, so they are not adopted"</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sent_candidates</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+        <span class="n">floors</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">],</span>
+        <span class="n">match</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The messages in the selected Sent folder from the earliest of ``floors`` whose To and Cc ``match`` takes: headers first, the whole message only for those."""</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">floors</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">uids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[</span><span class="s2">"SINCE"</span><span class="p">,</span> <span class="n">_imap_date</span><span class="p">(</span><span class="n">since</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))])</span>
+        <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">FALLBACK_SCAN</span>
+        <span class="n">compared</span><span class="p">,</span> <span class="n">by_day</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">uids</span><span class="p">[</span><span class="o">-</span><span class="n">FALLBACK_SCAN</span><span class="p">:]),</span> <span class="p">{}</span>
+        <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated_for"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">floor</span> <span class="ow">in</span> <span class="n">floors</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">day</span> <span class="o">=</span> <span class="n">_imap_date</span><span class="p">(</span><span class="n">floor</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">day</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">by_day</span><span class="p">:</span>  <span class="c1"># what Sent holds since this floor, by the server</span>
+                <span class="n">by_day</span><span class="p">[</span><span class="n">day</span><span class="p">]</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[</span><span class="s2">"SINCE"</span><span class="p">,</span> <span class="n">day</span><span class="p">]))</span> <span class="o">&lt;=</span> <span class="n">compared</span>
+            <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated_for"</span><span class="p">][</span><span class="n">message_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">by_day</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="n">heads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span>
+            <span class="n">conn</span><span class="p">,</span> <span class="n">uids</span><span class="p">[</span><span class="o">-</span><span class="n">FALLBACK_SCAN</span><span class="p">:],</span> <span class="s2">"(UID BODY.PEEK[HEADER.FIELDS (TO CC DATE)])"</span>
+        <span class="p">)</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">uid</span>
+            <span class="k">for</span> <span class="n">uid</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">heads</span>
+            <span class="k">if</span> <span class="n">match</span><span class="p">([</span><span class="o">*</span><span class="n">_header_addresses</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">),</span> <span class="o">*</span><span class="n">_header_addresses</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">)])</span>
+            <span class="ow">and</span> <span class="p">((</span><span class="n">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="ow">or</span> <span class="n">since</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">since</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">uid</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">kept</span><span class="p">)</span> <span class="k">if</span> <span class="n">kept</span> <span class="k">else</span> <span class="p">():</span>
+            <span class="n">parsed</span><span class="p">:</span> <span class="n">EmailMessage</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+            <span class="n">seen</span><span class="p">[</span><span class="s2">"candidates"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"message_id"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Message-ID"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span>
+                    <span class="s2">"to"</span><span class="p">:</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">)],</span>
+                    <span class="s2">"cc"</span><span class="p">:</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">)],</span>
+                    <span class="s2">"in_reply_to"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"In-Reply-To"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+                    <span class="s2">"references"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"References"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span>
+                    <span class="s2">"text_hash"</span><span class="p">:</span> <span class="n">text_hash</span><span class="p">(</span><span class="n">_body</span><span class="p">(</span><span class="n">parsed</span><span class="p">)[</span><span class="mi">0</span><span class="p">]),</span>
+                    <span class="s2">"attachments"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span>
+                        <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get_payload</span><span class="p">(</span><span class="n">decode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+                        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parsed</span><span class="o">.</span><span class="n">iter_attachments</span><span class="p">()</span>
+                    <span class="p">),</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_has_gmail</span><span class="p">(</span><span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether the server, once logged in, takes Gmail's search syntax (``X-GM-RAW``); ``False`` when it cannot say."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">capability</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">))</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">typ</span> <span class="o">==</span> <span class="s2">"OK"</span> <span class="ow">and</span> <span class="n">GMAIL_CAPABILITY</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="ow">in</span> <span class="n">words</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_find_message_id</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">conn</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">gmail</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``{"message_id", "uid", "sent_at"}`` of the message in the selected folder whose ``Message-ID`` is exactly ``message_id``, or ``None``."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">message_id</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">MESSAGE_ID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message_id</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">gmail</span><span class="p">:</span>
+            <span class="n">uids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[],</span> <span class="n">gmail</span><span class="o">=</span><span class="sa">f</span><span class="s2">"rfc822msgid:</span><span class="si">{</span><span class="n">message_id</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">uids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[</span><span class="s2">"HEADER"</span><span class="p">,</span> <span class="s2">"Message-ID"</span><span class="p">,</span> <span class="n">_quote</span><span class="p">(</span><span class="n">message_id</span><span class="p">)])</span>
+        <span class="k">for</span> <span class="n">uid</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span>
+            <span class="n">conn</span><span class="p">,</span> <span class="n">uids</span><span class="p">,</span> <span class="s2">"(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE)])"</span>
+        <span class="p">):</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">_header</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"Message-ID"</span><span class="p">)</span> <span class="o">==</span> <span class="n">message_id</span>
+            <span class="p">):</span>  <span class="c1"># SEARCH HEADER matches substrings</span>
+                <span class="n">when</span> <span class="o">=</span> <span class="n">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">message_id</span><span class="p">,</span>
+                    <span class="s2">"uid"</span><span class="p">:</span> <span class="n">uid</span><span class="p">,</span>
+                    <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span> <span class="k">if</span> <span class="n">when</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="p">}</span>
+        <span class="k">return</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_send</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
