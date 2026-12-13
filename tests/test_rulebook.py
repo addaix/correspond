@@ -619,3 +619,83 @@ def test_the_check_tool_scopes_rules_like_send(fake, tmp_path, monkeypatch):
     )
     assert tools.check("fake:example/demo", "Hey Ada")["error_kind"] == "rulebook"
     assert correspond.send("fake:example/demo", "Hey Ada").error_kind == "rulebook"
+
+
+# ------------------------------------------------------------------- the follow-ups of #179
+
+
+def test_an_html_body_is_checked_as_its_reader_sees_it_without_the_quoted_reply():
+    quoted = (
+        "<p>Thanks, the figures are in.</p>"
+        '<div class="gmail_quote">On Mon, 2 Nov 2026, ada@example.org wrote:'
+        "<blockquote>Dear [Name], TODO: send the figures</blockquote></div>"
+    )
+    assert rulebook.check({"text": "", "html": quoted}, when="send", rulebook=SHIPPED).outcome == "pass"
+    own = "<p>Dear [Name],</p><p>the figures are in.</p>"
+    found = rulebook.check({"text": "", "html": own}, when="send", rulebook=SHIPPED)
+    assert [f.rule for f in found.findings] == ["placeholder.slot"]
+    # a read message whose body is HTML (an adopted draft) is checked the same way
+    from correspond.testing import demo_message
+
+    message = demo_message(text="Dear Name, the figures are in.")
+    import dataclasses
+
+    message = dataclasses.replace(message, body=own, body_format="html")
+    assert rulebook.check(message, when="send", rulebook=SHIPPED).blocked
+
+
+def test_outlook_markers_and_conditional_comments_are_not_the_message():
+    outlook = (
+        "<html><head><style>p {margin:0}</style></head><body>"
+        "<p>Done&nbsp;&amp; sent.</p><!--[if mso]><p>TODO: mso only</p><![endif]-->"
+        '<div id="appendonsend"></div><hr><div id="divRplyFwdMsg"><b>From:</b> ada@example.org</div>'
+        "<p>TODO: their old note</p></body></html>"
+    )
+    assert rulebook.html_text(outlook, quoted=False) == "Done & sent."
+    assert "TODO: their old note" in rulebook.html_text(outlook)  # kept when not stripping
+
+
+def test_a_rule_can_warn_on_one_channel_and_block_on_the_others():
+    text = "TODO: the release notes"
+    on_github = rulebook.check(text, when="send", channel="github", rulebook=SHIPPED)
+    assert (on_github.outcome, on_github.blocked) == ("warn", False)
+    # an account of github is github too
+    assert not rulebook.check(text, when="send", channel=("work", "github"), rulebook=SHIPPED).blocked
+    assert rulebook.check(text, when="send", channel="email", rulebook=SHIPPED).blocked
+    assert rulebook.check("Reply by DD/MM/YYYY.", when="send", channel="github", rulebook=SHIPPED).outcome == "warn"
+
+
+def test_an_operator_entry_sets_a_channel_severity_and_a_bad_one_stops_the_rulebook(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nchannel_severity = { github = "block", slack = "off" }\n',
+        encoding="utf-8",
+    )
+    book = rulebook.load(path, base=SHIPPED)
+    assert rulebook.check("TODO: x", when="send", channel="github", rulebook=book).blocked
+    assert rulebook.check("TODO: x", when="send", channel="slack", rulebook=book).outcome == "pass"
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nchannel_severity = { github = "loud" }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="channel_severity"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_a_negated_mention_of_an_attachment_is_not_one():
+    for text in ("I can't see the attached file.", "I don't see the attached PDF."):
+        assert not rulebook.check(text, when="send", rulebook=SHIPPED).blocked, text
+    for text in ("Not sure you got it, so see the attached.", "See the attached report."):
+        assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked, text
+
+
+def test_the_check_tool_has_an_exit_status_per_outcome(fake):
+    blocked = tools.check("fake:example/demo", "Hi [name], see you.")
+    assert (blocked["error_kind"], exit_status(blocked)) == ("rulebook", 4)
+    moved = tools.check(
+        "fake:example/demo", "Sounds good.", record='{"newer_messages": [{"id": "m3"}]}'
+    )
+    assert (moved["error_kind"], exit_status(moved)) == ("conversation_moved", 3)
+    bad = tools.check("fake:example/demo", "x", record="[1]")
+    assert (bad["error_kind"], exit_status(bad)) == ("validation", 1)
+    assert exit_status(tools.check("fake:example/demo", "Hello Ada.")) == 0

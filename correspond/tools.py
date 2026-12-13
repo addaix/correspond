@@ -702,7 +702,7 @@ def check(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
+    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
     from correspond import rulebook as rules
     from correspond.ops import _channel_names
 
@@ -732,10 +732,15 @@ def check(
         f"  {f.severity}{' (overridden)' if f.overridden else ''}: {f.rule}: {f.message}"
         for f in verdict.findings
     ]
+    # others wrote since the draft: the same exit status (3) as `send --seen-through`
+    moved = any(f.rule == "conversation.moved" for f in verdict.blocking)
     return {
         "ok": not verdict.blocked,
         **(
-            {"error_kind": "rulebook", "error": verdict.reason()}
+            {
+                "error_kind": "conversation_moved" if moved else "rulebook",
+                "error": verdict.reason(),
+            }
             if verdict.blocked
             else {}
         ),

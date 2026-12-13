@@ -3,7 +3,7 @@
 
 ``--json`` anywhere prints the tool's result as JSON instead of text. ``-`` as the text of
 ``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1 (2 when it needs the operator, 3 when a send's
-conversation moved since ``--seen-through``).
+conversation moved since ``--seen-through``, 4 when the outbound rulebook blocks the draft).
 """
 
 import dataclasses
