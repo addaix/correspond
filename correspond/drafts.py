@@ -751,8 +751,11 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 f"{path} is not a {HASH_KEY_BYTES}-byte key: restore it from a backup (a new one "
                 "would make every record kept with the old one unrecognisable)"
             )
-        if os.name == "posix" and path.stat().st_mode & 0o077:
-            path.chmod(0o600)  # readable by others: made private again
+        try:
+            if os.name == "posix" and path.stat().st_mode & 0o077:
+                path.chmod(0o600)  # readable by others: made private again
+        except FileNotFoundError:  # taken aside by another run meanwhile: the key read is still the key
+            pass
         return key
 
     empty = False
@@ -794,7 +797,10 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     finally:
         if aside.exists():
             os.unlink(aside)  # the key's own name stays
-    return read() or b""
+    key = read()
+    if not key:  # never hash with no key: those hashes could be reversed
+        raise CorrespondError(f"{path} could not be made (an empty or missing key file after writing it): run again")
+    return key
 
 
 def key_id(key: bytes) -> str:

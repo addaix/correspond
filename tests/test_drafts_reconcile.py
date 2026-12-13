@@ -908,3 +908,26 @@ def test_without_hard_links_a_key_another_run_made_meanwhile_is_kept(tmp_path, m
     monkeypatch.setattr(drafts.os, "link", no_links)
     assert drafts.hash_key(data_dir=tmp_path) == bytes.fromhex(theirs)
     assert path.read_text(encoding="ascii") == theirs
+
+
+def test_a_key_file_that_stays_empty_is_an_error_never_an_empty_key(tmp_path, monkeypatch):
+    import os
+
+    os_open = os.open
+    from correspond.errors import CorrespondError
+
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+
+    def lost(src, dst):  # a full disk, or a run killed between steps: nothing lands at the key's name
+        raise OSError("no hard links on this file system")
+
+    monkeypatch.setattr(drafts.os, "link", lost)
+    def raced(name, *args, **kwargs):  # the in-place write finds a file there that then vanishes
+        if str(name).endswith(drafts.HASH_KEY_FILE[-1]):
+            raise FileExistsError(name)
+        return os_open(name, *args, **kwargs)
+
+    monkeypatch.setattr(drafts.os, "open", raced)
+    with pytest.raises(CorrespondError, match="could not be made"):
+        drafts.hash_key(data_dir=tmp_path)
