@@ -928,6 +928,10 @@ def _drafts_report(report: dict) -> dict:
             lines.append(f"drafts: {name}: {item['id']} REPORTED by the rulebook: {item.get('line')}")
         lines += [f"drafts: {name}: problem: {p}" for p in entry.get("problems") or ()]
     parts = [f"{n} {k}" for k, n in counts.items() if n]
+    reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
+    if reported:  # every run, while a blocked adopted draft is in Drafts
+        counts["reported"] = reported
+        parts.append(f"{reported} REPORTED by the rulebook")
     summary = "drafts: " + (", ".join(parts) if parts else "nothing changed")
     return {
         "lines": lines,
@@ -940,7 +944,7 @@ def _drafts_report(report: dict) -> dict:
 
 @_as_result
 def drafts_sync(account: str | None = None) -> dict:
-    """Bring the outbound records up to date with what the mailbox shows (email: the Drafts and Sent folders over IMAP). Reads only; it changes correspond's records, never the mailbox. A draft whose Message-ID is in Sent, or that one message in Sent matches by thread, recipients, date and text, is marked sent (its log entry settled, so `replies --to draft:<id>` works); one gone from Drafts with nothing in Sent becomes abandoned (discarded), never sent; anything the mailbox cannot settle (a folder unreadable, an ambiguous match) is reported unknown and left as it was. With `adopt_drafts = true` under [email] in the config, a draft another tool saved is adopted: a record with its hashes and the rulebook's verdict (its subject and recipients through the configured de-identifier; its text stays in the mailbox), and a draft the rulebook blocks is REPORTED. `account` names one channel (default: every one with records to follow or adoption on). `python -m correspond sync` runs it too."""
+    """Bring the outbound records up to date with what the mailbox shows (email: the Drafts and Sent folders over IMAP). Reads only; it changes correspond's records, never the mailbox. A draft whose Message-ID is in Sent, or that one message in Sent matches by thread, recipients, date and text, is marked sent (its log entry settled, so `replies --to draft:<id>` works); one gone from Drafts with nothing in Sent becomes abandoned (discarded), never sent; anything the mailbox cannot settle (a folder unreadable, an ambiguous match) is reported unknown and left as it was. With `adopt_drafts = true` under [email] in the config, a draft another tool saved is adopted: a record with keyed hashes and the ids of the rules that fire (its subject and recipients through the configured de-identifier; its text stays in the mailbox), and a draft the rulebook blocks is REPORTED on every run while it is in Drafts. `account` names one channel (default: every one with records to follow or adoption on). `python -m correspond sync` runs it too."""
     from correspond import drafts as _drafts
 
     try:
@@ -1326,9 +1330,10 @@ def sync(
                     sent_log=sent_store(data_dir=data_dir),
                 )
             )
-        except (CorrespondError, OSError) as error:
-            shown = {"lines": [f"drafts: FAILED: {error}"], "summary": "drafts: did not run",
-                     "failed": ["drafts"], "needs_operator": True, "counts": {}}  # fmt: skip
+        except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
+            shown = {"lines": [f"drafts: FAILED: {type(error).__name__}: {error}"],
+                     "summary": "drafts: did not run", "failed": ["drafts"],
+                     "needs_operator": True, "counts": {}}  # fmt: skip
         lines += shown["lines"]
         if shown["failed"]:
             failed += shown["failed"]

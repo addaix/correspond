@@ -188,7 +188,8 @@ def _made(m, text="The export is fixed.", **kw):
 
 def _sync(m, **kw):
     return drafts.reconcile(store=m["store"], sent_log=m["log"], registry=m["registry"],
-                            deidentify=kw.pop("deidentify", None), now=LATER, **kw)  # fmt: skip
+                            deidentify=kw.pop("deidentify", None), now=kw.pop("now", LATER),
+                            key=b"k" * 32, **kw)  # fmt: skip
 
 
 def _sent_by_client(m, record, *, message_id=None, text=None):
@@ -250,7 +251,8 @@ def test_an_adopted_draft_with_a_placeholder_is_reported_and_its_text_stays_in_t
 ):
     box = mailbox["box"]
     box.put("[Gmail]/Drafts", _mail("Dear [Name],\nthe quote is attached.", message_id="<client-1@mail.example.org>",
-                                    cc="grace@example.org", bcc="audit@example.org", attachment=b"%PDF-1"))  # fmt: skip
+                                    cc="grace@example.org", bcc="audit@example.org", attachment=b"%PDF-1",
+                                    in_reply_to="<q9@client.example.net>"))  # fmt: skip
     # not on the allowlist: nothing is adopted
     assert _sync(mailbox)["accounts"] == [] and mailbox["store"] == {}
     monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
@@ -270,14 +272,18 @@ def test_an_adopted_draft_with_a_placeholder_is_reported_and_its_text_stays_in_t
     # the subject, the recipients and the attachment name went through the de-identifier
     assert "The export" in seen and "email:audit@example.org" in seen and "quote.pdf" in seen
     assert record["subject"] == "<S0>" and record["ref"] == "email:"
-    assert "example.org" not in str({k: v for k, v in record.items() if k != "message_id"})
-    assert "text" not in record and record["text_hash"] and record["attachments"][0]["sha256"]
+    held = str({k: v for k, v in record.items() if k != "message_id"})
+    assert "example.org" not in held and "client.example.net" not in held
+    assert "[Name]" not in held  # the rules' ids are kept, never the words they matched
+    assert "text" not in record and record["text_key"] and record["attachments"][0]["sha256"]
     # correspond never sends it
     refused = drafts.send_draft(adopted_id, store=mailbox["store"], registry=mailbox["registry"],
                                 sent_log={}, sends={}, now=LATER)  # fmt: skip
     assert not refused.ok and "adopted" in refused.error
-    # a second run adopts nothing more; once the operator sends it from the client, it is sent
-    assert _sync(mailbox, deidentify=deidentify)["accounts"][0]["adopted"] == []
+    # a second run adopts nothing more, and reports it again while it is in Drafts
+    again = _sync(mailbox, deidentify=deidentify)["accounts"][0]
+    assert again["adopted"] == [] and [r["id"] for r in again["reported"]] == [adopted_id]
+    # once the operator sends it from the client, it is sent
     _sent_by_client(mailbox, record)
     assert _sync(mailbox, deidentify=deidentify)["accounts"][0]["sent"] == [adopted_id]
 
@@ -300,16 +306,19 @@ def test_running_it_twice_changes_nothing_the_second_time(mailbox, monkeypatch):
     _sent_by_client(mailbox, sent)
     mailbox["box"].take("[Gmail]/Drafts", gone["message_id"])
     mailbox["box"].put("[Gmail]/Drafts", _mail("TODO: the figures", message_id="<client-2@mail.example.org>"))
+    failed = _made(mailbox, text="Failed.")
+    mailbox["store"][failed["id"]] = {**mailbox["store"][failed["id"]], "state": "failed"}
+    mailbox["box"].take("[Gmail]/Drafts", failed["message_id"])
     _sync(mailbox)
     before = copy.deepcopy((mailbox["store"], mailbox["log"]))
-    again = _sync(mailbox)
+    again = _sync(mailbox, now=LATER + timedelta(days=1))  # a later run restamps nothing
     assert (mailbox["store"], mailbox["log"]) == before
     entry = again["accounts"][0]
     assert entry["sent"] == entry["discarded"] == entry["adopted"] == []
     assert mailbox["store"][kept["id"]]["state"] == "ready"
     # and the read-back never flagged, expunged or appended anything
     writes = [c for c in mailbox["box"].commands if c[0] in ("STORE", "EXPUNGE", "APPEND", "COPY", "MOVE")]
-    assert len(writes) == 3  # the three drafts correspond saved, nothing else
+    assert len(writes) == 4  # the four drafts correspond saved, nothing else
 
 
 # ------------------------------------------------------------------ what must never be guessed
@@ -423,3 +432,120 @@ def test_the_tool_and_the_scheduled_sync(monkeypatch, tmp_path):
     # the scheduler's sync runs it too, and a second run has nothing to say
     synced = tools.sync()
     assert synced["ok"] and "drafts:" not in synced["text"], synced
+
+
+# ------------------------------------------------------------------ review round 1 (#177)
+
+
+def test_a_discarded_draft_is_never_matched_by_the_fallback(mailbox):
+    record = _made(mailbox, text="Thanks, see you Monday.")
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    assert _sync(mailbox)["accounts"][0]["discarded"] == [record["id"]]
+    # weeks later the same words go to the same person from a phone, with a new Message-ID
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Thanks, see you Monday.", message_id="<phone@mail.example.org>",
+                                                  date=LATER + timedelta(days=20)))  # fmt: skip
+    _sync(mailbox, now=LATER + timedelta(days=21))
+    assert mailbox["store"][record["id"]]["state"] == "abandoned"
+    # and after DISCARDED_FOLLOWED it is not looked for at all
+    later = LATER + drafts.DISCARDED_FOLLOWED + timedelta(days=1)
+    assert _sync(mailbox, now=later)["accounts"] == []
+
+
+def test_one_sent_copy_matching_two_drafts_settles_neither(mailbox):
+    a, b = _made(mailbox), _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", a["message_id"])
+    _sent_by_client(mailbox, b, message_id="<rewritten@mail.example.org>")
+    entry = _sync(mailbox)["accounts"][0]
+    assert sorted(entry["unknown"]) == sorted([a["id"], b["id"]]) and mailbox["log"] == {}
+
+
+def test_a_copy_with_other_files_is_unknown(mailbox, tmp_path):
+    from correspond.model import Attachment
+
+    path = tmp_path / "quote.pdf"
+    path.write_bytes(b"%PDF-1 the quote")
+    data = path.read_bytes()
+    import hashlib
+
+    pinned = Attachment(ref=f"file:{path}", media_type="application/pdf", name="quote.pdf",
+                        size=len(data), sha256=hashlib.sha256(data).hexdigest(), loader=lambda: data)  # fmt: skip
+    record = _made(mailbox, text="The quote is attached.", attachments=[pinned])
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The quote is attached.", message_id="<other@mail.example.org>",
+                                                  attachment=b"%PDF-1 another quote"))  # fmt: skip
+    assert _sync(mailbox)["accounts"][0]["unknown"] == [record["id"]]
+    mailbox["box"].take("[Gmail]/Sent Mail", "<other@mail.example.org>")
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The quote is attached.", message_id="<same@mail.example.org>",
+                                                  attachment=data))  # fmt: skip
+    assert _sync(mailbox)["accounts"][0]["sent"] == [record["id"]]
+
+
+def test_one_match_among_more_than_were_compared_is_unknown(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 2)
+    record = _made(mailbox)
+    _sent_by_client(mailbox, record, message_id="<rewritten@mail.example.org>")
+    for n in range(3):
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail(f"Other {n}.", message_id=f"<o{n}@x.example.org>", to="grace@example.org"))
+    _sent_by_client_order = mailbox["box"].folders["[Gmail]/Sent Mail"]
+    # the copy is the oldest of four: past the two compared, so nothing is said for sure
+    assert len(_sent_by_client_order) == 4
+    assert _sync(mailbox)["accounts"][0]["unknown"] == [record["id"]]
+
+
+def test_an_unreadable_drafts_folder_or_a_short_fetch_changes_nothing(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].broken = {"[Gmail]/Drafts"}
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["unknown"] == [record["id"]] and mailbox["store"][record["id"]]["state"] == "ready"
+    mailbox["box"].broken = set()
+
+    class Short(FakeMailbox):
+        def uid(self, command, *args):
+            if command == "FETCH" and self.selected == "[Gmail]/Drafts" and "MESSAGE-ID" in args[1]:
+                return "OK", []
+            return super().uid(command, *args)
+
+    short = Short()
+    short.folders = mailbox["box"].folders
+    mailbox["registry"]["email"] = Email(imap=lambda: short, smtp=FakeSmtp)
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["unknown"] == [record["id"]] and entry["discarded"] == []
+
+
+def test_the_fallback_without_gmail(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    box = FakeMailbox(gmail=False)
+    m = {"box": box, "registry": {"email": Email(imap=lambda: box, smtp=FakeSmtp)}, "store": {}, "log": {}}
+    record = _made(m)
+    _sent_by_client(m, record, message_id="<rewritten@mail.example.org>")
+    assert _sync(m)["accounts"][0]["sent"] == [record["id"]]
+
+
+def test_a_connection_dropped_mid_read_is_a_retryable_failure_that_stores_nothing(mailbox):
+    import imaplib
+
+    record = _made(mailbox)
+    before = copy.deepcopy(mailbox["store"])
+
+    class Dropping(FakeMailbox):
+        def uid(self, command, *args):
+            raise imaplib.IMAP4.abort("socket error: EOF")
+
+    dropping = Dropping()
+    dropping.folders = mailbox["box"].folders
+    mailbox["registry"]["email"] = Email(imap=lambda: dropping, smtp=FakeSmtp)
+    report = _sync(mailbox)
+    [entry] = report["accounts"]
+    assert not report["ok"] and entry["retryable"] and entry["unknown"] == [record["id"]]
+    assert mailbox["store"] == before
+
+
+def test_the_hash_key_is_made_once_private_and_kept(tmp_path):
+    import stat
+
+    first = drafts.hash_key(data_dir=tmp_path)
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    assert len(first) == 32 and drafts.hash_key(data_dir=tmp_path) == first
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
