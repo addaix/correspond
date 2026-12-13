@@ -192,6 +192,12 @@ def _sync(m, **kw):
                             key=b"k" * 32, **kw)  # fmt: skip
 
 
+def _discard(m, **kw):
+    """Two runs, :data:`drafts.DISCARD_AFTER` apart: a draft gone on both is discarded."""
+    _sync(m, **kw)
+    return _sync(m, now=LATER + drafts.DISCARD_AFTER, **kw)
+
+
 def _sent_by_client(m, record, *, message_id=None, text=None):
     """What a mail client does when the operator presses Send on the saved draft."""
     raw = m["box"].take("[Gmail]/Drafts", record["message_id"])
@@ -235,7 +241,9 @@ def test_a_draft_sent_with_a_rewritten_message_id_is_found_by_the_fallback(mailb
 def test_a_draft_gone_from_drafts_with_nothing_in_sent_is_discarded_never_sent(mailbox):
     record = _made(mailbox)
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
-    report = _sync(mailbox)
+    first = _sync(mailbox)["accounts"][0]  # gone once: it may still sit in an outbox
+    assert first["gone"] == [record["id"]] and mailbox["store"][record["id"]]["state"] == "ready"
+    report = _discard(mailbox)
     stored = mailbox["store"][record["id"]]
     assert report["accounts"][0]["discarded"] == [record["id"]]
     assert stored["state"] == "abandoned" and stored["discarded"] is True
@@ -309,7 +317,7 @@ def test_running_it_twice_changes_nothing_the_second_time(mailbox, monkeypatch):
     failed = _made(mailbox, text="Failed.")
     mailbox["store"][failed["id"]] = {**mailbox["store"][failed["id"]], "state": "failed"}
     mailbox["box"].take("[Gmail]/Drafts", failed["message_id"])
-    _sync(mailbox)
+    _discard(mailbox)
     before = copy.deepcopy((mailbox["store"], mailbox["log"]))
     again = _sync(mailbox, now=LATER + timedelta(days=1))  # a later run restamps nothing
     assert (mailbox["store"], mailbox["log"]) == before
@@ -346,8 +354,8 @@ def test_a_copy_dated_before_the_draft_or_to_someone_else_is_not_its_copy(mailbo
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
     box = mailbox["box"]
     box.put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<old@x.example.org>", date=NOW - timedelta(days=2)))
-    box.put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<else@x.example.org>", to="grace@example.org"))
-    assert _sync(mailbox)["accounts"][0]["discarded"] == [record["id"]]
+    box.put("[Gmail]/Sent Mail", _mail("Lunch on Friday?", message_id="<else@x.example.org>", to="grace@example.org"))
+    assert _discard(mailbox)["accounts"][0]["discarded"] == [record["id"]]
 
 
 def test_a_failed_send_gone_from_drafts_stays_failed(mailbox):
@@ -385,9 +393,9 @@ def test_without_gmail_the_message_id_is_searched_by_header_and_checked_exactly(
 def test_a_discarded_record_found_in_drafts_again_is_reopened(mailbox):
     record = _made(mailbox)
     raw = mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
-    _sync(mailbox)
+    _discard(mailbox)
     mailbox["box"].put("[Gmail]/Drafts", raw)
-    entry = _sync(mailbox)["accounts"][0]
+    entry = _sync(mailbox, now=LATER + 2 * drafts.DISCARD_AFTER)["accounts"][0]
     assert entry["reopened"] == [record["id"]]
     assert mailbox["store"][record["id"]]["state"] == "ready"
 
@@ -418,6 +426,7 @@ def test_a_failing_de_identifier_adopts_nothing(mailbox, monkeypatch):
 def test_the_tool_and_the_scheduled_sync(monkeypatch, tmp_path):
     from correspond import registry
 
+    monkeypatch.setattr(drafts, "DISCARD_AFTER", timedelta(0))  # one run is enough here
     monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
     box = FakeMailbox()
     process = registry.build_registry()  # the process registry, with the scripted mailbox
@@ -440,7 +449,7 @@ def test_the_tool_and_the_scheduled_sync(monkeypatch, tmp_path):
 def test_a_discarded_draft_is_never_matched_by_the_fallback(mailbox):
     record = _made(mailbox, text="Thanks, see you Monday.")
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
-    assert _sync(mailbox)["accounts"][0]["discarded"] == [record["id"]]
+    assert _discard(mailbox)["accounts"][0]["discarded"] == [record["id"]]
     # weeks later the same words go to the same person from a phone, with a new Message-ID
     mailbox["box"].put("[Gmail]/Sent Mail", _mail("Thanks, see you Monday.", message_id="<phone@mail.example.org>",
                                                   date=LATER + timedelta(days=20)))  # fmt: skip
@@ -549,3 +558,120 @@ def test_the_hash_key_is_made_once_private_and_kept(tmp_path):
     path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
     assert len(first) == 32 and drafts.hash_key(data_dir=tmp_path) == first
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+# ------------------------------------------------------------------ review round 2 (#177)
+
+
+def test_its_text_sent_with_a_cc_added_or_without_its_thread_is_unknown_never_discarded(mailbox):
+    cc = _made(mailbox, text="Here is the plan.")
+    raw = mailbox["box"].take("[Gmail]/Drafts", cc["message_id"])
+    assert raw
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Here is the plan.", message_id="<cc@mail.example.org>",
+                                                  cc="grace@example.org"))  # fmt: skip
+    threaded = _made(mailbox, text="Agreed, ship it.", reply_to="<q1@example.org>")
+    mailbox["box"].take("[Gmail]/Drafts", threaded["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Agreed, ship it.", message_id="<nothread@mail.example.org>"))
+    entry = _discard(mailbox)["accounts"][0]
+    assert sorted(entry["unknown"]) == sorted([cc["id"], threaded["id"]]) and entry["discarded"] == []
+
+
+def test_a_de_identified_adopted_draft_is_found_by_the_fallback_through_keyed_addresses(mailbox, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
+    box = mailbox["box"]
+    box.put("[Gmail]/Drafts", _mail("See you at ten.", message_id="<client-9@mail.example.org>", date=NOW))
+    surrogates = lambda texts, *, learn=True: [f"<S{i}>" for i, _ in enumerate(texts)]  # noqa: E731
+    [adopted] = _sync(mailbox, deidentify=surrogates)["accounts"][0]["adopted"]
+    assert "example.org" not in str(mailbox["store"][adopted]["recipients"])
+    box.take("[Gmail]/Drafts", "<client-9@mail.example.org>")
+    box.put("[Gmail]/Sent Mail", _mail("See you at ten.", message_id="<rewritten-9@mail.example.org>",
+                                       date=LATER + timedelta(minutes=1)))  # fmt: skip
+    entry = _sync(mailbox, deidentify=surrogates, now=LATER + timedelta(minutes=2))["accounts"][0]
+    assert entry["sent"] == [adopted]
+
+
+def test_a_record_kept_under_another_key_is_unknown_never_discarded(mailbox, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
+    mailbox["box"].put("[Gmail]/Drafts", _mail("See you at ten.", message_id="<client-8@mail.example.org>"))
+    [adopted] = _sync(mailbox)["accounts"][0]["adopted"]
+    mailbox["box"].take("[Gmail]/Drafts", "<client-8@mail.example.org>")
+    for now in (LATER, LATER + drafts.DISCARD_AFTER):
+        entry = drafts.reconcile(store=mailbox["store"], sent_log=mailbox["log"], registry=mailbox["registry"],
+                                 deidentify=None, now=now, key=b"x" * 32)["accounts"][0]  # fmt: skip
+    assert entry["unknown"] == [adopted] and mailbox["store"][adopted]["state"] != "abandoned"
+
+
+def test_the_hash_key_file_is_whole_private_and_never_silently_replaced(tmp_path):
+    import os
+    import stat
+
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    first = drafts.hash_key(data_dir=tmp_path)
+    assert drafts.hash_key(data_dir=tmp_path) == first and not list(path.parent.glob(".*"))
+    path.chmod(0o644)
+    assert drafts.hash_key(data_dir=tmp_path) == first and stat.S_IMODE(path.stat().st_mode) == 0o600
+    for damaged in ("", "zz", "ab" * 8):
+        path.write_text(damaged, encoding="ascii")
+        with pytest.raises(drafts.CorrespondError, match="not a 32-byte key"):
+            drafts.hash_key(data_dir=tmp_path)
+    os.unlink(path)
+    # another run's key linked first wins: ours is never written over it
+    path.write_text("cd" * 32, encoding="ascii")
+    assert drafts.hash_key(data_dir=tmp_path) == bytes.fromhex("cd" * 32)
+
+
+def test_reconcile_keeps_its_key_beside_the_records(mailbox, tmp_path):
+    record = _made(mailbox)
+    assert record
+    drafts.reconcile(store=mailbox["store"], sent_log=mailbox["log"], registry=mailbox["registry"],
+                     deidentify=None, now=LATER, data_dir=tmp_path)  # fmt: skip
+    assert tmp_path.joinpath(*drafts.HASH_KEY_FILE).is_file()
+
+
+def test_an_old_draft_still_in_drafts_does_not_push_the_fallback_past_its_window(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 2)
+    old = _made(mailbox, text="An old idea.")
+    mailbox["store"][old["id"]] = {**mailbox["store"][old["id"]], "created_at": (NOW - timedelta(days=60)).isoformat()}
+    for n in range(3):  # a month of other mail, before the new draft
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail(f"Other {n}.", message_id=f"<o{n}@x.example.org>",
+                                                      to="grace@example.org", date=NOW - timedelta(days=30)))  # fmt: skip
+    record = _made(mailbox)
+    _sent_by_client(mailbox, record, message_id="<rewritten@mail.example.org>")
+    assert _sync(mailbox)["accounts"][0]["sent"] == [record["id"]]
+
+
+def test_an_unchanged_adopted_draft_is_not_downloaded_again(mailbox, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
+    mailbox["box"].put("[Gmail]/Drafts", _mail("TODO: the figures", message_id="<client-7@mail.example.org>"))
+    _sync(mailbox)
+    mailbox["box"].commands.clear()
+    _sync(mailbox)
+    whole = [c for c in mailbox["box"].commands if c[0] == "FETCH" and "BODY.PEEK[]" in str(c)]
+    assert whole == []
+
+
+def test_a_copy_correspond_itself_logged_is_no_other_drafts_copy(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<logged@mail.example.org>"))
+    mailbox["log"]["k9"] = {"state": "sent", "message_id": "<logged@mail.example.org>"}
+    assert _discard(mailbox)["accounts"][0]["discarded"] == [record["id"]]
+
+
+def test_a_discarded_record_seen_unknown_then_gone_again_says_so(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    _discard(mailbox)
+    mailbox["box"].broken = {"[Gmail]/Drafts"}
+    _sync(mailbox, now=LATER + timedelta(days=1))
+    mailbox["box"].broken = set()
+    _sync(mailbox, now=LATER + timedelta(days=2))
+    assert mailbox["store"][record["id"]]["mailbox"]["observed"]["state"] == "gone"
+
+
+def test_a_reported_draft_needs_the_operator():
+    shown = tools._drafts_report({"ok": True, "accounts": [
+        {"account": "email", "ok": True, "reported": [{"id": "d1", "line": "block: placeholder.marker"}]}]})  # fmt: skip
+    assert shown["needs_operator"] and "REPORTED" in shown["summary"]

@@ -908,7 +908,7 @@ def send_draft(
 def _drafts_report(report: dict) -> dict:
     """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report."""
     lines, failed, needs_operator = [], [], False
-    counts = {k: 0 for k in ("sent", "discarded", "reopened", "rechecked", "unknown", "adopted")}
+    counts = {k: 0 for k in ("sent", "discarded", "gone", "reopened", "rechecked", "unknown", "adopted")}
     for entry in report.get("accounts") or ():
         name = entry["account"]
         if not entry.get("ok") and entry.get("error"):
@@ -929,9 +929,10 @@ def _drafts_report(report: dict) -> dict:
         lines += [f"drafts: {name}: problem: {p}" for p in entry.get("problems") or ()]
     parts = [f"{n} {k}" for k, n in counts.items() if n]
     reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
-    if reported:  # every run, while a blocked adopted draft is in Drafts
+    if reported:  # every run, while a blocked adopted draft is in Drafts: it needs the operator
         counts["reported"] = reported
         parts.append(f"{reported} REPORTED by the rulebook")
+        needs_operator = True
     summary = "drafts: " + (", ".join(parts) if parts else "nothing changed")
     return {
         "lines": lines,
@@ -1328,6 +1329,7 @@ def sync(
                 _drafts.reconcile(
                     store=draft_store(data_dir=data_dir),
                     sent_log=sent_store(data_dir=data_dir),
+                    data_dir=data_dir,
                 )
             )
         except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
@@ -1335,10 +1337,10 @@ def sync(
                      "summary": "drafts: did not run", "failed": ["drafts"],
                      "needs_operator": True, "counts": {}}  # fmt: skip
         lines += shown["lines"]
+        needs_operator = needs_operator or shown["needs_operator"]  # a REPORTED draft too
         if shown["failed"]:
             failed += shown["failed"]
             ok = False
-            needs_operator = needs_operator or shown["needs_operator"]
             summary += f"; failed: {', '.join(shown['failed'])}"
         if any(shown["counts"].values()):
             summary += f"; {shown['summary']}"

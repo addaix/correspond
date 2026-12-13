@@ -67,6 +67,7 @@ __all__ = [
     "get",
     "mark",
     "hash_key",
+    "key_id",
     "reconcile",
     "send_draft",
 ]
@@ -701,31 +702,61 @@ def send_draft(
 CLOCK_SKEW = timedelta(minutes=5)
 #: How long a record found discarded is still looked for in Sent, by its Message-ID only.
 DISCARDED_FOLLOWED = timedelta(days=30)
+#: How long a draft must stay gone from Drafts, with nothing in Sent, before it counts as discarded
+#: (a mail client's outbox may hold a sent message a while before its copy reaches Sent).
+DISCARD_AFTER = timedelta(hours=1)
 #: The data-root file holding the key of the record's keyed hashes (who, what thread, what text).
 HASH_KEY_FILE = ("keys", "drafts-hmac")
+#: How long the key is, in bytes.
+HASH_KEY_BYTES = 32
+_GONE = "not in Drafts, and nothing in Sent matches"
 
 
 def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
-    """The key of the keyed hashes an adopted record keeps, made once under the data root (mode 600).
+    """The key of the keyed hashes the records keep, made once under the data root (mode 600).
 
     A plain hash of an address or a short text is reversed by trying likely ones; a hash
-    keyed with a secret that never leaves the machine is not.
+    keyed with a secret that never leaves the machine is not. The file appears whole or not
+    at all (written aside, then linked into place), and one that is not exactly a key stops
+    the run: a record hashed under one key matches nothing under another.
     """
     from correspond.settings import data_dir as root
 
     path = root(data_dir).joinpath(*HASH_KEY_FILE)
-    try:
-        return bytes.fromhex(path.read_text(encoding="ascii").strip())
-    except FileNotFoundError:
-        pass
+
+    def read() -> bytes:
+        try:
+            key = bytes.fromhex(path.read_text(encoding="ascii").strip())
+        except (UnicodeDecodeError, ValueError):
+            key = b""
+        if len(key) != HASH_KEY_BYTES:
+            raise CorrespondError(
+                f"{path} is not a {HASH_KEY_BYTES}-byte key: restore it from a backup (a new one "
+                "would make every record kept with the old one unrecognisable)"
+            )
+        if os.name == "posix" and path.stat().st_mode & 0o077:
+            path.chmod(0o600)  # readable by others: made private again
+        return key
+
+    if path.exists():
+        return read()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:  # made meanwhile by another run
-        return bytes.fromhex(path.read_text(encoding="ascii").strip())
+    aside = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
+    fd = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as handle:
-        handle.write(secrets.token_hex(32))
-    return bytes.fromhex(path.read_text(encoding="ascii").strip())
+        handle.write(secrets.token_hex(HASH_KEY_BYTES))
+    try:
+        os.link(aside, path)  # fails if another run linked its key first: that one wins
+    except FileExistsError:
+        pass
+    finally:
+        os.unlink(aside)  # the key's own name stays
+    return read()
+
+
+def key_id(key: bytes) -> str:
+    """A short name for a key, kept in each record it hashed: a record kept under another key is never compared (it would match nothing)."""
+    return _keyed(key, "correspond drafts key")[:16]
 
 
 def _keyed(key: bytes, *parts: str) -> str:
@@ -738,6 +769,11 @@ def _keyed(key: bytes, *parts: str) -> str:
 def _who(key: bytes, addresses: Iterable[str]) -> str:
     """Whom a message is to (To and Cc), case and order ignored, as a keyed hash."""
     return _keyed(key, *sorted({a.strip().lower() for a in addresses if a and a.strip()}))
+
+
+def _each(key: bytes, addresses: Iterable[str]) -> list[str]:
+    """Each address (case ignored) as a keyed hash, sorted: what two messages' recipients share."""
+    return sorted({_keyed(key, a.strip().lower()) for a in addresses if a and a.strip()})
 
 
 def _adopting(channel: str) -> bool:
@@ -775,37 +811,37 @@ def _to_and_cc(record: Mapping[str, Any]) -> list[str]:
     return [a for a in (to, *(record.get("cc") or ())) if a]
 
 
-def _addresses_of(record: Mapping[str, Any]) -> list[str]:
-    """The addresses a record's sent copy would be to, where the record holds them in clear (an adopted one under a de-identifier does not: it is found by its Message-ID alone)."""
-    if record.get("origin") != ADOPTED:
-        return _to_and_cc(record)
-    return [
-        r.split(":", 1)[1]
-        for r in record.get("recipients") or ()
-        if "@" in r and ":" in r
-    ]
-
-
 def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
     """What the fallback match compares of a record: keyed hashes of whom, which thread and what text, and its files' SHA-256s."""
     from correspond.idempotency import text_hash
 
+    files = sorted(a.get("sha256") or "" for a in record.get("attachments") or ())
     if record.get("origin") == ADOPTED:
         return {
             "who": record.get("who"),
+            "each": set(record.get("to_keys") or ()),
             "thread": record.get("thread_key"),
             "text": record.get("text_key"),
-            "files": sorted(
-                a.get("sha256") or "" for a in record.get("attachments") or ()
-            ),
+            "files": files,
         }
     held = record.get("text")
     return {
         "who": _who(key, _to_and_cc(record)),
+        "each": set(_each(key, _to_and_cc(record))),
         "thread": _keyed(key, record["thread"]) if record.get("thread") else None,
         "text": _keyed(key, text_hash(held)) if held is not None else None,
-        "files": sorted(a.get("sha256") or "" for a in record.get("attachments") or ()),
+        "files": files,
     }
+
+
+def _floor(record: Mapping[str, Any]) -> datetime | None:
+    """The earliest a sent copy of ``record`` may be dated: after it was made, and after it was last found in Drafts (:data:`CLOCK_SKEW` allowed)."""
+    times = [parse_time(record.get("created_at"))]
+    mailbox = record.get("mailbox") or {}
+    if (mailbox.get("observed") or {}).get("state") == "draft":
+        times.append(parse_time(mailbox.get("since")))
+    times = [t for t in times if t is not None]
+    return max(times) - CLOCK_SKEW if times else None
 
 
 def _candidate(copy: Mapping[str, Any], key: bytes) -> dict:
@@ -813,6 +849,7 @@ def _candidate(copy: Mapping[str, Any], key: bytes) -> dict:
         "message_id": copy.get("message_id"),
         "sent_at": copy.get("sent_at"),
         "who": _who(key, [*copy.get("to", ()), *copy.get("cc", ())]),
+        "each": set(_each(key, [*copy.get("to", ()), *copy.get("cc", ())])),
         "threads": {
             _keyed(key, t)
             for t in (copy.get("in_reply_to"), *copy.get("references", ()))
@@ -832,23 +869,28 @@ def _observe(
        does not change that).
     2. ``draft``: its ``Message-ID`` is in Drafts.
     3. ``sent`` by ``fallback`` (open records only, never one found discarded): exactly one
-       message in Sent, matched by no other record, dated after the draft was made
+       message in Sent, matched by no other record and by no ``Message-ID`` correspond knows
+       (``known``), dated after the draft was made and last seen in Drafts
        (:data:`CLOCK_SKEW` allowed), to the same To and Cc, on its thread when it has one,
        with the same text and the same files.
-    4. ``gone``: not in Drafts, and nothing in Sent matches.
+    4. ``gone``: not in Drafts, and no message in Sent dated after it has its text or
+       shares a recipient with it (except one plainly on another thread with other text).
 
     ``unknown`` whenever that cannot be said for sure: a folder not read, several messages
-    matching, a message matching all but the text or the files, one message matching
-    several records, or more messages in Sent than were compared.
+    matching, a message that could be it (its text sent to other people, or a message to
+    its recipients with other text), one message matching several records, more messages
+    in Sent than were compared, or a record the fallback cannot compare (kept under another
+    key, or with no recipients to compare).
     """
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
-    # a copy whose Message-ID any record has (one sent before, say) is that record's
+    # a copy whose Message-ID correspond knows (a record's, the send log's) is not another's
     claimed = set(known) | {r["message_id"] for r in records if r.get("message_id")}
     candidates = [
         _candidate(c, key)
         for c in seen.get("candidates") or ()
-        if c.get("message_id") not in claimed  # a record's own copy is not another's
+        if c.get("message_id") not in claimed
     ]
+    ours = key_id(key)
     found: dict[str, dict] = {}
     pending: list[tuple[dict, list[dict], list[dict]]] = []
     for record in records:
@@ -865,40 +907,44 @@ def _observe(
                 "message_id": mid,
                 "sent_at": hit.get("sent_at"),
                 "reason": f"its Message-ID is in {sent_folder!r}"
-                + (
-                    "; a copy is still in Drafts"
-                    if mid in seen.get("in_drafts", {})
-                    else ""
-                ),
+                + ("; a copy is still in Drafts" if mid in seen.get("in_drafts", {}) else ""),
             }
         elif seen.get("drafts_error"):
             unknown(seen["drafts_error"])
         elif mid in (seen.get("in_drafts") or {}):
-            found[rid] = {"state": "draft", "reason": f"in {drafts_folder!r}"}
+            found[rid] = {"state": "draft", "reason": "in Drafts"}
         elif seen.get("sent_error"):
             unknown(seen["sent_error"])
         elif record.get("state") == ABANDONED:  # found discarded: its Message-ID only
-            found[rid] = {
-                "state": "gone",
-                "reason": f"not in {drafts_folder!r} or {sent_folder!r}",
-            }
+            found[rid] = {"state": "gone", "reason": _GONE}
+        elif record.get("origin") == ADOPTED and record.get("key_id") != ours:
+            unknown("kept under another hashing key: it can be found in Sent by its Message-ID only")
         else:
             mine = _fingerprint(record, key)
-            made = parse_time(record.get("created_at"))
-            near = [
+            if not mine["each"]:
+                unknown("no recipients to compare: it can be found in Sent by its Message-ID only")
+                continue
+            floor = _floor(record)
+            dated = [
                 c
                 for c in candidates
-                if c["who"] == mine["who"]
-                and (
-                    made is None
-                    or (c["sent_at"] is not None and c["sent_at"] >= made - CLOCK_SKEW)
+                if floor is None or (c["sent_at"] is not None and c["sent_at"] >= floor)
+            ]
+            near = [
+                c
+                for c in dated
+                if (mine["text"] and c["text"] == mine["text"])
+                or (
+                    c["each"] & mine["each"]
+                    and not (mine["thread"] and c["threads"] and mine["thread"] not in c["threads"])
                 )
-                and (not mine["thread"] or mine["thread"] in c["threads"])
             ]
             full = [
                 c
                 for c in near
-                if mine["text"]
+                if c["who"] == mine["who"]
+                and (not mine["thread"] or mine["thread"] in c["threads"])
+                and mine["text"]
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
             ]
@@ -937,7 +983,7 @@ def _observe(
         elif near:
             found[rid] = {
                 "state": "unknown",
-                "reason": f"a message in {sent_folder!r} to its recipients after it was drafted has other text or files (edited before it was sent?): check by hand",
+                "reason": f"a message in {sent_folder!r} since it was drafted could be it (its text to other people, or other text to its recipients): check by hand",
             }
         elif truncated:
             found[rid] = {
@@ -945,10 +991,7 @@ def _observe(
                 "reason": f"more messages in {sent_folder!r} since it was drafted than were compared: check by hand",
             }
         else:
-            found[rid] = {
-                "state": "gone",
-                "reason": f"not in {drafts_folder!r}, and nothing in {sent_folder!r} matches",
-            }
+            found[rid] = {"state": "gone", "reason": _GONE}
     return found
 
 
@@ -1000,14 +1043,18 @@ def _apply(
         # its send may have gone out with no copy in Sent (not every server keeps one)
         seen = {
             "state": "unknown",
-            "reason": f"{seen.get('reason')}; a failed send may have gone out without a copy in Sent",
+            "reason": f"{_GONE}; a failed send may have gone out without a copy in Sent",
         }
         state = "unknown"
-    if state == "gone" and record.get("state") == ABANDONED:
-        return "unchanged"  # still discarded: what was observed then still holds
     observed = {k: seen[k] for k in ("state", "by", "reason") if seen.get(k)}
     if (record.get("mailbox") or {}).get("observed") != observed:
         record["mailbox"] = {"observed": observed, "since": now.isoformat()}
+    if state == "gone" and record.get("state") == ABANDONED:
+        return "unchanged"  # still discarded
+    if state == "gone":  # discarded once it stays gone a while (an outbox may still hold it)
+        since = parse_time(record["mailbox"].get("since")) or now
+        if now - since < DISCARD_AFTER:
+            return "gone"
     if state == "sent":
         record.pop("text", None)
         record["message_id"] = seen.get("message_id") or record.get("message_id")
@@ -1048,6 +1095,7 @@ def _assess(
 
     native = message.native or {}
     record["text_key"] = _keyed(key, text_hash(message.text))
+    record["key_id"] = key_id(key)
     record["platform_draft_id"] = {
         **(record.get("platform_draft_id") or {}),
         "uid": str(native.get("uid")),
@@ -1129,6 +1177,8 @@ def _adopt(
         "thread_key": _keyed(key, message.reply_to) if message.reply_to else None,
         "recipients": recipients,
         "who": _who(key, [*to, *cc]),
+        "to_keys": _each(key, [*to, *cc]),
+        "key_id": key_id(key),
         "subject": subject,
         "body_hash": None,
         "text_key": None,
@@ -1165,7 +1215,7 @@ def _adopt(
     }
     _set_state(record, "drafted", now, note=f"adopted from {folder!r}")
     record["mailbox"] = {  # what the next read-back sees: a second run changes nothing
-        "observed": {"state": "draft", "reason": f"in {folder!r}"},
+        "observed": {"state": "draft", "reason": "in Drafts"},
         "since": now.isoformat(),
     }
     _assess(record, message, rulebook=rulebook, key=key, now=now)
@@ -1189,6 +1239,7 @@ def reconcile(
     rulebook: Any = None,
     deidentify: Any = "configured",
     key: bytes | None = None,
+    data_dir: str | os.PathLike | None = None,
     now: datetime | None = None,
 ) -> dict:
     """Bring the records up to date with what the mailbox shows: ``correspond drafts-sync``.
@@ -1201,8 +1252,9 @@ def reconcile(
       dropped, its send-log entry settled (or one made, ``rests_on`` ``draft:<id>``), so
       ``replies --to draft:<id>`` finds the answers;
     - still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);
-    - gone from Drafts with nothing in Sent: ``abandoned`` with ``discarded``, never
-      ``sent``; it is looked for in Sent by its ``Message-ID`` alone for
+    - gone from Drafts with nothing in Sent that could be it: ``abandoned`` with
+      ``discarded`` once it has stayed so for :data:`DISCARD_AFTER` (listed ``gone`` until
+      then), never ``sent``; it is looked for in Sent by its ``Message-ID`` alone for
       :data:`DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A ``failed``
       record stays failed: its send may have gone out with no copy in Sent;
     - ``unknown`` (a folder not read, an ambiguous match): said in the record's ``mailbox``
@@ -1215,9 +1267,11 @@ def reconcile(
     ``deidentify`` (seam 6: the config's, loaded only when there is a draft to adopt;
     ``None`` keeps them as they are). Its text stays in the mailbox; correspond never edits,
     deletes or sends it. Every blocked adopted draft still in Drafts is listed under
-    ``reported`` on every run.
+    ``reported`` on every run. An adopted draft under a de-identifier names no conversation
+    (its ``ref`` is the bare channel), so ``replies --to draft:<id>`` has no thread to read.
 
-    Running it again with nothing changed in the mailbox changes nothing.
+    Running it again with nothing changed in the mailbox changes nothing. ``key`` is the
+    hashing key (default :func:`hash_key` under ``data_dir``, the data root of ``store``).
     """
     from correspond import ops
 
@@ -1229,7 +1283,11 @@ def reconcile(
         sent_log = sent_store()
     reg = ops._registry(registry)
     followed: dict[str, list[dict]] = {}
-    known: set[str] = set()
+    known: set[str] = {  # what correspond itself sent is no other draft's copy
+        str(e["message_id"])
+        for e in list(sent_log.values())
+        if isinstance(e, Mapping) and e.get("message_id")
+    }
     for record_id in list(records):
         record = records[record_id]
         if record.get("message_id"):
@@ -1243,11 +1301,11 @@ def reconcile(
         if account
         else sorted(set(followed) | {n for n in list(reg) if _adopting(n)})
     )
-    key = (key or hash_key()) if names else b""
+    key = (key or hash_key(data_dir=data_dir)) if names else b""  # beside the records
     report: dict[str, Any] = {"ok": True, "accounts": []}
     for name in names:
         entry: dict[str, Any] = {
-            "account": name, "ok": True, "sent": [], "discarded": [], "reopened": [],
+            "account": name, "ok": True, "sent": [], "discarded": [], "gone": [], "reopened": [],
             "rechecked": [], "unknown": [], "adopted": [], "reported": [], "problems": [],
             "unchanged": 0,
         }  # fmt: skip
@@ -1274,17 +1332,15 @@ def reconcile(
         }
         # the fallback looks only for open records: one found discarded goes by its Message-ID
         open_ones = [r for r in mine if r.get("state") in OPEN_STATES]
-        since = min(
-            (parse_time(r.get("created_at")) or current for r in open_ones), default=None
-        )
+        wanted = set().union(*(_fingerprint(r, key)["each"] for r in open_ones))
         try:
             seen = read_drafts(
                 sent_ids=[r["message_id"] for r in mine],
-                refresh=list(adopted_uid),
+                refresh=adopted_uid,
                 known=known,
                 adopt=_adopting(name),
-                fallback_since=since - CLOCK_SKEW if since else None,
-                fallback_to=[a for r in open_ones for a in _addresses_of(r)],
+                fallback={r["message_id"]: _floor(r) or current for r in open_ones},
+                fallback_match=lambda addresses: bool(wanted & set(_each(key, addresses))),
             )
         except ChannelError as error:
             failed(str(error), error.kind, bool(getattr(error, "retryable", False)))
@@ -1299,17 +1355,11 @@ def reconcile(
         for old in mine:
             record = dict(old)
             mid = record["message_id"]
-            uids = (seen.get("in_drafts") or {}).get(mid) or []
-            moved = (
-                record.get("origin") == ADOPTED
-                and uids
-                and str(uids[-1]) != adopted_uid.get(mid)
-            )
             what = _apply(
                 record,
                 observed.get(record["id"])
                 or {"state": "unknown", "reason": "the mailbox did not say"},
-                refreshed=(seen.get("drafts") or {}).get(mid) if moved else None,
+                refreshed=(seen.get("drafts") or {}).get(mid),
                 sent_log=sent_log,
                 registry=reg,
                 rulebook=rulebook,
