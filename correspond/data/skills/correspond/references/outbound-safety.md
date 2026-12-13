@@ -69,6 +69,7 @@ Discord and Slack follow the same logic when their adapters land. A Discord chan
 - A `block` finding stops the write (`rulebook`); only the rule's own phrase with a reason lifts it (`--override "<id>: <phrase>" --reason "…"`), and the sent record keeps both.
 - It fails closed: a rulebook that does not load stops every write (`rulebook_unavailable`, exit 2, the operator's to fix).
 - `correspond check <ref> "text"` runs the same rules without writing, for a message drafted or sent elsewhere.
+- `correspond draft` runs the rules with `when = "draft"`, and `correspond send-draft <id>` runs them again at send with the draft's record: its pinned files (`attachment.wrong-version`, `attachment.intended-missing`), `send_by` (`draft.expired`), preconditions (`draft.precondition-unmet`) and a stale state (`conversation.moved`).
 
 ## Not built yet
 

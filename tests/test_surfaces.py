@@ -22,6 +22,10 @@ TOOL_NAMES = [
     "audience",
     "check",
     "send",
+    "draft",
+    "drafts",
+    "draft_mark",
+    "send_draft",
     "sent",
     "replies",
     "edit",
@@ -52,6 +56,8 @@ TOOL_NAMES = [
 ]
 WRITES = {
     "send",
+    "draft",
+    "send_draft",
     "edit",
     "react",
     "upload",

@@ -746,6 +746,152 @@ def check(
     }
 
 
+def _pairs(text: str | None, what: str) -> dict[str, str]:
+    """``name=value`` items separated by ``;`` (a value may hold commas, never ``;``)."""
+    found: dict[str, str] = {}
+    for item in (text or "").split(";"):
+        if not item.strip():
+            continue
+        name, sep, value = item.partition("=")
+        if not sep or not name.strip():
+            raise ValueError(
+                f"{what} takes name=value items separated by ';', not {item!r}"
+            )
+        found[name.strip()] = value.strip()
+    return found
+
+
+def _draft_line(record: dict) -> str:
+    flags = " · expects a reply" if record.get("expects_reply") else ""
+    return (
+        f"{record['id']} {record.get('state') or '?':<9} {record['ref']}"
+        f"{' · ' + record['subject'] if record.get('subject') else ''}"
+        f"{' · send by ' + str(record['send_by']) if record.get('send_by') else ''}{flags}"
+    )
+
+
+@_as_result
+def draft(
+    ref: str,
+    text: str,
+    *,
+    title: str | None = None,
+    reply_to: str | None = None,
+    cc: str | None = None,
+    bcc: str | None = None,
+    attach: str | None = None,
+    include_hidden: bool = False,
+    source: str | None = None,
+    send_by: str | None = None,
+    expects_reply: bool = False,
+    precondition: str | None = None,
+    intent: str | None = None,
+    stale_when: str | None = None,
+    seen_through: str | None = None,
+    dry_run: bool = False,
+    require_check: bool = False,
+) -> dict:
+    """Prepare a message without sending it: one outbound record that follows it from draft to sent (`drafts` lists them, `send-draft` sends one). The outbound rulebook runs first, at draft time: a draft it blocks is not made, on any channel (`error_kind` `rulebook`: fix the text). On email the draft is saved in the mailbox's Drafts folder, where the operator sees it; elsewhere correspond keeps the text under its data root until the send. `attach` (comma-separated paths) pins each file by its SHA-256: a file that changes before the send stops it. `source` names the command that rendered a tailored file (`name=command`, several joined by `;`): it must be shown to the operator (`draft-mark --shown`) before the record is ready. `send_by` (a date or ISO time) is when it must go out by; `precondition` (several joined by `;`) are conditions someone must mark met (`draft-mark --met`); `intent` is one line saying what the message is for; `expects_reply` lists it for whoever tracks awaited replies; `stale_when` is a date after which it is stale, or `conversation_moved` (others writing in the conversation after now make it stale; `seen_through` sets that moment). `dry_run` checks and shows the record without storing it or touching the mailbox. `require_check` is kept with the record: its send then stops unless a real before_send check is configured."""
+    from correspond import drafts as _drafts
+
+    channel = ConversationRef.parse(ref).channel
+    made = _drafts.draft(
+        ref,
+        text,
+        title=title,
+        reply_to=reply_to,
+        cc=_addresses(cc),
+        bcc=_addresses(bcc),
+        attachments=_attachments(channel, attach, include_hidden=include_hidden),
+        sources=_pairs(source, "source"),
+        send_by=send_by or None,
+        expects_reply=expects_reply,
+        preconditions=[p for p in (precondition or "").split(";") if p.strip()],
+        intent=intent or None,
+        stale_when=stale_when or None,
+        seen_through=seen_through or None,
+        dry_run=dry_run,
+        require_check=require_check,
+    )
+    if not made["ok"]:
+        summary = f"{'dry run: ' if dry_run else ''}no draft for {ref}: {made['error']}"
+        return {**made, "ref": ref, "summary": summary, "text": summary}
+    record = made["draft"]
+    verb = "would draft" if dry_run else "drafted"
+    summary = f"{verb} {_draft_line(record)} ({record['check']['line'] if record.get('check') else 'unchecked'})"
+    return {**made, "ref": ref, "summary": summary, "text": summary}
+
+
+@_as_result
+def drafts(
+    *, state: str | None = None, expects_reply: bool = False, since: str | None = None
+) -> dict:
+    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned or failed; `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only."""
+    from correspond import drafts as _drafts
+    from correspond.model import parse_since
+
+    found = _drafts.drafts(
+        state=state or None,
+        expects_reply=True if expects_reply else None,
+        since=parse_since(since) if since else None,
+    )
+    lines = [_draft_line(r) for r in found]
+    summary = f"{len(found)} draft record(s)" + (f" in state {state}" if state else "")
+    return {
+        "ok": True,
+        "drafts": found,
+        "summary": summary,
+        "text": "\n".join([summary, *lines]),
+    }
+
+
+@_as_result
+def draft_mark(
+    draft_id: str,
+    *,
+    shown: str | None = None,
+    met: str | None = None,
+    abandon: bool = False,
+) -> dict:
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record. Changes only correspond's own records."""
+    from correspond import drafts as _drafts
+
+    met_values = {
+        name: value.lower() in ("true", "yes", "1", "met")
+        for name, value in _pairs(met, "met").items()
+    }
+    marked = _drafts.mark(
+        draft_id, shown=_pairs(shown, "shown"), met=met_values, abandon=abandon
+    )
+    if not marked["ok"]:
+        return {**marked, "summary": marked["error"], "text": marked["error"]}
+    summary = f"marked {_draft_line(marked['draft'])}"
+    return {**marked, "summary": summary, "text": summary}
+
+
+@_as_result
+def send_draft(
+    draft_id: str,
+    *,
+    dry_run: bool = False,
+    require_check: bool = False,
+    override: str | None = None,
+    reason: str | None = None,
+) -> dict:
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    from correspond import drafts as _drafts
+
+    return _write_result(
+        _drafts.send_draft(
+            draft_id,
+            dry_run=dry_run,
+            require_check=require_check,
+            override=override or None,
+            reason=reason or None,
+        )
+    )
+
+
 @_as_result
 def label(
     ref: str, labels: str, *, dry_run: bool = False, require_check: bool = False
@@ -1326,6 +1472,10 @@ TOOLS = [
     audience,
     check,
     send,
+    draft,
+    drafts,
+    draft_mark,
+    send_draft,
     sent,
     replies,
     edit,
@@ -1372,6 +1522,10 @@ SIDE_EFFECTS = {
     "audience": "external-read",
     "check": "read",
     "send": "external",
+    "draft": "external",  # an email draft is saved in the mailbox
+    "drafts": "read",
+    "draft_mark": "local",
+    "send_draft": "external",
     "sent": "read",
     "replies": "external-read",
     "edit": "external",

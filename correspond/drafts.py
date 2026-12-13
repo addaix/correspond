@@ -1,0 +1,604 @@
+"""Outbound drafts: one record per message, from the draft to the send.
+
+A record answers three questions about a message that is not out yet: is it still unsent,
+is it still valid, and what does it carry. :func:`draft` runs the outbound rulebook at draft
+time (:mod:`correspond.rulebook`, ``when="draft"``); on a pass it creates the platform draft
+where the channel has one (email: an IMAP ``APPEND`` to the Drafts folder with the ``\\Draft``
+flag and a ``Message-ID`` correspond chose, so the sent copy can be found again) and stores
+the record. :func:`send_draft` re-runs every send-time check against the record and sends it
+through :func:`correspond.ops.send`; :func:`drafts` lists the records.
+
+**States:** ``drafted`` → ``ready`` → ``sent``, plus ``stale``, ``abandoned`` and ``failed``.
+``ready`` means the send-time rules pass, every pinned attachment is attached, and every
+tailored attachment (one with a ``source``, the command that rendered it) has been shown
+(``shown`` is a link to where the operator saw it). ``sent`` names the send's record in
+:mod:`correspond.sendlog` (``sent``), so the send is never stored twice. ``stale`` comes from
+``stale_when``: a date, or ``conversation_moved`` (others wrote after the draft was made).
+
+**Fields:** ``id``, ``ref``, ``account``, ``platform_draft_id``, ``message_id``, ``thread``,
+``recipients`` (``<channel>:<handle>``), ``subject``, ``body_hash`` (the payload hash of
+:func:`correspond.idempotency.fingerprint`, which approvals bind to), ``attachments``
+(``{name, path, sha256, source, shown}``), ``intent``, ``send_by``, ``origin``
+(``correspond``, or ``adopted`` for a draft made elsewhere), ``preconditions``
+(``{text, met}``), ``stale_when``, ``seen_through``, ``expects_reply`` (a flag only: the
+follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with the rule
+versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only).
+
+The text of a draft is kept under the data root until it is sent, then only its hash: a
+draft is words no conversation holds yet. The store is a ``dol`` mapping under the data root
+(:func:`correspond.stores.draft_store`); a ``dict`` replaces it in tests.
+
+>>> from correspond.testing import demo_channel
+>>> store, registry = {}, {"fake": demo_channel()}
+>>> made = draft("fake:example/demo", "Hello Ada", expects_reply=True, store=store, registry=registry)
+>>> made["ok"], made["draft"]["state"], "text" in made["draft"]
+(True, 'ready', False)
+>>> send_draft(made["draft"]["id"], store=store, registry=registry, sent_log={}, sends={}).ok
+True
+>>> [d["state"] for d in drafts(store=store, expects_reply=True)], "text" in store[made["draft"]["id"]]
+(['sent'], False)
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import os
+import stat
+from collections.abc import Iterable, Mapping, MutableMapping
+from datetime import datetime
+from hashlib import sha256
+from typing import Any
+
+from correspond.errors import ChannelError, CorrespondError
+from correspond.model import Attachment, ConversationRef, Draft, SendResult, parse_time
+
+__all__ = [
+    "ABANDONED",
+    "CONVERSATION_MOVED",
+    "DRAFT_STATES",
+    "OPEN_STATES",
+    "SENT",
+    "draft",
+    "drafts",
+    "get",
+    "mark",
+    "send_draft",
+]
+
+DRAFT_STATES = ("drafted", "ready", "sent", "stale", "abandoned", "failed")
+#: The states a record may still be sent from.
+OPEN_STATES = ("drafted", "ready", "stale", "failed")
+SENT, ABANDONED = "sent", "abandoned"
+#: ``stale_when`` naming a conversation that others wrote in after the draft was made.
+CONVERSATION_MOVED = "conversation_moved"
+#: How the replies to a sent draft are found: ``replies --to draft:<id>``.
+REPLY_REFERENCE = "draft:{id}"
+#: A precondition is a line of text, not a document.
+MAX_PRECONDITION_CHARS = 300
+#: What a record keeps of the operator's words besides the text: references, not prose.
+MAX_INTENT_CHARS = 300
+
+
+def _now(now: datetime | None) -> datetime:
+    from correspond.idempotency import now as utc_now
+
+    return now or utc_now()
+
+
+def _store(store: MutableMapping[str, Any] | None) -> MutableMapping[str, Any]:
+    if store is not None:
+        return store
+    from correspond.stores import draft_store
+
+    return draft_store()
+
+
+def _shown(record: Mapping[str, Any]) -> dict:
+    """The record as listed: everything but the held text."""
+    return {k: v for k, v in record.items() if k != "text"}
+
+
+def _pinned(attachments: Iterable[Attachment], sources: Mapping[str, str]) -> list[dict]:
+    pinned = []
+    for a in attachments:
+        path = a.ref[len("file:") :] if a.ref.startswith("file:") else None
+        pinned.append(
+            {
+                "name": a.name,
+                "path": path,
+                "sha256": a.sha256,
+                "size": a.size,
+                "media_type": a.media_type,
+                "source": sources.get(a.name or "") or None,
+                "shown": None,
+            }
+        )
+    return pinned
+
+
+def _reread(pinned: Mapping[str, Any]) -> Attachment | None:
+    """The pinned file as it is now (``None`` when it is gone): what ``send_draft`` attaches."""
+    path = pinned.get("path")
+    if not path:
+        return None
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            return None
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    return Attachment(
+        ref=f"file:{path}",
+        media_type=pinned.get("media_type") or "application/octet-stream",
+        name=pinned.get("name") or os.path.basename(path),
+        size=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
+        loader=lambda data=data: data,
+    )
+
+
+def _recipients(ref: ConversationRef, draft: Draft) -> list[str]:
+    """Who the message goes to, as ``<channel>:<handle>``: an email's addresses; elsewhere none (a conversation's readers are its audience, not named recipients)."""
+    from correspond.ops import _channel_names
+
+    if "email" not in _channel_names(ref):
+        return []
+    to = ref.id.split("?", 1)[0]
+    return [f"email:{a}" for a in (to, *draft.cc, *draft.bcc) if a]
+
+
+def _verdict(
+    subject: Any,
+    record: Mapping,
+    *,
+    when: str,
+    ref: ConversationRef,
+    rulebook: Any,
+    now: datetime,
+):
+    from correspond import rulebook as rules
+    from correspond.ops import _channel_names
+
+    return rules.check(
+        subject,
+        when=when,
+        record=record,
+        channel=_channel_names(ref),
+        rulebook=rulebook,
+        now=now,
+    )
+
+
+def _check_line(verdict: Any, when: str) -> dict:
+    return {
+        "when": when,
+        "outcome": verdict.outcome,
+        "line": verdict.line(),
+        "rules": dict(verdict.rules),
+    }
+
+
+def _state_of(record: Mapping[str, Any], verdict: Any) -> str:
+    """``ready`` when the send-time rules pass and every tailored attachment was shown, else ``drafted``."""
+    unshown = [
+        a
+        for a in record.get("attachments") or ()
+        if a.get("source") and not a.get("shown")
+    ]
+    return "drafted" if verdict.blocked or unshown else "ready"
+
+
+def _moved(record: Mapping[str, Any], now: datetime) -> str | None:
+    """Why the record is stale by its ``stale_when`` date, or ``None``."""
+    when = record.get("stale_when")
+    if not when or when == CONVERSATION_MOVED:
+        return None
+    from correspond.rulebook import _as_time
+
+    moment = _as_time(when)
+    return (
+        f"stale_when {when} has passed" if moment is not None and moment < now else None
+    )
+
+
+def _set_state(record: dict, state: str, now: datetime, note: str | None = None) -> None:
+    if record.get("state") == state and not note:
+        return
+    record["state"], record["state_at"] = state, now.isoformat()
+    entry = {"state": state, "at": now.isoformat()}
+    if note:
+        entry["note"] = note
+    record.setdefault("history", []).append(entry)
+
+
+def _failure(error: str, kind: str, **extra: Any) -> dict:
+    return {"ok": False, "error": error, "error_kind": kind, **extra}
+
+
+def draft(
+    ref: str | ConversationRef,
+    text: str,
+    *,
+    title: str | None = None,
+    reply_to: str | None = None,
+    cc: Iterable[str] = (),
+    bcc: Iterable[str] = (),
+    attachments: Iterable[Attachment] = (),
+    sources: Mapping[str, str] | None = None,
+    send_by: str | None = None,
+    expects_reply: bool = False,
+    preconditions: Iterable[str] = (),
+    intent: str | None = None,
+    stale_when: str | None = None,
+    seen_through: str | datetime | None = None,
+    dry_run: bool = False,
+    require_check: bool = False,
+    store: MutableMapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+    rulebook: Any = None,
+    now: datetime | None = None,
+) -> dict:
+    """Make the outbound record for a message, and its platform draft where the channel has one.
+
+    The rulebook runs first with ``when="draft"``: a ``block`` finding creates nothing, on
+    any channel (``error_kind`` ``rulebook``). ``attachments`` are pinned by hash;
+    ``sources`` names, per attachment name, the command that rendered a tailored one (it
+    must be shown before the record is ``ready``: :func:`mark`). ``send_by`` is a date or
+    time the send-time rules hold it to; ``stale_when`` a date after which it is stale, or
+    ``conversation_moved`` (then ``seen_through`` defaults to now, and others writing in
+    the conversation after it make the send stop). ``dry_run`` checks and shows the record
+    without storing it or touching the platform. ``require_check`` is kept with the
+    record, and its send then requires a real ``before_send`` check.
+    """
+    from correspond import ops
+
+    current = _now(now)
+    adapter, parsed = ops._adapter_for(ref, "send", registry)
+    attachments = tuple(attachments)
+    the_draft = Draft(
+        text=text,
+        title=title,
+        reply_to=reply_to,
+        cc=tuple(cc),
+        bcc=tuple(bcc),
+        attachments=attachments,
+    )
+    if intent and len(intent) > MAX_INTENT_CHARS:
+        return _failure(
+            f"intent is a line (at most {MAX_INTENT_CHARS} characters), not text",
+            "validation",
+        )
+    # what the channel cannot carry is refused now, as send would refuse it
+    problem = ops._feature_check(adapter, the_draft)
+    if problem:
+        return _failure(problem, "validation")
+    conditions = [str(p).strip() for p in preconditions if str(p).strip()]
+    if any(len(c) > MAX_PRECONDITION_CHARS for c in conditions):
+        return _failure(
+            f"a precondition is a line of at most {MAX_PRECONDITION_CHARS} characters",
+            "validation",
+        )
+    if stale_when and stale_when != CONVERSATION_MOVED:
+        from correspond.rulebook import _as_time
+
+        if _as_time(stale_when) is None:
+            return _failure(
+                f"stale_when is a date, a time or {CONVERSATION_MOVED!r}, not {stale_when!r}",
+                "validation",
+            )
+    if seen_through is None and stale_when == CONVERSATION_MOVED:
+        seen_through = current
+    seen = parse_time(seen_through) if seen_through is not None else None
+    from correspond.idempotency import fingerprint
+
+    body_hash = fingerprint(parsed.encoded, the_draft)
+    record: dict[str, Any] = {
+        "id": "d"
+        + sha256(
+            f"{parsed.encoded}|{body_hash}|{current.isoformat()}".encode()
+        ).hexdigest()[:12],
+        "ref": parsed.encoded,
+        "account": None,
+        "platform_draft_id": None,
+        "message_id": None,
+        "thread": reply_to,
+        "recipients": _recipients(parsed, the_draft),
+        "subject": title,
+        "body_hash": body_hash,
+        "attachments": _pinned(attachments, sources or {}),
+        "intent": intent,
+        "send_by": send_by,
+        "origin": "correspond",
+        "preconditions": [{"text": c, "met": None} for c in conditions],
+        "stale_when": stale_when,
+        "seen_through": seen.isoformat() if seen else None,
+        "expects_reply": bool(expects_reply),
+        "require_check": bool(require_check),
+        "check": None,
+        "state": None,
+        "state_at": None,
+        "sent": None,
+        "created_at": current.isoformat(),
+        "history": [],
+        # draft-only fields the send needs; ``text`` is dropped once sent
+        "text": text,
+        "cc": list(the_draft.cc),
+        "bcc": list(the_draft.bcc),
+    }
+    from correspond import rulebook as rules
+
+    try:
+        at_draft = _verdict(
+            the_draft, record, when="draft", ref=parsed, rulebook=rulebook, now=current
+        )
+        at_send = _verdict(
+            the_draft, record, when="send", ref=parsed, rulebook=rulebook, now=current
+        )
+    except rules.RulebookUnavailable as error:
+        return _failure(
+            f"{error}; no draft is made", "rulebook_unavailable", needs_operator=True
+        )
+    except rules.RulebookError as error:
+        return _failure(str(error), "validation")
+    if at_draft.blocked:
+        return _failure(
+            at_draft.reason(),
+            "rulebook",
+            check=_check_line(at_draft, "draft"),
+            findings=[f.to_dict() for f in at_draft.findings],
+            dry_run=dry_run,
+        )
+    record["check"] = _check_line(at_send, "send")
+    _set_state(record, _state_of(record, at_send), current, note="drafted")
+    plan: dict[str, Any] = {}
+    save = getattr(adapter, "save_draft", None)
+    if callable(save) and not dry_run:
+        try:
+            saved: SendResult = save(parsed, the_draft)
+        except ChannelError as error:
+            return _failure(f"the platform draft could not be made: {error}", error.kind)
+        if not saved.ok:
+            return _failure(
+                saved.error or "the platform draft could not be made",
+                saved.error_kind or "unavailable",
+            )
+        record["platform_draft_id"] = (saved.plan or {}).get("platform_draft_id")
+        record["message_id"] = saved.message_id
+        record["account"] = saved.account.id if saved.account else None
+        plan = dict(saved.plan or {})
+    elif callable(save):
+        plan = {"platform_draft": f"would be saved by {adapter.name}"}
+    else:
+        plan = {
+            "platform_draft": f"{adapter.name} has no drafts: correspond holds the text until the send"
+        }
+    if not dry_run:
+        _store(store)[record["id"]] = record
+    return {
+        "ok": True,
+        "dry_run": dry_run,
+        "draft": _shown(record),
+        "plan": plan,
+        "findings": [f.to_dict() for f in at_draft.findings],
+    }
+
+
+def get(draft_id: str, *, store: Mapping[str, Any] | None = None) -> dict:
+    """The record ``draft_id`` as listed (without its text); :class:`CorrespondError` when there is none."""
+    records = _store(store)  # type: ignore[arg-type]
+    if draft_id not in records:
+        raise CorrespondError(f"no draft {draft_id!r} (`correspond drafts` lists them)")
+    return _shown(records[draft_id])
+
+
+def drafts(
+    *,
+    state: str | None = None,
+    expects_reply: bool | None = None,
+    since: str | datetime | None = None,
+    store: Mapping[str, Any] | None = None,
+) -> list[dict]:
+    """The records, oldest first, without their text: in one ``state``, only those that do (or do not) ``expects_reply``, changed since a time."""
+    if state is not None and state not in DRAFT_STATES:
+        raise ValueError(f"state is one of {', '.join(DRAFT_STATES)}, not {state!r}")
+    floor = parse_time(since) if since else None
+    records = _store(store)  # type: ignore[arg-type]
+    found = []
+    for key in sorted(records):
+        record = records[key]
+        if state is not None and record.get("state") != state:
+            continue
+        if (
+            expects_reply is not None
+            and bool(record.get("expects_reply")) != expects_reply
+        ):
+            continue
+        if floor is not None and (parse_time(record.get("state_at")) or floor) < floor:
+            continue
+        found.append(_shown(record))
+    return sorted(found, key=lambda r: r.get("created_at") or "")
+
+
+def mark(
+    draft_id: str,
+    *,
+    shown: Mapping[str, str] | None = None,
+    met: Mapping[str, bool] | None = None,
+    abandon: bool = False,
+    store: MutableMapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+    rulebook: Any = None,
+    now: datetime | None = None,
+) -> dict:
+    """Record what an agent or the operator established about a draft, and recompute its state.
+
+    ``shown`` maps an attachment's name to a link to where the operator saw it; ``met`` maps a
+    precondition (its text, or its 1-based number) to whether it is met; ``abandon`` ends
+    the record. A sent or abandoned record changes no more.
+    """
+    records = _store(store)
+    if draft_id not in records:
+        return _failure(
+            f"no draft {draft_id!r} (`correspond drafts` lists them)", "not_found"
+        )
+    record = dict(records[draft_id])
+    if record.get("state") in (SENT, ABANDONED):
+        return _failure(
+            f"{draft_id} is {record['state']}: it changes no more", "validation"
+        )
+    current = _now(now)
+    record["attachments"] = [dict(a) for a in record.get("attachments") or ()]
+    for name, link in (shown or {}).items():
+        matching = [a for a in record["attachments"] if a.get("name") == name]
+        if not matching:
+            return _failure(f"{draft_id} pins no attachment {name!r}", "validation")
+        for a in matching:
+            a["shown"] = str(link)
+    record["preconditions"] = [dict(p) for p in record.get("preconditions") or ()]
+    for which, value in (met or {}).items():
+        index = int(which) - 1 if str(which).isdigit() else None
+        matching = (
+            [record["preconditions"][index]]
+            if index is not None and 0 <= index < len(record["preconditions"])
+            else [p for p in record["preconditions"] if p.get("text") == which]
+        )
+        if not matching:
+            return _failure(f"{draft_id} has no precondition {which!r}", "validation")
+        for p in matching:
+            p["met"] = bool(value)
+    if abandon:
+        _set_state(record, ABANDONED, current, note="abandoned")
+    else:
+        recomputed = _recheck(record, registry=registry, rulebook=rulebook, now=current)
+        if isinstance(recomputed, dict):
+            return recomputed
+    records[draft_id] = record
+    return {"ok": True, "draft": _shown(record)}
+
+
+def _recheck(record: dict, *, registry: Any, rulebook: Any, now: datetime) -> dict | None:
+    """Re-run the send-time rules on a record and set its state (a failure dict when the rules cannot run)."""
+    from correspond import rulebook as rules
+
+    ref = ConversationRef.parse(record["ref"])
+    if record.get("state") != "stale" and (why := _moved(record, now)):
+        record["stale_reason"] = why
+        _set_state(record, "stale", now, note=why)
+    subject = Draft(
+        text=record.get("text") or "",
+        title=record.get("subject"),
+        attachments=tuple(a for a in map(_reread, record.get("attachments") or ()) if a),
+    )
+    try:
+        verdict = _verdict(
+            subject, record, when="send", ref=ref, rulebook=rulebook, now=now
+        )
+    except rules.RulebookUnavailable as error:
+        return _failure(str(error), "rulebook_unavailable", needs_operator=True)
+    except rules.RulebookError as error:
+        return _failure(str(error), "validation")
+    record["check"] = _check_line(verdict, "send")
+    if record.get("state") in ("drafted", "ready"):
+        _set_state(record, _state_of(record, verdict), now)
+    return None
+
+
+def send_draft(
+    draft_id: str,
+    *,
+    dry_run: bool = False,
+    store: MutableMapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+    before_send: Any = None,
+    require_check: bool = False,
+    rulebook: Any = None,
+    override: Any = None,
+    reason: str | None = None,
+    sent_log: MutableMapping[str, Any] | None = None,
+    sends: MutableMapping[str, Any] | None = None,
+    now: datetime | None = None,
+) -> SendResult:
+    """Send the record ``draft_id``: every send-time check runs again, against the record.
+
+    The pinned files are read again (a changed hash, or a file gone, stops it), a
+    ``stale`` record, a passed ``send_by`` and a precondition not marked met stop it (each
+    rule overridable as on ``send``), ``seen_through`` stops it when others wrote since (and
+    marks the record stale), then the ``before_send`` check. The send carries the record's
+    ``Message-ID`` where the channel takes one, an idempotency key bound to the record (a
+    retry never posts twice), and ``rests_on="draft:<id>"``, so ``replies --to draft:<id>``
+    finds the answers. Once sent, the record names the send's log entry and keeps no text.
+    """
+    from correspond import ops
+
+    records = _store(store)
+    if draft_id not in records:
+        raise CorrespondError(f"no draft {draft_id!r} (`correspond drafts` lists them)")
+    record = dict(records[draft_id])
+    if record.get("state") not in OPEN_STATES:
+        return SendResult(
+            ok=False,
+            channel=ConversationRef.parse(record["ref"]).channel,
+            conversation=record["ref"],
+            operation="send",
+            dry_run=dry_run,
+            error=f"{draft_id} is {record.get('state')}: only a draft not yet sent or abandoned can be sent",
+            error_kind="validation",
+        )
+    current = _now(now)
+    if record.get("state") != "stale" and (why := _moved(record, current)):
+        record["stale_reason"] = why
+        _set_state(record, "stale", current, note=why)
+        if not dry_run:
+            records[draft_id] = record
+    pinned = record.get("attachments") or ()
+    files = tuple(a for a in map(_reread, pinned) if a)
+    native = {"message_id": record["message_id"]} if record.get("message_id") else {}
+    adapter, ref = ops._adapter_for(record["ref"], "send", registry)
+    if native and "message_id" not in adapter.capabilities.draft_fields:
+        native = {}
+    to_send = Draft(
+        text=record.get("text") or "",
+        title=record.get("subject"),
+        reply_to=record.get("thread"),
+        cc=tuple(record.get("cc") or ()),
+        bcc=tuple(record.get("bcc") or ()),
+        native=native,
+        attachments=files,
+    )
+    result = ops.send(
+        ref,
+        to_send,
+        dry_run=dry_run,
+        registry=registry,
+        before_send=before_send,
+        require_check=require_check or bool(record.get("require_check")),
+        idempotency_key=f"draft-{draft_id}",
+        sends=sends,
+        seen_through=record.get("seen_through"),
+        rests_on=REPLY_REFERENCE.format(id=draft_id),
+        sent_log=sent_log,
+        rulebook=rulebook,
+        override=override,
+        reason=reason,
+        record={k: v for k, v in record.items() if k != "text"},
+    )
+    if dry_run:
+        return result
+    if result.ok:
+        record.pop("text", None)
+        record["sent"] = result.plan.get("sent_record")
+        record["message_id"] = result.message_id or record.get("message_id")
+        _set_state(record, SENT, current, note="sent")
+    elif result.error_kind == "conversation_moved":
+        record["stale_reason"] = (
+            "others wrote in the conversation after the draft was made"
+        )
+        _set_state(record, "stale", current, note=record["stale_reason"])
+    elif result.error_kind in ops.MAY_HAVE_GONE_OUT:
+        _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
+    if "rulebook" in result.plan:
+        record["check"] = {"when": "send", "line": result.plan["rulebook"]}
+    records[draft_id] = record
+    return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})

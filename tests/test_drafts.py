@@ -1,0 +1,360 @@
+"""Outbound drafts (#176): one record per message from draft to sent, attachments pinned by hash, all offline."""
+
+import hashlib
+from datetime import datetime, timedelta, timezone
+from email import policy
+from email.parser import BytesParser
+
+import pytest
+
+from correspond import drafts, tools
+from correspond.channels.mail import Email
+from correspond.errors import NotSupported
+from correspond.testing import FakeChannel, demo_channel, demo_message
+
+NOW = datetime(2026, 11, 3, 10, 0, tzinfo=timezone.utc)
+REF = "fake:example/demo"
+
+
+class Files(FakeChannel):
+    """The demo channel, taking files with a message."""
+
+    @property
+    def capabilities(self):
+        import dataclasses
+
+        from correspond.model import Support
+
+        caps = super().capabilities
+        return dataclasses.replace(
+            caps, upload=Support.FULL, max_attachments=5, max_upload_bytes=10_000
+        )
+
+
+@pytest.fixture
+def fake():
+    channel = Files("fake", conversations=demo_channel().conversations)
+    return {"fake": channel}
+
+
+def _draft(registry, store, text="Hello Ada, the export is fixed.", **kw):
+    return drafts.draft(REF, text, store=store, registry=registry, now=NOW, **kw)
+
+
+def _send(registry, store, draft_id, **kw):
+    return drafts.send_draft(
+        draft_id,
+        store=store,
+        registry=registry,
+        sent_log=kw.pop("sent_log", {}),
+        sends={},
+        now=NOW,
+        **kw,
+    )
+
+
+# ------------------------------------------------------------------ the draft-time rules
+
+
+def test_a_draft_a_block_rule_stops_is_not_made_on_any_channel(fake, monkeypatch):
+    store = {}
+    made = _draft(fake, store, text="Hi [name], please find the report attached.")
+    assert not made["ok"] and made["error_kind"] == "rulebook" and store == {}
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    imap = FakeDrafts()
+    made = drafts.draft("email:ada@example.org", "Dear [Name], hello.", store=store,
+                        registry={"email": Email(imap=lambda: imap)}, now=NOW)  # fmt: skip
+    assert (
+        not made["ok"]
+        and made["error_kind"] == "rulebook"
+        and imap.appended == []
+        and store == {}
+    )
+
+
+def test_a_draft_record_keeps_its_text_out_of_listings_and_pins_files_by_hash(
+    fake, tmp_path
+):
+    store = {}
+    report = tmp_path / "report.pdf"
+    report.write_bytes(b"%PDF first")
+    made = _draft(fake, store, attachments=[_file(report)], send_by="2026-11-07", expects_reply=True,
+                  intent="Get the numbers confirmed", preconditions=["the client confirmed the dates"])  # fmt: skip
+    record = made["draft"]
+    assert made["ok"] and "text" not in record and "text" in store[record["id"]]
+    assert record["attachments"][0]["sha256"] == hashlib.sha256(b"%PDF first").hexdigest()
+    assert record["attachments"][0]["path"] == str(report)
+    assert record["state"] == "drafted"  # the precondition is not met yet
+    with pytest.raises(
+        NotSupported, match="attachments"
+    ):  # as send: what the channel cannot carry
+        drafts.draft(
+            REF,
+            "Here it is.",
+            attachments=[_file(report)],
+            store={},
+            registry={"fake": demo_channel()},
+        )
+    assert (
+        record["body_hash"]
+        and record["origin"] == "correspond"
+        and record["expects_reply"]
+    )
+    assert record["preconditions"] == [
+        {"text": "the client confirmed the dates", "met": None}
+    ]
+    assert [d["id"] for d in drafts.drafts(store=store, state="drafted")] == [
+        record["id"]
+    ]
+    marked = drafts.mark(
+        record["id"], met={"1": True}, store=store, registry=fake, now=NOW
+    )
+    assert marked["draft"]["state"] == "ready"
+
+
+def test_a_tailored_attachment_must_be_shown_before_the_record_is_ready(fake, tmp_path):
+    store = {}
+    cv = tmp_path / "cv.pdf"
+    cv.write_bytes(b"%PDF tailored")
+    made = _draft(
+        fake,
+        store,
+        attachments=[_file(cv)],
+        sources={"cv.pdf": "render-cv --for example"},
+    )
+    assert made["draft"]["state"] == "drafted"
+    shown = drafts.mark(
+        made["draft"]["id"],
+        shown={"cv.pdf": "https://example.org/preview/1"},
+        store=store,
+        registry=fake,
+    )
+    assert (
+        shown["draft"]["state"] == "ready" and shown["draft"]["attachments"][0]["shown"]
+    )
+
+
+# ------------------------------------------------------------------ the send-time checks
+
+
+def test_send_draft_refuses_a_changed_or_missing_file(fake, tmp_path):
+    store = {}
+    report = tmp_path / "report.pdf"
+    report.write_bytes(b"%PDF first")
+    made = _draft(fake, store, text="Here is the report.", attachments=[_file(report)])
+    report.write_bytes(b"%PDF second")
+    changed = _send(fake, store, made["draft"]["id"])
+    assert (
+        not changed.ok
+        and changed.error_kind == "rulebook"
+        and "attachment.wrong-version" in changed.error
+    )
+    report.unlink()
+    gone = _send(fake, store, made["draft"]["id"])
+    assert not gone.ok and "attachment.intended-missing" in gone.error
+    assert fake["fake"].sent == []
+
+
+def test_send_draft_refuses_an_unmet_precondition_and_a_passed_send_by(fake):
+    store = {}
+    made = _draft(
+        fake, store, preconditions=["the dates are confirmed"], send_by="2026-11-01"
+    )
+    result = _send(fake, store, made["draft"]["id"])
+    assert not result.ok and result.error_kind == "rulebook"
+    assert "draft.precondition-unmet" in result.error and "draft.expired" in result.error
+    assert fake["fake"].sent == []
+
+
+def test_a_stale_record_is_refused_until_the_operator_lifts_it(fake):
+    store = {}
+    made = _draft(fake, store, stale_when="2026-11-02")
+    result = _send(fake, store, made["draft"]["id"])
+    assert not result.ok and "conversation.moved" in result.error
+    assert store[made["draft"]["id"]]["state"] == "stale"
+    lifted = _send(fake, store, made["draft"]["id"],
+                   override="conversation.moved: send although the conversation moved", reason="checked by hand")  # fmt: skip
+    assert lifted.ok
+
+
+def test_others_writing_after_the_draft_mark_it_stale(fake):
+    store = {}
+    made = _draft(fake, store, stale_when=drafts.CONVERSATION_MOVED, seen_through=NOW)
+    later = demo_message(
+        conversation=REF,
+        text="Actually, hold on.",
+        message_id="m9",
+        sent_at=NOW + timedelta(hours=1),
+    )
+    fake["fake"].conversations["example/demo"].append(later)
+    result = _send(fake, store, made["draft"]["id"])
+    assert not result.ok and result.error_kind == "conversation_moved"
+    assert store[made["draft"]["id"]]["state"] == "stale" and fake["fake"].sent == []
+
+
+def test_a_sent_record_names_its_send_keeps_no_text_and_is_listed_for_replies(fake):
+    store, log = {}, {}
+    made = _draft(fake, store, expects_reply=True, intent="Get the export confirmed")
+    result = _send(fake, store, made["draft"]["id"], sent_log=log)
+    record = store[made["draft"]["id"]]
+    assert result.ok and record["state"] == "sent" and "text" not in record
+    assert (
+        record["sent"] in log
+        and log[record["sent"]]["rests_on"] == f"draft:{record['id']}"
+    )
+    awaited = drafts.drafts(store=store, state="sent", expects_reply=True)
+    assert [d["id"] for d in awaited] == [record["id"]] and awaited[0]["recipients"] == []
+    again = _send(fake, store, made["draft"]["id"])
+    assert (
+        not again.ok and again.error_kind == "validation" and len(fake["fake"].sent) == 1
+    )
+
+
+def test_a_dry_run_changes_nothing(fake):
+    store = {}
+    made = drafts.draft(REF, "Hello Ada.", store=store, registry=fake, dry_run=True)
+    assert made["ok"] and store == {}
+    real = _draft(fake, store)
+    before = dict(store[real["draft"]["id"]])
+    assert _send(fake, store, real["draft"]["id"], dry_run=True).ok
+    assert store[real["draft"]["id"]] == before and fake["fake"].sent == []
+
+
+def test_an_abandoned_record_is_never_sent(fake):
+    store = {}
+    made = _draft(fake, store)
+    drafts.mark(made["draft"]["id"], abandon=True, store=store, registry=fake)
+    result = _send(fake, store, made["draft"]["id"])
+    assert not result.ok and result.error_kind == "validation"
+    assert (
+        drafts.mark(made["draft"]["id"], met={"1": True}, store=store)["error_kind"]
+        == "validation"
+    )
+
+
+# ------------------------------------------------------------------ email: IMAP APPEND, one Message-ID
+
+
+class FakeDrafts:
+    """An IMAP server with a Drafts folder: LIST marks it, APPEND stores what is saved."""
+
+    def __init__(self, name="[Gmail]/Drafts"):
+        self.name = name
+        self.appended = []
+
+    def list(self):
+        return "OK", [
+            b'(\\HasNoChildren) "/" "INBOX"',
+            f'(\\HasNoChildren \\Drafts) "/" "{self.name}"'.encode(),
+        ]
+
+    def append(self, mailbox, flags, when, data):
+        self.appended.append((mailbox, flags, data))
+        return "OK", [b"[APPENDUID 7 42] APPEND completed"]
+
+    def logout(self):
+        pass
+
+
+class FakeSmtp:
+    def __init__(self):
+        self.sent = []
+
+    def send_message(self, message, to_addrs=None):
+        self.sent.append((message, to_addrs))
+
+    def quit(self):
+        pass
+
+
+def test_an_email_draft_is_appended_to_drafts_and_sent_with_the_same_message_id(
+    monkeypatch,
+):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    imap, smtp, store = FakeDrafts(), FakeSmtp(), {}
+    registry = {"email": Email(imap=lambda: imap, smtp=lambda: smtp)}
+    made = drafts.draft("email:ada@example.org", "The export is fixed.", title="The export", cc=["grace@example.org"],
+                        bcc=["audit@example.org"], expects_reply=True, store=store, registry=registry, now=NOW)  # fmt: skip
+    assert made["ok"], made
+    [(mailbox, flags, data)] = imap.appended
+    saved = BytesParser(policy=policy.default).parsebytes(data)
+    record = made["draft"]
+    assert flags == "(\\Draft)" and "Drafts" in mailbox and "Bcc" not in saved
+    assert (
+        record["message_id"] == saved["Message-ID"]
+        and record["platform_draft_id"] == "[Gmail]/Drafts/42"
+    )
+    assert record["recipients"] == [
+        "email:ada@example.org",
+        "email:grace@example.org",
+        "email:audit@example.org",
+    ]
+    result = drafts.send_draft(
+        record["id"], store=store, registry=registry, sent_log={}, sends={}, now=NOW
+    )
+    assert result.ok, result
+    [(message, to_addrs)] = smtp.sent
+    assert message["Message-ID"] == record["message_id"] == result.message_id
+    assert "audit@example.org" in to_addrs and "Bcc" not in message
+
+
+def test_the_drafts_folder_setting_wins_and_a_server_without_one_gets_drafts(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+
+    class Plain(FakeDrafts):
+        def list(self):
+            return "OK", [b'(\\HasNoChildren) "/" "INBOX"']
+
+    imap = Plain()
+    drafts.draft(
+        "email:ada@example.org",
+        "Hello.",
+        store={},
+        registry={"email": Email(imap=lambda: imap)},
+        now=NOW,
+    )
+    assert imap.appended[0][0] == '"Drafts"' or imap.appended[0][0] == "Drafts"
+    monkeypatch.setenv("CORRESPOND_EMAIL_DRAFTS_FOLDER", "Brouillons")
+    drafts.draft(
+        "email:ada@example.org",
+        "Hello.",
+        store={},
+        registry={"email": Email(imap=lambda: imap)},
+        now=NOW,
+    )
+    assert "Brouillons" in imap.appended[1][0]
+
+
+# ------------------------------------------------------------------ the tools
+
+
+def test_the_tools_draft_list_mark_and_send(monkeypatch, tmp_path):
+    from correspond.registry import register_channel
+
+    monkeypatch.setenv("CORRESPOND_DATA_DIR", str(tmp_path / "data"))
+    channel = FakeChannel("fake")
+    register_channel(channel, replace=True)
+    made = tools.draft(
+        REF, "Hello Ada.", precondition="the dates are confirmed", expects_reply=True
+    )
+    assert made["ok"] and made["draft"]["state"] == "drafted", made
+    draft_id = made["draft"]["id"]
+    assert [d["id"] for d in tools.drafts(state="drafted")["drafts"]] == [draft_id]
+    blocked = tools.send_draft(draft_id)
+    assert not blocked["ok"] and blocked["error_kind"] == "rulebook"
+    assert tools.draft_mark(draft_id, met="1=true")["draft"]["state"] == "ready"
+    sent = tools.send_draft(draft_id)
+    assert (
+        sent["ok"]
+        and tools.drafts(state="sent", expects_reply=True)["drafts"][0]["id"] == draft_id
+    )
+    refused = tools.draft(REF, "TODO: write this")
+    assert not refused["ok"] and refused["error_kind"] == "rulebook"
+
+
+def _file(path):
+    from correspond.model import Attachment
+
+    data = path.read_bytes()
+    return Attachment(ref=f"file:{path}", media_type="application/pdf", name=path.name, size=len(data),
+                      sha256=hashlib.sha256(data).hexdigest(), loader=lambda: data)  # fmt: skip

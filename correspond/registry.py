@@ -224,6 +224,11 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 default="INBOX",
             ),
             Setting(
+                key="drafts_folder",
+                env="CORRESPOND_EMAIL_DRAFTS_FOLDER",
+                what="the folder `correspond draft` saves drafts in (default: the one the server marks \\Drafts, else Drafts)",
+            ),
+            Setting(
                 key="trusted_authserv_ids",
                 env="CORRESPOND_EMAIL_TRUSTED_AUTHSERV_IDS",
                 what="comma-separated authserv-ids of your own receiving server; only their Authentication-Results can make a sender `domain`",

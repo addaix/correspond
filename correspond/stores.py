@@ -498,3 +498,8 @@ def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:
 def sent_store(*, data_dir: str | os.PathLike | None = None) -> MutableMapping[str, Any]:
     """The record of every real send (:mod:`correspond.sendlog`), under ``<data root>/sent/``."""
     return json_folder("sent", data_dir=data_dir)
+
+
+def draft_store(*, data_dir: str | os.PathLike | None = None) -> MutableMapping[str, Any]:
+    """The outbound records of :mod:`correspond.drafts`, under ``<data root>/drafts/`` (a draft's text stays here until it is sent)."""
+    return json_folder("drafts", data_dir=data_dir)
