@@ -56,6 +56,7 @@ __all__ = [
     "authored_thread",
     "capabilities",
     "channels",
+    "check",
     "close",
     "edit",
     "done",
@@ -362,18 +363,18 @@ def _addresses(text: str | None) -> tuple[str, ...]:
     return tuple(part.strip() for part in (text or "").split(",") if part.strip())
 
 
-def _native(text: str | None) -> dict:
-    """A draft's channel-specific fields, given flat as a JSON object (``None`` or blank: none)."""
+def _native(text: str | None, *, name: str = "native") -> dict:
+    """A draft's channel-specific fields (or another ``name``d object), given flat as a JSON object (``None`` or blank: none)."""
     if not (text or "").strip():
         return {}
     try:
         value = json.loads(text)
     except json.JSONDecodeError as error:
         raise ValueError(
-            f"native must be a JSON object; could not parse it: {error}"
+            f"{name} must be a JSON object; could not parse it: {error}"
         ) from None
     if not isinstance(value, dict):
-        raise ValueError(f"native must be a JSON object, not {type(value).__name__}")
+        raise ValueError(f"{name} must be a JSON object, not {type(value).__name__}")
     return value
 
 
@@ -431,6 +432,8 @@ _STOPPED = {
     "needs_approval": "held for the operator's approval by the before_send check",
     "before_send_unavailable": "not attempted: the before_send check is unavailable",
     "before_send_failed": "not attempted: the before_send check failed",
+    "rulebook": "stopped by the outbound rulebook",
+    "rulebook_unavailable": "not attempted: the outbound rulebook does not load",
 }
 
 
@@ -473,6 +476,12 @@ def _write_result(result: SendResult) -> dict:
     )
     return {
         **result.to_dict(),
+        # a rulebook that does not load is the operator's to fix: retrying changes nothing
+        **(
+            {"needs_operator": True}
+            if result.error_kind == "rulebook_unavailable"
+            else {}
+        ),
         "summary": summary,
         "text": summary + ("\n" + plan if plan else ""),
     }
@@ -499,8 +508,10 @@ def send(
     seen_through: str | None = None,
     approval: str | None = None,
     rests_on: str | None = None,
+    override: str | None = None,
+    reason: str | None = None,
 ) -> dict:
-    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""
+    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, "attached" with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`, both logged. Then the operator's before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""
     return _write_result(
         ops.send(
             ref,
@@ -522,6 +533,8 @@ def send(
             seen_through=seen_through or None,
             approval=approval or None,
             rests_on=rests_on or None,
+            override=override or None,
+            reason=reason or None,
         )
     )
 
@@ -534,10 +547,20 @@ def edit(
     *,
     dry_run: bool = False,
     require_check: bool = False,
+    override: str | None = None,
+    reason: str | None = None,
 ) -> dict:
-    """Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the before_send check, as for `send`."""
+    """Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the outbound rulebook and the before_send check, as for `send` (`override` and `reason` too)."""
     return _write_result(
-        ops.edit(ref, message_id, text, dry_run=dry_run, require_check=require_check)
+        ops.edit(
+            ref,
+            message_id,
+            text,
+            dry_run=dry_run,
+            require_check=require_check,
+            override=override or None,
+            reason=reason or None,
+        )
     )
 
 
@@ -556,14 +579,17 @@ def react(
     )
 
 
-def _local_file(channel: str, path: str, *, include_hidden: bool) -> tuple[str, bytes]:
+def _local_file(
+    channel: str, path: str, *, include_hidden: bool, for_upload: bool = True
+) -> tuple[str, bytes]:
     """``(real path, bytes)`` of a regular file to send on ``channel``, read no further than the channel's limit.
 
     A path through a hidden file or folder is refused unless ``include_hidden``; a folder,
-    a device or a pipe is refused before it is opened.
+    a device or a pipe is refused before it is opened. ``for_upload=False`` (a file only
+    checked, never sent) skips what the channel can take.
     """
-    caps = ops.capabilities(channel)
-    if caps.upload is Support.NONE:
+    caps = ops.capabilities(channel) if for_upload else None
+    if caps is not None and caps.upload is Support.NONE:
         raise NotSupported("upload", channel)
     real = os.path.realpath(os.path.expanduser(path))
     if not include_hidden and any(
@@ -586,7 +612,7 @@ def _local_file(channel: str, path: str, *, include_hidden: bool) -> tuple[str, 
             f"{real} is not a regular file (a folder, a device or a pipe)",
             kind="validation",
         )
-    limit = caps.max_upload_bytes
+    limit = caps.max_upload_bytes if caps is not None else None
     try:
         with open(real, "rb") as handle:
             data = handle.read(limit + 1) if limit else handle.read()
@@ -606,11 +632,15 @@ def _guess_type(real: str) -> str:
     return mimetypes.guess_type(real)[0] or "application/octet-stream"
 
 
-def _attachments(channel: str, paths: str | None, *, include_hidden: bool) -> tuple:
+def _attachments(
+    channel: str, paths: str | None, *, include_hidden: bool, for_upload: bool = True
+) -> tuple:
     """The files at ``paths`` (comma-separated) as draft attachments, each ``ref`` its real path."""
     found = []
     for path in _addresses(paths):
-        real, data = _local_file(channel, path, include_hidden=include_hidden)
+        real, data = _local_file(
+            channel, path, include_hidden=include_hidden, for_upload=for_upload
+        )
         found.append(
             Attachment(
                 ref=f"file:{real}",
@@ -636,8 +666,10 @@ def upload(
     idempotency_key: str | None = None,
     dry_run: bool = False,
     require_check: bool = False,
+    override: str | None = None,
+    reason: str | None = None,
 ) -> dict:
-    """Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file's own name by default); `media_type` is guessed from the file's real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel's own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The before_send check sees that metadata, never the contents, so never upload a file the user did not ask to send."""
+    """Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file's own name by default); `media_type` is guessed from the file's real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel's own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The outbound rulebook's file rules and the before_send check see that metadata, never the contents, so never upload a file the user did not ask to send (`override` and `reason` as for `send`)."""
     channel = ConversationRef.parse(ref).channel
     real, data = _local_file(channel, path, include_hidden=include_hidden)
     return _write_result(
@@ -651,8 +683,67 @@ def upload(
             idempotency_key=idempotency_key or None,
             dry_run=dry_run,
             require_check=require_check,
+            override=override or None,
+            reason=reason or None,
         )
     )
+
+
+@_as_result
+def check(
+    ref: str,
+    text: str,
+    *,
+    title: str | None = None,
+    attach: str | None = None,
+    include_hidden: bool = False,
+    when: str = "send",
+    record: str | None = None,
+    override: str | None = None,
+    reason: str | None = None,
+) -> dict:
+    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
+    from correspond import rulebook as rules
+    from correspond.ops import _channel_names
+
+    channel = ConversationRef.parse(ref).channel
+    draft = Draft(
+        text=text,
+        title=title,
+        attachments=_attachments(
+            channel, attach, include_hidden=include_hidden, for_upload=False
+        ),
+    )
+    try:
+        verdict = rules.check(
+            draft,
+            when=when,
+            record=_native(record, name="record") or None,
+            channel=_channel_names(ConversationRef.parse(ref)),
+            override=override or None,
+            reason=reason or None,
+        )
+    except rules.RulebookUnavailable as error:
+        return _failure(error, "rulebook_unavailable", ref=ref, needs_operator=True)
+    except rules.RulebookError as error:
+        return _failure(error, "validation", ref=ref)
+    summary = f"rulebook on {ref} at {when}: {verdict.line()}"
+    lines = [summary] + [
+        f"  {f.severity}{' (overridden)' if f.overridden else ''}: {f.rule}: {f.message}"
+        for f in verdict.findings
+    ]
+    return {
+        "ok": not verdict.blocked,
+        **(
+            {"error_kind": "rulebook", "error": verdict.reason()}
+            if verdict.blocked
+            else {}
+        ),
+        "ref": ref,
+        **verdict.to_dict(),
+        "summary": summary,
+        "text": "\n".join(lines),
+    }
 
 
 @_as_result
@@ -1233,6 +1324,7 @@ TOOLS = [
     read,
     listen,
     audience,
+    check,
     send,
     sent,
     replies,
@@ -1278,6 +1370,7 @@ SIDE_EFFECTS = {
     "read": "external-read",
     "listen": "external-read",
     "audience": "external-read",
+    "check": "read",
     "send": "external",
     "sent": "read",
     "replies": "external-read",

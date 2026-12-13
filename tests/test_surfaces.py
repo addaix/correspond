@@ -20,6 +20,7 @@ TOOL_NAMES = [
     "read",
     "listen",
     "audience",
+    "check",
     "send",
     "sent",
     "replies",

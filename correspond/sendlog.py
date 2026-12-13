@@ -3,7 +3,8 @@
 A send is recorded when it goes out (``state`` ``sent``; a write that failed in a way that may still have posted is recorded ``unconfirmed``), with or without an ``idempotency_key``: the
 conversation, the time, the message id and link, the draft's fingerprint
 (:func:`correspond.idempotency.fingerprint`) and the ``approval`` and ``rests_on``
-references the caller passed, untouched. **The text is never kept**: the fingerprint says
+references the caller passed, untouched, and the outbound rulebook findings it overrode, with
+their reasons. **The text is never kept**: the fingerprint says
 whether a draft is one already sent, and the conversation itself holds the words.
 :func:`sent` lists the records (``correspond sent <ref> [--since]``). The default store is
 files under the data root (:func:`correspond.stores.sent_store`); a ``dict`` replaces it in
@@ -38,8 +39,13 @@ def record_send(
     rests_on: str | None = None,
     idempotency_key: str | None = None,
     state: str = "sent",
+    overrides: list[Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""
+    """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict.
+
+    ``overrides`` are the outbound rulebook findings the send lifted, each ``{rule, reason}``
+    (:mod:`correspond.rulebook`), kept as ``rulebook_overrides`` when there are any.
+    """
     record = {
         "conversation": conversation,
         "sent_in": result.get(
@@ -54,6 +60,8 @@ def record_send(
         "idempotency_key": idempotency_key,
         "state": state,
     }
+    if overrides:
+        record["rulebook_overrides"] = [dict(o) for o in overrides]
     name = sha256(f"{conversation}|{fingerprint}|{record['at']}".encode()).hexdigest()[
         :16
     ]

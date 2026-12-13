@@ -36,6 +36,7 @@ from correspond.errors import (
     ChannelError,
     CorrespondError,
     PRECONDITION_KINDS,
+    RULEBOOK_KINDS,
     InvalidRef,
 )
 
@@ -1051,7 +1052,7 @@ class SendResult:
     retry_after: float | None = None
 
     def __post_init__(self):
-        kinds = ERROR_KINDS + CHECK_KINDS + PRECONDITION_KINDS
+        kinds = ERROR_KINDS + CHECK_KINDS + PRECONDITION_KINDS + RULEBOOK_KINDS
         if self.error_kind is not None and self.error_kind not in kinds:
             raise ValueError(
                 f"error_kind must be one of {kinds}, not {self.error_kind!r}"

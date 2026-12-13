@@ -32,6 +32,7 @@ from typing import Any
 __all__ = [
     "CHECK_KINDS",
     "PRECONDITION_KINDS",
+    "RULEBOOK_KINDS",
     "ERROR_KINDS",
     "BeforeSendFailed",
     "BeforeSendUnavailable",
@@ -65,6 +66,13 @@ CHECK_KINDS = (
     "needs_approval",  # the check holds the draft until the operator approves it
     "before_send_unavailable",  # the configured check could not be loaded, so no write goes ahead (fail closed)
     "before_send_failed",  # the check crashed or answered outside its contract, so the write did not go ahead
+)
+
+
+#: Why the outbound rulebook (:mod:`correspond.rulebook`) stopped a write: the draft itself is wrong.
+RULEBOOK_KINDS = (
+    "rulebook",  # a block rule fired (an unfilled slot, an attachment mentioned and missing): fix the draft, or override with the rule's phrase and a reason
+    "rulebook_unavailable",  # the operator's rulebook (or the config naming it) does not load, so no write goes ahead until the operator fixes it (fail closed)
 )
 
 

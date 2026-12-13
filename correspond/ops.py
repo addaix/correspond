@@ -747,6 +747,61 @@ def _invalid(
     )
 
 
+#: ``_checked_write(ruled=...)`` for a write the outbound rulebook does not cover (a reaction, a label, closing).
+_NOT_RULED = object()
+
+
+def _rulebook(
+    ruled: Any,
+    ref: ConversationRef,
+    *,
+    rulebook: Any,
+    override: Any,
+    reason: str | None,
+) -> tuple[dict, str | None]:
+    """``(plan lines, (error_kind, why the write stops) or None)``: the outbound rulebook's verdict at send time.
+
+    A rulebook that does not load stops the write as ``rulebook_unavailable``; a caller's
+    mistake (an override without a reason) as ``validation``.
+    """
+    from correspond import rulebook as rules
+
+    try:
+        verdict = rules.check(
+            ruled,
+            when="send",
+            channel=_channel_names(ref),
+            rulebook=rulebook,
+            override=override,
+            reason=reason,
+        )
+    except rules.RulebookUnavailable as error:
+        lines = {"rulebook": f"unavailable: {error}"}
+        return lines, ("rulebook_unavailable", f"{error}; nothing is sent")
+    except rules.RulebookError as error:
+        return {"rulebook": f"not run: {error}"}, ("validation", str(error))
+    lines: dict[str, Any] = {"rulebook": verdict.line()}
+    if verdict.findings:
+        lines["rulebook_findings"] = [f.to_dict() for f in verdict.findings]
+    if verdict.overrides:
+        lines["rulebook_overrides"] = [dict(o) for o in verdict.overrides]
+    return lines, (("rulebook", verdict.reason()) if verdict.blocked else None)
+
+
+def _channel_names(ref: ConversationRef) -> tuple[str, ...]:
+    """The names a rule's ``scope`` may use for ``ref``'s channel: its own, and for an account the built-in channel it is an account of."""
+    names = [ref.channel]
+    try:
+        from correspond.registry import accounts
+
+        base = accounts(strict=False).get(ref.channel)
+    except Exception:  # noqa: BLE001 -- an unreadable config stops the write elsewhere; the scope then has one name
+        base = None
+    if base and base not in names:
+        names.append(base)
+    return tuple(names)
+
+
 def _checked_write(
     adapter: Any,
     ref: ConversationRef,
@@ -760,18 +815,46 @@ def _checked_write(
     write: Callable[[bool], SendResult],
     message_id: str | None = None,
     audience: str | None = None,
+    ruled: Any = _NOT_RULED,
+    rulebook: Any = None,
+    override: Any = None,
+    reason: str | None = None,
 ) -> SendResult:
-    """Rehearse the write, run the ``before_send`` check, then write for real unless ``dry_run``.
+    """Rehearse the write, run the outbound rulebook and the ``before_send`` check, then write for real unless ``dry_run``.
 
     The adapter's own dry run goes first (it contacts nothing), so a draft the channel
     rejects is reported before any audience lookup, and a stopped write still shows the plan
-    it would have run. Nothing is sent unless the check lets it go.
+    it would have run. The rulebook (:mod:`correspond.rulebook`) reads ``ruled`` (the draft
+    unless given; ``_NOT_RULED`` for a write it does not cover) and runs before the
+    ``before_send`` check, whatever check is configured. Nothing is sent unless both let it go.
     """
     from correspond.outbound import check
 
     rehearsal = _write(adapter, ref, operation, True, lambda: write(True))
     if rehearsal.error_kind == "validation":
         return dataclasses.replace(rehearsal, dry_run=dry_run)
+    rule_lines: dict[str, Any] = {}
+    if ruled is not _NOT_RULED:
+        rule_lines, blocked = _rulebook(
+            draft if ruled is None else ruled,
+            ref,
+            rulebook=rulebook,
+            override=override,
+            reason=reason,
+        )
+        if blocked is not None:
+            kind, why = blocked
+            return SendResult(
+                ok=False,
+                channel=adapter.name,
+                conversation=ref.encoded,
+                operation=operation,
+                dry_run=dry_run,
+                account=rehearsal.account,
+                plan={**rehearsal.plan, **rule_lines},
+                error=why,
+                error_kind=kind,
+            )
     lines, stopped = check(
         ref,
         draft,
@@ -789,7 +872,7 @@ def _checked_write(
             if dry_run
             else _write(adapter, ref, operation, False, lambda: write(False))
         )
-        return dataclasses.replace(result, plan={**result.plan, **lines})
+        return dataclasses.replace(result, plan={**result.plan, **rule_lines, **lines})
     return SendResult(
         ok=False,
         channel=adapter.name,
@@ -797,7 +880,7 @@ def _checked_write(
         operation=operation,
         dry_run=dry_run,
         account=rehearsal.account,
-        plan={**rehearsal.plan, **lines},
+        plan={**rehearsal.plan, **rule_lines, **lines},
         error=stopped.reason,
         error_kind=stopped.error_kind,
     )
@@ -957,6 +1040,7 @@ def _record_send(
             rests_on=rests_on,
             idempotency_key=key,
             state="sent" if result.ok else "unconfirmed",
+            overrides=result.plan.get("rulebook_overrides"),
         )
     except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
         return dataclasses.replace(
@@ -1118,6 +1202,9 @@ def send(
     approval: str | None = None,
     rests_on: str | None = None,
     sent_log: MutableMapping[str, Any] | None = None,
+    rulebook: Any = None,
+    override: Mapping[str, str] | Iterable[str] | str | None = None,
+    reason: str | None = None,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
 
@@ -1144,7 +1231,14 @@ def send(
     ``notify`` names who must be notified (``Draft.notify``); the channel's writer
     guarantees it (a mention added, an address copied) or the send fails with
     ``NotSupported("notify")``.
-    ``before_send(ref, draft, audience)`` runs first, on the dry run too; when ``None``, the
+    The outbound rulebook (:mod:`correspond.rulebook`) runs first, on the dry run too: a
+    ``block`` finding (an unfilled ``[name]``, "attached" with nothing attached) stops the
+    send with ``error_kind="rulebook"``, and the plan's ``rulebook`` line gives the verdict.
+    ``rulebook`` replaces the rules (default: the shipped ones plus the operator's file);
+    ``override`` (``{rule id: the rule's override phrase}``, or ``"<id>: <phrase>"`` strings)
+    lifts a finding, with a ``reason``, which the plan and so the sent log keep. ``edit`` and
+    ``upload`` take the same three.
+    ``before_send(ref, draft, audience)`` runs next, on the dry run too; when ``None``, the
     config's ``before_send`` reference, else :func:`correspond.outbound.notice`.
     ``require_check`` (or ``$CORRESPOND_REQUIRE_CHECK``) stops the send with
     ``before_send_unavailable`` when that would be :func:`~correspond.outbound.notice`: for
@@ -1295,6 +1389,10 @@ def send(
         registry=registry,
         write=write,
         audience=audience,
+        ruled=None,
+        rulebook=rulebook,
+        override=override,
+        reason=reason,
     )
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
@@ -1499,8 +1597,11 @@ def edit(
     registry: Mapping[str, Any] | None = None,
     before_send: Callable[..., None] | None = None,
     require_check: bool = False,
+    rulebook: Any = None,
+    override: Mapping[str, str] | Iterable[str] | str | None = None,
+    reason: str | None = None,
 ) -> SendResult:
-    """Replace the text of a message correspond's account wrote; the ``before_send`` check runs first, as for :func:`send`."""
+    """Replace the text of a message correspond's account wrote; the outbound rulebook and the ``before_send`` check run first, as for :func:`send`."""
     adapter, ref = _adapter_for(ref, "edit", registry)
     draft = Draft(text=text)
     problem = _feature_check(adapter, draft) or (
@@ -1521,6 +1622,11 @@ def edit(
         write=lambda rehearse: adapter.edit(
             ref, str(message_id), draft, dry_run=rehearse
         ),
+        # the message was posted earlier, maybe with files: an edit cannot tell
+        ruled={"text": text, "attachments": None},
+        rulebook=rulebook,
+        override=override,
+        reason=reason,
     )
 
 
@@ -1632,6 +1738,9 @@ def upload(
     require_check: bool = False,
     idempotency_key: str | None = None,
     sends: MutableMapping[str, Any] | None = None,
+    rulebook: Any = None,
+    override: Mapping[str, str] | Iterable[str] | str | None = None,
+    reason: str | None = None,
 ) -> SendResult:
     """Send a file to a conversation.
 
@@ -1646,6 +1755,9 @@ def upload(
     ``bytes``, ``sha256`` and, when the caller read it from disk, ``source`` (its path), so a
     check can hold a large, unknown or out-of-place file. It never sees the contents: a
     check that must vet them should hold or refuse.
+
+    The outbound rulebook runs before that check, as for :func:`send`: an upload carries no
+    text (its name is not prose), so only the rules over attachments and a record apply.
     """
     adapter, ref = _adapter_for(ref, "upload", registry)
     native = dict(native or {})
@@ -1717,6 +1829,21 @@ def upload(
         require_check=require_check,
         registry=registry,
         write=write,
+        ruled=Draft(
+            text="",
+            attachments=(
+                Attachment(
+                    ref=source or name,
+                    media_type=media_type,
+                    name=name,
+                    size=len(data),
+                    sha256=upload["sha256"],
+                ),
+            ),
+        ),
+        rulebook=rulebook,
+        override=override,
+        reason=reason,
     )
     if source:  # what is really sent, whatever the name says
         result = dataclasses.replace(result, plan={"source": source, **result.plan})
