@@ -919,7 +919,7 @@ def test_a_key_file_that_stays_empty_is_an_error_never_an_empty_key(tmp_path, mo
     monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
     monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
 
-    def lost(src, dst):  # a full disk, or a run killed between steps: nothing lands at the key's name
+    def lost(src, dst):  # no hard links; the in-place create then finds a name that is gone again
         raise OSError("no hard links on this file system")
 
     monkeypatch.setattr(drafts.os, "link", lost)
