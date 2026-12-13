@@ -87,6 +87,19 @@ recipients, can be forwarded, and cannot be recalled.
 
 Read and listen to a folder per reference; send with threading headers.
 
+#### discard_draft(platform_draft_id)
+
+Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.
+
+It is flagged `\Deleted` and expunged by its UID alone (`UID EXPUNGE`: a
+`platform_draft_id` exists only when the server answered `APPENDUID`, so it has
+UIDPLUS). Returns `{"outcome", "reason"}`: `removed`, `not_found` (no message
+has that UID any more: edited or deleted in a mail client), or `left` (still
+there, or unknown). Never raises: the message already went out.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### parse_ref(id)
 
 `""` for the folder, or an address; either may add `?folder=` (and the folder `?from=`).
@@ -111,6 +124,18 @@ Messages in the reference’s folder (from its address or senders, if it names a
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
+
+#### save_draft(ref, draft, , dry_run=False)
+
+Save `draft` in the Drafts folder (IMAP `APPEND`, flagged `\Draft`), as it would be sent.
+
+The folder is the `drafts_folder` setting, else the one the server marks
+`\Drafts` (Gmail’s `[Gmail]/Drafts`), else `Drafts`. The message carries its
+own `Message-ID` (`native["message_id"]` when given): the send of this draft
+uses the same one, so the sent copy can be found. Nothing is sent.
+
+* **Return type:**
+  [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
 #### send(ref, draft, , dry_run=False)
 

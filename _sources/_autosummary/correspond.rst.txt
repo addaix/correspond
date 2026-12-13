@@ -90,6 +90,7 @@
    authored
    channel
    channels
+   drafts
    errors
    idempotency
    mcp

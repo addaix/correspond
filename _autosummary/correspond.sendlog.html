@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp_desktop.html">correspond.channels.whatsapp_desktop</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
@@ -449,7 +450,7 @@ tests. A send made with another tool leaves no record: post through <a class="re
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.sendlog.record_send" title="correspond.sendlog.record_send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_send</span></code></a>(log, conversation, result, *, ...)</p></td>
-<td><p>Add one record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it; <code class="docutils literal notranslate"><span class="pre">result</span></code> is the <a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a> as a dict.</p></td>
+<td><p>Add one record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it, with its <code class="docutils literal notranslate"><span class="pre">key</span></code> in the log; <code class="docutils literal notranslate"><span class="pre">result</span></code> is the <a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a> as a dict.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.sendlog.sent" title="correspond.sendlog.sent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sent</span></code></a>(log[, conversation, since])</p></td>
 <td><p>The records of <code class="docutils literal notranslate"><span class="pre">log</span></code>, oldest first, for one <code class="docutils literal notranslate"><span class="pre">conversation</span></code> (encoded) and from <code class="docutils literal notranslate"><span class="pre">since</span></code> on.</p></td>
@@ -460,7 +461,7 @@ tests. A send made with another tool leaves no record: post through <a class="re
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.sendlog.record_send">
 <span class="sig-prename descclassname"><span class="pre">correspond.sendlog.</span></span><span class="sig-name descname"><span class="pre">record_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fingerprint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">approval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rests_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sent'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overrides</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/sendlog.html#record_send"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.sendlog.record_send" title="Link to this definition">#</a></dt>
-<dd><p>Add one record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it; <code class="docutils literal notranslate"><span class="pre">result</span></code> is the <a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a> as a dict.</p>
+<dd><p>Add one record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it, with its <code class="docutils literal notranslate"><span class="pre">key</span></code> in the log; <code class="docutils literal notranslate"><span class="pre">result</span></code> is the <a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a> as a dict.</p>
 <p><code class="docutils literal notranslate"><span class="pre">overrides</span></code> are the outbound rulebook findings the send lifted, each <code class="docutils literal notranslate"><span class="pre">{rule,</span> <span class="pre">reason}</span></code>
 (<a class="reference internal" href="correspond.rulebook.html#module-correspond.rulebook" title="correspond.rulebook"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.rulebook</span></code></a>), kept as <code class="docutils literal notranslate"><span class="pre">rulebook_overrides</span></code> when there are any.</p>
 <dl class="field-list simple">

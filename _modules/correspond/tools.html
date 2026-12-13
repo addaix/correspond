@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1496,6 +1496,162 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_pairs</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">last</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``name=value`` items, one per line, or separated by ``;`` when there is one line.</span>
+
+<span class="sd">    The name ends at the first ``=`` (a link or a command keeps its own), or at the last</span>
+<span class="sd">    one with ``last`` (a precondition's text may hold ``=``, its value never does).</span>
+<span class="sd">    """</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">continue</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">sep</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span> <span class="k">if</span> <span class="n">last</span> <span class="k">else</span> <span class="n">item</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">sep</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> takes name=value items separated by ';', not </span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">found</span><span class="p">[</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draft_line</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">flags</span> <span class="o">=</span> <span class="s2">" · expects a reply"</span> <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"expects_reply"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'state'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'?'</span><span class="si">:</span><span class="s2">&lt;9</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">' · '</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">record</span><span class="p">[</span><span class="s1">'subject'</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'subject'</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">' · send by '</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s1">'send_by'</span><span class="p">])</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'send_by'</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}{</span><span class="n">flags</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">draft</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reply_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">bcc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attach</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">send_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">expects_reply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">precondition</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">stale_when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seen_through</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Prepare a message without sending it: one outbound record that follows it from draft to sent (`drafts` lists them, `send-draft` sends one). The outbound rulebook runs first, at draft time: a draft it blocks is not made, on any channel (`error_kind` `rulebook`: fix the text). On email the draft is saved in the mailbox's Drafts folder, where the operator sees it; elsewhere correspond keeps the text under its data root until the send. `attach` (comma-separated paths) pins each file by its SHA-256: a file that changes before the send stops it. `source` names the command that rendered a tailored file (`name=command`, several joined by `;`, or one per line when a command holds `;`): it must be shown to the operator (`draft-mark --shown`) before the record is ready. `send_by` (a date or ISO time) is when it must go out by; `precondition` (several joined by `;`) are conditions someone must mark met (`draft-mark --met`); `intent` is one line saying what the message is for; `expects_reply` lists it for whoever tracks awaited replies; `stale_when` is a date after which it is stale, or `conversation_moved` (others writing in the conversation after now make it stale; `seen_through` sets that moment). `dry_run` checks and shows the record without storing it or touching the mailbox. `require_check` is kept with the record: its send then stops unless a real before_send check is configured."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
+
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">channel</span>
+    <span class="n">made</span> <span class="o">=</span> <span class="n">_drafts</span><span class="o">.</span><span class="n">draft</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">text</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+        <span class="n">reply_to</span><span class="o">=</span><span class="n">reply_to</span><span class="p">,</span>
+        <span class="n">cc</span><span class="o">=</span><span class="n">_addresses</span><span class="p">(</span><span class="n">cc</span><span class="p">),</span>
+        <span class="n">bcc</span><span class="o">=</span><span class="n">_addresses</span><span class="p">(</span><span class="n">bcc</span><span class="p">),</span>
+        <span class="n">attachments</span><span class="o">=</span><span class="n">_attachments</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">attach</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">),</span>
+        <span class="n">sources</span><span class="o">=</span><span class="n">_pairs</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">),</span>
+        <span class="n">send_by</span><span class="o">=</span><span class="n">send_by</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">expects_reply</span><span class="o">=</span><span class="n">expects_reply</span><span class="p">,</span>
+        <span class="n">preconditions</span><span class="o">=</span><span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">precondition</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()],</span>
+        <span class="n">intent</span><span class="o">=</span><span class="n">intent</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">stale_when</span><span class="o">=</span><span class="n">stale_when</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">seen_through</span><span class="o">=</span><span class="n">seen_through</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">made</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]:</span>
+        <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'dry run: '</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">dry_run</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">no draft for </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">made</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">made</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">}</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="n">made</span><span class="p">[</span><span class="s2">"draft"</span><span class="p">]</span>
+    <span class="n">verb</span> <span class="o">=</span> <span class="s2">"would draft"</span> <span class="k">if</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="s2">"drafted"</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_draft_line</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'check'</span><span class="p">][</span><span class="s1">'line'</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'check'</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'unchecked'</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">made</span><span class="p">,</span> <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">}</span>
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">drafts</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">expects_reply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned or failed; `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_since</span>
+
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_drafts</span><span class="o">.</span><span class="n">drafts</span><span class="p">(</span>
+        <span class="n">state</span><span class="o">=</span><span class="n">state</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">expects_reply</span><span class="o">=</span><span class="kc">True</span> <span class="k">if</span> <span class="n">expects_reply</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">since</span><span class="o">=</span><span class="n">parse_since</span><span class="p">(</span><span class="n">since</span><span class="p">)</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">_draft_line</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> draft record(s)"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" in state </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">state</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"drafts"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">summary</span><span class="p">,</span> <span class="o">*</span><span class="n">lines</span><span class="p">]),</span>
+    <span class="p">}</span>
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">draft_mark</span><span class="p">(</span>
+    <span class="n">draft_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">shown</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">met</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">abandon</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">retry</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record, `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key). Changes only correspond's own records."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
+
+    <span class="n">met_values</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">value</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"true"</span><span class="p">,</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">,</span> <span class="s2">"met"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">_pairs</span><span class="p">(</span><span class="n">met</span><span class="p">,</span> <span class="s2">"met"</span><span class="p">,</span> <span class="n">last</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="n">marked</span> <span class="o">=</span> <span class="n">_drafts</span><span class="o">.</span><span class="n">mark</span><span class="p">(</span>
+        <span class="n">draft_id</span><span class="p">,</span>
+        <span class="n">shown</span><span class="o">=</span><span class="n">_pairs</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="s2">"shown"</span><span class="p">),</span>
+        <span class="n">met</span><span class="o">=</span><span class="n">met_values</span><span class="p">,</span>
+        <span class="n">abandon</span><span class="o">=</span><span class="n">abandon</span><span class="p">,</span>
+        <span class="n">retry</span><span class="o">=</span><span class="n">retry</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">marked</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"error"</span><span class="p">],</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]}</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"marked </span><span class="si">{</span><span class="n">_draft_line</span><span class="p">(</span><span class="n">marked</span><span class="p">[</span><span class="s1">'draft'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">marked</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">}</span>
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">send_draft</span><span class="p">(</span>
+    <span class="n">draft_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies &lt;ref&gt; --to draft:&lt;id&gt;` finds the answers. Run it with `dry_run` first."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
+
+    <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>
+        <span class="n">_drafts</span><span class="o">.</span><span class="n">send_draft</span><span class="p">(</span>
+            <span class="n">draft_id</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="label">
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.label">[docs]</a>
 <span class="nd">@_as_result</span>
@@ -2142,6 +2298,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">audience</span><span class="p">,</span>
     <span class="n">check</span><span class="p">,</span>
     <span class="n">send</span><span class="p">,</span>
+    <span class="n">draft</span><span class="p">,</span>
+    <span class="n">drafts</span><span class="p">,</span>
+    <span class="n">draft_mark</span><span class="p">,</span>
+    <span class="n">send_draft</span><span class="p">,</span>
     <span class="n">sent</span><span class="p">,</span>
     <span class="n">replies</span><span class="p">,</span>
     <span class="n">edit</span><span class="p">,</span>
@@ -2188,6 +2348,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"send"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
+    <span class="s2">"draft"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>  <span class="c1"># an email draft is saved in the mailbox</span>
+    <span class="s2">"drafts"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+    <span class="s2">"draft_mark"</span><span class="p">:</span> <span class="s2">"local"</span><span class="p">,</span>
+    <span class="s2">"send_draft"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
     <span class="s2">"sent"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"replies"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"edit"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>

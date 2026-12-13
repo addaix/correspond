@@ -855,7 +855,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None)
+### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -888,7 +888,9 @@ send with `error_kind="rulebook"`, and the plan’s `rulebook` line gives the ve
 `rulebook` replaces the rules (default: the shipped ones plus the operator’s file);
 `override` (`{rule id: the rule's override phrase}`, or `"<id>: <phrase>"` strings)
 lifts a finding, with a `reason`, which the plan and so the sent log keep. `edit` and
-`upload` take the same three.
+`upload` take the same three. `record` is the draft’s outbound record
+([`correspond.drafts.send_draft()`](correspond.drafts.html.md#correspond.drafts.send_draft) passes it), which the record rules read: its pinned
+attachments, `send_by`, preconditions and state.
 `before_send(ref, draft, audience)` runs next, on the dry run too; when `None`, the
 config’s `before_send` reference, else [`correspond.outbound.notice()`](correspond.outbound.html.md#correspond.outbound.notice).
 `require_check` (or `$CORRESPOND_REQUIRE_CHECK`) stops the send with
@@ -963,6 +965,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`authored`](correspond.authored.html.md#module-correspond.authored)           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
 | [`channel`](correspond.channel.html.md#module-correspond.channel)             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
 | [`channels`](correspond.channels.html.md#module-correspond.channels)           | The built-in channel adapters, one module each.                                                                                  |
+| [`drafts`](correspond.drafts.html.md#module-correspond.drafts)               | Outbound drafts: one record per message, from the draft to the send.                                                             |
 | [`errors`](correspond.errors.html.md#module-correspond.errors)               | What correspond raises, and the vocabulary a failed write reports.                                                               |
 | [`idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
 | [`mcp`](correspond.mcp.html.md#module-correspond.mcp)                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |

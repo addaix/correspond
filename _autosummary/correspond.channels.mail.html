@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp_desktop.html">correspond.channels.whatsapp_desktop</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
@@ -533,6 +534,22 @@ recipients, can be forwarded, and cannot be recalled.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.mail.Email.discard_draft">
+<span class="sig-name descname"><span class="pre">discard_draft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">platform_draft_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.discard_draft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.discard_draft" title="Link to this definition">#</a></dt>
+<dd><p>Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.</p>
+<p>It is flagged <code class="docutils literal notranslate"><span class="pre">\Deleted</span></code> and expunged by its UID alone (<code class="docutils literal notranslate"><span class="pre">UID</span> <span class="pre">EXPUNGE</span></code>: a
+<code class="docutils literal notranslate"><span class="pre">platform_draft_id</span></code> exists only when the server answered <code class="docutils literal notranslate"><span class="pre">APPENDUID</span></code>, so it has
+UIDPLUS). Returns <code class="docutils literal notranslate"><span class="pre">{&quot;outcome&quot;,</span> <span class="pre">&quot;reason&quot;}</span></code>: <code class="docutils literal notranslate"><span class="pre">removed</span></code>, <code class="docutils literal notranslate"><span class="pre">not_found</span></code> (no message
+has that UID any more: edited or deleted in a mail client), or <code class="docutils literal notranslate"><span class="pre">left</span></code> (still
+there, or unknown). Never raises: the message already went out.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="correspond.channels.mail.Email.parse_ref">
 <span class="sig-name descname"><span class="pre">parse_ref</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.parse_ref"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.parse_ref" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the folder, or an address; either may add <code class="docutils literal notranslate"><span class="pre">?folder=</span></code> (and the folder <code class="docutils literal notranslate"><span class="pre">?from=</span></code>).</p>
@@ -569,6 +586,21 @@ recipients, can be forwarded, and cannot be recalled.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="correspond.model.html#correspond.model.Message" title="correspond.model.Message"><code class="xref py py-class docutils literal notranslate"><span class="pre">Message</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.mail.Email.save_draft">
+<span class="sig-name descname"><span class="pre">save_draft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.save_draft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.save_draft" title="Link to this definition">#</a></dt>
+<dd><p>Save <code class="docutils literal notranslate"><span class="pre">draft</span></code> in the Drafts folder (IMAP <code class="docutils literal notranslate"><span class="pre">APPEND</span></code>, flagged <code class="docutils literal notranslate"><span class="pre">\Draft</span></code>), as it would be sent.</p>
+<p>The folder is the <code class="docutils literal notranslate"><span class="pre">drafts_folder</span></code> setting, else the one the server marks
+<code class="docutils literal notranslate"><span class="pre">\Drafts</span></code> (Gmail’s <code class="docutils literal notranslate"><span class="pre">[Gmail]/Drafts</span></code>), else <code class="docutils literal notranslate"><span class="pre">Drafts</span></code>. The message carries its
+own <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> (<code class="docutils literal notranslate"><span class="pre">native[&quot;message_id&quot;]</span></code> when given): the send of this draft
+uses the same one, so the sent copy can be found. Nothing is sent.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -669,10 +701,12 @@ added to Cc (and so leaves Bcc, which would hide it); the plan lists it under
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email"><code class="docutils literal notranslate"><span class="pre">Email</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.audience"><code class="docutils literal notranslate"><span class="pre">Email.audience()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.capabilities"><code class="docutils literal notranslate"><span class="pre">Email.capabilities</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.discard_draft"><code class="docutils literal notranslate"><span class="pre">Email.discard_draft()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.parse_ref"><code class="docutils literal notranslate"><span class="pre">Email.parse_ref()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.poll"><code class="docutils literal notranslate"><span class="pre">Email.poll()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.prepare"><code class="docutils literal notranslate"><span class="pre">Email.prepare()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.read"><code class="docutils literal notranslate"><span class="pre">Email.read()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.save_draft"><code class="docutils literal notranslate"><span class="pre">Email.save_draft()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.send"><code class="docutils literal notranslate"><span class="pre">Email.send()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.Email.upload"><code class="docutils literal notranslate"><span class="pre">Email.upload()</span></code></a></li>
 </ul>

@@ -1,0 +1,23 @@
+correspond.drafts
+=================
+
+.. automodule:: correspond.drafts
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OPEN_STATES
+      CONVERSATION_MOVED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      draft
+      drafts
+      get
+      mark
+      send_draft
+   
