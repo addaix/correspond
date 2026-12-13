@@ -665,13 +665,18 @@ def send_draft(
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
         _set_state(record, SENT, current, note="sent")
-        if "idempotency" in result.plan and record.get("sent"):  # an earlier attempt, confirmed by reading back
-            log = sent_log
-            if log is None:
-                from correspond.stores import sent_store
+        if result.plan.get("idempotency_outcome") == "read_back":  # an earlier attempt, confirmed by reading back
+            try:
+                log = sent_log
+                if log is None:
+                    from correspond.stores import sent_store
 
-                log = sent_store()
-            _settle_sent_log(record, {"message_id": result.message_id}, log, current, by="read_back")
+                    log = sent_store()
+                _settle_sent_log(record, {"message_id": result.message_id}, log, current, by="read_back")
+            except Exception as error:  # noqa: BLE001 - the message went out: the record must say so
+                result = dataclasses.replace(
+                    result, plan={**result.plan, "sent_log": f"not settled: {type(error).__name__}: {error}"}
+                )
         discard = getattr(adapter, "discard_draft", None)
         if callable(discard):
             # the saved copy could be sent a second time from a mail client; with no place known
@@ -699,7 +704,7 @@ def send_draft(
             "when": "send",
             "outcome": result.plan.get("rulebook_outcome"),
             "line": result.plan["rulebook"],
-            "rules": result.plan.get("rulebook_rules"),
+            "rules": result.plan.get("rulebook_rules") or (record.get("check") or {}).get("rules"),
             "overridden": override or None,
         }
     records[draft_id] = record

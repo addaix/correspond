@@ -1579,6 +1579,7 @@ def _earlier_send(
         plan={
             "idempotency_key": key,
             "idempotency": f"{check_it}; it did, as {found.id}: not sent again",
+            "idempotency_outcome": "read_back",
         },
     )
     sends[key] = settled(record, SENT, result.to_dict())

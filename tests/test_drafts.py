@@ -632,3 +632,31 @@ def test_a_refused_expunge_says_the_draft_is_flagged_deleted(monkeypatch):
     imap = NoExpunge()
     gone = Email(imap=lambda: imap).discard_draft({"folder": "[Gmail]/Drafts", "uidvalidity": "7", "uid": "42"})
     assert gone["outcome"] == "left" and "\\Deleted" in gone["reason"] and "may still show it" in gone["reason"]
+
+
+def test_a_send_log_that_cannot_be_settled_never_hides_a_send_that_went_out(fake):
+    class Broken(dict):
+        def __setitem__(self, key, value):
+            if self.get(key, {}).get("state") == "unconfirmed":
+                raise OSError("disk full")
+            super().__setitem__(key, value)
+
+    store, sends, log = {}, {}, Broken()
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].land_then_fail = "network"
+    drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    again = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    assert again.ok and store[draft_id]["state"] == "sent", again
+    assert again.plan["sent_log"].startswith("not settled: OSError")
+
+
+def test_replaying_a_send_already_sent_does_not_relabel_its_log_entry(fake):
+    store, sends, log = {}, {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    before = dict(store[draft_id])
+    first = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    entry = store[draft_id]["sent"]
+    store[draft_id] = before  # the store write after a good send was lost
+    again = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    assert first.ok and again.ok and "idempotency" in again.plan and "idempotency_outcome" not in again.plan
+    assert "settled_by" not in log[entry]
