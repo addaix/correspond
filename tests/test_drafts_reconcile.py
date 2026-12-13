@@ -189,7 +189,8 @@ def _made(m, text="The export is fixed.", **kw):
 def _sync(m, **kw):
     return drafts.reconcile(store=m["store"], sent_log=m["log"], registry=m["registry"],
                             deidentify=kw.pop("deidentify", None), now=kw.pop("now", LATER),
-                            key=b"k" * 32, **kw)  # fmt: skip
+                            key=kw.pop("key", b"k" * 32), cursors=m.setdefault("cursors", {}),
+                            **kw)  # fmt: skip
 
 
 def _discard(m, **kw):
@@ -675,3 +676,56 @@ def test_a_reported_draft_needs_the_operator():
     shown = tools._drafts_report({"ok": True, "accounts": [
         {"account": "email", "ok": True, "reported": [{"id": "d1", "line": "block: placeholder.marker"}]}]})  # fmt: skip
     assert shown["needs_operator"] and "REPORTED" in shown["summary"]
+
+
+# ------------------------------------------------------------------ review round 3 (#177)
+
+
+def test_its_own_copy_is_sent_even_when_the_server_cannot_search_message_ids(monkeypatch):
+    class Blind(FakeMailbox):  # some servers do not index Message-ID for SEARCH HEADER
+        def uid(self, command, *args):
+            if command == "SEARCH" and "HEADER" in args:
+                self.commands.append((command, *args))
+                return "OK", [b""]
+            return super().uid(command, *args)
+
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    box = Blind(gmail=False)
+    m = {"box": box, "registry": {"email": Email(imap=lambda: box, smtp=FakeSmtp)}, "store": {}, "log": {}}
+    record = _made(m)
+    _sent_by_client(m, record)  # its own Message-ID, in Sent
+    entry = _sync(m)["accounts"][0]
+    assert entry["sent"] == [record["id"]] and m["store"][record["id"]]["state"] == "sent"
+
+
+def test_a_copy_dated_before_the_draft_was_last_seen_in_drafts_is_never_its_copy(mailbox):
+    record = _made(mailbox)
+    # the same words go out separately while the draft still sits in Drafts...
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<separate@mail.example.org>",
+                                                  date=LATER + timedelta(hours=1)))  # fmt: skip
+    _sync(mailbox, now=LATER + timedelta(hours=2))  # ...and a run still finds the draft there
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    for hours in (3, 5):  # the floor is frozen when it leaves Drafts: the verdict never flips
+        entry = _sync(mailbox, now=LATER + timedelta(hours=hours))["accounts"][0]
+        assert entry["sent"] == [] and mailbox["log"] == {}, entry
+    assert mailbox["store"][record["id"]]["state"] == "abandoned"
+    frozen = mailbox["store"][record["id"]]["mailbox"]["last_in_drafts"]
+    assert frozen == (LATER + timedelta(hours=2)).isoformat()
+
+
+def test_a_quoted_address_in_a_ref_is_compared_as_written():
+    record = {"ref": "email:o%27brien@example.org", "cc": ["grace%40x@example.org"]}
+    assert drafts._to_and_cc(record) == ["o'brien@example.org", "grace@x@example.org"]
+
+
+def test_a_file_system_without_hard_links_still_gets_one_key(tmp_path, monkeypatch):
+    import errno
+    import os
+
+    def no_links(*args):
+        raise OSError(errno.EPERM, "hard links are not supported")
+
+    monkeypatch.setattr(os, "link", no_links)
+    key = drafts.hash_key(data_dir=tmp_path)
+    assert len(key) == 32 and drafts.hash_key(data_dir=tmp_path) == key
+    assert [p.name for p in tmp_path.joinpath(*drafts.HASH_KEY_FILE).parent.iterdir()] == ["drafts-hmac"]

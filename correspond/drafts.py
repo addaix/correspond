@@ -749,6 +749,14 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
+    except OSError:  # no hard links here (exFAT, some network mounts): made in place instead
+        try:
+            made = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(made, "w", encoding="ascii") as handle:
+                handle.write(aside.read_text(encoding="ascii"))
     finally:
         os.unlink(aside)  # the key's own name stays
     return read()
@@ -807,8 +815,10 @@ def _followed(record: Mapping[str, Any], now: datetime) -> bool:
 
 
 def _to_and_cc(record: Mapping[str, Any]) -> list[str]:
-    to = ConversationRef.parse(record["ref"]).id.split("?", 1)[0]
-    return [a for a in (to, *(record.get("cc") or ())) if a]
+    from urllib.parse import unquote
+
+    to = unquote(ConversationRef.parse(record["ref"]).id.split("?", 1)[0])  # o%27brien: o'brien
+    return [a for a in (to, *(unquote(c) for c in record.get("cc") or ())) if a]
 
 
 def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
@@ -834,12 +844,14 @@ def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
     }
 
 
-def _floor(record: Mapping[str, Any]) -> datetime | None:
-    """The earliest a sent copy of ``record`` may be dated: after it was made, and after it was last found in Drafts (:data:`CLOCK_SKEW` allowed)."""
-    times = [parse_time(record.get("created_at"))]
+def _floor(record: Mapping[str, Any], last_read: datetime | None = None) -> datetime | None:
+    """The earliest a sent copy of ``record`` may be dated (:data:`CLOCK_SKEW` allowed): after it
+    was made, and after it was last found in Drafts: ``last_read`` (the last run that read
+    Drafts) while its observation is ``draft``, else the time frozen when it left Drafts."""
     mailbox = record.get("mailbox") or {}
+    times = [parse_time(record.get("created_at")), parse_time(mailbox.get("last_in_drafts"))]
     if (mailbox.get("observed") or {}).get("state") == "draft":
-        times.append(parse_time(mailbox.get("since")))
+        times.append(last_read)
     times = [t for t in times if t is not None]
     return max(times) - CLOCK_SKEW if times else None
 
@@ -861,7 +873,12 @@ def _candidate(copy: Mapping[str, Any], key: bytes) -> dict:
 
 
 def _observe(
-    records: list[dict], seen: Mapping[str, Any], *, key: bytes, known: Iterable[str] = ()
+    records: list[dict],
+    seen: Mapping[str, Any],
+    *,
+    key: bytes,
+    known: Iterable[str] = (),
+    last_read: datetime | None = None,
 ) -> dict[str, dict]:
     """What the mailbox shows of each record (``sent``, ``draft``, ``gone`` or ``unknown``), from the adapter's observations. Pure: the safety rules of the read-back live here.
 
@@ -885,11 +902,10 @@ def _observe(
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
     # a copy whose Message-ID correspond knows (a record's, the send log's) is not another's
     claimed = set(known) | {r["message_id"] for r in records if r.get("message_id")}
-    candidates = [
-        _candidate(c, key)
-        for c in seen.get("candidates") or ()
-        if c.get("message_id") not in claimed
-    ]
+    every = seen.get("candidates") or ()
+    candidates = [_candidate(c, key) for c in every if c.get("message_id") not in claimed]
+    # a record's own copy in the scan, when the server's Message-ID search missed it
+    scanned = {c["message_id"]: c for c in every if c.get("message_id")}
     ours = key_id(key)
     found: dict[str, dict] = {}
     pending: list[tuple[dict, list[dict], list[dict]]] = []
@@ -899,8 +915,12 @@ def _observe(
         def unknown(reason: str, rid: str = rid) -> None:
             found[rid] = {"state": "unknown", "reason": reason}
 
-        if mid in (seen.get("in_sent") or {}):
-            hit = seen["in_sent"][mid]
+        if mid in (seen.get("in_sent") or {}) or mid in scanned:
+            hit = (seen.get("in_sent") or {}).get(mid) or {
+                "sent_at": scanned[mid]["sent_at"].isoformat()
+                if scanned[mid].get("sent_at")
+                else None
+            }
             found[rid] = {
                 "state": "sent",
                 "by": "message_id",
@@ -924,7 +944,7 @@ def _observe(
             if not mine["each"]:
                 unknown("no recipients to compare: it can be found in Sent by its Message-ID only")
                 continue
-            floor = _floor(record)
+            floor = _floor(record, last_read)
             dated = [
                 c
                 for c in candidates
@@ -1036,8 +1056,9 @@ def _apply(
     rulebook: Any,
     key: bytes,
     now: datetime,
+    last_read: datetime | None = None,
 ) -> str:
-    """Move ``record`` to what the mailbox shows; returns what happened (``sent``, ``discarded``, ``reopened``, ``rechecked``, ``unknown`` or ``unchanged``)."""
+    """Move ``record`` to what the mailbox shows; returns what happened (``sent``, ``discarded``, ``gone``, ``reopened``, ``rechecked``, ``unknown`` or ``unchanged``). When it leaves Drafts, ``last_read`` (the last run that found it there) is frozen into its ``mailbox`` field as ``last_in_drafts``: a sent copy is never dated before it."""
     state = seen.get("state")
     if state == "gone" and record.get("state") == "failed":
         # its send may have gone out with no copy in Sent (not every server keeps one)
@@ -1047,8 +1068,13 @@ def _apply(
         }
         state = "unknown"
     observed = {k: seen[k] for k in ("state", "by", "reason") if seen.get(k)}
-    if (record.get("mailbox") or {}).get("observed") != observed:
-        record["mailbox"] = {"observed": observed, "since": now.isoformat()}
+    box = dict(record.get("mailbox") or {})
+    if box.get("observed") != observed:
+        was_draft = (box.get("observed") or {}).get("state") == "draft"
+        if was_draft and state not in ("draft", "unknown") and last_read is not None:
+            box["last_in_drafts"] = last_read.isoformat()
+        box.update(observed=observed, since=now.isoformat())
+        record["mailbox"] = box
     if state == "gone" and record.get("state") == ABANDONED:
         return "unchanged"  # still discarded
     if state == "gone":  # discarded once it stays gone a while (an outbox may still hold it)
@@ -1240,6 +1266,7 @@ def reconcile(
     deidentify: Any = "configured",
     key: bytes | None = None,
     data_dir: str | os.PathLike | None = None,
+    cursors: MutableMapping[str, Any] | None = None,
     now: datetime | None = None,
 ) -> dict:
     """Bring the records up to date with what the mailbox shows: ``correspond drafts-sync``.
@@ -1270,8 +1297,11 @@ def reconcile(
     ``reported`` on every run. An adopted draft under a de-identifier names no conversation
     (its ``ref`` is the bare channel), so ``replies --to draft:<id>`` has no thread to read.
 
-    Running it again with nothing changed in the mailbox changes nothing. ``key`` is the
-    hashing key (default :func:`hash_key` under ``data_dir``, the data root of ``store``).
+    Running it again with nothing changed in the mailbox changes nothing in the records or
+    the send log. ``key`` is the hashing key (default :func:`hash_key` under ``data_dir``: pass
+    the data root of ``store`` with it). ``cursors`` keeps, per account, when Drafts was last
+    read (default ``drafts-sync/`` under ``data_dir``): a draft found there then was not sent
+    before then, so no earlier message in Sent can be its copy.
     """
     from correspond import ops
 
@@ -1332,6 +1362,11 @@ def reconcile(
         }
         # the fallback looks only for open records: one found discarded goes by its Message-ID
         open_ones = [r for r in mine if r.get("state") in OPEN_STATES]
+        if cursors is None:
+            from correspond.stores import json_folder
+
+            cursors = json_folder("drafts-sync", data_dir=data_dir)
+        last_read = parse_time((cursors.get(name) or {}).get("drafts_read_at"))
         wanted = set().union(*(_fingerprint(r, key)["each"] for r in open_ones))
         try:
             seen = read_drafts(
@@ -1339,7 +1374,7 @@ def reconcile(
                 refresh=adopted_uid,
                 known=known,
                 adopt=_adopting(name),
-                fallback={r["message_id"]: _floor(r) or current for r in open_ones},
+                fallback={r["message_id"]: _floor(r, last_read) or current for r in open_ones},
                 fallback_match=lambda addresses: bool(wanted & set(_each(key, addresses))),
             )
         except ChannelError as error:
@@ -1351,7 +1386,7 @@ def reconcile(
             "drafts": seen.get("drafts_folder"),
             "sent": seen.get("sent_folder"),
         }
-        observed = _observe(mine, seen, key=key, known=known)
+        observed = _observe(mine, seen, key=key, known=known, last_read=last_read)
         for old in mine:
             record = dict(old)
             mid = record["message_id"]
@@ -1365,6 +1400,7 @@ def reconcile(
                 rulebook=rulebook,
                 key=key,
                 now=current,
+                last_read=last_read,
             )
             if what != "unchanged":
                 entry[what].append(record["id"])
@@ -1379,6 +1415,8 @@ def reconcile(
                 records[record["id"]] = record
             elif what == "unchanged":
                 entry["unchanged"] += 1
+        if not seen.get("drafts_error"):  # every draft found now was unsent until now
+            cursors[name] = {"drafts_read_at": current.isoformat()}
         found = seen.get("unknown_drafts") or ()
         if found and deidentify == "configured":
             try:
