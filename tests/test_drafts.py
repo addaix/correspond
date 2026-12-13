@@ -20,6 +20,13 @@ class Files(FakeChannel):
     """The demo channel, taking files with a message; ``fail_next`` makes the next send fail that way."""
 
     fail_next = None
+    fail_read = None
+
+    def read(self, ref, *, since=None, limit=None):
+        if self.fail_read:
+            kind, self.fail_read = self.fail_read, None
+            raise ChannelError("the conversation could not be read", kind=kind)
+        return super().read(ref, since=since, limit=limit)
 
     def send(self, ref, draft, *, dry_run=False):
         if self.fail_next and not dry_run:
@@ -514,3 +521,47 @@ def test_an_email_dry_run_has_no_body_hash_yet(monkeypatch):
     made = drafts.draft("email:ada@example.org", "Hello.", dry_run=True, store={},
                         registry={"email": Email(imap=lambda: FakeDrafts())}, now=NOW)  # fmt: skip
     assert made["ok"] and made["draft"]["body_hash"] is None
+
+
+def test_a_send_stopped_before_its_write_is_not_failed_and_stays_held_to_its_dates(fake):
+    store, sends = {}, {}
+    made = _draft(fake, store, stale_when="2026-11-04", seen_through=NOW)
+    draft_id = made["draft"]["id"]
+    fake["fake"].fail_read = "network"
+    first = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=NOW
+    )
+    assert not first.ok and sends == {} and store[draft_id]["state"] != "failed"
+    assert "--retry" not in (first.error or "")
+    later = drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends=sends,
+                              now=NOW + timedelta(days=10))  # fmt: skip
+    assert (
+        not later.ok and store[draft_id]["state"] == "stale" and fake["fake"].sent == []
+    )
+
+
+def test_a_failed_send_keeps_its_send_record_and_the_plan_says_what_became_of_the_saved_draft(
+    fake, monkeypatch
+):
+    store, sends, log = {}, {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].fail_next = "unavailable"
+    drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW
+    )
+    assert store[draft_id]["state"] == "failed" and store[draft_id]["sent"] in log
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    imap, smtp, store = FakeDrafts(), FakeSmtp(), {}
+    registry = {"email": Email(imap=lambda: imap, smtp=lambda: smtp)}
+    made = drafts.draft(
+        "email:ada@example.org", "Hello.", store=store, registry=registry, now=NOW
+    )
+    sent = drafts.send_draft(
+        made["draft"]["id"],
+        store=store,
+        registry=registry,
+        sent_log={},
+        sends={},
+        now=NOW,
+    )
+    assert sent.plan["platform_draft"]["outcome"] == "removed"

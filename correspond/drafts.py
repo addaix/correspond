@@ -637,19 +637,25 @@ def send_draft(
         return result
     if result.ok:
         record.pop("text", None)
-        record["sent"] = result.plan.get("sent_record")
+        record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
         _set_state(record, SENT, current, note="sent")
         discard = getattr(adapter, "discard_draft", None)
         if callable(discard) and record.get("platform_draft_id"):
             # the saved copy could be sent a second time from a mail client
             record["platform_draft"] = discard(record["platform_draft_id"])
+            result = dataclasses.replace(
+                result, plan={**result.plan, "platform_draft": record["platform_draft"]}
+            )
     elif result.error_kind == "conversation_moved":
         record["stale_reason"] = (
             "others wrote in the conversation after the draft was made"
         )
         _set_state(record, "stale", current, note=record["stale_reason"])
-    elif result.error_kind in ops.MAY_HAVE_GONE_OUT:
+    elif result.error_kind in ops.MAY_HAVE_GONE_OUT and (
+        result.plan.get("sent_record") or record.get("state") == "failed"
+    ):  # the write was attempted (it has a send record): it may have gone out
+        record["sent"] = result.plan.get("sent_record") or record.get("sent")
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
         result = dataclasses.replace(
             result,
