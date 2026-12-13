@@ -53,7 +53,7 @@ import smtplib
 import ssl
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
@@ -529,6 +529,7 @@ class Email:
             grades=(Grade.DOMAIN, Grade.CLAIMED),
             formats=("plain", "html"),
             max_upload_bytes=MAX_ATTACHMENT_BYTES,
+            draft_fields=("message_id",),
             native_fields=(
                 "subject",
                 "to",
@@ -552,6 +553,7 @@ class Email:
                 "priority sets Importance and X-Priority, which mail clients may ignore",
                 "native html is the HTML part when plain text won as the body (an HTML body is in body only); list_id, list_unsubscribe and list_post are the List-* headers when present",
                 "audience: the address plus cc and bcc; a list-shaped address has members nobody can list",
+                "draft saves the message in the Drafts folder (IMAP APPEND, flagged \\Draft) with a Message-ID correspond chose; the send of that draft carries the same Message-ID (native message_id), so the sent copy can be found",
             ),
         )
 
@@ -1097,6 +1099,150 @@ class Email:
             dry_run=dry_run,
         )
 
+    def save_draft(
+        self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False
+    ) -> SendResult:
+        """Save ``draft`` in the Drafts folder (IMAP ``APPEND``, flagged ``\\Draft``), as it would be sent.
+
+        The folder is the ``drafts_folder`` setting, else the one the server marks
+        ``\\Drafts`` (Gmail's ``[Gmail]/Drafts``), else ``Drafts``. The message carries its
+        own ``Message-ID`` (``native["message_id"]`` when given): the send of this draft
+        uses the same one, so the sent copy can be found. Nothing is sent.
+        """
+        message, plan, user, _ = self._compose(ref, draft, None, "draft", dry_run)
+        plan.pop("_cc", None)
+        if plan.pop(
+            "_bcc", None
+        ):  # a header would show them: the record keeps them for the send
+            plan["bcc_note"] = (
+                "bcc is not in the saved draft; the send of this draft adds it"
+            )
+        plan["action"] = "save an email draft"
+        if dry_run:
+            return SendResult(
+                ok=True, channel=NAME, conversation=ref.encoded, operation="draft",
+                dry_run=True, plan=plan,
+            )  # fmt: skip
+        with self._imap() as conn:
+            setting = value(NAME, "drafts_folder")
+            folder = _folder_name(setting) if setting else self._drafts_folder(conn)
+            typ, data = conn.append(
+                _quote(_mailbox(folder)),
+                "(\\Draft)",
+                imaplib.Time2Internaldate(time.time()),
+                message.as_bytes(),
+            )
+            if typ != "OK":
+                raise ChannelError(
+                    f"the draft could not be saved in {folder!r}: {data!r}",
+                    kind="unavailable",
+                )
+            found = re.search(rb"APPENDUID (\d+) (\d+)", b" ".join(
+                d for d in (data or []) if isinstance(d, bytes)
+            ))  # fmt: skip
+        plan["folder"] = folder
+        # where the draft is, while the folder keeps its UIDVALIDITY; None without UIDPLUS
+        plan["platform_draft_id"] = (
+            {"folder": folder, "uidvalidity": found.group(1).decode(), "uid": found.group(2).decode()}
+            if found
+            else None
+        )  # fmt: skip
+        return SendResult(
+            ok=True,
+            channel=NAME,
+            conversation=ref.encoded,
+            operation="draft",
+            message_id=str(message["Message-ID"]),
+            account=Account(channel=NAME, id=user, acts_as="user"),
+            plan=plan,
+        )
+
+    @staticmethod
+    def _drafts_folder(conn: Any) -> str:
+        """The folder the server marks ``\\Drafts`` (RFC 6154), else ``Drafts``."""
+        typ, listing = conn.list()
+        if typ != "OK":
+            return "Drafts"
+        for line in listing or []:
+            literal = None
+            if isinstance(
+                line, tuple
+            ):  # a name sent as a literal: (b'(...) "/" {6}', b'Drafts')
+                line, literal = line[0], line[1]
+            text = (
+                line.decode("utf-8", "replace") if isinstance(line, bytes) else str(line)
+            )
+            match = re.match(
+                r'\((?P<flags>[^)]*)\) (?:"(?:[^"\\]|\\.)*"|NIL) (?P<name>.*)$', text
+            )
+            if not match or "\\drafts" not in match.group("flags").lower():
+                continue
+            name = match.group("name").strip()
+            if literal is not None:
+                name = (
+                    literal.decode("utf-8", "replace")
+                    if isinstance(literal, bytes)
+                    else str(literal)
+                )
+            elif name.startswith('"'):
+                if len(name) < 2 or not name.endswith('"'):
+                    continue  # an unterminated quoted name: not a folder
+                name = re.sub(r"\\(.)", r"\1", name[1:-1])
+            if name:
+                return _folder_name(name)
+        return "Drafts"
+
+    def discard_draft(self, platform_draft_id: Any) -> dict:
+        """Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.
+
+        It is flagged ``\\Deleted`` and expunged by its UID alone (``UID EXPUNGE``: a
+        ``platform_draft_id`` exists only when the server answered ``APPENDUID``, so it has
+        UIDPLUS). Returns ``{"outcome", "reason"}``: ``removed``, ``not_found`` (no message
+        has that UID any more: edited or deleted in a mail client), or ``left`` (still
+        there, or unknown). Never raises: the message already went out.
+        """
+        where = platform_draft_id if isinstance(platform_draft_id, Mapping) else {}
+        folder, uid = where.get("folder"), str(where.get("uid") or "")
+
+        def outcome(kind: str, reason: str) -> dict:
+            return {"outcome": kind, "reason": reason}
+
+        if not folder or not uid:
+            return outcome(
+                "left", "its place in Drafts is unknown (the server has no UIDPLUS)"
+            )
+        try:
+            with self._imap() as conn:
+                typ, _ = conn.select(_quote(_mailbox(folder)))
+                if typ != "OK":
+                    return outcome("left", f"{folder!r} could not be opened")
+                if str(_last(conn.response("UIDVALIDITY")) or "") != str(
+                    where.get("uidvalidity")
+                ):
+                    return outcome(
+                        "left", f"{folder!r} was renumbered since the draft was saved"
+                    )
+                typ, data = conn.uid("STORE", uid, "+FLAGS", "(\\Deleted)")
+                if typ != "OK":
+                    return outcome("left", "the server refused to flag it")
+                answered = b" ".join(
+                    d if isinstance(d, bytes) else str(d or "").encode()
+                    for d in data or []
+                )
+                if not re.search(rb"\bUID " + uid.encode() + rb"\b", answered):
+                    return outcome(
+                        "not_found",
+                        "no draft has that UID any more (edited or deleted in a mail client): check Drafts by hand",
+                    )
+                typ, _ = conn.uid("EXPUNGE", uid)
+                if typ != "OK":
+                    return outcome(
+                        "left", "flagged deleted, but the server refused to expunge it"
+                    )
+                return outcome("removed", "removed from Drafts")
+        except Exception as error:  # noqa: BLE001 - the message went out: report, never raise
+            return outcome("left", f"{type(error).__name__}: {error}")
+
     def _send(
         self,
         ref: ConversationRef,
@@ -1106,6 +1252,44 @@ class Email:
         operation: str = "send",
         dry_run: bool = False,
     ) -> SendResult:
+        message, plan, user, to = self._compose(
+            ref, draft, attachments, operation, dry_run
+        )
+        if dry_run:
+            return SendResult(
+                ok=True,
+                channel=NAME,
+                conversation=ref.encoded,
+                operation=operation,
+                dry_run=True,
+                plan=plan,
+            )
+        bcc = plan.pop("_bcc")
+        with self._smtp() as server:
+            if bcc:  # never in a header: only the envelope names them
+                server.send_message(message, to_addrs=[to, *plan.pop("_cc"), *bcc])
+            else:
+                server.send_message(message)
+        plan.pop("_cc", None)
+        return SendResult(
+            ok=True,
+            channel=NAME,
+            conversation=ref.encoded,
+            operation=operation,
+            message_id=str(message["Message-ID"]),
+            account=Account(channel=NAME, id=user, acts_as="user"),
+            plan=plan,
+        )
+
+    def _compose(
+        self,
+        ref: ConversationRef,
+        draft: Draft,
+        attachments: list[tuple[str, bytes, str, str]] | None,
+        operation: str,
+        dry_run: bool,
+    ) -> tuple[EmailMessage, dict, str | None, str]:
+        """``(message, plan, user, to)``: the message as it will go out, and its plan."""
         if (
             attachments is None
         ):  # a send: the draft's own files, fetched only to send them
@@ -1147,7 +1331,15 @@ class Email:
             if draft.title:
                 message["Subject"] = " ".join(draft.title.split())
             message["Date"] = formatdate(usegmt=True)
-            message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2] or None)
+            given = (draft.native or {}).get("message_id")
+            if given and not MESSAGE_ID_RE.match(str(given)):
+                raise ChannelError(
+                    f"message_id is a Message-ID such as <abc@example.org>, not {given!r}",
+                    kind="validation",
+                )
+            message["Message-ID"] = given or make_msgid(
+                domain=sender.rpartition("@")[2] or None
+            )
             if draft.reply_to:
                 message["In-Reply-To"] = draft.reply_to
                 message["References"] = draft.reply_to
@@ -1193,26 +1385,6 @@ class Email:
             ]
             if operation == "upload":
                 plan["attachment"] = plan["attachments"][0]
-        if dry_run:
-            return SendResult(
-                ok=True,
-                channel=NAME,
-                conversation=ref.encoded,
-                operation=operation,
-                dry_run=True,
-                plan=plan,
-            )
-        with self._smtp() as server:
-            if draft.bcc:  # never in a header: only the envelope names them
-                server.send_message(message, to_addrs=[to, *draft.cc, *draft.bcc])
-            else:
-                server.send_message(message)
-        return SendResult(
-            ok=True,
-            channel=NAME,
-            conversation=ref.encoded,
-            operation=operation,
-            message_id=str(message["Message-ID"]),
-            account=Account(channel=NAME, id=user, acts_as="user"),
-            plan=plan,
-        )
+        if not dry_run:  # the envelope, taken out of the plan before it is returned
+            plan["_cc"], plan["_bcc"] = list(draft.cc), list(draft.bcc)
+        return message, plan, user, to

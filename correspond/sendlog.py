@@ -41,7 +41,7 @@ def record_send(
     state: str = "sent",
     overrides: list[Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict.
+    """Add one record to ``log`` and return it, with its ``key`` in the log; ``result`` is the :class:`~correspond.model.SendResult` as a dict.
 
     ``overrides`` are the outbound rulebook findings the send lifted, each ``{rule, reason}``
     (:mod:`correspond.rulebook`), kept as ``rulebook_overrides`` when there are any.
@@ -65,8 +65,9 @@ def record_send(
     name = sha256(f"{conversation}|{fingerprint}|{record['at']}".encode()).hexdigest()[
         :16
     ]
-    log[f"{at.strftime('%Y%m%dT%H%M%S%fZ')}-{name}"] = record
-    return record
+    key = f"{at.strftime('%Y%m%dT%H%M%S%fZ')}-{name}"
+    log[key] = record
+    return {**record, "key": key}
 
 
 def sent(

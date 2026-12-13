@@ -758,11 +758,13 @@ def _rulebook(
     rulebook: Any,
     override: Any,
     reason: str | None,
+    record: Mapping[str, Any] | None = None,
 ) -> tuple[dict, str | None]:
     """``(plan lines, (error_kind, why the write stops) or None)``: the outbound rulebook's verdict at send time.
 
-    A rulebook that does not load stops the write as ``rulebook_unavailable``; a caller's
-    mistake (an override without a reason) as ``validation``.
+    ``record`` is the draft's outbound record (:mod:`correspond.drafts`), when the write
+    sends one. A rulebook that does not load stops the write as ``rulebook_unavailable``; a
+    caller's mistake (an override without a reason) as ``validation``.
     """
     from correspond import rulebook as rules
 
@@ -770,6 +772,7 @@ def _rulebook(
         verdict = rules.check(
             ruled,
             when="send",
+            record=record,
             channel=_channel_names(ref),
             rulebook=rulebook,
             override=override,
@@ -819,6 +822,7 @@ def _checked_write(
     rulebook: Any = None,
     override: Any = None,
     reason: str | None = None,
+    record: Mapping[str, Any] | None = None,
 ) -> SendResult:
     """Rehearse the write, run the outbound rulebook and the ``before_send`` check, then write for real unless ``dry_run``.
 
@@ -841,6 +845,7 @@ def _checked_write(
             rulebook=rulebook,
             override=override,
             reason=reason,
+            record=record,
         )
         if blocked is not None:
             kind, why = blocked
@@ -1030,7 +1035,7 @@ def _record_send(
             from correspond.stores import sent_store
 
             sent_log = sent_store()
-        sendlog.record_send(
+        recorded = sendlog.record_send(
             sent_log,
             ref.encoded,
             result.to_dict(),
@@ -1050,7 +1055,9 @@ def _record_send(
                 "sent_log": f"not recorded: {type(error).__name__}: {error}",
             },
         )
-    return result
+    return dataclasses.replace(
+        result, plan={**result.plan, "sent_record": recorded.get("key")}
+    )
 
 
 def sent(
@@ -1205,6 +1212,7 @@ def send(
     rulebook: Any = None,
     override: Mapping[str, str] | Iterable[str] | str | None = None,
     reason: str | None = None,
+    record: Mapping[str, Any] | None = None,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
 
@@ -1237,7 +1245,9 @@ def send(
     ``rulebook`` replaces the rules (default: the shipped ones plus the operator's file);
     ``override`` (``{rule id: the rule's override phrase}``, or ``"<id>: <phrase>"`` strings)
     lifts a finding, with a ``reason``, which the plan and so the sent log keep. ``edit`` and
-    ``upload`` take the same three.
+    ``upload`` take the same three. ``record`` is the draft's outbound record
+    (:func:`correspond.drafts.send_draft` passes it), which the record rules read: its pinned
+    attachments, ``send_by``, preconditions and state.
     ``before_send(ref, draft, audience)`` runs next, on the dry run too; when ``None``, the
     config's ``before_send`` reference, else :func:`correspond.outbound.notice`.
     ``require_check`` (or ``$CORRESPOND_REQUIRE_CHECK``) stops the send with
@@ -1393,6 +1403,7 @@ def send(
         rulebook=rulebook,
         override=override,
         reason=reason,
+        record=record,
     )
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
