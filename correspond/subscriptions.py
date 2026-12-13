@@ -862,9 +862,12 @@ def _store(
             and not record.get("edited_at")
             and earlier.get("edited_at")
         )
-        if unedited and _digest(
-            {**record, "edited_at": earlier["edited_at"]}, tag
-        ) == earlier.get("digest"):
+        # the digest of the original with its edit time back, taken before the record
+        # carries a digest of its own, so a restored copy matches on the next re-read (#178)
+        with_edit = (
+            _digest({**record, "edited_at": earlier["edited_at"]}, tag) if unedited else None
+        )
+        if unedited and with_edit == earlier.get("digest"):
             record["edited_at"] = earlier[
                 "edited_at"
             ]  # nothing else moved: unchanged, no new pass
@@ -874,7 +877,7 @@ def _store(
             continue
         changed.append((key, message, record, earlier))
         if unedited:
-            restored[key] = _digest({**record, "edited_at": earlier["edited_at"]}, tag)
+            restored[key] = with_edit
     if deidentify is not None:
         _deidentified([record for _, _, record, _ in changed], deidentify)
         for _, _, record, _ in changed:
