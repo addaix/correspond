@@ -224,6 +224,14 @@ examples.fire = [
     "Never mind see attached.",
     "Don't worry see attached.",
     "Can't wait see attached.",
+    "Let me know if you don't see the attached PDF.",
+    "If you can't see the attached file, let me know.",
+    "Si vous n'arrivez pas à voir la pièce jointe, prévenez-moi.",
+    "Dites-moi si vous ne pouvez pas voir la pièce jointe.",
+    { html = '<p>Please see the attached report.</p><p>Ada<br><img src="cid:image001.png@01D9"></p>' },
+    { html = '<p>Please see the attached report.</p><img src="https://example.org/logo.png" alt="logo">' },
+    { html = '<p>Please see the attached report.</p><img src="https://example.org/t.gif" width="1" height="1">' },
+    { html = '<p>Please see the attached report.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p>From: Ada</p><img src="cid:logo.png"><a href="https://example.org/old.pdf">old.pdf</a></div>' },
 ]
 examples.pass = [
     "I'll send the report tomorrow.",

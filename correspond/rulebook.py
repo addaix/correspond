@@ -186,6 +186,10 @@ def _subject(
     elif isinstance(draft, Mapping):
         text = draft.get("text") or ""
         html = draft.get("html")
+        if html is None and draft.get("body_format") == "html":
+            html, text = draft.get("body"), ""  # a read message as a dict: as its object
+        if html is None and isinstance(draft.get("native"), Mapping):
+            html = draft["native"].get("html")
         title = draft.get("title")
         # ``attachments: None`` says they are unknown (an edit of a message posted earlier)
         known = "attachments" not in draft or draft["attachments"] is not None
@@ -213,9 +217,14 @@ def _subject(
 
 
 def _html_of(html: Any) -> str | None:
-    """An HTML body as text (bytes read as UTF-8), or ``None`` when there is none."""
+    """An HTML body as text, or ``None`` when there is none; bytes must be UTF-8 (anything else is decoded by its own charset first: a guess would hide the words the rules look for)."""
     if isinstance(html, (bytes, bytearray)):
-        html = bytes(html).decode("utf-8", errors="replace")
+        try:
+            html = bytes(html).decode("utf-8")
+        except UnicodeDecodeError:
+            raise RulebookError(
+                "the HTML body is bytes that are not UTF-8: decode it by its charset first"
+            ) from None
     return html if isinstance(html, str) and html.strip() else None
 
 
@@ -310,6 +319,9 @@ _HTML_SIGNATURE_CLASSES = ("gmail_signature", "moz-signature")
 _HTML_CODE = frozenset({"pre", "code"})
 #: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.
 _HTML_QUOTE_STARTS = frozenset({"divrplyfwdmsg", "appendonsend", "stopspelling"})
+#: Outlook desktop's reply header: a ``div`` drawn with a solid top border and padding, holding
+#: From:, Sent:, To:. All that follows it is quoted.
+_OUTLOOK_HEADER = re.compile(r"(?is)(?=.*border-top\s*:\s*solid)(?=.*padding)")
 _HTML_VOID = frozenset(
     {"br", "hr", "img", "meta", "link", "input", "wbr", "col", "area", "base", "source"}
 )
@@ -333,11 +345,14 @@ def html_text(
     are dropped; a block element or a table cell starts a line. Without ``quoted``, an
     element of class ``gmail_quote``, ``yahoo_quoted`` or ``moz-cite-prefix``, a
     ``<blockquote type="cite">`` or one drawn with a left border, and everything after
-    Outlook's ``divRplyFwdMsg`` or ``appendonsend`` marker are dropped (a bare
+    Outlook's ``divRplyFwdMsg`` or ``appendonsend`` marker or its reply header (a ``div``
+    with a solid top border and padding) are dropped (a bare
     ``<blockquote>`` is the sender's own indented text, and is read). Without
     ``signature``, a ``gmail_signature`` or ``moz-signature`` element; without ``code``,
-    ``<pre>`` and ``<code>``. ``links``, when given, receives the ``src`` of each image and
-    the ``href`` of each link that is read (a file shown inline counts as attached).
+    ``<pre>`` and ``<code>``. ``links``, when given, receives the ``href`` of each link that
+    is read, and the ``src`` of an image uploaded with the message (``/user-attachments/``);
+    no other image counts as attached: in mail it is a logo or a tracking pixel far more
+    often than the file the text mentions.
 
     >>> html_text('<p>Dear [Name],</p><!--[if mso]><p>x</p><![endif]--><div class="gmail_quote">On Mon, a wrote:<blockquote>TODO: old</blockquote></div>', quoted=False)
     'Dear [Name],'
@@ -376,14 +391,20 @@ def html_text(
             if self.rest_quoted:
                 return
             values = {k.lower(): (v or "") for k, v in attrs}
-            if not quoted and values.get("id", "").lower() in _HTML_QUOTE_STARTS:
+            if not quoted and (
+                values.get("id", "").lower() in _HTML_QUOTE_STARTS
+                or (tag == "div" and _OUTLOOK_HEADER.match(values.get("style", "")))
+            ):
                 self.rest_quoted = True
                 return
             if tag in _HTML_BREAKS:
                 self.parts.append("\n")
             dropped = bool(self.skipping) or self.dropped(tag, values)
-            if links is not None and not dropped and tag in ("img", "a"):
-                links.append(values.get("src" if tag == "img" else "href", ""))
+            if links is not None and not dropped:
+                if tag == "a":
+                    links.append(values.get("href") or "")
+                elif tag == "img" and _UPLOADED in values.get("src", ""):
+                    links.append(values["src"])  # an image uploaded with the message (GitHub)
             if tag in _HTML_VOID:
                 return
             if dropped:
@@ -541,24 +562,30 @@ _NEGATED_BEFORE = re.compile(
     rf"(?i)(?:{_NEGATION}|\bnever)\s+{_PERCEPTION}\b{_DETERMINERS}\s*$"
 )
 _NEGATION_BEFORE = re.compile(rf"(?i){_NEGATION}\s*$")
+#: A condition before the negation in the same clause: "let me know if you can't see the
+#: attached" is said by someone who did attach it.
+_CONDITION = re.compile(
+    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|s['’]\s*(?=il|ils)|au\s+cas\s+où|lorsque|quand)\b"
+)
 _PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
 #: How much text before a phrase the negation check reads: a clause, never the whole message.
 _NEGATION_WINDOW = 300
-#: A link or image source that is a file: an upload, an inline image, a file by its extension.
+#: A link that is a file: an upload, or a document by its extension (never an image: see
+#: :func:`html_text`'s ``links``).
+_UPLOADED = "/user-attachments/"
 _LINKED_FILE = re.compile(
-    r"(?i)^cid:|/user-attachments/|\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|log|zip|gz|tgz"
-    r"|png|jpe?g|gif|webp|svg|mp[34]|mov|wav)(?:[?#]|$)"
+    r"(?i)/user-attachments/|\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|zip)(?:[?#]|$)"
 )
 
 
 def _shown_inline(subject: _Subject) -> bool:
-    """Whether the text, or the HTML outside its quoted part, shows a file inline (an image, an uploaded file)."""
+    """Whether the text, or the HTML outside its quoted part and its signature, links an uploaded file or a document."""
     if _INLINE_FILE.search(subject.text or ""):
         return True
     if not subject.html:
         return False
     links: list[str] = []
-    html_text(subject.html, quoted=False, links=links)
+    html_text(subject.html, quoted=False, signature=False, links=links)
     return any(_LINKED_FILE.search(link.strip()) for link in links)
 
 
@@ -572,6 +599,8 @@ def _negated(text: str, start: int, end: int) -> bool:
     """Whether the phrase ``text[start:end]`` follows a negated verb of seeing or receiving in the same clause: "I can't see the attached" mentions no file of the sender's own."""
     window = text[max(0, start - _NEGATION_WINDOW) : start]
     before = " ".join(_CLAUSE_END.split(window)[-1].split()[-8:])
+    if _CONDITION.search(before):
+        return False
     if _NEGATED_BEFORE.search(before):
         return True
     # the phrase starts with the verb ("see the attached"): "I can't" right before it

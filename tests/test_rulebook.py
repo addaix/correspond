@@ -799,7 +799,7 @@ def test_a_file_shown_only_in_the_quoted_part_is_not_this_messages_file():
         '<img src="https://example.org/user-attachments/assets/1"></div>'
     )
     assert rulebook.check({"text": "", "html": quoted_image}, when="send", rulebook=SHIPPED).blocked
-    own = '<p>See the attached.</p><img src="cid:image001.png@01D">'
+    own = '<p>See the attached.</p><img src="https://example.org/user-attachments/assets/2">'
     assert not rulebook.check({"text": "", "html": own}, when="send", rulebook=SHIPPED).blocked
 
 
@@ -820,3 +820,34 @@ def test_a_drawn_border_is_a_quote_and_no_border_is_not():
     assert rulebook.html_text('<blockquote style="border-left: none">mine</blockquote>', quoted=False) == "mine"
     assert rulebook.html_text('<blockquote style="border-left:2px solid">theirs</blockquote>', quoted=False) == ""
     assert rulebook.html_text('<div class="protonmail_quote">theirs</div><p>mine</p>', quoted=False) == "mine"
+
+
+# ------------------------------------------------------------- review round 3 of #179
+
+
+def test_a_signature_image_or_a_pixel_is_never_the_file_the_text_mentions():
+    for html in (
+        '<p>Please see the attached report.</p><img src="cid:image001.png@01D9">',
+        '<p>Please see the attached report.</p><div class="gmail_signature"><a href="https://example.org/brochure.pdf">x</a></div>',
+    ):
+        assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked, html
+    linked = '<p>Please see the attached report.</p><a href="https://example.org/user-attachments/files/1/r.pdf">r.pdf</a>'
+    assert not rulebook.check({"text": "", "html": linked}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_an_outlook_reply_header_starts_the_quoted_part():
+    html = ('<p>Thanks, done.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+            "<p>From: Ada</p></div><p>TODO: send the figures</p>")  # fmt: skip
+    assert rulebook.html_text(html, quoted=False).strip() == "Thanks, done."
+
+
+def test_a_read_message_as_a_dict_is_read_as_its_object_is():
+    body = '<p>Thanks, done.</p><div class="gmail_quote"><blockquote>TODO: see the attached</blockquote></div>'
+    as_dict = {"text": "Thanks, done.\nTODO: see the attached", "body": body, "body_format": "html"}
+    assert rulebook.check(as_dict, when="send", rulebook=SHIPPED).outcome == "pass"
+
+
+def test_html_bytes_that_are_not_utf8_are_refused_not_guessed():
+    with pytest.raises(rulebook.RulebookError, match="charset"):
+        rulebook.check({"text": "", "html": "<p>Voir la pièce jointe.</p>".encode("cp1252")}, when="send",
+                       rulebook=SHIPPED)  # fmt: skip
