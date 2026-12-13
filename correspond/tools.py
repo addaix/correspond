@@ -98,6 +98,10 @@ def _failure(error: Exception, kind: str, **extra: Any) -> dict:
     }
 
 
+#: Plan keys that carry data for a caller (the rulebook's verdict for the draft record), not lines to read.
+_PLAN_DATA = frozenset({"rulebook_outcome", "rulebook_rules", "idempotency_outcome"})
+
+
 def _as_result(func: Callable[..., dict]) -> Callable[..., dict]:
     """Turn the failures a caller can act on into ``ok: false`` results."""
 
@@ -472,7 +476,7 @@ def _write_result(result: SendResult) -> dict:
     plan = "\n".join(
         f"  {key}: {value}"
         for key, value in result.plan.items()
-        if value not in (None, "")
+        if value not in (None, "") and key not in _PLAN_DATA
     )
     return {
         **result.to_dict(),

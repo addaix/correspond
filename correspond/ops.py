@@ -783,7 +783,11 @@ def _rulebook(
         return lines, ("rulebook_unavailable", f"{error}; nothing is sent")
     except rules.RulebookError as error:
         return {"rulebook": f"not run: {error}"}, ("validation", str(error))
-    lines: dict[str, Any] = {"rulebook": verdict.line()}
+    lines: dict[str, Any] = {
+        "rulebook": verdict.line(),
+        "rulebook_outcome": verdict.outcome,
+        "rulebook_rules": dict(verdict.rules),
+    }
     if verdict.findings:
         lines["rulebook_findings"] = [f.to_dict() for f in verdict.findings]
     if verdict.overrides:
@@ -1575,6 +1579,7 @@ def _earlier_send(
         plan={
             "idempotency_key": key,
             "idempotency": f"{check_it}; it did, as {found.id}: not sent again",
+            "idempotency_outcome": "read_back",
         },
     )
     sends[key] = settled(record, SENT, result.to_dict())

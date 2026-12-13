@@ -1240,8 +1240,10 @@ class Email:
 
         if not folder or not uid:
             return outcome(
-                "left", "its place in Drafts is unknown (the server has no UIDPLUS)"
+                "left",
+                "its place in Drafts is unknown (the server has no UIDPLUS): the saved draft may still be there; delete it by hand",
             )
+        flagged = False
         try:
             with self._imap() as conn:
                 typ, _ = conn.select(_quote(_mailbox(folder)))
@@ -1256,6 +1258,7 @@ class Email:
                 typ, data = conn.uid("STORE", uid, "+FLAGS", "(\\Deleted)")
                 if typ != "OK":
                     return outcome("left", "the server refused to flag it")
+                flagged = True
                 answered = b" ".join(
                     d if isinstance(d, bytes) else str(d or "").encode()
                     for d in data or []
@@ -1268,11 +1271,13 @@ class Email:
                 typ, _ = conn.uid("EXPUNGE", uid)
                 if typ != "OK":
                     return outcome(
-                        "left", "flagged deleted, but the server refused to expunge it"
+                        "left",
+                        "flagged \\Deleted, but the server refused to expunge it: a mail client may still show it",
                     )
                 return outcome("removed", "removed from Drafts")
         except Exception as error:  # noqa: BLE001 - the message went out: report, never raise
-            return outcome("left", f"{type(error).__name__}: {error}")
+            flag = " (flagged \\Deleted, maybe not expunged: a mail client may still show it)" if flagged else ""
+            return outcome("left", f"{type(error).__name__}: {error}{flag}")
 
     def read_drafts(
         self,
