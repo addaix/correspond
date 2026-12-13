@@ -560,6 +560,26 @@ def test_a_long_message_full_of_brackets_and_links_is_checked_in_linear_time():
     assert time.monotonic() - started < 5
 
 
+def test_a_line_of_open_brackets_quoted_from_a_hostile_message_never_hangs_a_send():
+    import time
+
+    text = ("[" * 1000 + "![" * 500 + "\n") * 300 + "Please find the report attached."
+    started = time.monotonic()
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
+    assert time.monotonic() - started < 5
+
+
+def test_a_from_line_in_ones_own_text_hides_nothing_below_it():
+    text = "From: Monday\nTo: Friday\n\nHi [name], please find the report attached."
+    found = {f.rule for f in rulebook.check(text, when="send", rulebook=SHIPPED).findings}
+    assert {"placeholder.slot", "attachment.mentioned-missing"} <= found
+
+
+def test_a_definition_that_is_not_a_link_hides_no_slot():
+    text = "[your name]: TBD\n\nSigned [your name]"
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
+
+
 def test_an_on_wrote_line_without_a_date_or_address_hides_nothing():
     text = "On the first point, here is what I wrote:\nHi [name], see you then."
     assert rulebook.check(text, when="draft", rulebook=SHIPPED).blocked

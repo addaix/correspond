@@ -213,15 +213,22 @@ _QUOTED = re.compile(r"^[ \t]*>.*$", re.M)
 #: Where a quoted earlier message starts when it is not marked with ``>`` (Outlook, Gmail's
 #: plain text): everything from there on is somebody else's text. An "On … wrote:" line
 #: (which may wrap onto a second line) must carry a date, a time or an address, so "On the
-#: first point, here is what I wrote:" in one's own text is not taken for one.
+#: first point, here is what I wrote:" in one's own text is not taken for one; a "From:"
+#: line must carry an address, or be followed within three lines by "Sent:" or "Subject:",
+#: so "From: Monday / To: Friday" in one's own text is not taken for one either.
 _QUOTE_HEADER = re.compile(
-    r"^[ \t]*(?:-{2,}[ \t]*(?:Original Message|Message d'origine|Forwarded message|Message transféré)[ \t]*-{2,}"
-    r"|(?:On|Le)\b(?=[^\n]*(?:\n[^\n]*)?(?:\d|@))[^\n]{0,200}(?:\n[^\n]{0,200})?\b(?:wrote|a écrit) ?:"
-    r"|(?:From|De) ?:[^\n]*\n[ \t]*(?:Sent|Date|Envoyé|To|À) ?:[^\n]*)[ \t]*$.*",
-    re.M | re.S | re.I,
+    r"^[ \t]*(?:-{2,}[ \t]*(?i:Original Message|Message d'origine|Forwarded message|Message transféré)[ \t]*-{2,}"
+    r"|(?:On|Le)\b(?=[^\n]*(?:\n[^\n]*)?(?:\d|@))[^\n]{0,200}(?:\n[^\n]{0,200})?\b(?i:wrote|a écrit) ?:"
+    r"|(?i:From|De) ?:(?=[^\n]*@|(?:[^\n]*\n){1,3}[ \t]*(?i:Sent|Envoyé|Subject|Objet) ?:)[^\n]*)[ \t]*$.*",
+    re.M | re.S,
 )
-#: A Markdown reference definition, ``[label]: url``; its label in the text is a link.
-_REFERENCE = re.compile(r"^[ \t]*\[([^\]\n]{1,100})\]:[ \t]*\S.*$", re.M)
+#: A Markdown reference definition, ``[label]: url``; its label in the text is a link. The
+#: target must look like one (a scheme, a path, an anchor, a dot), so ``[your name]: TBD`` is
+#: not a definition that hides every ``[your name]``.
+_REFERENCE = re.compile(
+    r"^[ \t]*\[([^\]\n]{1,100})\]:[ \t]*<?(?:[a-z][\w+.-]*:|[/#.]|[^\s<>]*\.[^\s<>]*)\S*.*$",
+    re.M | re.I,
+)
 _SIGNATURE = re.compile(r"^-- ?$.*", re.M | re.S)
 _URL = re.compile(r"(?:\b(?:https?|ftp)://|\bwww\.|\bmailto:)\S+", re.I)
 #: Reply and forward prefixes at the start of a title, with a list or repository tag
@@ -231,11 +238,13 @@ _TITLE_TAGS = re.compile(
     r"^(?:\s*(?:(?:re|fwd?|tr|aw|wg)\s*:|\[[^\]\n]{0,60}[/\d][^\]\n]{0,60}\]))+", re.I
 )
 #: A file put inline the way GitHub and Markdown attach one: an image ``![alt](url)``, an
-#: uploaded file ``[name](…/user-attachments/…)``, or a link to a file by its extension.
+#: uploaded file (a ``…/user-attachments/…`` link, ``src=`` or bare URL), or a link to a file
+#: by its extension (a document, an archive, a picture, a sound or a film; not a page such as
+#: ``.md`` or ``.json``). Every scan is bounded, so a hostile line costs linear time.
 _INLINE_FILE = re.compile(
-    r"!\[[^\]\n]*\]\([^)\s]+\)"
-    r"|\[[^\]\n]*\]\((?:[^)\s]*/user-attachments/[^)\s]*"
-    r"|[^)\s]+\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|log|zip|gz|tgz|png|jpe?g|gif|webp|svg|mp[34]|mov|wav|json|ya?ml|md))\)",
+    r"!\[[^\[\]\n]{0,300}\]\([^)\s]{1,500}\)"
+    r"|/user-attachments/"
+    r"|\[[^\[\]\n]{0,300}\]\([^)\s]{0,500}\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|log|zip|gz|tgz|png|jpe?g|gif|webp|svg|mp[34]|mov|wav)\)",
     re.I,
 )
 #: Hyphens a keyword's ``-`` stands for (non-breaking, Unicode hyphen, figure dash).
@@ -283,12 +292,12 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
 # ------------------------------------------------------------------------------ check types
 
 
-#: What ``…`` stands for in a keyword phrase: up to four words.
-_GAP = r"(?:\s+[^\s]+){0,4}?"
+#: What ``…`` stands for in a keyword phrase: up to four words, within one sentence.
+_GAP = r"(?:\s+[^\s.!?;]+){0,4}?"
 
 
 def _keyword_pattern(words: Iterable[str]) -> re.Pattern:
-    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, and ``…`` stands for up to four words."""
+    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, and ``…`` stands for up to four words of one sentence."""
     alternatives = sorted(
         {re.escape(unicodedata.normalize("NFC", w.strip())) for w in words if w.strip()},
         key=len,
@@ -312,17 +321,16 @@ def _regex(spec, subject, rulebook) -> list[str]:
 
 
 def _keywords(spec, subject, rulebook) -> list[str]:
-    if spec.get("unless_attached") and (
-        subject.attachments
-        or not subject.attachments_known
-        or _INLINE_FILE.search(subject.text)
-    ):
+    unless_attached = spec.get("unless_attached")
+    if unless_attached and (subject.attachments or not subject.attachments_known):
         return []
     pattern = rulebook._keyword_pattern(spec["lists"], spec.get("locales"))
     found = []
     for text in _texts(subject, spec):
         text = unicodedata.normalize("NFC", text).translate(_HYPHENS)
         found += [m.group(0) for m in pattern.finditer(text)]
+    if found and unless_attached and _INLINE_FILE.search(subject.text or ""):
+        return []  # looked for only once a phrase matched: most texts never pay for it
     return found
 
 
