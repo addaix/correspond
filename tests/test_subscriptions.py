@@ -870,6 +870,49 @@ def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified
     _assert_settled(stores, registry, deid, key)
 
 
+class VaryingDeidentifier(FakeDeidentifier):
+    """Stable surrogates until ``vary`` is set, then new ones on every call, as a model-based de-identifier's may be: running it again rewrites the copy."""
+
+    vary = False
+
+    def __call__(self, texts, *, learn=True):
+        super().__call__(texts, learn=learn)
+        name = f"##NAME_{len(self.batches)}##" if self.vary else "##NAME_1##"
+        return [t.replace("Ada", name) for t in texts]
+
+
+def test_a_restored_copy_is_not_rewritten_or_queued_again_when_surrogates_vary(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it", edited_at=edited)
+    deid = VaryingDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    # read back as created with a label moved: restored, its edit time kept
+    thread[0] = dataclasses.replace(thread[0], edited_at=None, native={"labels": ["new"]})
+    (result,) = _sync(stores, registry, deidentify=deid)
+    assert result.changed == 0 and stores["copies"][key]["edited_at"]
+    # were it de-identified again, new surrogates would rewrite it and queue it again
+    deid.vary = True
+    _assert_settled(stores, registry, deid, key)
+
+
+def test_a_copy_stored_with_a_wrong_digest_heals_after_one_sync(stores):
+    channel = RereadAll("fake", conversations=demo_channel().conversations)
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
+    stores["copies"][key] = {**stores["copies"][key], "digest": "made-by-an-older-version"}
+    _sync(stores, registry, deidentify=deid)
+    _assert_settled(stores, registry, deid, key)
+
+
 def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_time(stores):
     channel = RereadAll("fake", conversations=demo_channel().conversations)
     registry = {"fake": channel}
