@@ -319,9 +319,13 @@ _HTML_SIGNATURE_CLASSES = ("gmail_signature", "moz-signature")
 _HTML_CODE = frozenset({"pre", "code"})
 #: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.
 _HTML_QUOTE_STARTS = frozenset({"divrplyfwdmsg", "appendonsend", "stopspelling"})
-#: Outlook desktop's reply header: a ``div`` drawn with a solid top border and padding, holding
-#: From:, Sent:, To:. All that follows it is quoted.
-_OUTLOOK_HEADER = re.compile(r"(?is)(?=.*border-top\s*:\s*solid)(?=.*padding)")
+#: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is
+#: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
+#: starts with anything else is the sender's own.
+_OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
+_OUTLOOK_FROM = re.compile(r"(?i)^(?:from|de|von|van|da|fra|från|od|от|від)\s*:")
+#: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).
+_HTML_SIGNATURE_IDS = ("signature", "_mailautosig")
 _HTML_VOID = frozenset(
     {"br", "hr", "img", "meta", "link", "input", "wbr", "col", "area", "base", "source"}
 )
@@ -346,7 +350,7 @@ def html_text(
     element of class ``gmail_quote``, ``yahoo_quoted`` or ``moz-cite-prefix``, a
     ``<blockquote type="cite">`` or one drawn with a left border, and everything after
     Outlook's ``divRplyFwdMsg`` or ``appendonsend`` marker or its reply header (a ``div``
-    with a solid top border and padding) are dropped (a bare
+    with a solid top border whose first text is "From:") are dropped (a bare
     ``<blockquote>`` is the sender's own indented text, and is read). Without
     ``signature``, a ``gmail_signature`` or ``moz-signature`` element; without ``code``,
     ``<pre>`` and ``<code>``. ``links``, when given, receives the ``href`` of each link that
@@ -367,6 +371,8 @@ def html_text(
             self.skipping: list[str] = []  # the open elements whose content is dropped
             self.open = Counter()  # how many of each are in ``skipping``: no scan per end tag
             self.rest_quoted = False
+            self.header_at: int | None = None  # where a bordered div that may be Outlook's header began
+            self.links_at = 0
 
         def dropped(self, tag: str, values: Mapping[str, str]) -> bool:
             if tag in _HTML_HIDDEN:
@@ -383,7 +389,10 @@ def html_text(
                 )
             ):
                 return True
-            if not signature and any(c in classes for c in _HTML_SIGNATURE_CLASSES):
+            if not signature and (
+                any(c in classes for c in _HTML_SIGNATURE_CLASSES)
+                or values.get("id", "").lower() in _HTML_SIGNATURE_IDS
+            ):
                 return True
             return not code and tag in _HTML_CODE
 
@@ -391,12 +400,17 @@ def html_text(
             if self.rest_quoted:
                 return
             values = {k.lower(): (v or "") for k, v in attrs}
-            if not quoted and (
-                values.get("id", "").lower() in _HTML_QUOTE_STARTS
-                or (tag == "div" and _OUTLOOK_HEADER.match(values.get("style", "")))
-            ):
+            if not quoted and values.get("id", "").lower() in _HTML_QUOTE_STARTS:
                 self.rest_quoted = True
                 return
+            if (
+                not quoted
+                and not self.skipping
+                and tag == "div"
+                and _OUTLOOK_HEADER.search(values.get("style", ""))
+            ):
+                self.header_at = len(self.parts)  # decided by its first text
+                self.links_at = len(links) if links is not None else 0
             if tag in _HTML_BREAKS:
                 self.parts.append("\n")
             dropped = bool(self.skipping) or self.dropped(tag, values)
@@ -425,8 +439,17 @@ def html_text(
                 self.parts.append("\n")
 
         def handle_data(self, data):
-            if not self.skipping and not self.rest_quoted:
-                self.parts.append(data)
+            if self.skipping or self.rest_quoted:
+                return
+            if self.header_at is not None and data.strip():
+                if _OUTLOOK_FROM.match(data.strip()):  # Outlook's header: the rest is quoted
+                    del self.parts[self.header_at :]
+                    if links is not None:
+                        del links[self.links_at :]
+                    self.rest_quoted = True
+                    return
+                self.header_at = None
+            self.parts.append(data)
 
     parser = Text()
     parser.feed(html)
@@ -565,7 +588,8 @@ _NEGATION_BEFORE = re.compile(rf"(?i){_NEGATION}\s*$")
 #: A condition before the negation in the same clause: "let me know if you can't see the
 #: attached" is said by someone who did attach it.
 _CONDITION = re.compile(
-    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|s['’]\s*(?=il|ils)|au\s+cas\s+où|lorsque|quand)\b"
+    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où"
+    r"|s['’]\s*(?=ils?\b)(?!il\s+(?:vous|te)\s+pla[iî]t))"
 )
 _PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
 #: How much text before a phrase the negation check reads: a clause, never the whole message.

@@ -851,3 +851,18 @@ def test_html_bytes_that_are_not_utf8_are_refused_not_guessed():
     with pytest.raises(rulebook.RulebookError, match="charset"):
         rulebook.check({"text": "", "html": "<p>Voir la pièce jointe.</p>".encode("cp1252")}, when="send",
                        rulebook=SHIPPED)  # fmt: skip
+
+
+def test_a_bordered_box_of_the_senders_own_is_read_and_outlooks_header_is_not():
+    box = '<div style="border-top: solid 2px #c00; padding: 8px">Note</div><p>Dear [Name], TODO: fix</p>'
+    assert rulebook.check({"text": "", "html": box}, when="send", rulebook=SHIPPED).blocked
+    word = '<p style="border:none;border-top:solid windowtext 1.0pt;padding:0">Heading</p><p>TODO: fix</p>'
+    assert rulebook.check({"text": "", "html": word}, when="send", rulebook=SHIPPED).blocked
+    french = ('<p>Merci.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+              "<p class=MsoNormal><b>De :</b> Ada</p></div><p>TODO: old</p>")  # fmt: skip
+    assert rulebook.html_text(french, quoted=False).strip() == "Merci."
+
+
+def test_a_link_in_an_outlook_signature_is_not_this_messages_file():
+    html = '<p>Please see the attached report.</p><div id="Signature"><a href="https://example.org/brochure.pdf">b</a></div>'
+    assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked
