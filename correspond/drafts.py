@@ -44,10 +44,10 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
+import secrets
 import stat
 from collections.abc import Iterable, Mapping, MutableMapping
 from datetime import datetime
-from hashlib import sha256
 from typing import Any
 
 from correspond.errors import ChannelError, CorrespondError
@@ -137,6 +137,28 @@ def _reread(pinned: Mapping[str, Any]) -> Attachment | None:
         sha256=hashlib.sha256(data).hexdigest(),
         loader=lambda data=data: data,
     )
+
+
+def _as_sent(record: Mapping[str, Any], adapter: Any) -> Draft:
+    """The draft :func:`send_draft` sends for ``record``: what ``body_hash`` is the fingerprint of."""
+    native = {"message_id": record["message_id"]} if record.get("message_id") else {}
+    if "message_id" not in adapter.capabilities.draft_fields:
+        native = {}
+    return Draft(
+        text=record.get("text") or "",
+        title=record.get("subject"),
+        reply_to=record.get("thread"),
+        cc=tuple(record.get("cc") or ()),
+        bcc=tuple(record.get("bcc") or ()),
+        native=native,
+        attachments=tuple(a for a in map(_reread, record.get("attachments") or ()) if a),
+    )
+
+
+def _attempt_key(record: Mapping[str, Any]) -> str:
+    """The idempotency key of the record's send: a retry the operator asked for gets a new one."""
+    attempt = int(record.get("attempt") or 0)
+    return f"draft-{record['id']}" + (f"-{attempt}" if attempt else "")
 
 
 def _recipients(ref: ConversationRef, draft: Draft) -> list[str]:
@@ -270,6 +292,12 @@ def draft(
             f"intent is a line (at most {MAX_INTENT_CHARS} characters), not text",
             "validation",
         )
+    unpinned = [a.name or a.ref for a in attachments if not a.ref.startswith("file:")]
+    if unpinned:  # the send re-reads each file by its path: anything else could never go
+        return _failure(
+            f"a draft attaches local files only (it pins them by path and hash): {', '.join(unpinned)}",
+            "validation",
+        )
     # what the channel cannot carry is refused now, as send would refuse it
     problem = ops._feature_check(adapter, the_draft)
     if problem:
@@ -288,17 +316,18 @@ def draft(
                 f"stale_when is a date, a time or {CONVERSATION_MOVED!r}, not {stale_when!r}",
                 "validation",
             )
+    if send_by:
+        from correspond.rulebook import _as_time
+
+        if _as_time(send_by) is None:
+            return _failure(f"send_by is a date or a time, not {send_by!r}", "validation")
     if seen_through is None and stale_when == CONVERSATION_MOVED:
         seen_through = current
     seen = parse_time(seen_through) if seen_through is not None else None
     from correspond.idempotency import fingerprint
 
-    body_hash = fingerprint(parsed.encoded, the_draft)
     record: dict[str, Any] = {
-        "id": "d"
-        + sha256(
-            f"{parsed.encoded}|{body_hash}|{current.isoformat()}".encode()
-        ).hexdigest()[:12],
+        "id": "d" + secrets.token_hex(6),
         "ref": parsed.encoded,
         "account": None,
         "platform_draft_id": None,
@@ -306,7 +335,7 @@ def draft(
         "thread": reply_to,
         "recipients": _recipients(parsed, the_draft),
         "subject": title,
-        "body_hash": body_hash,
+        "body_hash": None,  # set below, from the draft as it will be sent
         "attachments": _pinned(attachments, sources or {}),
         "intent": intent,
         "send_by": send_by,
@@ -320,6 +349,7 @@ def draft(
         "state": None,
         "state_at": None,
         "sent": None,
+        "attempt": 0,
         "created_at": current.isoformat(),
         "history": [],
         # draft-only fields the send needs; ``text`` is dropped once sent
@@ -367,15 +397,19 @@ def draft(
         record["platform_draft_id"] = (saved.plan or {}).get("platform_draft_id")
         record["message_id"] = saved.message_id
         record["account"] = saved.account.id if saved.account else None
-        plan = dict(saved.plan or {})
+        plan = {k: v for k, v in (saved.plan or {}).items() if k != "text"}
     elif callable(save):
         plan = {"platform_draft": f"would be saved by {adapter.name}"}
     else:
         plan = {
             "platform_draft": f"{adapter.name} has no drafts: correspond holds the text until the send"
         }
+    record["body_hash"] = fingerprint(parsed.encoded, _as_sent(record, adapter))
     if not dry_run:
-        _store(store)[record["id"]] = record
+        records = _store(store)
+        while record["id"] in records:  # never overwrite another record
+            record["id"] = "d" + secrets.token_hex(6)
+        records[record["id"]] = record
     return {
         "ok": True,
         "dry_run": dry_run,
@@ -415,7 +449,8 @@ def drafts(
             and bool(record.get("expects_reply")) != expects_reply
         ):
             continue
-        if floor is not None and (parse_time(record.get("state_at")) or floor) < floor:
+        changed = parse_time(record.get("state_at") or record.get("created_at"))
+        if floor is not None and (changed is None or changed < floor):
             continue
         found.append(_shown(record))
     return sorted(found, key=lambda r: r.get("created_at") or "")
@@ -427,6 +462,7 @@ def mark(
     shown: Mapping[str, str] | None = None,
     met: Mapping[str, bool] | None = None,
     abandon: bool = False,
+    retry: bool = False,
     store: MutableMapping[str, Any] | None = None,
     registry: Mapping[str, Any] | None = None,
     rulebook: Any = None,
@@ -436,7 +472,10 @@ def mark(
 
     ``shown`` maps an attachment's name to a link to where the operator saw it; ``met`` maps a
     precondition (its text, or its 1-based number) to whether it is met; ``abandon`` ends
-    the record. A sent or abandoned record changes no more.
+    the record. ``retry`` reopens a ``failed`` record whose send may have gone out, once
+    the operator has checked it did not: its next send gets a new idempotency key (the old
+    one stays bound to the attempt that may have gone out). A sent or abandoned record
+    changes no more.
     """
     records = _store(store)
     if draft_id not in records:
@@ -458,7 +497,8 @@ def mark(
             a["shown"] = str(link)
     record["preconditions"] = [dict(p) for p in record.get("preconditions") or ()]
     for which, value in (met or {}).items():
-        index = int(which) - 1 if str(which).isdigit() else None
+        by_text = [p for p in record["preconditions"] if p.get("text") == which]
+        index = int(which) - 1 if str(which).isdigit() and not by_text else None
         matching = (
             [record["preconditions"][index]]
             if index is not None and 0 <= index < len(record["preconditions"])
@@ -468,6 +508,19 @@ def mark(
             return _failure(f"{draft_id} has no precondition {which!r}", "validation")
         for p in matching:
             p["met"] = bool(value)
+    if retry:
+        if record.get("state") != "failed":
+            return _failure(
+                f"{draft_id} is {record.get('state')}: only a failed send is retried",
+                "validation",
+            )
+        record["attempt"] = int(record.get("attempt") or 0) + 1
+        _set_state(
+            record,
+            "drafted",
+            current,
+            note="retry: the operator checked it did not go out",
+        )
     if abandon:
         _set_state(record, ABANDONED, current, note="abandoned")
     else:
@@ -552,21 +605,18 @@ def send_draft(
         _set_state(record, "stale", current, note=why)
         if not dry_run:
             records[draft_id] = record
-    pinned = record.get("attachments") or ()
-    files = tuple(a for a in map(_reread, pinned) if a)
-    native = {"message_id": record["message_id"]} if record.get("message_id") else {}
+    if record.get("state") == "failed":
+        return SendResult(
+            ok=False,
+            channel=ConversationRef.parse(record["ref"]).channel,
+            conversation=record["ref"],
+            operation="send",
+            dry_run=dry_run,
+            error=f"{draft_id} failed in a way that may have gone out: check the conversation, then `draft-mark {draft_id} --retry` to send it again",
+            error_kind="unconfirmed",
+        )
     adapter, ref = ops._adapter_for(record["ref"], "send", registry)
-    if native and "message_id" not in adapter.capabilities.draft_fields:
-        native = {}
-    to_send = Draft(
-        text=record.get("text") or "",
-        title=record.get("subject"),
-        reply_to=record.get("thread"),
-        cc=tuple(record.get("cc") or ()),
-        bcc=tuple(record.get("bcc") or ()),
-        native=native,
-        attachments=files,
-    )
+    to_send = _as_sent(record, adapter)
     result = ops.send(
         ref,
         to_send,
@@ -574,7 +624,7 @@ def send_draft(
         registry=registry,
         before_send=before_send,
         require_check=require_check or bool(record.get("require_check")),
-        idempotency_key=f"draft-{draft_id}",
+        idempotency_key=_attempt_key(record),
         sends=sends,
         seen_through=record.get("seen_through"),
         rests_on=REPLY_REFERENCE.format(id=draft_id),
@@ -591,6 +641,10 @@ def send_draft(
         record["sent"] = result.plan.get("sent_record")
         record["message_id"] = result.message_id or record.get("message_id")
         _set_state(record, SENT, current, note="sent")
+        discard = getattr(adapter, "discard_draft", None)
+        if callable(discard) and record.get("platform_draft_id"):
+            # the saved copy could be sent a second time from a mail client
+            record["platform_draft"] = discard(record["platform_draft_id"])
     elif result.error_kind == "conversation_moved":
         record["stale_reason"] = (
             "others wrote in the conversation after the draft was made"
@@ -599,6 +653,10 @@ def send_draft(
     elif result.error_kind in ops.MAY_HAVE_GONE_OUT:
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
     if "rulebook" in result.plan:
-        record["check"] = {"when": "send", "line": result.plan["rulebook"]}
+        record["check"] = {
+            **(record.get("check") or {}),
+            "when": "send",
+            "line": result.plan["rulebook"],
+        }
     records[draft_id] = record
     return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})

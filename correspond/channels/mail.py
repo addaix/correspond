@@ -53,7 +53,7 @@ import smtplib
 import ssl
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
@@ -1124,7 +1124,8 @@ class Email:
                 dry_run=True, plan=plan,
             )  # fmt: skip
         with self._imap() as conn:
-            folder = value(NAME, "drafts_folder") or self._drafts_folder(conn)
+            setting = value(NAME, "drafts_folder")
+            folder = _folder_name(setting) if setting else self._drafts_folder(conn)
             typ, data = conn.append(
                 _quote(_mailbox(folder)),
                 "(\\Draft)",
@@ -1136,13 +1137,16 @@ class Email:
                     f"the draft could not be saved in {folder!r}: {data!r}",
                     kind="unavailable",
                 )
-            found = re.search(rb"APPENDUID \d+ (\d+)", b" ".join(
+            found = re.search(rb"APPENDUID (\d+) (\d+)", b" ".join(
                 d for d in (data or []) if isinstance(d, bytes)
             ))  # fmt: skip
         plan["folder"] = folder
+        # where the draft is, while the folder keeps its UIDVALIDITY; None without UIDPLUS
         plan["platform_draft_id"] = (
-            f"{folder}/{found.group(1).decode()}" if found else folder
-        )
+            {"folder": folder, "uidvalidity": found.group(1).decode(), "uid": found.group(2).decode()}
+            if found
+            else None
+        )  # fmt: skip
         return SendResult(
             ok=True,
             channel=NAME,
@@ -1157,19 +1161,67 @@ class Email:
     def _drafts_folder(conn: Any) -> str:
         """The folder the server marks ``\\Drafts`` (RFC 6154), else ``Drafts``."""
         typ, listing = conn.list()
-        if typ == "OK":
-            for line in listing or []:
-                text = (
-                    line.decode("utf-8", "replace")
-                    if isinstance(line, bytes)
-                    else str(line)
+        if typ != "OK":
+            return "Drafts"
+        for line in listing or []:
+            literal = None
+            if isinstance(
+                line, tuple
+            ):  # a name sent as a literal: (b'(...) "/" {6}', b'Drafts')
+                line, literal = line[0], line[1]
+            text = (
+                line.decode("utf-8", "replace") if isinstance(line, bytes) else str(line)
+            )
+            match = re.match(
+                r'\((?P<flags>[^)]*)\) (?:"(?:[^"\\]|\\.)*"|NIL) (?P<name>.*)$', text
+            )
+            if not match or "\\drafts" not in match.group("flags").lower():
+                continue
+            name = match.group("name").strip()
+            if literal is not None:
+                name = (
+                    literal.decode("utf-8", "replace")
+                    if isinstance(literal, bytes)
+                    else str(literal)
                 )
-                match = re.match(
-                    r'\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)$', text
-                )
-                if match and "\\drafts" in match.group("flags").lower():
-                    return _folder_name(match.group("name").strip().strip('"'))
+            elif name.startswith('"') and name.endswith('"') and len(name) > 1:
+                name = re.sub(r"\\(.)", r"\1", name[1:-1])
+            if name:
+                return _folder_name(name)
         return "Drafts"
+
+    def discard_draft(self, platform_draft_id: Any) -> str:
+        """Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.
+
+        It is flagged ``\\Deleted`` and, where the server has UIDPLUS, expunged by its UID
+        alone. Returns what was done; never raises (the message already went out).
+        """
+        where = platform_draft_id if isinstance(platform_draft_id, Mapping) else {}
+        folder, uid = where.get("folder"), where.get("uid")
+        if not folder or not uid:
+            return (
+                "left in Drafts: its place there is unknown (the server has no UIDPLUS)"
+            )
+        try:
+            with self._imap() as conn:
+                typ, _ = conn.select(_quote(_mailbox(folder)))
+                if typ != "OK":
+                    return f"left in Drafts: {folder!r} could not be opened"
+                if str(_last(conn.response("UIDVALIDITY")) or "") != str(
+                    where.get("uidvalidity")
+                ):
+                    return f"left in Drafts: {folder!r} was renumbered since the draft was saved"
+                typ, _ = conn.uid("STORE", str(uid), "+FLAGS", "(\\Deleted)")
+                if typ != "OK":
+                    return "left in Drafts: the server refused to flag it"
+                if "UIDPLUS" in {
+                    str(c).upper() for c in getattr(conn, "capabilities", ())
+                }:
+                    conn.uid("EXPUNGE", str(uid))
+                    return "removed from Drafts"
+                return "flagged deleted in Drafts (the server expunges it)"
+        except (ChannelError, OSError, imaplib.IMAP4.error) as error:
+            return f"left in Drafts: {error}"
 
     def _send(
         self,

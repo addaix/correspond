@@ -746,13 +746,18 @@ def check(
     }
 
 
-def _pairs(text: str | None, what: str) -> dict[str, str]:
-    """``name=value`` items separated by ``;`` (a value may hold commas, never ``;``)."""
+def _pairs(text: str | None, what: str, *, last: bool = False) -> dict[str, str]:
+    """``name=value`` items, one per line, or separated by ``;`` when there is one line.
+
+    The name ends at the first ``=`` (a link or a command keeps its own), or at the last
+    one with ``last`` (a precondition's text may hold ``=``, its value never does).
+    """
     found: dict[str, str] = {}
-    for item in (text or "").split(";"):
+    text = text or ""
+    for item in text.splitlines() if "\n" in text else text.split(";"):
         if not item.strip():
             continue
-        name, sep, value = item.partition("=")
+        name, sep, value = item.rpartition("=") if last else item.partition("=")
         if not sep or not name.strip():
             raise ValueError(
                 f"{what} takes name=value items separated by ';', not {item!r}"
@@ -791,7 +796,7 @@ def draft(
     dry_run: bool = False,
     require_check: bool = False,
 ) -> dict:
-    """Prepare a message without sending it: one outbound record that follows it from draft to sent (`drafts` lists them, `send-draft` sends one). The outbound rulebook runs first, at draft time: a draft it blocks is not made, on any channel (`error_kind` `rulebook`: fix the text). On email the draft is saved in the mailbox's Drafts folder, where the operator sees it; elsewhere correspond keeps the text under its data root until the send. `attach` (comma-separated paths) pins each file by its SHA-256: a file that changes before the send stops it. `source` names the command that rendered a tailored file (`name=command`, several joined by `;`): it must be shown to the operator (`draft-mark --shown`) before the record is ready. `send_by` (a date or ISO time) is when it must go out by; `precondition` (several joined by `;`) are conditions someone must mark met (`draft-mark --met`); `intent` is one line saying what the message is for; `expects_reply` lists it for whoever tracks awaited replies; `stale_when` is a date after which it is stale, or `conversation_moved` (others writing in the conversation after now make it stale; `seen_through` sets that moment). `dry_run` checks and shows the record without storing it or touching the mailbox. `require_check` is kept with the record: its send then stops unless a real before_send check is configured."""
+    """Prepare a message without sending it: one outbound record that follows it from draft to sent (`drafts` lists them, `send-draft` sends one). The outbound rulebook runs first, at draft time: a draft it blocks is not made, on any channel (`error_kind` `rulebook`: fix the text). On email the draft is saved in the mailbox's Drafts folder, where the operator sees it; elsewhere correspond keeps the text under its data root until the send. `attach` (comma-separated paths) pins each file by its SHA-256: a file that changes before the send stops it. `source` names the command that rendered a tailored file (`name=command`, several joined by `;`, or one per line when a command holds `;`): it must be shown to the operator (`draft-mark --shown`) before the record is ready. `send_by` (a date or ISO time) is when it must go out by; `precondition` (several joined by `;`) are conditions someone must mark met (`draft-mark --met`); `intent` is one line saying what the message is for; `expects_reply` lists it for whoever tracks awaited replies; `stale_when` is a date after which it is stale, or `conversation_moved` (others writing in the conversation after now make it stale; `seen_through` sets that moment). `dry_run` checks and shows the record without storing it or touching the mailbox. `require_check` is kept with the record: its send then stops unless a real before_send check is configured."""
     from correspond import drafts as _drafts
 
     channel = ConversationRef.parse(ref).channel
@@ -852,16 +857,21 @@ def draft_mark(
     shown: str | None = None,
     met: str | None = None,
     abandon: bool = False,
+    retry: bool = False,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record, `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key). Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
         name: value.lower() in ("true", "yes", "1", "met")
-        for name, value in _pairs(met, "met").items()
+        for name, value in _pairs(met, "met", last=True).items()
     }
     marked = _drafts.mark(
-        draft_id, shown=_pairs(shown, "shown"), met=met_values, abandon=abandon
+        draft_id,
+        shown=_pairs(shown, "shown"),
+        met=met_values,
+        abandon=abandon,
+        retry=retry,
     )
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
