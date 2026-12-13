@@ -23,14 +23,24 @@ residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with noth
   (`send`, `edit`, `upload`) at send time, *before* the configured `before_send`
   check, so configuring another check never switches the rulebook off; the `draft` verb at
   draft time; and the `check` tool of [`correspond.tools`](correspond.tools.html.md#module-correspond.tools), which every surface reaches.
-- **A** `block` **finding stops the write** (`error_kind` `rulebook`). It is lifted only
+- **A rule’s severity may differ by channel** (`channel_severity = { github = "warn" }`):
+  “TODO:” is drafting residue in an email and ordinary review text on GitHub. An
+  operator’s entry merges with the shipped ones (`"inherit"` drops one), and an operator
+  `severity` without `channel_severity` holds on every channel.
+- **An HTML body is checked as its reader sees it**: a draft or message with `html` (or a
+  read message whose body is HTML) is turned to text first and checked beside the plain
+  part, its quoted earlier message (Gmail’s `gmail_quote`, a `type="cite"` blockquote,
+  Outlook’s reply marker) dropped where a rule strips `quoted`, and Outlook’s conditional
+  comments never read ([`html_text()`](#correspond.rulebook.html_text)).
+- **A** `block` **finding stops the write** (`error_kind` `rulebook`, exit status 4;
+  `conversation_moved`, exit status 3, when others wrote after the draft). It is lifted only
   by an override that names the rule with the rule’s own phrase, plus a reason; the verdict
   keeps both, and so does the plan (and so the sent log). A rule without an `override`
   phrase can never be lifted.
 
 This module imports nothing from [`correspond.channels`](correspond.channels.html.md#module-correspond.channels) or [`correspond.ops`](correspond.ops.html.md#module-correspond.ops): a
-draft is anything with `text` (and optionally `title` and `attachments`), or a plain
-string.
+draft is anything with `text` (and optionally `title`, `attachments` and `html`), or
+a plain string.
 
 # extraction candidate: liaise gate, bosun-fleet, openloops runbook
 
@@ -57,6 +67,7 @@ string.
 | [`check`](#correspond.rulebook.check)(draft, \*, when[, record, channel, ...])   | Run every rule that applies `when` (`draft` or `send`) on `channel` against `draft` and its `record`.                                           |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`default_rulebook`](#correspond.rulebook.default_rulebook)(\*[, config])                   | The shipped rules plus the operator's file ([`operator_path()`](#correspond.rulebook.operator_path)), reloaded when that file changes. |
+| [`html_text`](#correspond.rulebook.html_text)(html, \*[, quoted, signature, ...])    | The text of an HTML body as a reader sees it; with `quoted=False`, without the earlier messages a reply quotes.                                 |
 | [`load`](#correspond.rulebook.load)(data, \*[, base, source])                   | A rulebook from a TOML file (its path) or an already parsed table, on top of `base`.                                                            |
 | [`loads`](#correspond.rulebook.loads)(text, \*[, base, source])                  | A rulebook from TOML text, on top of `base` (see [`load()`](#correspond.rulebook.load)).                                      |
 | [`operator_path`](#correspond.rulebook.operator_path)([config])                          | The operator's rulebook file: `rulebook = "<path>"` at the top of the config, else `rulebook.toml` beside it when it exists; else `None`.       |
@@ -98,7 +109,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.rulebook.Rule(id, version, description, message, check, severity='block', when='both', scope=dict(), override=None, examples=dict(), source='shipped')
+### *class* correspond.rulebook.Rule(id, version, description, message, check, severity='block', when='both', scope=dict(), channel_severity=dict(), override=None, examples=dict(), source='shipped')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -114,6 +125,15 @@ built-in channel it is an account of): the scope is met when any of them is in i
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### channel_severity *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+“ is ordinary review text; `off` skips it there).
+
+* **Type:**
+  `{channel: severity}`
+* **Type:**
+  the rule’s severity on those channels (`warn` on `github`, where “TODO
+
 #### describe(match)
 
 The rule’s message for one match: `{match}` and `{match!r}` filled in, nothing else.
@@ -127,6 +147,13 @@ What fires in `subject`, deduplicated, in order (empty: the rule passes).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### severity_on(channel)
+
+The rule’s severity on `channel` (one name or several for one channel): its `channel_severity` entry for the first name that has one, else `severity`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### to_dict()
 
@@ -190,6 +217,13 @@ Whether the write must not go ahead.
 #### *property* blocking *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Finding](#correspond.rulebook.Finding), ...]*
 
 The `block` findings no override lifted.
+
+#### *property* error_kind *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+`conversation_moved` (exit status 3, as `send --seen-through`) when others wrote since the draft, else `rulebook` (exit status 4); `None` when it is not blocked.
+
+* **Type:**
+  Why a blocked write stops, as an `error_kind`
 
 #### line()
 
@@ -257,6 +291,31 @@ Raises [`RulebookUnavailable`](#correspond.rulebook.RulebookUnavailable) when th
 
 * **Return type:**
   [`Rulebook`](#correspond.rulebook.Rulebook)
+
+### correspond.rulebook.html_text(html, , quoted=True, signature=True, code=True, links=None)
+
+The text of an HTML body as a reader sees it; with `quoted=False`, without the earlier messages a reply quotes.
+
+Comments (Outlook’s `<!--[if mso]>` blocks among them), `<style>` and `<script>`
+are dropped; a block element or a table cell starts a line. Without `quoted`, an
+element of class `gmail_quote`, `yahoo_quoted` or `moz-cite-prefix`, a
+`<blockquote type="cite">` or one drawn with a left border, and everything after
+Outlook’s `divRplyFwdMsg` or `appendonsend` marker or its reply header (a `div`
+with a solid top border whose first text is “From:”) are dropped (a bare
+`<blockquote>` is the sender’s own indented text, and is read). Without
+`signature`, a `gmail_signature` or `moz-signature` element; without `code`,
+`<pre>` and `<code>`. `links`, when given, receives the `href` of each link that
+is read, and the `src` of an image uploaded with the message (`/user-attachments/`);
+no other image counts as attached: in mail it is a logo or a tracking pixel far more
+often than the file the text mentions.
+
+```pycon
+>>> html_text('<p>Dear [Name],</p><!--[if mso]><p>x</p><![endif]--><div class="gmail_quote">On Mon, a wrote:<blockquote>TODO: old</blockquote></div>', quoted=False)
+'Dear [Name],'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### correspond.rulebook.load(data, , base=None, source=None)
 

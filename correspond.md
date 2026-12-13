@@ -1,4 +1,4 @@
-> built 2026-12-13 16:33 UTC from 270456d (main) · correspond 0.0.92. Details: build_info.json
+> built 2026-12-13 17:24 UTC from 6911e84 (main) · correspond 0.0.93. Details: build_info.json
 
 # index.html.md
 
@@ -122,7 +122,7 @@ scope: public
 - `--cc` and `--bcc` (comma-separated) copy further recipients on channels that grade `cc` (email); elsewhere they are refused by name. Bcc addresses go on the envelope only, never in a header, and they count in the audience.
 - `--notify` (comma-separated, `notify=` in Python) names who must be notified, and the writer guarantees it: on GitHub (and Telegram, for a member of the chat with a public username) a mention (`@octocat`) the text lacks is added on a closing `cc` line; on email an address that is neither To nor Cc goes in Cc, and so counts in the audience. The plan shows what was added (`mentions_added`, `cc_added`). A channel that cannot guarantee it refuses the draft with `NotSupported("notify")` rather than sending without it.
 - **Files.** `correspond upload <ref> <path>` sends one file; `correspond send <ref> "text" --attach a.pdf,b.csv` sends files with the text (email: each attached; Telegram: one, the text its caption). Paths are read only when they are regular files outside hidden folders (`--include-hidden` to allow one), and the plan names each file’s real path. `--idempotency-key` keeps a retried upload from posting twice, and on Telegram `--native '{"as_document": true}'` sends an image as the file it is.
-- **`send`, `edit` and `upload` pass the outbound rulebook first** (`correspond.rulebook`): declarative rules, the shipped ones plus the operator’s `rulebook.toml` beside the config (or `rulebook = "<path>"` at its top), that stop a draft with an unfilled slot (`[name]`, `{{date}}`, `<first name>`), a drafting marker (`TODO:`, lorem ipsum), a value left as its pattern (`XX €`, `DD/MM/YYYY`), or an attachment it mentions and lacks (“please find attached”, “ci-joint”, “en PJ”); `TBD` and “see below” at the very end only warn. The operator’s file adds rules, replaces a shipped one by its `id`, or changes only its `severity` (`"off"`), `when`, `scope` or `override` with an entry holding just those keys; `[keywords.attachment] en = [...]` adds words and `remove = [...]` takes them out. A `block` stops the write with `error_kind` `rulebook`; the plan’s `rulebook` line gives the verdict on the dry run too. A rulebook that does not load (the operator’s file, or the config naming it) stops every write with `rulebook_unavailable` (exit status 2): the operator fixes it, a retry cannot. `--override "<rule id>: <the rule's phrase>" --reason "<why>"` lifts one finding, and the sent record keeps both; a rule with no phrase cannot be lifted. `correspond check <ref> "text" [--attach …] [--when draft]` runs the same rules without writing, for a message drafted or sent with another tool. Each rule carries examples that must fire and must pass, run whenever the rulebook loads.
+- **`send`, `edit` and `upload` pass the outbound rulebook first** (`correspond.rulebook`): declarative rules, the shipped ones plus the operator’s `rulebook.toml` beside the config (or `rulebook = "<path>"` at its top), that stop a draft with an unfilled slot (`[name]`, `{{date}}`, `<first name>`), a drafting marker (`TODO:`, lorem ipsum), a value left as its pattern (`XX €`, `DD/MM/YYYY`), or an attachment it mentions and lacks (“please find attached”, “ci-joint”, “en PJ”); `TBD` and “see below” at the very end only warn. The operator’s file adds rules, replaces a shipped one by its `id`, or changes only its `severity` (`"off"`), `channel_severity` (`{ github = "warn" }`: “TODO:” and “YYYY-MM-DD” only warn on GitHub as shipped), `when`, `scope` or `override` with an entry holding just those keys; an HTML body is checked as its reader sees it, without the reply it quotes; `[keywords.attachment] en = [...]` adds words and `remove = [...]` takes them out. A `block` stops the write with `error_kind` `rulebook` (exit status 4; `check` exits 3 when the only block is `conversation.moved` because others wrote since, as `send --seen-through` does); the plan’s `rulebook` line gives the verdict on the dry run too. A rulebook that does not load (the operator’s file, or the config naming it) stops every write with `rulebook_unavailable` (exit status 2): the operator fixes it, a retry cannot. `--override "<rule id>: <the rule's phrase>" --reason "<why>"` lifts one finding, and the sent record keeps both; a rule with no phrase cannot be lifted. `correspond check <ref> "text" [--attach …] [--when draft]` runs the same rules without writing, for a message drafted or sent with another tool. Each rule carries examples that must fire and must pass, run whenever the rulebook loads.
 - **Every write (`send`, `edit`, `react`, `upload`, `label`, `unlabel`, `close`, `reopen`) passes the `before_send` check** (after the rulebook, on the writes it covers) (an upload’s check sees only the file name), on the dry run too. The plan shows `audience` (who can read it, in words), `audience_hash`, `before_send` (the verdict) and `before_send_check` (the `module:attr` of the check that ran, on real writes too, so a log of results shows which went out unchecked). With nothing configured the check lets the write go ahead, so the audience line is all it adds; a caller that must not write unchecked passes `--require-check` (or sets `CORRESPOND_REQUIRE_CHECK=1`), and then a write with no real check configured stops with `before_send_unavailable`. A check can stop the write: `refused` (not as written, not here) or `needs_approval` (wait for the operator), with any details it attached in `before_send_details`. A configured check that does not load stops every write (`before_send_unavailable`), and one that crashes stops that write (`before_send_failed`). Nothing is sent in any of these cases, and `--allow-send` on the MCP server does not skip the check.
 - The check guards drafts, not the process running correspond: whoever sets its environment or edits the config file (`$CORRESPOND_CONFIG` can point at another file) chooses the check. Commands that write without correspond (`gh issue comment`, say) are covered by liaise’s hook, not by this check.
 - A write that fails is a result, not an exception: `ok: false`, an `error_kind` (`auth`, `permission`, `not_found`, `rate_limited`, `network`, `validation`, `unavailable`, `unconfirmed`, one of the four check kinds above, `rulebook` or `rulebook_unavailable` (the outbound rulebook), or `conversation_moved`), and whether a retry can help (`retryable`, `retry_after`).
@@ -6395,19 +6395,19 @@ that says `needs_operator` (retrying will not fix it) exits 2 instead, and a sen
 
 ### Functions
 
-| [`exit_status`](_autosummary/correspond.render.html.md#correspond.render.exit_status)(result)   | 0 when `ok`; when not, 3 if the conversation moved since the draft was written (`error_kind` `conversation_moved`), 2 if the result says it `needs_operator` (a retry will not fix it), else 1.   |
-|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`render`](_autosummary/correspond.render.html.md#correspond.render.render)(result)        | `(stdout, stderr, exit_code)` for one tool result.                                                                                                                                                |
+| [`exit_status`](_autosummary/correspond.render.html.md#correspond.render.exit_status)(result)   | 0 when `ok`; when not, 3 if the conversation moved since the draft was written (`error_kind` `conversation_moved`), 4 if the outbound rulebook blocks the draft (`error_kind` `rulebook`: fix the text), 2 if the result says it `needs_operator` (a retry will not fix it), else 1.   |
+|------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`render`](_autosummary/correspond.render.html.md#correspond.render.render)(result)        | `(stdout, stderr, exit_code)` for one tool result.                                                                                                                                                                                                                                     |
 
 ### correspond.render.exit_status(result)
 
-0 when `ok`; when not, 3 if the conversation moved since the draft was written (`error_kind` `conversation_moved`), 2 if the result says it `needs_operator` (a retry will not fix it), else 1.
+0 when `ok`; when not, 3 if the conversation moved since the draft was written (`error_kind` `conversation_moved`), 4 if the outbound rulebook blocks the draft (`error_kind` `rulebook`: fix the text), 2 if the result says it `needs_operator` (a retry will not fix it), else 1.
 
 ```pycon
 >>> exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})
 (2, 1, 0)
->>> exit_status({"ok": False, "error_kind": "conversation_moved"})
-3
+>>> exit_status({"ok": False, "error_kind": "conversation_moved"}), exit_status({"ok": False, "error_kind": "rulebook"})
+(3, 4)
 ```
 
 * **Return type:**
@@ -6580,14 +6580,24 @@ residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with noth
   (`send`, `edit`, `upload`) at send time, *before* the configured `before_send`
   check, so configuring another check never switches the rulebook off; the `draft` verb at
   draft time; and the `check` tool of [`correspond.tools`](_autosummary/correspond.tools.html.md#module-correspond.tools), which every surface reaches.
-- **A** `block` **finding stops the write** (`error_kind` `rulebook`). It is lifted only
+- **A rule’s severity may differ by channel** (`channel_severity = { github = "warn" }`):
+  “TODO:” is drafting residue in an email and ordinary review text on GitHub. An
+  operator’s entry merges with the shipped ones (`"inherit"` drops one), and an operator
+  `severity` without `channel_severity` holds on every channel.
+- **An HTML body is checked as its reader sees it**: a draft or message with `html` (or a
+  read message whose body is HTML) is turned to text first and checked beside the plain
+  part, its quoted earlier message (Gmail’s `gmail_quote`, a `type="cite"` blockquote,
+  Outlook’s reply marker) dropped where a rule strips `quoted`, and Outlook’s conditional
+  comments never read ([`html_text()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.html_text)).
+- **A** `block` **finding stops the write** (`error_kind` `rulebook`, exit status 4;
+  `conversation_moved`, exit status 3, when others wrote after the draft). It is lifted only
   by an override that names the rule with the rule’s own phrase, plus a reason; the verdict
   keeps both, and so does the plan (and so the sent log). A rule without an `override`
   phrase can never be lifted.
 
 This module imports nothing from [`correspond.channels`](_autosummary/correspond.channels.html.md#module-correspond.channels) or [`correspond.ops`](_autosummary/correspond.ops.html.md#module-correspond.ops): a
-draft is anything with `text` (and optionally `title` and `attachments`), or a plain
-string.
+draft is anything with `text` (and optionally `title`, `attachments` and `html`), or
+a plain string.
 
 # extraction candidate: liaise gate, bosun-fleet, openloops runbook
 
@@ -6614,6 +6624,7 @@ string.
 | [`check`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.check)(draft, \*, when[, record, channel, ...])   | Run every rule that applies `when` (`draft` or `send`) on `channel` against `draft` and its `record`.                                           |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`default_rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.default_rulebook)(\*[, config])                   | The shipped rules plus the operator's file ([`operator_path()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.operator_path)), reloaded when that file changes. |
+| [`html_text`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.html_text)(html, \*[, quoted, signature, ...])    | The text of an HTML body as a reader sees it; with `quoted=False`, without the earlier messages a reply quotes.                                 |
 | [`load`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.load)(data, \*[, base, source])                   | A rulebook from a TOML file (its path) or an already parsed table, on top of `base`.                                                            |
 | [`loads`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.loads)(text, \*[, base, source])                  | A rulebook from TOML text, on top of `base` (see [`load()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.load)).                                      |
 | [`operator_path`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.operator_path)([config])                          | The operator's rulebook file: `rulebook = "<path>"` at the top of the config, else `rulebook.toml` beside it when it exists; else `None`.       |
@@ -6655,7 +6666,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.rulebook.Rule(id, version, description, message, check, severity='block', when='both', scope=dict(), override=None, examples=dict(), source='shipped')
+### *class* correspond.rulebook.Rule(id, version, description, message, check, severity='block', when='both', scope=dict(), channel_severity=dict(), override=None, examples=dict(), source='shipped')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -6671,6 +6682,15 @@ built-in channel it is an account of): the scope is met when any of them is in i
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### channel_severity *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+“ is ordinary review text; `off` skips it there).
+
+* **Type:**
+  `{channel: severity}`
+* **Type:**
+  the rule’s severity on those channels (`warn` on `github`, where “TODO
+
 #### describe(match)
 
 The rule’s message for one match: `{match}` and `{match!r}` filled in, nothing else.
@@ -6684,6 +6704,13 @@ What fires in `subject`, deduplicated, in order (empty: the rule passes).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### severity_on(channel)
+
+The rule’s severity on `channel` (one name or several for one channel): its `channel_severity` entry for the first name that has one, else `severity`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### to_dict()
 
@@ -6747,6 +6774,13 @@ Whether the write must not go ahead.
 #### *property* blocking *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Finding](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Finding), ...]*
 
 The `block` findings no override lifted.
+
+#### *property* error_kind *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+`conversation_moved` (exit status 3, as `send --seen-through`) when others wrote since the draft, else `rulebook` (exit status 4); `None` when it is not blocked.
+
+* **Type:**
+  Why a blocked write stops, as an `error_kind`
 
 #### line()
 
@@ -6814,6 +6848,31 @@ Raises [`RulebookUnavailable`](_autosummary/correspond.rulebook.html.md#correspo
 
 * **Return type:**
   [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)
+
+### correspond.rulebook.html_text(html, , quoted=True, signature=True, code=True, links=None)
+
+The text of an HTML body as a reader sees it; with `quoted=False`, without the earlier messages a reply quotes.
+
+Comments (Outlook’s `<!--[if mso]>` blocks among them), `<style>` and `<script>`
+are dropped; a block element or a table cell starts a line. Without `quoted`, an
+element of class `gmail_quote`, `yahoo_quoted` or `moz-cite-prefix`, a
+`<blockquote type="cite">` or one drawn with a left border, and everything after
+Outlook’s `divRplyFwdMsg` or `appendonsend` marker or its reply header (a `div`
+with a solid top border whose first text is “From:”) are dropped (a bare
+`<blockquote>` is the sender’s own indented text, and is read). Without
+`signature`, a `gmail_signature` or `moz-signature` element; without `code`,
+`<pre>` and `<code>`. `links`, when given, receives the `href` of each link that
+is read, and the `src` of an image uploaded with the message (`/user-attachments/`);
+no other image counts as attached: in mail it is a logo or a tracking pixel far more
+often than the file the text mentions.
+
+```pycon
+>>> html_text('<p>Dear [Name],</p><!--[if mso]><p>x</p><![endif]--><div class="gmail_quote">On Mon, a wrote:<blockquote>TODO: old</blockquote></div>', quoted=False)
+'Dear [Name],'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### correspond.rulebook.load(data, , base=None, source=None)
 
@@ -7819,7 +7878,7 @@ List the channels correspond knows: available, missing a module, planned (with i
 
 ### correspond.tools.check(ref, text, , title=None, attach=None, include_hidden=False, when='send', record=None, override=None, reason=None)
 
-Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
+Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7938,7 +7997,7 @@ Search the local copies (nothing is contacted): messages whose text, title or au
 
 ### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None, seen_through=None, approval=None, rests_on=None, override=None, reason=None)
 
-Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, “attached” with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`, both logged. Then the operator’s before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
+Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` (exit status 4) means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, “attached” with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`, both logged. Then the operator’s before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -8027,18 +8086,16 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-13 16:33 UTC** from commit <a href="https://github.com/addaix/correspond/commit/270456d105aec4809a692a0cbb3d9f5b51a4147d"><code>270456d</code></a> on branch <code>main</code>, for **correspond 0.0.92** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 17:24 UTC** from commit <a href="https://github.com/addaix/correspond/commit/6911e849443cab4df3dd7eff833cb475cc72296e"><code>6911e84</code></a> on branch <code>main</code>, for **correspond 0.0.93** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/270456d105aec4809a692a0cbb3d9f5b51a4147d"><code>270456d105aec4809a692a0cbb3d9f5b51a4147d</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/6911e849443cab4df3dd7eff833cb475cc72296e"><code>6911e849443cab4df3dd7eff833cb475cc72296e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -8049,9 +8106,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49134604713">49134604713</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49140002138">49140002138</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>270456d105aec4809a692a0cbb3d9f5b51a4147d</code> (in the history of the built commit) |
+| Event commit | <code>6911e849443cab4df3dd7eff833cb475cc72296e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8076,13 +8133,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.93/">0.0.93</a>, newer than the documented version (0.0.92).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.93/">0.0.93</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 270456d105aec4809a692a0cbb3d9f5b51a4147d
+git checkout 6911e849443cab4df3dd7eff833cb475cc72296e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

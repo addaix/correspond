@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ab2062fb"></script>
+    <script src="../_static/documentation_options.js?v=0f58e6e2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.92" />
+  <meta name="docsearch:version" content="0.0.93" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -445,7 +445,7 @@ that says <code class="docutils literal notranslate"><span class="pre">needs_ope
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.render.exit_status" title="correspond.render.exit_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exit_status</span></code></a>(result)</p></td>
-<td><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 3 if the conversation moved since the draft was written (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code>), 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p></td>
+<td><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 3 if the conversation moved since the draft was written (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code>), 4 if the outbound rulebook blocks the draft (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">rulebook</span></code>: fix the text), 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.render.render" title="correspond.render.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(result)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(stdout,</span> <span class="pre">stderr,</span> <span class="pre">exit_code)</span></code> for one tool result.</p></td>
@@ -456,11 +456,11 @@ that says <code class="docutils literal notranslate"><span class="pre">needs_ope
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.render.exit_status">
 <span class="sig-prename descclassname"><span class="pre">correspond.render.</span></span><span class="sig-name descname"><span class="pre">exit_status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/render.html#exit_status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.render.exit_status" title="Link to this definition">#</a></dt>
-<dd><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 3 if the conversation moved since the draft was written (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code>), 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p>
+<dd><p>0 when <code class="docutils literal notranslate"><span class="pre">ok</span></code>; when not, 3 if the conversation moved since the draft was written (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code>), 4 if the outbound rulebook blocks the draft (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">rulebook</span></code>: fix the text), 2 if the result says it <code class="docutils literal notranslate"><span class="pre">needs_operator</span></code> (a retry will not fix it), else 1.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"needs_operator"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}),</span> <span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}),</span> <span class="n">exit_status</span><span class="p">({})</span>
 <span class="go">(2, 1, 0)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error_kind"</span><span class="p">:</span> <span class="s2">"conversation_moved"</span><span class="p">})</span>
-<span class="go">3</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error_kind"</span><span class="p">:</span> <span class="s2">"conversation_moved"</span><span class="p">}),</span> <span class="n">exit_status</span><span class="p">({</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error_kind"</span><span class="p">:</span> <span class="s2">"rulebook"</span><span class="p">})</span>
+<span class="go">(3, 4)</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

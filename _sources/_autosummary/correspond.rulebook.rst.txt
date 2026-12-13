@@ -19,6 +19,7 @@ correspond.rulebook
    
       check
       default_rulebook
+      html_text
       load
       loads
       operator_path

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ab2062fb"></script>
+    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.92" />
+  <meta name="docsearch:version" content="0.0.93" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -735,14 +735,24 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  (``send``, ``edit``, ``upload``) at send time, *before* the configured ``before_send``</span>
 <span class="sd">  check, so configuring another check never switches the rulebook off; the ``draft`` verb at</span>
 <span class="sd">  draft time; and the ``check`` tool of :mod:`correspond.tools`, which every surface reaches.</span>
-<span class="sd">- **A** ``block`` **finding stops the write** (``error_kind`` ``rulebook``). It is lifted only</span>
+<span class="sd">- **A rule's severity may differ by channel** (``channel_severity = { github = "warn" }``):</span>
+<span class="sd">  "TODO:" is drafting residue in an email and ordinary review text on GitHub. An</span>
+<span class="sd">  operator's entry merges with the shipped ones (``"inherit"`` drops one), and an operator</span>
+<span class="sd">  ``severity`` without ``channel_severity`` holds on every channel.</span>
+<span class="sd">- **An HTML body is checked as its reader sees it**: a draft or message with ``html`` (or a</span>
+<span class="sd">  read message whose body is HTML) is turned to text first and checked beside the plain</span>
+<span class="sd">  part, its quoted earlier message (Gmail's ``gmail_quote``, a ``type="cite"`` blockquote,</span>
+<span class="sd">  Outlook's reply marker) dropped where a rule strips ``quoted``, and Outlook's conditional</span>
+<span class="sd">  comments never read (:func:`html_text`).</span>
+<span class="sd">- **A** ``block`` **finding stops the write** (``error_kind`` ``rulebook``, exit status 4;</span>
+<span class="sd">  ``conversation_moved``, exit status 3, when others wrote after the draft). It is lifted only</span>
 <span class="sd">  by an override that names the rule with the rule's own phrase, plus a reason; the verdict</span>
 <span class="sd">  keeps both, and so does the plan (and so the sent log). A rule without an ``override``</span>
 <span class="sd">  phrase can never be lifted.</span>
 
 <span class="sd">This module imports nothing from :mod:`correspond.channels` or :mod:`correspond.ops`: a</span>
-<span class="sd">draft is anything with ``text`` (and optionally ``title`` and ``attachments``), or a plain</span>
-<span class="sd">string.</span>
+<span class="sd">draft is anything with ``text`` (and optionally ``title``, ``attachments`` and ``html``), or</span>
+<span class="sd">a plain string.</span>
 
 <span class="sd"># extraction candidate: liaise gate, bosun-fleet, openloops runbook</span>
 
@@ -785,6 +795,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"Verdict"</span><span class="p">,</span>
     <span class="s2">"check"</span><span class="p">,</span>
     <span class="s2">"default_rulebook"</span><span class="p">,</span>
+    <span class="s2">"html_text"</span><span class="p">,</span>
     <span class="s2">"load"</span><span class="p">,</span>
     <span class="s2">"loads"</span><span class="p">,</span>
     <span class="s2">"operator_path"</span><span class="p">,</span>
@@ -808,6 +819,12 @@ window.runMermaid = runMermaid;</script>
 <span class="n">OPERATOR_FILE</span> <span class="o">=</span> <span class="s2">"rulebook.toml"</span>
 <span class="c1">#: A severity the operator's file may give to switch a shipped rule off.</span>
 <span class="n">OFF</span> <span class="o">=</span> <span class="s2">"off"</span>
+<span class="c1">#: What an operator's ``channel_severity`` entry says to drop a shipped one (the rule's ``severity`` then holds there).</span>
+<span class="n">INHERIT</span> <span class="o">=</span> <span class="s2">"inherit"</span>
+<span class="c1">#: The rule whose block means others wrote after the draft: ``error_kind`` ``conversation_moved``.</span>
+<span class="n">MOVED_RULE</span> <span class="o">=</span> <span class="s2">"conversation.moved"</span>
+<span class="c1">#: How that rule's match says others wrote (a record stale for another reason says otherwise).</span>
+<span class="n">MOVED_MATCH</span> <span class="o">=</span> <span class="s2">"message(s) from others"</span>
 <span class="c1">#: How many matches a finding lists.</span>
 <span class="n">MAX_MATCHES</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="c1">#: The longest reason an override may give: a reason, not a letter.</span>
@@ -823,13 +840,22 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"severity"</span><span class="p">,</span>
         <span class="s2">"when"</span><span class="p">,</span>
         <span class="s2">"scope"</span><span class="p">,</span>
+        <span class="s2">"channel_severity"</span><span class="p">,</span>
         <span class="s2">"override"</span><span class="p">,</span>
         <span class="s2">"examples"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
 <span class="n">_CHECK_KEYS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"regex"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"patterns"</span><span class="p">,</span> <span class="s2">"pattern"</span><span class="p">,</span> <span class="s2">"strip"</span><span class="p">,</span> <span class="s2">"fields"</span><span class="p">},</span>
-    <span class="s2">"keywords"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"lists"</span><span class="p">,</span> <span class="s2">"locales"</span><span class="p">,</span> <span class="s2">"strip"</span><span class="p">,</span> <span class="s2">"fields"</span><span class="p">,</span> <span class="s2">"unless_attached"</span><span class="p">},</span>
+    <span class="s2">"keywords"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"type"</span><span class="p">,</span>
+        <span class="s2">"lists"</span><span class="p">,</span>
+        <span class="s2">"locales"</span><span class="p">,</span>
+        <span class="s2">"strip"</span><span class="p">,</span>
+        <span class="s2">"fields"</span><span class="p">,</span>
+        <span class="s2">"unless_attached"</span><span class="p">,</span>
+        <span class="s2">"unless_negated"</span><span class="p">,</span>
+    <span class="p">},</span>
     <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">},</span>
     <span class="s2">"staleness"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">},</span>
     <span class="s2">"record"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">"field"</span><span class="p">,</span> <span class="s2">"test"</span><span class="p">},</span>
@@ -866,17 +892,24 @@ window.runMermaid = runMermaid;</script>
     <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
     <span class="n">attachments_known</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="c1">#: The HTML the recipient will see, when there is one: the text rules then read it, as text, with quoted blocks removed where they strip ``quoted``.</span>
+    <span class="n">html</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_subject</span><span class="p">(</span>
     <span class="n">draft</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Subject</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The view of ``draft`` the rules read; a mapping with ``attachments: None`` says its files are unknown."""</span>
-    <span class="n">known</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">known</span><span class="p">,</span> <span class="n">html</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">attachments</span> <span class="o">=</span> <span class="n">draft</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">()</span>
     <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">:</span>
+            <span class="n">html</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="s2">""</span>  <span class="c1"># a read message as a dict: as its object</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"native"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="n">html</span> <span class="o">=</span> <span class="n">draft</span><span class="p">[</span><span class="s2">"native"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>
         <span class="n">title</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span>
         <span class="c1"># ``attachments: None`` says they are unknown (an edit of a message posted earlier)</span>
         <span class="n">known</span> <span class="o">=</span> <span class="s2">"attachments"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">draft</span> <span class="ow">or</span> <span class="n">draft</span><span class="p">[</span><span class="s2">"attachments"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
@@ -885,6 +918,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">text</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
         <span class="n">title</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">attachments</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"attachments"</span><span class="p">,</span> <span class="p">())</span> <span class="ow">or</span> <span class="p">())</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"html"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"body_format"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">:</span>
+            <span class="c1"># a read message whose body is HTML: its text was made from it (quotes and all), so</span>
+            <span class="c1"># the HTML alone is read</span>
+            <span class="n">html</span><span class="p">,</span> <span class="n">text</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">draft</span><span class="p">,</span> <span class="s2">"native"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="n">html</span> <span class="o">=</span> <span class="n">draft</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>  <span class="c1"># its HTML part, when plain text won</span>
     <span class="k">return</span> <span class="n">_Subject</span><span class="p">(</span>
         <span class="n">text</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
         <span class="n">title</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">title</span><span class="p">),</span>
@@ -892,7 +932,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">record</span><span class="o">=</span><span class="n">record</span><span class="p">,</span>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">),</span>
         <span class="n">attachments_known</span><span class="o">=</span><span class="n">known</span><span class="p">,</span>
+        <span class="n">html</span><span class="o">=</span><span class="n">_html_of</span><span class="p">(</span><span class="n">html</span><span class="p">),</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_html_of</span><span class="p">(</span><span class="n">html</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An HTML body as text, or ``None`` when there is none; bytes must be UTF-8 (anything else is decoded by its own charset first: a guess would hide the words the rules look for)."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="p">(</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytearray</span><span class="p">)):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">html</span> <span class="o">=</span> <span class="nb">bytes</span><span class="p">(</span><span class="n">html</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">UnicodeDecodeError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">RulebookError</span><span class="p">(</span>
+                <span class="s2">"the HTML body is bytes that are not UTF-8: decode it by its charset first"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">return</span> <span class="n">html</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">html</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_name</span><span class="p">(</span><span class="n">attachment</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -971,6 +1024,176 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_HYPHENS</span> <span class="o">=</span> <span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">({</span><span class="s2">"</span><span class="se">\u2010</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\u2011</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\u2012</span><span class="s2">"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">})</span>
 
 
+<span class="c1">#: Elements whose content is never shown as text.</span>
+<span class="n">_HTML_HIDDEN</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"head"</span><span class="p">,</span> <span class="s2">"style"</span><span class="p">,</span> <span class="s2">"script"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">})</span>
+<span class="c1">#: Elements that hold an earlier message: Gmail's ``gmail_quote``, Yahoo's ``yahoo_quoted``,</span>
+<span class="c1">#: Thunderbird's ``moz-cite-prefix``, and (below) a ``type="cite"`` blockquote (Apple Mail,</span>
+<span class="c1">#: Thunderbird) or one drawn with a left border. A bare ``&lt;blockquote&gt;`` is the sender's own</span>
+<span class="c1">#: indented text (Gmail's and Apple Mail's Indent button make one), so it is read.</span>
+<span class="n">_HTML_QUOTE_CLASSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"gmail_quote"</span><span class="p">,</span> <span class="s2">"yahoo_quoted"</span><span class="p">,</span> <span class="s2">"moz-cite-prefix"</span><span class="p">,</span> <span class="s2">"protonmail_quote"</span><span class="p">)</span>
+<span class="c1">#: A left border drawn (not ``none``, not zero wide): how clients draw a quoted message.</span>
+<span class="n">_CITE_BORDER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)border-left\s*:\s*(?!none\b|0\b|0px\b|hidden\b)\S"</span><span class="p">)</span>
+<span class="c1">#: Elements that hold a signature, dropped when a check strips ``signature``.</span>
+<span class="n">_HTML_SIGNATURE_CLASSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"gmail_signature"</span><span class="p">,</span> <span class="s2">"moz-signature"</span><span class="p">)</span>
+<span class="c1">#: Elements that hold code, dropped when a check strips ``code``.</span>
+<span class="n">_HTML_CODE</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"pre"</span><span class="p">,</span> <span class="s2">"code"</span><span class="p">})</span>
+<span class="c1">#: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.</span>
+<span class="n">_HTML_QUOTE_STARTS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"divrplyfwdmsg"</span><span class="p">,</span> <span class="s2">"appendonsend"</span><span class="p">,</span> <span class="s2">"stopspelling"</span><span class="p">,</span> <span class="s2">"mail-editor-reference-message-container"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="c1">#: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is</span>
+<span class="c1">#: "From:" (in the reader's language). All that follows it is quoted; a bordered box that</span>
+<span class="c1">#: starts with anything else is the sender's own.</span>
+<span class="n">_OUTLOOK_HEADER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)border-top\s*:[^;]*\bsolid\b"</span><span class="p">)</span>
+<span class="n">_OUTLOOK_FROM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람)\s*[:：]"</span>
+<span class="p">)</span>
+<span class="c1">#: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).</span>
+<span class="n">_HTML_SIGNATURE_IDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"signature"</span><span class="p">,</span> <span class="s2">"_mailautosig"</span><span class="p">)</span>
+<span class="n">_HTML_VOID</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"br"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"img"</span><span class="p">,</span> <span class="s2">"meta"</span><span class="p">,</span> <span class="s2">"link"</span><span class="p">,</span> <span class="s2">"input"</span><span class="p">,</span> <span class="s2">"wbr"</span><span class="p">,</span> <span class="s2">"col"</span><span class="p">,</span> <span class="s2">"area"</span><span class="p">,</span> <span class="s2">"base"</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="n">_HTML_BREAKS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"br"</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="s2">"div"</span><span class="p">,</span> <span class="s2">"li"</span><span class="p">,</span> <span class="s2">"tr"</span><span class="p">,</span> <span class="s2">"td"</span><span class="p">,</span> <span class="s2">"th"</span><span class="p">,</span> <span class="s2">"h1"</span><span class="p">,</span> <span class="s2">"h2"</span><span class="p">,</span> <span class="s2">"h3"</span><span class="p">,</span> <span class="s2">"h4"</span><span class="p">,</span> <span class="s2">"h5"</span><span class="p">,</span> <span class="s2">"h6"</span><span class="p">,</span>
+     <span class="s2">"blockquote"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"table"</span><span class="p">,</span> <span class="s2">"section"</span><span class="p">,</span> <span class="s2">"article"</span><span class="p">,</span> <span class="s2">"pre"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="html_text">
+<a class="viewcode-back" href="../../_autosummary/correspond.rulebook.html#correspond.rulebook.html_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">html_text</span><span class="p">(</span>
+    <span class="n">html</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">quoted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">signature</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">code</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">links</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The text of an HTML body as a reader sees it; with ``quoted=False``, without the earlier messages a reply quotes.</span>
+
+<span class="sd">    Comments (Outlook's ``&lt;!--[if mso]&gt;`` blocks among them), ``&lt;style&gt;`` and ``&lt;script&gt;``</span>
+<span class="sd">    are dropped; a block element or a table cell starts a line. Without ``quoted``, an</span>
+<span class="sd">    element of class ``gmail_quote``, ``yahoo_quoted`` or ``moz-cite-prefix``, a</span>
+<span class="sd">    ``&lt;blockquote type="cite"&gt;`` or one drawn with a left border, and everything after</span>
+<span class="sd">    Outlook's ``divRplyFwdMsg`` or ``appendonsend`` marker or its reply header (a ``div``</span>
+<span class="sd">    with a solid top border whose first text is "From:") are dropped (a bare</span>
+<span class="sd">    ``&lt;blockquote&gt;`` is the sender's own indented text, and is read). Without</span>
+<span class="sd">    ``signature``, a ``gmail_signature`` or ``moz-signature`` element; without ``code``,</span>
+<span class="sd">    ``&lt;pre&gt;`` and ``&lt;code&gt;``. ``links``, when given, receives the ``href`` of each link that</span>
+<span class="sd">    is read, and the ``src`` of an image uploaded with the message (``/user-attachments/``);</span>
+<span class="sd">    no other image counts as attached: in mail it is a logo or a tracking pixel far more</span>
+<span class="sd">    often than the file the text mentions.</span>
+
+<span class="sd">    &gt;&gt;&gt; html_text('&lt;p&gt;Dear [Name],&lt;/p&gt;&lt;!--[if mso]&gt;&lt;p&gt;x&lt;/p&gt;&lt;![endif]--&gt;&lt;div class="gmail_quote"&gt;On Mon, a wrote:&lt;blockquote&gt;TODO: old&lt;/blockquote&gt;&lt;/div&gt;', quoted=False)</span>
+<span class="sd">    'Dear [Name],'</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">Text</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">convert_charrefs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the open elements whose content is dropped</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">open</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>  <span class="c1"># how many of each are in ``skipping``: no scan per end tag</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># where a bordered div that may be Outlook's header began</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">links_at</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">divs</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># open divs, so the candidate ends where its own div does</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">dropped</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_HIDDEN</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="n">classes</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"class"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">classes</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HTML_QUOTE_CLASSES</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="p">(</span>
+                    <span class="n">tag</span> <span class="o">==</span> <span class="s2">"blockquote"</span>
+                    <span class="ow">and</span> <span class="p">(</span>
+                        <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"cite"</span>
+                        <span class="ow">or</span> <span class="n">_CITE_BORDER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">signature</span> <span class="ow">and</span> <span class="p">(</span>
+                <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">classes</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_HTML_SIGNATURE_CLASSES</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_HTML_SIGNATURE_IDS</span>
+            <span class="p">):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">return</span> <span class="ow">not</span> <span class="n">code</span> <span class="ow">and</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_CODE</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="p">(</span><span class="n">v</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">attrs</span><span class="p">}</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_HTML_QUOTE_STARTS</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="ow">not</span> <span class="n">quoted</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span>
+                <span class="ow">and</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"div"</span>
+                <span class="ow">and</span> <span class="n">_OUTLOOK_HEADER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+            <span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span>  <span class="c1"># decided by its first text inside it</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">links_at</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">links</span><span class="p">)</span> <span class="k">if</span> <span class="n">links</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">divs</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_BREAKS</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">dropped</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">dropped</span><span class="p">(</span><span class="n">tag</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">links</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dropped</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"a"</span><span class="p">:</span>
+                    <span class="n">links</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"href"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"img"</span> <span class="ow">and</span> <span class="n">_UPLOADED</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"src"</span><span class="p">,</span> <span class="s2">""</span><span class="p">):</span>
+                    <span class="n">links</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s2">"src"</span><span class="p">])</span>  <span class="c1"># an image uploaded with the message (GitHub)</span>
+            <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_VOID</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"div"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">divs</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">dropped</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">open</span><span class="p">[</span><span class="n">tag</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">handle_startendtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">handle_starttag</span><span class="p">(</span><span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"div"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">divs</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">divs</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># closed with no "From:" in it: the sender's own box</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">divs</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">open</span><span class="p">[</span><span class="n">tag</span><span class="p">]:</span>
+                <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="p">:</span>
+                    <span class="n">gone</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">open</span><span class="p">[</span><span class="n">gone</span><span class="p">]</span> <span class="o">-=</span> <span class="mi">1</span>
+                    <span class="k">if</span> <span class="n">gone</span> <span class="o">==</span> <span class="n">tag</span><span class="p">:</span>
+                        <span class="k">break</span>
+            <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_BREAKS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">handle_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">data</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">_OUTLOOK_FROM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>  <span class="c1"># Outlook's header: the rest is quoted</span>
+                    <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="p">:]</span>
+                    <span class="k">if</span> <span class="n">links</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="k">del</span> <span class="n">links</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">links_at</span> <span class="p">:]</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="k">return</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">Text</span><span class="p">()</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">line</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_strip</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">strips</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``text`` without what ``strips`` names, each piece replaced by a space so words never join.</span>
 
@@ -1006,6 +1229,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">value</span> <span class="o">=</span> <span class="n">subject</span><span class="o">.</span><span class="n">title</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"title"</span> <span class="k">else</span> <span class="n">subject</span><span class="o">.</span><span class="n">text</span>
         <span class="k">if</span> <span class="n">value</span><span class="p">:</span>
             <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_strip</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">strips</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"title"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"text"</span> <span class="ow">and</span> <span class="n">subject</span><span class="o">.</span><span class="n">html</span><span class="p">:</span>  <span class="c1"># what a mail client shows, beside the plain part</span>
+            <span class="n">shown</span> <span class="o">=</span> <span class="n">html_text</span><span class="p">(</span>
+                <span class="n">subject</span><span class="o">.</span><span class="n">html</span><span class="p">,</span>
+                <span class="n">quoted</span><span class="o">=</span><span class="s2">"quoted"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">strips</span><span class="p">,</span>
+                <span class="n">signature</span><span class="o">=</span><span class="s2">"signature"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">strips</span><span class="p">,</span>
+                <span class="n">code</span><span class="o">=</span><span class="s2">"code"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">strips</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">shown</span><span class="p">:</span>
+                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_strip</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">strips</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">found</span>
 
 
@@ -1045,13 +1277,94 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">unless_attached</span> <span class="ow">and</span> <span class="p">(</span><span class="n">subject</span><span class="o">.</span><span class="n">attachments</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">subject</span><span class="o">.</span><span class="n">attachments_known</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[]</span>
     <span class="n">pattern</span> <span class="o">=</span> <span class="n">rulebook</span><span class="o">.</span><span class="n">_keyword_pattern</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"lists"</span><span class="p">],</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"locales"</span><span class="p">))</span>
+    <span class="n">negated</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unless_negated"</span><span class="p">)</span>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">_texts</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">spec</span><span class="p">):</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="n">_texts</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">spec</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">_HYPHENS</span><span class="p">)</span>
-        <span class="n">found</span> <span class="o">+=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
-    <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">unless_attached</span> <span class="ow">and</span> <span class="n">_INLINE_FILE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">subject</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="n">found</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">negated</span> <span class="ow">and</span> <span class="n">_negated</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()))</span>
+        <span class="p">]</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">unless_attached</span> <span class="ow">and</span> <span class="n">_shown_inline</span><span class="p">(</span><span class="n">subject</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">[]</span>  <span class="c1"># looked for only once a phrase matched: most texts never pay for it</span>
     <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="c1">#: A negated modal or auxiliary that can govern a verb of seeing or receiving ("can't",</span>
+<span class="c1">#: "didn't", "n'arrive pas à", "je ne l'ai pas"), with at most an adverb after it. "Don't</span>
+<span class="c1">#: worry", "N'hésitez pas à" and "Never mind" negate another verb, so they do not count.</span>
+<span class="n">_NEGATION</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:\b(?:can(?:no|['’]?)t|can\s+not|could(?:n['’]?t|\s+not)|do(?:n['’]?t|\s+not)"</span>
+    <span class="sa">r</span><span class="s2">"|did(?:n['’]?t|\s+not)|have(?:n['’]?t|\s+not)|has(?:n['’]?t|\s+not)"</span>
+    <span class="sa">r</span><span class="s2">"|unable\s+to|not\s+able\s+to)(?:\s+(?:really|even|yet|still|quite|seem\s+to))?"</span>
+    <span class="sa">r</span><span class="s2">"|\b(?:n['’]\s*|ne\s+)(?:l['’]\s*|les\s+|la\s+|le\s+)?"</span>
+    <span class="sa">r</span><span class="s2">"(?:ai|as|a|avons|avez|ont|arrive|arrives|arrivons|arrivez|parviens|parvient|parvenons"</span>
+    <span class="sa">r</span><span class="s2">"|parvenez|peux|peut|pouvons|pouvez|vois|voit|voyons|voyez|trouve|trouvons|trouvez)"</span>
+    <span class="sa">r</span><span class="s2">"\s+(?:pas|jamais|point)(?:\s+(?:pu|réussi\s+à|encore|toujours|vraiment|à))?)"</span>
+<span class="p">)</span>
+<span class="n">_PERCEPTION</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:see|saw|seen|find|found|open|opened|get|got|receive|received|access|locate|download"</span>
+    <span class="sa">r</span><span class="s2">"|spot|vu|trouvé|reçu|ouvert|voir|trouver|recevoir|ouvrir|lire|accès\s+à)"</span>
+<span class="p">)</span>
+<span class="n">_DETERMINERS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:\s+(?:the|your|any|an?|this|that|these|those|le|la|les|l['’]|votre|ta|ton|tes|vos"</span>
+    <span class="sa">r</span><span class="s2">"|ce|cette|ces|de|du|des))*"</span>
+<span class="p">)</span>
+<span class="c1">#: A negated perception right before a phrase: the sender says they lack the file ("I can't</span>
+<span class="c1">#: see the attached", "je n'ai pas reçu la pièce jointe", "I never received the attached"),</span>
+<span class="c1">#: so they mention none of their own. The verb comes right after the negation and right</span>
+<span class="c1">#: before the phrase (or is the phrase's own first word): "Not urgent, but see the attached",</span>
+<span class="c1">#: "No rush see attached" and "Don't worry see attached" still mention a file.</span>
+<span class="n">_NEGATED_BEFORE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?i)(?:</span><span class="si">{</span><span class="n">_NEGATION</span><span class="si">}</span><span class="s2">|\bnever)\s+</span><span class="si">{</span><span class="n">_PERCEPTION</span><span class="si">}</span><span class="s2">\b</span><span class="si">{</span><span class="n">_DETERMINERS</span><span class="si">}</span><span class="s2">\s*$"</span>
+<span class="p">)</span>
+<span class="n">_NEGATION_BEFORE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)</span><span class="si">{</span><span class="n">_NEGATION</span><span class="si">}</span><span class="s2">\s*$"</span><span class="p">)</span>
+<span class="c1">#: A condition before the negation in the same clause: "let me know if you can't see the</span>
+<span class="c1">#: attached" is said by someone who did attach it.</span>
+<span class="n">_CONDITION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où)\b"</span>
+    <span class="sa">r</span><span class="s2">"|\bs['’]\s*(?=ils?\b)(?!il[\s-]+(?:vous|te)[\s-]+pla[iî]t)"</span>
+<span class="p">)</span>
+<span class="n">_PERCEPTION_FIRST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i)</span><span class="si">{</span><span class="n">_PERCEPTION</span><span class="si">}</span><span class="s2">\b"</span><span class="p">)</span>
+<span class="c1">#: How much text before a phrase the negation check reads: a clause, never the whole message.</span>
+<span class="n">_NEGATION_WINDOW</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="c1">#: A link that is a file: an upload, or a document by its extension (never an image: see</span>
+<span class="c1">#: :func:`html_text`'s ``links``).</span>
+<span class="n">_UPLOADED</span> <span class="o">=</span> <span class="s2">"/user-attachments/"</span>
+<span class="n">_LINKED_FILE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?i)/user-attachments/|\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|zip)(?:[?#]|$)"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_shown_inline</span><span class="p">(</span><span class="n">subject</span><span class="p">:</span> <span class="n">_Subject</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the text, or the HTML outside its quoted part and its signature, links an uploaded file or a document."""</span>
+    <span class="k">if</span> <span class="n">_INLINE_FILE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">subject</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">subject</span><span class="o">.</span><span class="n">html</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">links</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">html_text</span><span class="p">(</span><span class="n">subject</span><span class="o">.</span><span class="n">html</span><span class="p">,</span> <span class="n">quoted</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">signature</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">_LINKED_FILE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">links</span><span class="p">)</span>
+
+
+<span class="c1">#: Words that end a clause as a full stop does: what comes after is said on its own.</span>
+<span class="n">_CLAUSE_END</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?i)[.!?;:,\n]|\b(?:but|so|however|though|although|yet|mais|donc|cependant)\b"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_negated</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether the phrase ``text[start:end]`` follows a negated verb of seeing or receiving in the same clause: "I can't see the attached" mentions no file of the sender's own."""</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="n">_NEGATION_WINDOW</span><span class="p">)</span> <span class="p">:</span> <span class="n">start</span><span class="p">]</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_CLAUSE_END</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">window</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="o">-</span><span class="mi">8</span><span class="p">:])</span>
+    <span class="k">if</span> <span class="n">_CONDITION</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">_NEGATED_BEFORE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="c1"># the phrase starts with the verb ("see the attached"): "I can't" right before it</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_PERCEPTION_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">])</span> <span class="ow">and</span> <span class="n">_NEGATION_BEFORE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">))</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_attachments</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">subject</span><span class="p">,</span> <span class="n">rulebook</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1089,9 +1402,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">RulebookError</span><span class="p">(</span><span class="s2">"the record's newer_messages must be a list"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">newer</span><span class="p">:</span>
         <span class="n">since</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seen_through"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">[</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">newer</span><span class="p">)</span><span class="si">}</span><span class="s2"> message(s) from others"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" after </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-        <span class="p">]</span>
+        <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">newer</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">MOVED_MATCH</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" after </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"stale"</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"the record is stale (</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'stale_reason'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'marked stale'</span><span class="si">}</span><span class="s2">)"</span><span class="p">]</span>
     <span class="k">return</span> <span class="p">[]</span>
@@ -1163,6 +1474,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">severity</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"block"</span>
     <span class="n">when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"both"</span>
     <span class="n">scope</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="c1">#: ``{channel: severity}``: the rule's severity on those channels (``warn`` on ``github``, where "TODO:" is ordinary review text; ``off`` skips it there).</span>
+    <span class="n">channel_severity</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">examples</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"shipped"</span>
@@ -1175,13 +1488,24 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``channel`` may be several names for one channel (an account's own name and the</span>
 <span class="sd">        built-in channel it is an account of): the scope is met when any of them is in it.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">severity</span> <span class="o">==</span> <span class="n">OFF</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">when</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"both"</span><span class="p">,</span> <span class="n">when</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">severity_on</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span> <span class="o">==</span> <span class="n">OFF</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">when</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"both"</span><span class="p">,</span> <span class="n">when</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">channels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channels"</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">channels</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">channel</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">True</span>
         <span class="n">names</span> <span class="o">=</span> <span class="p">(</span><span class="n">channel</span><span class="p">,)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">name</span> <span class="ow">in</span> <span class="n">channels</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Rule.severity_on">
+<a class="viewcode-back" href="../../_autosummary/correspond.rulebook.html#correspond.rulebook.Rule.severity_on">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">severity_on</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The rule's severity on ``channel`` (one name or several for one channel): its ``channel_severity`` entry for the first name that has one, else ``severity``."""</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">()</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">channel</span> <span class="k">else</span> <span class="p">(</span><span class="n">channel</span><span class="p">,)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">channel</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel_severity</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel_severity</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">severity</span></div>
 
 
 <div class="viewcode-block" id="Rule.matches">
@@ -1264,6 +1588,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">where</span><span class="p">,</span> <span class="s2">"a keywords check needs lists (the names of keyword lists)"</span>
             <span class="p">)</span>
         <span class="n">spec</span><span class="p">[</span><span class="s2">"lists"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_string_list</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"lists"</span><span class="p">],</span> <span class="n">where</span><span class="p">,</span> <span class="s2">"lists"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">flag</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"unless_attached"</span><span class="p">,</span> <span class="s2">"unless_negated"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">flag</span> <span class="ow">in</span> <span class="n">spec</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="n">flag</span><span class="p">],</span> <span class="nb">bool</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">flag</span><span class="si">}</span><span class="s2"> is true or false"</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"locales"</span> <span class="ow">in</span> <span class="n">spec</span><span class="p">:</span>
             <span class="n">spec</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_string_list</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">],</span> <span class="n">where</span><span class="p">,</span> <span class="s2">"locales"</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"attachments"</span> <span class="ow">and</span> <span class="n">spec</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"test"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ATTACHMENT_TESTS</span><span class="p">:</span>
@@ -1326,6 +1653,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s2">"scope takes only channels"</span><span class="p">)</span>
     <span class="k">if</span> <span class="s2">"channels"</span> <span class="ow">in</span> <span class="n">scope</span><span class="p">:</span>
         <span class="n">scope</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"channels"</span><span class="p">:</span> <span class="n">_string_list</span><span class="p">(</span><span class="n">scope</span><span class="p">[</span><span class="s2">"channels"</span><span class="p">],</span> <span class="n">where</span><span class="p">,</span> <span class="s2">"scope.channels"</span><span class="p">)}</span>
+    <span class="n">by_channel</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"channel_severity"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">by_channel</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">INHERIT</span> <span class="ow">in</span> <span class="n">by_channel</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">INHERIT</span><span class="si">!r}</span><span class="s2"> drops a shipped channel_severity entry: it goes in an operator's partial entry only"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">by_channel</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">by_channel</span><span class="p">})</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">by_channel</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s2">"channel_severity names one channel twice (names are not case-sensitive)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">by_channel</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">k</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">v</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">SEVERITIES</span><span class="p">,</span> <span class="n">OFF</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">by_channel</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span>
+            <span class="n">where</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"channel_severity maps a channel's or an account's name to a severity, one of </span><span class="si">{</span><span class="n">SEVERITIES</span><span class="si">}</span><span class="s2"> (or </span><span class="si">{</span><span class="n">OFF</span><span class="si">!r}</span><span class="s2">)"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">by_channel</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">by_channel</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
     <span class="n">override</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"override"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">override</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">override</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
         <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s2">"override, when given, is the phrase that lifts the rule"</span><span class="p">)</span>
@@ -1343,6 +1684,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">severity</span><span class="o">=</span><span class="n">severity</span><span class="p">,</span>
         <span class="n">when</span><span class="o">=</span><span class="n">when</span><span class="p">,</span>
         <span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">,</span>
+        <span class="n">channel_severity</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">by_channel</span><span class="p">),</span>
         <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">override</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">examples</span><span class="o">=</span><span class="n">_examples</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"examples"</span><span class="p">),</span> <span class="n">where</span><span class="p">),</span>
         <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
@@ -1444,7 +1786,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[a-z0-9][a-z0-9._-]{0,63}"</span><span class="p">)</span>
 
 <span class="c1">#: What an operator's ``[[rule]]`` with only an ``id`` of a rule already loaded may change.</span>
-<span class="n">_PATCH_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">,</span> <span class="s2">"when"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">,</span> <span class="s2">"override"</span><span class="p">})</span>
+<span class="n">_PATCH_KEYS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"severity"</span><span class="p">,</span> <span class="s2">"when"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">,</span> <span class="s2">"channel_severity"</span><span class="p">,</span> <span class="s2">"override"</span><span class="p">}</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_patch</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">Rule</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Rule</span><span class="p">:</span>
@@ -1460,7 +1804,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span>
             <span class="n">where</span><span class="p">,</span> <span class="s2">"a rule shipped without an override phrase cannot be given one"</span>
         <span class="p">)</span>
-    <span class="n">merged</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">rule</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="o">**</span><span class="n">data</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">check</span><span class="p">}</span>
+    <span class="c1"># the operator's severity holds on every channel the operator's own entries do not name</span>
+    <span class="n">by_channel</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="s2">"severity"</span> <span class="ow">in</span> <span class="n">data</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">channel_severity</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"channel_severity"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>  <span class="c1"># merged, the operator's entries over the shipped ones</span>
+        <span class="n">given</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"channel_severity"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s2">"channel_severity is a table of &lt;channel or account&gt; = &lt;severity&gt;"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">given</span><span class="p">})</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">given</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">_fail</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s2">"channel_severity names one channel twice (names are not case-sensitive)"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">severity</span> <span class="ow">in</span> <span class="n">given</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">severity</span> <span class="o">==</span> <span class="n">INHERIT</span><span class="p">:</span>
+                <span class="n">by_channel</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">by_channel</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span> <span class="o">=</span> <span class="n">severity</span>
+    <span class="n">merged</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">rule</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="o">**</span><span class="n">data</span><span class="p">,</span> <span class="s2">"check"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">check</span><span class="p">,</span> <span class="s2">"channel_severity"</span><span class="p">:</span> <span class="n">by_channel</span><span class="p">}</span>
     <span class="n">merged</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"source"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">patched</span> <span class="o">=</span> <span class="n">_rule</span><span class="p">(</span>
         <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">merged</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_RULE_KEYS</span><span class="p">},</span>
@@ -1728,6 +2085,18 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">blocking</span><span class="p">)</span>
 
     <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error_kind</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Why a blocked write stops, as an ``error_kind``: ``conversation_moved`` (exit status 3, as ``send --seen-through``) when others wrote since the draft, else ``rulebook`` (exit status 4); ``None`` when it is not blocked."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocked</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">moved</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocking</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">rule</span> <span class="o">==</span> <span class="n">MOVED_RULE</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">moved</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">moved</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">blocking</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">MOVED_MATCH</span> <span class="ow">in</span> <span class="n">m</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">moved</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">matches</span>
+        <span class="p">):</span>  <span class="c1"># others wrote, and nothing else is wrong with the text</span>
+            <span class="k">return</span> <span class="s2">"conversation_moved"</span>
+        <span class="k">return</span> <span class="s2">"rulebook"</span>
+
+    <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">outcome</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""``block``, ``warn``, ``note`` or ``pass``: the most severe finding still standing."""</span>
         <span class="n">standing</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">severity</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">findings</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">f</span><span class="o">.</span><span class="n">overridden</span><span class="p">}</span>
@@ -1883,7 +2252,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">Finding</span><span class="p">(</span>
                     <span class="n">rule</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
                     <span class="n">version</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">version</span><span class="p">,</span>
-                    <span class="n">severity</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">severity</span><span class="p">,</span>
+                    <span class="n">severity</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">severity_on</span><span class="p">(</span><span class="n">channel</span><span class="p">),</span>
                     <span class="n">message</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
                     <span class="n">matches</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">matches</span><span class="p">[:</span><span class="n">MAX_MATCHES</span><span class="p">]),</span>
                     <span class="n">override</span><span class="o">=</span><span class="n">rule</span><span class="o">.</span><span class="n">override</span><span class="p">,</span>
