@@ -9,7 +9,7 @@ import pytest
 
 from correspond import drafts, tools
 from correspond.channels.mail import Email
-from correspond.errors import NotSupported
+from correspond.errors import ChannelError, NotSupported
 from correspond.testing import FakeChannel, demo_channel, demo_message
 
 NOW = datetime(2026, 11, 3, 10, 0, tzinfo=timezone.utc)
@@ -17,7 +17,15 @@ REF = "fake:example/demo"
 
 
 class Files(FakeChannel):
-    """The demo channel, taking files with a message."""
+    """The demo channel, taking files with a message; ``fail_next`` makes the next send fail that way."""
+
+    fail_next = None
+
+    def send(self, ref, draft, *, dry_run=False):
+        if self.fail_next and not dry_run:
+            kind, self.fail_next = self.fail_next, None
+            raise ChannelError("the connection dropped mid-send", kind=kind)
+        return super().send(ref, draft, dry_run=dry_run)
 
     @property
     def capabilities(self):
@@ -238,9 +246,23 @@ def test_an_abandoned_record_is_never_sent(fake):
 class FakeDrafts:
     """An IMAP server with a Drafts folder: LIST marks it, APPEND stores what is saved."""
 
+    capabilities = ("IMAP4REV1", "UIDPLUS")
+
     def __init__(self, name="[Gmail]/Drafts"):
         self.name = name
         self.appended = []
+        self.stored = []
+        self.expunged = []
+
+    def select(self, mailbox, readonly=False):
+        return "OK", [b"1"]
+
+    def response(self, code):
+        return code, [b"7"] if code == "UIDVALIDITY" else [None]
+
+    def uid(self, command, *args):
+        (self.stored if command == "STORE" else self.expunged).append(args)
+        return "OK", [None]
 
     def list(self):
         return "OK", [
@@ -280,22 +302,27 @@ def test_an_email_draft_is_appended_to_drafts_and_sent_with_the_same_message_id(
     saved = BytesParser(policy=policy.default).parsebytes(data)
     record = made["draft"]
     assert flags == "(\\Draft)" and "Drafts" in mailbox and "Bcc" not in saved
-    assert (
-        record["message_id"] == saved["Message-ID"]
-        and record["platform_draft_id"] == "[Gmail]/Drafts/42"
-    )
+    assert record["message_id"] == saved["Message-ID"] and record[
+        "platform_draft_id"
+    ] == {"folder": "[Gmail]/Drafts", "uidvalidity": "7", "uid": "42"}
     assert record["recipients"] == [
         "email:ada@example.org",
         "email:grace@example.org",
         "email:audit@example.org",
     ]
+    sends = {}
     result = drafts.send_draft(
-        record["id"], store=store, registry=registry, sent_log={}, sends={}, now=NOW
+        record["id"], store=store, registry=registry, sent_log={}, sends=sends, now=NOW
     )
     assert result.ok, result
     [(message, to_addrs)] = smtp.sent
     assert message["Message-ID"] == record["message_id"] == result.message_id
     assert "audit@example.org" in to_addrs and "Bcc" not in message
+    # an approval bound to the record's body_hash matches the send
+    assert [s["fingerprint"] for s in sends.values()] == [record["body_hash"]]
+    # the saved copy leaves Drafts, so a mail client cannot send it a second time
+    assert imap.stored == [("42", "+FLAGS", "(\\Deleted)")] and imap.expunged == [("42",)]
+    assert store[record["id"]]["platform_draft"] == "removed from Drafts"
 
 
 def test_the_drafts_folder_setting_wins_and_a_server_without_one_gets_drafts(monkeypatch):
@@ -358,3 +385,89 @@ def _file(path):
     data = path.read_bytes()
     return Attachment(ref=f"file:{path}", media_type="application/pdf", name=path.name, size=len(data),
                       sha256=hashlib.sha256(data).hexdigest(), loader=lambda: data)  # fmt: skip
+
+
+def test_a_folder_listed_as_a_literal_or_escaped_and_a_setting_in_modified_utf7(
+    monkeypatch,
+):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+
+    class Literal(FakeDrafts):
+        def list(self):
+            return "OK", [(b'(\\Drafts) "/" {6}', b"Drafts"), b")"]
+
+    class Escaped(FakeDrafts):
+        def list(self):
+            return "OK", [b'(\\Drafts) "/" "My \\"Drafts\\""']
+
+    assert Email._drafts_folder(Literal()) == "Drafts"
+    assert Email._drafts_folder(Escaped()) == 'My "Drafts"'
+    monkeypatch.setenv("CORRESPOND_EMAIL_DRAFTS_FOLDER", "&AMk-bauches")
+    imap = FakeDrafts()
+    drafts.draft(
+        "email:ada@example.org",
+        "Hello.",
+        store={},
+        registry={"email": Email(imap=lambda: imap)},
+        now=NOW,
+    )
+    assert imap.appended[0][0] == '"&AMk-bauches"'
+
+
+def test_a_send_that_may_have_gone_out_is_retried_only_after_the_operator_says_so(fake):
+    store, sends = {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].fail_next = "unavailable"
+    first = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=NOW
+    )
+    assert not first.ok and store[draft_id]["state"] == "failed"
+    again = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=NOW
+    )
+    assert not again.ok and "--retry" in again.error
+    assert (
+        drafts.mark(draft_id, retry=True, store=store, registry=fake)["draft"]["state"]
+        == "ready"
+    )
+    assert drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=NOW
+    ).ok
+    assert sorted(sends) == [f"draft-{draft_id}", f"draft-{draft_id}-1"]
+    assert drafts.mark(draft_id, retry=True, store=store)["error_kind"] == "validation"
+
+
+def test_a_draft_refuses_what_could_never_be_sent(fake):
+    from correspond.model import Attachment
+
+    store = {}
+    late = _draft(fake, store, send_by="next friday")
+    assert not late["ok"] and "send_by" in late["error"]
+    remote = Attachment(
+        ref="https://example.org/a.pdf", media_type="application/pdf", name="a.pdf"
+    )
+    held = _draft(fake, store, text="Here it is.", attachments=[remote])
+    assert not held["ok"] and "local files" in held["error"] and store == {}
+
+
+def test_since_keeps_records_by_when_they_last_changed_or_were_made(fake):
+    store = {}
+    made = _draft(fake, store)
+    store[made["draft"]["id"]]["state_at"] = None
+    assert drafts.drafts(store=store, since=NOW - timedelta(days=1))
+    assert drafts.drafts(store=store, since=NOW + timedelta(days=1)) == []
+
+
+def test_pairs_take_a_command_with_semicolons_one_per_line_and_a_precondition_with_an_equals_sign():
+    from correspond.tools import _pairs
+
+    assert _pairs("cv.pdf=render --a; post\nletter.pdf=render-b", "source") == {
+        "cv.pdf": "render --a; post",
+        "letter.pdf": "render-b",
+    }
+    assert _pairs("price=42 confirmed=true", "met", last=True) == {
+        "price=42 confirmed": "true"
+    }
+    assert _pairs("cv.pdf=https://example.org/p?a=1", "shown") == {
+        "cv.pdf": "https://example.org/p?a=1"
+    }
