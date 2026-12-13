@@ -611,7 +611,7 @@ def test_the_hash_key_file_is_whole_private_and_never_silently_replaced(tmp_path
     assert drafts.hash_key(data_dir=tmp_path) == first and not list(path.parent.glob(".*"))
     path.chmod(0o644)
     assert drafts.hash_key(data_dir=tmp_path) == first and stat.S_IMODE(path.stat().st_mode) == 0o600
-    for damaged in ("", "zz", "ab" * 8):
+    for damaged in ("zz", "ab" * 8):  # an empty file held no key: made again (below)
         path.write_text(damaged, encoding="ascii")
         with pytest.raises(drafts.CorrespondError, match="not a 32-byte key"):
             drafts.hash_key(data_dir=tmp_path)
@@ -705,17 +705,38 @@ def test_a_copy_dated_before_the_draft_was_last_seen_in_drafts_is_never_its_copy
                                                   date=LATER + timedelta(hours=1)))  # fmt: skip
     _sync(mailbox, now=LATER + timedelta(hours=2))  # ...and a run still finds the draft there
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
-    for hours in (3, 5):  # the floor is frozen when it leaves Drafts: the verdict never flips
+    for hours in (3, 5, 8):  # the floor is frozen when it leaves Drafts: the verdict never flips
         entry = _sync(mailbox, now=LATER + timedelta(hours=hours))["accounts"][0]
-        assert entry["sent"] == [] and mailbox["log"] == {}, entry
-    assert mailbox["store"][record["id"]]["state"] == "abandoned"
-    frozen = mailbox["store"][record["id"]]["mailbox"]["last_in_drafts"]
-    assert frozen == (LATER + timedelta(hours=2)).isoformat()
+        assert entry["sent"] == [] and entry["discarded"] == [] and mailbox["log"] == {}, entry
+    kept = mailbox["store"][record["id"]]
+    assert kept["mailbox"]["observed"]["state"] == "unknown" and "by hand" in kept["mailbox"]["observed"]["reason"]
+    assert kept["mailbox"]["last_in_drafts"] == (LATER + timedelta(hours=2)).isoformat()
+
+
+def test_a_copy_sent_from_a_phone_that_synced_late_is_never_discarded(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox, now=LATER + timedelta(hours=3))  # still in Drafts on the server
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])  # the phone syncs: sent an hour after LATER
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<phone@mail.example.org>",
+                                                  date=LATER + timedelta(hours=1)))  # fmt: skip
+    for hours in (4, 6, 9):
+        entry = _sync(mailbox, now=LATER + timedelta(hours=hours))["accounts"][0]
+        assert entry["discarded"] == [] and entry["gone"] == [], entry
+    assert mailbox["store"][record["id"]]["state"] != "abandoned"
+
+
+def test_a_draft_unreadable_once_then_gone_keeps_its_floor(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox, now=LATER + timedelta(hours=2))
+    mailbox["box"].broken.add("[Gmail]/Drafts")
+    _sync(mailbox, now=LATER + timedelta(hours=3))  # unknown: the floor is frozen at the +2h read
+    mailbox["box"].broken.discard("[Gmail]/Drafts")
+    assert mailbox["store"][record["id"]]["mailbox"]["last_in_drafts"] == (LATER + timedelta(hours=2)).isoformat()
 
 
 def test_a_quoted_address_in_a_ref_is_compared_as_written():
-    record = {"ref": "email:o%27brien@example.org", "cc": ["grace%40x@example.org"]}
-    assert drafts._to_and_cc(record) == ["o'brien@example.org", "grace@x@example.org"]
+    record = {"ref": "email:o%27brien@example.org", "cc": ["bob%41@example.org"]}
+    assert drafts._to_and_cc(record) == ["o'brien@example.org", "bob%41@example.org"]  # cc as written
 
 
 def test_a_file_system_without_hard_links_still_gets_one_key(tmp_path, monkeypatch):
@@ -729,3 +750,23 @@ def test_a_file_system_without_hard_links_still_gets_one_key(tmp_path, monkeypat
     key = drafts.hash_key(data_dir=tmp_path)
     assert len(key) == 32 and drafts.hash_key(data_dir=tmp_path) == key
     assert [p.name for p in tmp_path.joinpath(*drafts.HASH_KEY_FILE).parent.iterdir()] == ["drafts-hmac"]
+
+
+def test_an_empty_key_file_left_by_a_run_that_died_is_made_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    key = drafts.hash_key(data_dir=tmp_path)
+    assert len(key) == 32 and drafts.hash_key(data_dir=tmp_path) == key
+
+
+def test_a_cursor_that_cannot_be_written_is_a_problem_not_a_lost_report(mailbox):
+    class Unwritable(dict):
+        def __setitem__(self, k, v):
+            raise PermissionError("read-only")
+
+    _made(mailbox)
+    mailbox["cursors"] = Unwritable()
+    entry = _sync(mailbox)["accounts"][0]
+    assert any("Drafts was read" in p for p in entry["problems"])

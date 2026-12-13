@@ -48,6 +48,7 @@ import hashlib
 import os
 import secrets
 import stat
+import time
 from collections.abc import Iterable, Mapping, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any
@@ -709,6 +710,8 @@ DISCARD_AFTER = timedelta(hours=1)
 HASH_KEY_FILE = ("keys", "drafts-hmac")
 #: How long the key is, in bytes.
 HASH_KEY_BYTES = 32
+#: How long an empty key file is waited for (another run writing it in place) before it is made again.
+_EMPTY_KEY_TRIES, _EMPTY_KEY_WAIT = 20, 0.05
 _GONE = "not in Drafts, and nothing in Sent matches"
 
 
@@ -724,9 +727,17 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
 
     path = root(data_dir).joinpath(*HASH_KEY_FILE)
 
-    def read() -> bytes:
+    def read() -> bytes | None:
+        """The key; ``None`` when the file stays empty (a first run that died while writing it)."""
+        for _ in range(_EMPTY_KEY_TRIES):  # another run may be writing it in place
+            text = path.read_bytes()
+            if text.strip():
+                break
+            time.sleep(_EMPTY_KEY_WAIT)
+        else:
+            return None  # never held a key, so nothing was hashed with it: made again
         try:
-            key = bytes.fromhex(path.read_text(encoding="ascii").strip())
+            key = bytes.fromhex(text.decode("ascii").strip())
         except (UnicodeDecodeError, ValueError):
             key = b""
         if len(key) != HASH_KEY_BYTES:
@@ -738,14 +749,21 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
             path.chmod(0o600)  # readable by others: made private again
         return key
 
+    empty = False
     if path.exists():
-        return read()
+        key = read()
+        if key is not None:
+            return key
+        empty = True
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     aside = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
     fd = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as handle:
         handle.write(secrets.token_hex(HASH_KEY_BYTES))
     try:
+        if empty:
+            os.replace(aside, path)
+            return read() or b""
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
@@ -758,8 +776,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
             with os.fdopen(made, "w", encoding="ascii") as handle:
                 handle.write(aside.read_text(encoding="ascii"))
     finally:
-        os.unlink(aside)  # the key's own name stays
-    return read()
+        if aside.exists():
+            os.unlink(aside)  # the key's own name stays
+    return read() or b""
 
 
 def key_id(key: bytes) -> str:
@@ -818,7 +837,7 @@ def _to_and_cc(record: Mapping[str, Any]) -> list[str]:
     from urllib.parse import unquote
 
     to = unquote(ConversationRef.parse(record["ref"]).id.split("?", 1)[0])  # o%27brien: o'brien
-    return [a for a in (to, *(unquote(c) for c in record.get("cc") or ())) if a]
+    return [a for a in (to, *(record.get("cc") or ())) if a]  # cc is kept as written
 
 
 def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
@@ -844,13 +863,20 @@ def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
     }
 
 
-def _floor(record: Mapping[str, Any], last_read: datetime | None = None) -> datetime | None:
-    """The earliest a sent copy of ``record`` may be dated (:data:`CLOCK_SKEW` allowed): after it
-    was made, and after it was last found in Drafts: ``last_read`` (the last run that read
-    Drafts) while its observation is ``draft``, else the time frozen when it left Drafts."""
+def _floor(
+    record: Mapping[str, Any], last_read: datetime | None = None, *, low: bool = False
+) -> datetime | None:
+    """How a sent copy of ``record`` is dated (:data:`CLOCK_SKEW` allowed). ``low``: not before it
+    was made (where Sent is searched, and what may be it). Otherwise not before it was last found
+    in Drafts either: ``last_read`` (the last run that read Drafts) while its observation is
+    ``draft``, else the time frozen when it left Drafts (what is taken as its copy). A copy dated
+    between the two is the sender's clock or a phone that synced late, or another message:
+    told apart by hand, never decided."""
     mailbox = record.get("mailbox") or {}
-    times = [parse_time(record.get("created_at")), parse_time(mailbox.get("last_in_drafts"))]
-    if (mailbox.get("observed") or {}).get("state") == "draft":
+    times = [parse_time(record.get("created_at"))]
+    if not low:
+        times.append(parse_time(mailbox.get("last_in_drafts")))
+    if not low and (mailbox.get("observed") or {}).get("state") == "draft":
         times.append(last_read)
     times = [t for t in times if t is not None]
     return max(times) - CLOCK_SKEW if times else None
@@ -944,12 +970,12 @@ def _observe(
             if not mine["each"]:
                 unknown("no recipients to compare: it can be found in Sent by its Message-ID only")
                 continue
-            floor = _floor(record, last_read)
-            dated = [
-                c
-                for c in candidates
-                if floor is None or (c["sent_at"] is not None and c["sent_at"] >= floor)
-            ]
+            floor, high = _floor(record, low=True), _floor(record, last_read)
+
+            def after(c: Mapping[str, Any], when: datetime | None) -> bool:
+                return when is None or (c["sent_at"] is not None and c["sent_at"] >= when)
+
+            dated = [c for c in candidates if after(c, floor)]
             near = [
                 c
                 for c in dated
@@ -968,6 +994,13 @@ def _observe(
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
             ]
+            early = [c for c in full if not after(c, high)]
+            if early:  # a copy from before it was last seen in Drafts: by hand
+                unknown(
+                    f"a message in {sent_folder!r} has its text and recipients but is dated before "
+                    "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand"
+                )
+                continue
             pending.append((record, near, full))
     taken: dict[str, int] = {}
     for _, _, full in pending:
@@ -1071,7 +1104,7 @@ def _apply(
     box = dict(record.get("mailbox") or {})
     if box.get("observed") != observed:
         was_draft = (box.get("observed") or {}).get("state") == "draft"
-        if was_draft and state not in ("draft", "unknown") and last_read is not None:
+        if was_draft and state != "draft" and last_read is not None:
             box["last_in_drafts"] = last_read.isoformat()
         box.update(observed=observed, since=now.isoformat())
         record["mailbox"] = box
@@ -1301,7 +1334,9 @@ def reconcile(
     the send log. ``key`` is the hashing key (default :func:`hash_key` under ``data_dir``: pass
     the data root of ``store`` with it). ``cursors`` keeps, per account, when Drafts was last
     read (default ``drafts-sync/`` under ``data_dir``): a draft found there then was not sent
-    before then, so no earlier message in Sent can be its copy.
+    before then, so no earlier message in Sent is taken as its copy. A discarded record is
+    followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy
+    that reaches Sent more than :data:`DISCARD_AFTER` after the draft left Drafts is not found.
     """
     from correspond import ops
 
@@ -1374,7 +1409,7 @@ def reconcile(
                 refresh=adopted_uid,
                 known=known,
                 adopt=_adopting(name),
-                fallback={r["message_id"]: _floor(r, last_read) or current for r in open_ones},
+                fallback={r["message_id"]: _floor(r, low=True) or current for r in open_ones},
                 fallback_match=lambda addresses: bool(wanted & set(_each(key, addresses))),
             )
         except ChannelError as error:
@@ -1416,7 +1451,10 @@ def reconcile(
             elif what == "unchanged":
                 entry["unchanged"] += 1
         if not seen.get("drafts_error"):  # every draft found now was unsent until now
-            cursors[name] = {"drafts_read_at": current.isoformat()}
+            try:
+                cursors[name] = {"drafts_read_at": current.isoformat()}
+            except OSError as error:  # the floor stays lower: the safe side
+                entry["problems"].append(f"could not note when Drafts was read: {error}")
         found = seen.get("unknown_drafts") or ()
         if found and deidentify == "configured":
             try:
