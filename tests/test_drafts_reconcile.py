@@ -871,13 +871,40 @@ def test_an_unknown_because_sent_was_too_full_is_not_an_operator_task(mailbox, m
     assert mailbox["store"][record["id"]]["mailbox"]["observed"]["state"] == "unknown" and entry["by_hand"] == []
 
 
-def test_another_email_to_its_recipient_while_it_was_still_in_drafts_is_not_its_copy(mailbox):
+def test_an_edited_send_dated_before_it_was_last_seen_in_drafts_is_never_discarded(mailbox):
+    """An offline phone dates the copy when tapped; it reaches Sent after a run still saw the draft."""
     record = _made(mailbox)
     _sync(mailbox)  # seen in Drafts
-    mailbox["box"].put("[Gmail]/Sent Mail", _mail("About something else.", message_id="<other@x.example.org>",
-                                                  date=LATER + timedelta(hours=1)))  # fmt: skip
-    _sync(mailbox, now=LATER + timedelta(hours=2))  # still in Drafts after that email went
+    _sync(mailbox, now=LATER + timedelta(minutes=30))  # still there: the phone has not synced
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed, edited on the phone.",
+                                                  message_id="<phone@x.example.org>",
+                                                  date=LATER + timedelta(minutes=10)))  # fmt: skip
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
-    _sync(mailbox, now=LATER + timedelta(hours=3))
-    entry = _sync(mailbox, now=LATER + timedelta(hours=3) + drafts.DISCARD_AFTER)["accounts"][0]
-    assert entry["by_hand"] == [] and entry["discarded"] == [record["id"]], entry
+    _sync(mailbox, now=LATER + timedelta(hours=1))
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1) + drafts.DISCARD_AFTER)["accounts"][0]
+    assert entry["discarded"] == [] and [b["id"] for b in entry["by_hand"]] == [record["id"]], entry
+
+
+def test_without_hard_links_a_key_another_run_made_meanwhile_is_kept(tmp_path, monkeypatch):
+    import os
+
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")  # a first run died while writing it
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    theirs = "ab" * drafts.HASH_KEY_BYTES
+    rename = os.rename
+
+    def raced(src, dst):  # another run made its key just before this one took the "empty" file aside
+        if str(src) == str(path):
+            path.write_text(theirs, encoding="ascii")
+        return rename(src, dst)
+
+    def no_links(src, dst):
+        raise OSError("no hard links on this file system")
+
+    monkeypatch.setattr(drafts.os, "rename", raced)
+    monkeypatch.setattr(drafts.os, "link", no_links)
+    assert drafts.hash_key(data_dir=tmp_path) == bytes.fromhex(theirs)
+    assert path.read_text(encoding="ascii") == theirs

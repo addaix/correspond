@@ -732,8 +732,11 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
 
     def read() -> bytes | None:
         """The key; ``None`` when the file stays empty (a first run that died while writing it)."""
-        for _ in range(_EMPTY_KEY_TRIES):  # another run may be writing it in place
-            text = path.read_bytes()
+        for _ in range(_EMPTY_KEY_TRIES):  # another run may be writing it in place, or have it aside
+            try:
+                text = path.read_bytes()
+            except FileNotFoundError:
+                text = b""
             if text.strip():
                 break
             time.sleep(_EMPTY_KEY_WAIT)
@@ -772,6 +775,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 pass
             else:
                 if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
+                    aside.write_text(taken.read_text(encoding="ascii"), encoding="ascii")  # theirs, not a new one
                     try:
                         os.link(taken, path)
                     except FileExistsError:
@@ -932,16 +936,16 @@ def _observe(
        (:data:`CLOCK_SKEW` allowed), to the same To and Cc, on its thread when it has one,
        with the same text and the same files.
     4. ``gone``: not in Drafts, and no message in Sent to any of its recipients has its text
-       (from a day before it was made) or other text dated after it was last seen in Drafts
-       (except one plainly on another thread). A message to none of its recipients is never
+       (from a day before it was made) or other text dated after it was made (except one
+       plainly on another thread). A message to none of its recipients is never
        fetched, so it is never taken for it.
 
     ``unknown`` whenever that cannot be said for sure: a folder not read, several messages
     matching, a message that could be it (its text to only some of its recipients, or
-    other text to them since it was last seen in Drafts), one message matching several records, more messages
-    in Sent than were compared (the one ``unknown`` that is not ``by_hand``: the mailbox
-    cannot settle it), or a record the fallback cannot compare (kept under another
-    key, or with no recipients to compare).
+    other text to them since it was made), one message matching several records, more messages
+    in Sent than were compared, or a record the fallback cannot compare (kept under another
+    key, or with no recipients to compare). Only a candidate a person can look at (a
+    message that could be it, several matching, one matching several) is ``by_hand``.
     """
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
     # a copy whose Message-ID correspond knows (a record's, the send log's) is not another's
@@ -994,13 +998,18 @@ def _observe(
                 return when is None or (c["sent_at"] is not None and c["sent_at"] >= when)
 
             dated = [c for c in candidates if after(c, floor)]
-            near = [  # the same text from the day of slack; other text to its people only after it was last seen in Drafts
+            made = parse_time(record.get("created_at"))
+            made = made - CLOCK_SKEW if made else None
+            # the same text from the day of slack; other text to its people from when it was made: a copy's
+            # Date is the sender's (an offline phone dates it when tapped), so one dated before the draft was
+            # last seen in Drafts may still be it. By hand, never decided.
+            near = [
                 c
                 for c in dated
                 if (mine["text"] and c["text"] == mine["text"])
                 or (
                     c["each"] & mine["each"]
-                    and after(c, high)
+                    and after(c, made)
                     and not (mine["thread"] and c["threads"] and mine["thread"] not in c["threads"])
                 )
             ]
@@ -1061,7 +1070,7 @@ def _observe(
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "reason": f"a message in {sent_folder!r} could be it (its text to some of its recipients, or other text to them after it was last seen in Drafts): check by hand",
+                "reason": f"a message in {sent_folder!r} since it was made could be it (its text to some of its recipients, or other text to them): check by hand",
             }
         elif truncated:
             found[rid] = {
