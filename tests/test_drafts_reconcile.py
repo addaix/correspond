@@ -869,3 +869,15 @@ def test_an_unknown_because_sent_was_too_full_is_not_an_operator_task(mailbox, m
                                                       to="grace@example.org", date=NOW + timedelta(minutes=n)))  # fmt: skip
     entry = _sync(mailbox)["accounts"][0]
     assert mailbox["store"][record["id"]]["mailbox"]["observed"]["state"] == "unknown" and entry["by_hand"] == []
+
+
+def test_another_email_to_its_recipient_while_it_was_still_in_drafts_is_not_its_copy(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox)  # seen in Drafts
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("About something else.", message_id="<other@x.example.org>",
+                                                  date=LATER + timedelta(hours=1)))  # fmt: skip
+    _sync(mailbox, now=LATER + timedelta(hours=2))  # still in Drafts after that email went
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    _sync(mailbox, now=LATER + timedelta(hours=3))
+    entry = _sync(mailbox, now=LATER + timedelta(hours=3) + drafts.DISCARD_AFTER)["accounts"][0]
+    assert entry["by_hand"] == [] and entry["discarded"] == [record["id"]], entry

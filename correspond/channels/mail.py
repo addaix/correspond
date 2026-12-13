@@ -1299,8 +1299,8 @@ class Email:
           header), with its ``Date``.
         - ``candidates``: for the fallback match of the drafts of ``fallback`` (``{Message-ID:
           the earliest a copy of it may be dated}``) that are not in Drafts, the messages in
-          Sent dated from the earliest of those, the newest :data:`FALLBACK_SCAN` by their
-          headers, kept when ``fallback_match(their To and Cc)`` says so, each as
+          Sent since the earliest of those (by the server's SINCE), the newest :data:`FALLBACK_SCAN`
+          by UID, read by their headers first, kept when ``fallback_match(their To and Cc)`` says so, each as
           ``{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
           attachments}`` (``attachments``: their SHA-256s); ``truncated`` when Sent held
           more since then, and ``truncated_for`` (``{Message-ID: bool}``): whether a message

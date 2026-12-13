@@ -765,11 +765,17 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         handle.write(secrets.token_hex(HASH_KEY_BYTES))
     try:
         if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
+            taken = path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}")
             try:
-                if path.stat().st_size == 0:  # still the empty one: another run may have made its key since
-                    os.rename(path, path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}"))
+                os.rename(path, taken)
             except FileNotFoundError:
                 pass
+            else:
+                if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
+                    try:
+                        os.link(taken, path)
+                    except FileExistsError:
+                        pass
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
@@ -925,13 +931,16 @@ def _observe(
        (``known``), dated after the draft was made and last seen in Drafts
        (:data:`CLOCK_SKEW` allowed), to the same To and Cc, on its thread when it has one,
        with the same text and the same files.
-    4. ``gone``: not in Drafts, and no message in Sent dated after it has its text or
-       shares a recipient with it (except one plainly on another thread with other text).
+    4. ``gone``: not in Drafts, and no message in Sent to any of its recipients has its text
+       (from a day before it was made) or other text dated after it was last seen in Drafts
+       (except one plainly on another thread). A message to none of its recipients is never
+       fetched, so it is never taken for it.
 
     ``unknown`` whenever that cannot be said for sure: a folder not read, several messages
-    matching, a message that could be it (its text sent to other people, or a message to
-    its recipients with other text), one message matching several records, more messages
-    in Sent than were compared, or a record the fallback cannot compare (kept under another
+    matching, a message that could be it (its text to only some of its recipients, or
+    other text to them since it was last seen in Drafts), one message matching several records, more messages
+    in Sent than were compared (the one ``unknown`` that is not ``by_hand``: the mailbox
+    cannot settle it), or a record the fallback cannot compare (kept under another
     key, or with no recipients to compare).
     """
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
@@ -985,15 +994,13 @@ def _observe(
                 return when is None or (c["sent_at"] is not None and c["sent_at"] >= when)
 
             dated = [c for c in candidates if after(c, floor)]
-            made = parse_time(record.get("created_at"))
-            made = made - CLOCK_SKEW if made else None  # another text to its people: no day of slack
-            near = [
+            near = [  # the same text from the day of slack; other text to its people only after it was last seen in Drafts
                 c
                 for c in dated
                 if (mine["text"] and c["text"] == mine["text"])
                 or (
                     c["each"] & mine["each"]
-                    and after(c, made)
+                    and after(c, high)
                     and not (mine["thread"] and c["threads"] and mine["thread"] not in c["threads"])
                 )
             ]
@@ -1033,7 +1040,7 @@ def _observe(
         elif len(full) == 1 and truncated:
             found[rid] = {
                 "state": "unknown",
-                "reason": f"one message in {sent_folder!r} matches, but more messages were there since than were compared: check by hand",
+                "reason": f"one message in {sent_folder!r} matches, but more messages were there since than were compared: the mailbox cannot settle it",
             }
         elif len(full) == 1:
             copy = full[0]
@@ -1054,12 +1061,12 @@ def _observe(
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "reason": f"a message in {sent_folder!r} since it was drafted could be it (its text to other people, or other text to its recipients): check by hand",
+                "reason": f"a message in {sent_folder!r} could be it (its text to some of its recipients, or other text to them after it was last seen in Drafts): check by hand",
             }
         elif truncated:
             found[rid] = {
                 "state": "unknown",
-                "reason": f"more messages in {sent_folder!r} since it was drafted than were compared: check by hand",
+                "reason": f"more messages in {sent_folder!r} since it was drafted than were compared: the mailbox cannot settle it",
             }
         else:
             found[rid] = {"state": "gone", "reason": _GONE}
