@@ -1,0 +1,247 @@
+# The shipped outbound rulebook (correspond.rulebook): the checks every write verb and the
+# draft verb run before a message is created or sent.
+#
+# A rule is data. Its check is one of a closed set of types (regex, keywords, attachments,
+# staleness, record); its examples are run when the rulebook loads, and again by the test
+# suite, so a rule that does not do what its examples say never loads. The operator's own
+# file (`rulebook.toml` beside the config, or `rulebook = "<path>"` at the top of the config)
+# adds rules and replaces shipped ones by id, with the same format.
+#
+# A `block` finding stops the write. One whose rule has an `override` phrase is lifted only
+# when the caller names the rule with that phrase and gives a reason, which is logged; a
+# rule with no `override` can never be lifted.
+
+# ---------------------------------------------------------------------------- placeholders
+
+[[rule]]
+id = "placeholder.slot"
+version = 1
+description = "A template slot left in the text: [name], {date}, {{company}}, <first name>."
+message = "{match!r} looks like a slot nobody filled"
+check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
+    # [Name], [your company]: not a Markdown link ([text](url), [text][ref], [ref]: url),
+    # a task box ([x]), a footnote ([^1]), a GitHub alert ([!NOTE]), a code with a digit
+    # in it ([ADA-12], a reply code) or a subject tag ([WIP], [RFC], [EXTERNAL]).
+    '''\[(?!(?i:wip|rfc|patch|draft|external|ext|fyi|ot|urgent|spam|resolved|solved|done|fixed|closed|ann|announce)\])[A-Za-z][A-Za-z .'’/-]{1,40}\](?![(\[:])''',
+    # {{date}} and {name}
+    '''\{\{\s*[A-Za-z_][\w .'’-]{0,40}\s*\}\}''',
+    '''(?<!\{)\{[A-Za-z_][\w .'’-]{1,40}\}(?!\})''',
+    # <first name>, <COMPANY>: not an HTML tag the text may carry on purpose.
+    '''<(?!(?i:br|b|i|u|p|s|a|em|strong|hr|sub|sup|kbd|code|pre|details|summary|div|span|ul|ol|li|table|tr|td|th|img|blockquote|del|ins|mark|small)>)[A-Za-z][\w .'’-]{1,40}>''',
+] }
+severity = "block"
+when = "both"
+override = "send with the brackets as written"
+examples.fire = [
+    "Hi [name], here is the summary.",
+    "Dear {{first_name}}, thanks for your time.",
+    "The meeting is on {date}.",
+    "Best regards, <your name>",
+]
+examples.pass = [
+    "See [the release notes](https://example.org/notes) for details.",
+    "- [x] tests pass",
+    "Line one<br>line two",
+    "Run `print(f'{name}')` to see it.",
+    "Can you open the page? [ADA-12]",
+    "[WIP] Add the export",
+    "> Hi [name], a quoted template from the earlier message.",
+]
+
+[[rule]]
+id = "placeholder.marker"
+version = 1
+description = "A drafting marker left in the text: TODO, TBD, XXX, FIXME, lorem ipsum, Firstname Lastname."
+message = "{match!r} is a drafting marker"
+check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
+    '\b(?:TODO|TBD|XXX|FIXME)\b',
+    '(?i:\blorem ipsum\b)',
+    '(?i:\b(?:first ?name|name) (?:last ?name|surname)\b)',
+    '(?i:\bpr[ée]nom nom\b)',
+] }
+severity = "block"
+when = "both"
+override = "send with the marker as written"
+examples.fire = [
+    "The deadline is TBD.",
+    "TODO: add the figures",
+    "Lorem ipsum dolor sit amet.",
+    "Signed, Firstname Lastname",
+]
+examples.pass = [
+    "The figures are in the second table.",
+    "I made a todo list for Monday.",
+    "We agreed on the name last week.",
+]
+
+[[rule]]
+id = "placeholder.unfilled"
+version = 1
+description = "An amount or a date left as its pattern: XX €, $X, DD/MM/YYYY."
+message = "{match!r} is a value nobody filled in"
+check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
+    '\b[Xx]{1,4}(?:[.,][Xx]{1,2})?\s?(?:€|EUR\b|USD\b|\$|£|%)',
+    '(?:€|\$|£)\s?[Xx]{1,4}\b',
+    '\b(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)\b',
+    '\bMM/DD/(?:YYYY|YY)\b',
+    '\bYYYY-MM-DD\b',
+] }
+severity = "block"
+when = "both"
+override = "send with the value as written"
+examples.fire = [
+    "The fee is XX € per day.",
+    "That comes to $X in total.",
+    "Please reply by DD/MM/YYYY.",
+]
+examples.pass = [
+    "The fee is 600 € per day.",
+    "Use the format YYYY in the form's year field.",
+    "Xavier will join us.",
+]
+
+# ----------------------------------------------------------------------------- attachments
+
+[[rule]]
+id = "attachment.mentioned-missing"
+version = 1
+description = "The text says something is attached, and nothing is."
+message = "{match!r} mentions an attachment, but the message has none"
+check = { type = "keywords", lists = "attachment", unless_attached = true, strip = ["quoted", "signature", "urls", "code"] }
+severity = "block"
+when = "both"
+override = "send without attachment"
+examples.fire = [
+    "Please find the report attached.",
+    "Mon CV est en pièce jointe.",
+    "Voir le devis ci-joint.",
+    "Le contrat en PJ.",
+]
+examples.pass = [
+    "I'll send the report tomorrow.",
+    "> Please find the report attached.",
+    "The two sets are disjoint.",
+    { text = "Please find the report attached.", attachments = [{ name = "report.pdf" }] },
+]
+
+[[rule]]
+id = "attachment.intended-missing"
+version = 1
+description = "The draft's record lists a file that is not attached."
+message = "{match!r} was meant to go with this message and is not attached"
+check = { type = "attachments", test = "intended-missing" }
+severity = "block"
+when = "both"
+examples.fire = [
+    { text = "Here it is.", record = { attachments = [{ name = "cv.pdf" }] } },
+]
+examples.pass = [
+    { text = "Here it is.", attachments = [{ name = "cv.pdf" }], record = { attachments = [{ name = "cv.pdf" }] } },
+    "A message with no record.",
+]
+
+[[rule]]
+id = "attachment.wrong-version"
+version = 1
+description = "An attached file is not the one the draft's record pinned (its sha256 differs)."
+message = "{match!r} changed since it was pinned to this draft"
+check = { type = "attachments", test = "hash-changed" }
+severity = "block"
+when = "send"
+examples.fire = [
+    { text = "Here it is.", attachments = [{ name = "cv.pdf", sha256 = "second-version" }], record = { attachments = [{ name = "cv.pdf", sha256 = "first-version" }] } },
+]
+examples.pass = [
+    { text = "Here it is.", attachments = [{ name = "cv.pdf", sha256 = "first-version" }], record = { attachments = [{ name = "cv.pdf", sha256 = "first-version" }] } },
+]
+
+# ---------------------------------------------------------------------------------- deixis
+
+[[rule]]
+id = "deixis.see-below"
+version = 1
+description = "The text points below itself (\"see below\") and nothing follows."
+message = "{match!r} points below, and nothing follows it"
+check = { type = "regex", strip = ["quoted", "signature", "code"], patterns = [
+    '(?i:\b(?:see|listed|shown|details|are|is|find it|as) below\b|\bas follows\b|\bci-dessous\b)[^\n]{0,80}\s*\Z',
+] }
+severity = "warn"
+when = "both"
+examples.fire = [
+    "Thanks for the call. The details are below.",
+    "Voici les points, ci-dessous :",
+]
+examples.pass = [
+    "The details are below.\n\n1. Rent\n2. Deposit",
+    "Thanks, see you on Monday.",
+]
+
+# ------------------------------------------------------------------ the record and the world
+
+[[rule]]
+id = "conversation.moved"
+version = 1
+description = "Others wrote in the conversation after the draft was written (seen_through)."
+message = "the conversation moved after this draft was written: {match}"
+check = { type = "staleness" }
+severity = "block"
+when = "send"
+override = "send although the conversation moved"
+examples.fire = [
+    { text = "Sounds good.", record = { newer_messages = [{ id = "m3" }] } },
+    { text = "Sounds good.", record = { state = "stale" } },
+]
+examples.pass = [
+    { text = "Sounds good.", record = { newer_messages = [] } },
+    "Sounds good.",
+]
+
+[[rule]]
+id = "draft.expired"
+version = 1
+description = "The draft's send_by date has passed."
+message = "the draft was to be sent by {match}"
+check = { type = "record", field = "send_by", test = "past" }
+severity = "block"
+when = "send"
+override = "send after the deadline"
+examples.fire = [
+    { text = "Here is the offer.", record = { send_by = "2001-01-01" } },
+]
+examples.pass = [
+    { text = "Here is the offer.", record = { send_by = "2999-01-01" } },
+    "Here is the offer.",
+]
+
+[[rule]]
+id = "draft.precondition-unmet"
+version = 1
+description = "A precondition of the draft's record is not marked met."
+message = "precondition not met: {match}"
+check = { type = "record", field = "preconditions", test = "unmet" }
+severity = "block"
+when = "send"
+override = "send with the precondition unmet"
+examples.fire = [
+    { text = "Signed copy attached.", attachments = [{ name = "contract.pdf" }], record = { preconditions = [{ text = "the client confirmed the dates", met = false }] } },
+]
+examples.pass = [
+    { text = "Signed copy attached.", attachments = [{ name = "contract.pdf" }], record = { preconditions = [{ text = "the client confirmed the dates", met = true }] } },
+]
+
+# ---------------------------------------------------------------------------- keyword lists
+#
+# Whole words or phrases, matched without regard to case, after quoted text, the signature,
+# URLs and code are removed. A hyphen counts as part of a word, so "ci-joint" never matches
+# inside "disjoint". Written for correspond (en and fr), in the spirit of the forgotten-
+# attachment lists mail clients ship; the operator's file may add words to a list.
+
+[keywords.attachment]
+en = [
+    "attached", "attachment", "attachments", "enclosed", "herewith",
+]
+fr = [
+    "pièce jointe", "pièces jointes", "en pièce jointe", "en pièces jointes",
+    "ci-joint", "ci-jointe", "ci-joints", "ci-jointes",
+    "PJ", "en PJ", "je joins", "je vous joins", "en annexe",
+]

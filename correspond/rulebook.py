@@ -1,0 +1,941 @@
+"""The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.
+
+Two failures recur when an agent drafts for a person who skims before sending: **template
+residue** (``[name]``, ``{{date}}``, TODO, "XX €") and **a deictic with nothing behind it**
+("please find attached", "ci-joint" with no file). The rulebook catches both, as data:
+
+- **Rules are data**, read from TOML: the shipped ones (``correspond/data/rulebook.toml``)
+  plus the operator's own file, which adds rules and replaces shipped ones by ``id``. The
+  operator's file is ``rulebook = "<path>"`` at the top of the config, else
+  ``rulebook.toml`` beside the config file. A file that does not load stops every write: a
+  configured check that cannot run is never skipped.
+- **A rule's check is one of a closed set of types**: ``regex``, ``keywords`` (whole words
+  or phrases from a named list, one list per locale), ``attachments`` (over the draft's
+  files and the record's pinned ones), ``staleness`` (the record says the conversation
+  moved) and ``record`` (over the draft record's own fields). No ``module:attr`` predicate
+  and no model call: a hidden plugin point and a judge in the send path are both later steps.
+- **Every rule carries examples** that must fire and must pass; they run when the rulebook
+  loads, so a rule that does not do what its examples say never loads.
+- **One runner**, :func:`check`, with three callers: the write verbs of :mod:`correspond.ops`
+  (``send``, ``edit``, ``upload``) at send time, *before* the configured ``before_send``
+  check, so configuring another check never switches the rulebook off; the ``draft`` verb at
+  draft time; and the ``check`` tool of :mod:`correspond.tools`, which every surface reaches.
+- **A** ``block`` **finding stops the write** (``error_kind`` ``rulebook``). It is lifted only
+  by an override that names the rule with the rule's own phrase, plus a reason; the verdict
+  keeps both, and so does the plan (and so the sent log). A rule without an ``override``
+  phrase can never be lifted.
+
+This module imports nothing from :mod:`correspond.channels` or :mod:`correspond.ops`: a
+draft is anything with ``text`` (and optionally ``title`` and ``attachments``), or a plain
+string.
+
+# extraction candidate: liaise gate, bosun-fleet, openloops runbook
+
+>>> verdict = check("Hi [name], the report is attached.", when="draft", rulebook=shipped())
+>>> verdict.outcome, [f.rule for f in verdict.findings]
+('block', ['placeholder.slot', 'attachment.mentioned-missing'])
+>>> check("Hi Ada, the report is attached.", when="send", rulebook=shipped(),
+...       override={"attachment.mentioned-missing": "send without attachment"},
+...       reason="the report goes by a shared link").outcome
+'pass'
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import logging
+import os
+import re
+import tomllib
+import unicodedata
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from correspond.errors import CorrespondError
+
+__all__ = [
+    "CHECK_TYPES",
+    "CONFIG_KEY",
+    "SEVERITIES",
+    "WHENS",
+    "Finding",
+    "Rule",
+    "Rulebook",
+    "RulebookError",
+    "Verdict",
+    "check",
+    "default_rulebook",
+    "load",
+    "operator_path",
+    "parse_overrides",
+    "shipped",
+]
+
+log = logging.getLogger(__name__)
+
+#: How sure a finding is that the message must not go: ``block`` stops it, ``warn`` and ``note`` are shown.
+SEVERITIES = ("block", "warn", "note")
+#: When a rule runs: when a draft is made, when a message is sent, or both.
+WHENS = ("draft", "send", "both")
+#: The closed set of check types.
+CHECK_TYPES = ("regex", "keywords", "attachments", "staleness", "record")
+#: What a text check may remove before it looks.
+STRIPS = ("quoted", "signature", "urls", "code")
+#: The top-level key of the config file naming the operator's rulebook file.
+CONFIG_KEY = "rulebook"
+#: The operator's rulebook file, beside the config, when the config names none.
+OPERATOR_FILE = "rulebook.toml"
+#: A severity the operator's file may give to switch a shipped rule off.
+OFF = "off"
+#: How many matches a finding lists.
+MAX_MATCHES = 5
+
+_RULE_KEYS = frozenset(
+    {
+        "id",
+        "version",
+        "description",
+        "message",
+        "check",
+        "severity",
+        "when",
+        "scope",
+        "override",
+        "examples",
+    }
+)
+_CHECK_KEYS = {
+    "regex": {"type", "patterns", "pattern", "strip", "fields"},
+    "keywords": {"type", "lists", "locales", "strip", "fields", "unless_attached"},
+    "attachments": {"type", "test"},
+    "staleness": {"type"},
+    "record": {"type", "field", "test"},
+}
+_ATTACHMENT_TESTS = ("intended-missing", "hash-changed")
+_RECORD_TESTS = ("past", "unmet")
+_FIELDS = ("title", "text")
+
+
+class RulebookError(CorrespondError, ValueError):
+    """A rulebook that does not load (a malformed rule, an example its rule gets wrong), or an override given without a reason."""
+
+
+# ------------------------------------------------------------------------------ the subject
+
+
+@dataclass(frozen=True)
+class _Subject:
+    """What a rule looks at: the draft's text, title and files, the draft record, the channel."""
+
+    text: str
+    title: str | None
+    attachments: tuple[Any, ...]
+    record: Mapping[str, Any] | None
+    now: datetime
+
+
+def _subject(
+    draft: Any, record: Mapping[str, Any] | None, now: datetime | None
+) -> _Subject:
+    if isinstance(draft, str):
+        text, title, attachments = draft, None, ()
+    elif isinstance(draft, Mapping):
+        text = draft.get("text") or ""
+        title = draft.get("title")
+        attachments = tuple(draft.get("attachments") or ())
+    else:
+        text = getattr(draft, "text", "") or ""
+        title = getattr(draft, "title", None)
+        attachments = tuple(getattr(draft, "attachments", ()) or ())
+    return _Subject(
+        text=str(text),
+        title=None if title is None else str(title),
+        attachments=attachments,
+        record=record,
+        now=now or datetime.now(timezone.utc),
+    )
+
+
+def _name(attachment: Any) -> str:
+    if isinstance(attachment, Mapping):
+        found = attachment.get("name") or attachment.get("ref") or ""
+    else:
+        found = getattr(attachment, "name", None) or getattr(attachment, "ref", "") or ""
+    return os.path.basename(str(found))
+
+
+def _sha256(attachment: Any) -> str | None:
+    """The file's sha256: as given, else computed from its bytes when it can be read; ``None`` when it cannot."""
+    if isinstance(attachment, Mapping):
+        return attachment.get("sha256")
+    known = getattr(attachment, "sha256", None)
+    if known:
+        return known
+    content = getattr(attachment, "content", None)
+    if not callable(content):
+        return None
+    import hashlib
+
+    try:
+        return hashlib.sha256(content()).hexdigest()
+    except Exception:  # noqa: BLE001 -- an unreadable file cannot be shown to be the pinned one
+        return None
+
+
+# ------------------------------------------------------------------------------ stripping
+
+_FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)
+_INLINE_CODE = re.compile(r"`[^`\n]*`")
+_QUOTED = re.compile(r"^[ \t]*>.*$", re.M)
+_SIGNATURE = re.compile(r"^-- ?$.*", re.M | re.S)
+_URL = re.compile(r"(?:\b(?:https?|ftp)://|\bwww\.|\bmailto:)\S+", re.I)
+
+
+def _strip(text: str, strips: Iterable[str]) -> str:
+    """``text`` without what ``strips`` names, each piece replaced by a space so words never join."""
+    strips = set(strips)
+    if "code" in strips:
+        text = _INLINE_CODE.sub(" ", _FENCE.sub(" ", text))
+    if "quoted" in strips:
+        text = _QUOTED.sub(" ", text)
+    if "signature" in strips:
+        text = _SIGNATURE.sub(" ", text)
+    if "urls" in strips:
+        text = _URL.sub(" ", text)
+    return text
+
+
+def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
+    fields = spec.get("fields") or _FIELDS
+    strips = spec.get("strip") or ()
+    found = []
+    for name in fields:
+        value = subject.title if name == "title" else subject.text
+        if value:
+            found.append(_strip(value, strips))
+    return found
+
+
+# ------------------------------------------------------------------------------ check types
+
+
+def _keyword_pattern(words: Iterable[str]) -> re.Pattern:
+    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word."""
+    alternatives = sorted(
+        {re.escape(unicodedata.normalize("NFC", w.strip())) for w in words if w.strip()},
+        key=len,
+        reverse=True,
+    )
+    if not alternatives:
+        return re.compile(r"(?!x)x")
+    body = "|".join(a.replace(r"\ ", r"\s+") for a in alternatives)
+    return re.compile(rf"(?<![\w-])(?:{body})(?![\w-])", re.I)
+
+
+def _regex(spec, subject, rulebook) -> list[str]:
+    patterns = spec["_compiled"]
+    found = []
+    for text in _texts(subject, spec):
+        for pattern in patterns:
+            found += [m.group(0).strip() or m.group(0) for m in pattern.finditer(text)]
+    return found
+
+
+def _keywords(spec, subject, rulebook) -> list[str]:
+    if spec.get("unless_attached") and subject.attachments:
+        return []
+    pattern = rulebook._keyword_pattern(spec["lists"], spec.get("locales"))
+    found = []
+    for text in _texts(subject, spec):
+        found += [
+            m.group(0) for m in pattern.finditer(unicodedata.normalize("NFC", text))
+        ]
+    return found
+
+
+def _attachments(spec, subject, rulebook) -> list[str]:
+    pinned = (subject.record or {}).get("attachments") or ()
+    if not pinned:
+        return []
+    attached = {}
+    for a in subject.attachments:
+        attached.setdefault(_name(a), a)
+    found = []
+    for want in pinned:
+        name = _name(want)
+        have = attached.get(name)
+        if spec["test"] == "intended-missing":
+            if have is None:
+                found.append(name)
+        elif have is not None and _sha256(
+            want
+        ):  # hash-changed: only a pinned hash can differ
+            if _sha256(have) != _sha256(want):
+                found.append(name)
+    return found
+
+
+def _staleness(spec, subject, rulebook) -> list[str]:
+    record = subject.record or {}
+    newer = record.get("newer_messages") or ()
+    if newer:
+        since = record.get("seen_through")
+        return [
+            f"{len(newer)} message(s) from others" + (f" after {since}" if since else "")
+        ]
+    if record.get("state") == "stale":
+        return [f"the record is stale ({record.get('stale_reason') or 'marked stale'})"]
+    return []
+
+
+def _as_time(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        moment = value
+    elif isinstance(value, date):
+        moment = datetime(value.year, value.month, value.day, 23, 59, 59)
+    elif isinstance(value, str) and value.strip():
+        text = value.strip().replace("Z", "+00:00")
+        try:
+            moment = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        if len(text) == 10:  # a date: the whole of that day
+            moment = moment.replace(hour=23, minute=59, second=59)
+    else:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _record(spec, subject, rulebook) -> list[str]:
+    record = subject.record or {}
+    value = record.get(spec["field"])
+    if value in (None, "", []):
+        return []
+    if spec["test"] == "past":
+        moment = _as_time(value)
+        if moment is None:
+            return [f"{value!r} (not a date, so it cannot be shown to be ahead)"]
+        return [str(value)] if moment < subject.now else []
+    # unmet: a list of {text, met}; anything not marked met counts
+    items = value if isinstance(value, (list, tuple)) else [value]
+    unmet = []
+    for item in items:
+        if isinstance(item, Mapping):
+            if item.get("met") is not True:
+                unmet.append(str(item.get("text") or item))
+        else:
+            unmet.append(str(item))
+    return unmet
+
+
+_EVALUATORS = {
+    "regex": _regex,
+    "keywords": _keywords,
+    "attachments": _attachments,
+    "staleness": _staleness,
+    "record": _record,
+}
+
+
+# ------------------------------------------------------------------------------ rules
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One rule: what it looks for (``check``), how sure it is (``severity``), when it runs, where, and how it is lifted."""
+
+    id: str
+    version: int
+    description: str
+    message: str
+    check: Mapping[str, Any]
+    severity: str = "block"
+    when: str = "both"
+    scope: Mapping[str, Any] = field(default_factory=dict)
+    override: str | None = None
+    examples: Mapping[str, tuple] = field(default_factory=dict)
+    source: str = "shipped"
+
+    def applies(self, *, when: str, channel: str | None) -> bool:
+        """Whether the rule runs at ``when`` on ``channel`` (an unknown channel meets every scope)."""
+        if self.severity == OFF or self.when not in ("both", when):
+            return False
+        channels = self.scope.get("channels")
+        return not channels or channel is None or channel in channels
+
+    def matches(self, subject: _Subject, rulebook: Rulebook) -> list[str]:
+        """What fires in ``subject``, deduplicated, in order (empty: the rule passes)."""
+        found = _EVALUATORS[self.check["type"]](self.check, subject, rulebook)
+        return list(dict.fromkeys(found))
+
+    def describe(self, match: str) -> str:
+        """The rule's message for one match: ``{match}`` and ``{match!r}`` filled in, nothing else."""
+        return self.message.replace("{match!r}", repr(match)).replace("{match}", match)
+
+    def to_dict(self) -> dict:
+        """The rule as data (without its compiled patterns)."""
+        data = dataclasses.asdict(self)
+        data["check"] = {k: v for k, v in self.check.items() if not k.startswith("_")}
+        return data
+
+
+def _fail(where: str, problem: str) -> RulebookError:
+    return RulebookError(f"{where}: {problem}")
+
+
+def _string_list(value: Any, where: str, key: str) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return (value,)
+    if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
+        return tuple(value)
+    raise _fail(where, f"{key} must be a string or a list of strings")
+
+
+def _check_spec(spec: Any, where: str) -> dict:
+    if not isinstance(spec, Mapping) or spec.get("type") not in CHECK_TYPES:
+        raise _fail(where, f"check must be a table whose type is one of {CHECK_TYPES}")
+    kind = spec["type"]
+    unknown = sorted(set(spec) - _CHECK_KEYS[kind])
+    if unknown:
+        raise _fail(
+            where,
+            f"a {kind} check does not take {unknown}; it takes {sorted(_CHECK_KEYS[kind])}",
+        )
+    spec = dict(spec)
+    if "strip" in spec:
+        strips = _string_list(spec["strip"], where, "strip")
+        if set(strips) - set(STRIPS):
+            raise _fail(
+                where, f"strip takes {STRIPS}, not {sorted(set(strips) - set(STRIPS))}"
+            )
+        spec["strip"] = strips
+    if "fields" in spec:
+        fields = _string_list(spec["fields"], where, "fields")
+        if set(fields) - set(_FIELDS):
+            raise _fail(where, f"fields takes {_FIELDS}")
+        spec["fields"] = fields
+    if kind == "regex":
+        patterns = (
+            _string_list(spec.pop("pattern"), where, "pattern")
+            if "pattern" in spec
+            else ()
+        ) + _string_list(spec.get("patterns", ()), where, "patterns")
+        if not patterns:
+            raise _fail(where, "a regex check needs pattern or patterns")
+        try:
+            spec["_compiled"] = tuple(re.compile(p) for p in patterns)
+        except re.error as error:
+            raise _fail(where, f"a pattern does not compile: {error}") from None
+        spec["patterns"] = patterns
+    elif kind == "keywords":
+        if "lists" not in spec:
+            raise _fail(
+                where, "a keywords check needs lists (the names of keyword lists)"
+            )
+        spec["lists"] = _string_list(spec["lists"], where, "lists")
+        if "locales" in spec:
+            spec["locales"] = _string_list(spec["locales"], where, "locales")
+    elif kind == "attachments" and spec.get("test") not in _ATTACHMENT_TESTS:
+        raise _fail(where, f"an attachments check's test is one of {_ATTACHMENT_TESTS}")
+    elif kind == "record":
+        if spec.get("test") not in _RECORD_TESTS or not isinstance(
+            spec.get("field"), str
+        ):
+            raise _fail(
+                where, f"a record check needs field and a test from {_RECORD_TESTS}"
+            )
+    return spec
+
+
+def _examples(value: Any, where: str) -> dict[str, tuple]:
+    if not isinstance(value, Mapping):
+        raise _fail(where, "examples must be a table with fire and pass")
+    found = {}
+    for kind in ("fire", "pass"):
+        items = value.get(kind)
+        if not isinstance(items, (list, tuple)) or not items:
+            raise _fail(where, f"examples.{kind} needs at least one example")
+        for item in items:
+            if not isinstance(item, (str, Mapping)):
+                raise _fail(where, f"an example is a text or a table, not {item!r}")
+        found[kind] = tuple(items)
+    return found
+
+
+def _rule(data: Any, *, source: str, keyword_lists: Iterable[str]) -> Rule:
+    if not isinstance(data, Mapping):
+        raise _fail(source, "a [[rule]] must be a table")
+    where = f"{source}, rule {data.get('id')!r}"
+    unknown = sorted(set(data) - _RULE_KEYS)
+    if unknown:
+        raise _fail(where, f"unknown key(s) {unknown}")
+    for key in ("id", "description", "message"):
+        if not isinstance(data.get(key), str) or not data[key].strip():
+            raise _fail(where, f"{key} is required (a string)")
+    if not isinstance(data.get("version"), int) or data["version"] < 1:
+        raise _fail(where, "version is required (a whole number, from 1)")
+    severity = data.get("severity", "block")
+    if severity not in (*SEVERITIES, OFF):
+        raise _fail(where, f"severity is one of {SEVERITIES} (or {OFF!r})")
+    when = data.get("when", "both")
+    if when not in WHENS:
+        raise _fail(where, f"when is one of {WHENS}")
+    scope = data.get("scope") or {}
+    if not isinstance(scope, Mapping) or set(scope) - {"channels"}:
+        raise _fail(where, "scope takes only channels")
+    if "channels" in scope:
+        scope = {"channels": _string_list(scope["channels"], where, "scope.channels")}
+    override = data.get("override")
+    if override is not None and (not isinstance(override, str) or not override.strip()):
+        raise _fail(where, "override, when given, is the phrase that lifts the rule")
+    spec = _check_spec(data.get("check"), where)
+    if spec["type"] == "keywords":
+        missing = sorted(set(spec["lists"]) - set(keyword_lists))
+        if missing:
+            raise _fail(where, f"no keyword list named {missing}")
+    return Rule(
+        id=data["id"].strip(),
+        version=data["version"],
+        description=data["description"],
+        message=data["message"],
+        check=spec,
+        severity=severity,
+        when=when,
+        scope=scope,
+        override=override.strip() if override else None,
+        examples=_examples(data.get("examples"), where),
+        source=source,
+    )
+
+
+@dataclass(frozen=True)
+class Rulebook(Sequence):
+    """The rules a write runs, in order, with the keyword lists their ``keywords`` checks name.
+
+    A sequence of :class:`Rule`: ``rulebook=`` takes one, or a plain list of rules (which
+    then read the shipped keyword lists).
+    """
+
+    rules: tuple[Rule, ...] = ()
+    keywords: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)
+    sources: tuple[str, ...] = ()
+
+    def __getitem__(self, index):
+        return self.rules[index]
+
+    def __len__(self) -> int:
+        return len(self.rules)
+
+    def get(self, rule_id: str) -> Rule | None:
+        """The rule with this id, or ``None``."""
+        return next((r for r in self.rules if r.id == rule_id), None)
+
+    def _keyword_pattern(self, lists: Sequence[str], locales: Sequence[str] | None):
+        key = (tuple(lists), tuple(locales or ()))
+        cache = self.__dict__.setdefault("_patterns", {})
+        if key not in cache:
+            words = [
+                word
+                for name in lists
+                for locale, items in (self.keywords.get(name) or {}).items()
+                if not locales or locale in locales
+                for word in items
+            ]
+            cache[key] = _keyword_pattern(words)
+        return cache[key]
+
+    def verify(self) -> None:
+        """Run every rule's examples; raise :class:`RulebookError` for the first one its rule gets wrong."""
+        now = datetime.now(timezone.utc)
+        for rule in self.rules:
+            for kind in ("fire", "pass"):
+                for example in rule.examples.get(kind, ()):
+                    if isinstance(example, str):
+                        draft, record = example, None
+                    else:
+                        draft, record = example, example.get("record")
+                    fired = rule.matches(_subject(draft, record, now), self)
+                    if bool(fired) != (kind == "fire"):
+                        raise _fail(
+                            f"{rule.source}, rule {rule.id!r}",
+                            f"the {kind} example {example!r} "
+                            + (
+                                "does not fire"
+                                if kind == "fire"
+                                else f"fires ({fired!r})"
+                            ),
+                        )
+
+
+def _keyword_lists(data: Any, source: str) -> dict[str, dict[str, tuple[str, ...]]]:
+    if data is None:
+        return {}
+    if not isinstance(data, Mapping):
+        raise _fail(source, "[keywords] must be a table of lists, by locale")
+    lists = {}
+    for name, locales in data.items():
+        if not isinstance(locales, Mapping):
+            raise _fail(
+                source, f"[keywords.{name}] must map each locale to a list of words"
+            )
+        lists[name] = {
+            locale: _string_list(words, source, f"keywords.{name}.{locale}")
+            for locale, words in locales.items()
+        }
+    return lists
+
+
+def load(
+    data: str | bytes | os.PathLike | Mapping[str, Any],
+    *,
+    base: Rulebook | None = None,
+    source: str | None = None,
+) -> Rulebook:
+    """A rulebook from TOML (a path, the text, or the parsed table), on top of ``base``.
+
+    A rule whose ``id`` is in ``base`` replaces it in place (``severity = "off"`` switches it
+    off); a new one is added at the end. Keyword lists add their words to ``base``'s. Every
+    rule's examples run before it is returned.
+    """
+    if isinstance(data, Mapping):
+        table, source = data, source or "<table>"
+    elif isinstance(data, (str, bytes)) and not _looks_like_path(data):
+        text = data.decode() if isinstance(data, bytes) else data
+        source = source or "<text>"
+        table = _parse(text, source)
+    else:
+        path = Path(os.fsdecode(data))
+        source = source or str(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as error:
+            raise _fail(source, f"cannot be read ({error})") from None
+        table = _parse(text, source)
+    unknown = sorted(set(table) - {"rule", "keywords"})
+    if unknown:
+        raise _fail(
+            source,
+            f"unknown top-level key(s) {unknown}; a rulebook holds [[rule]] and [keywords]",
+        )
+    keywords = {k: dict(v) for k, v in (base.keywords if base else {}).items()}
+    for name, locales in _keyword_lists(table.get("keywords"), source).items():
+        merged = keywords.setdefault(name, {})
+        for locale, words in locales.items():
+            merged[locale] = tuple(dict.fromkeys((*merged.get(locale, ()), *words)))
+    rules = list(base.rules if base else ())
+    items = table.get("rule") or []
+    if not isinstance(items, list):
+        raise _fail(source, "rule must be an array of tables ([[rule]])")
+    for item in items:
+        rule = _rule(item, source=source, keyword_lists=keywords)
+        at = next((i for i, r in enumerate(rules) if r.id == rule.id), None)
+        if at is None:
+            rules.append(rule)
+        else:
+            rules[at] = rule
+    ids = [r.id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise _fail(source, "two rules share an id")
+    book = Rulebook(
+        rules=tuple(rules),
+        keywords={k: dict(v) for k, v in keywords.items()},
+        sources=(*(base.sources if base else ()), source),
+    )
+    book.verify()
+    return book
+
+
+def _looks_like_path(value: str | bytes) -> bool:
+    text = value.decode(errors="replace") if isinstance(value, bytes) else value
+    return "\n" not in text and "=" not in text
+
+
+def _parse(text: str, source: str) -> dict:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise _fail(source, f"is not valid TOML ({error})") from None
+
+
+_SHIPPED: list[Rulebook] = []
+
+
+def shipped() -> Rulebook:
+    """The rules correspond ships (``correspond/data/rulebook.toml``), loaded once."""
+    if not _SHIPPED:
+        text = (
+            resources.files("correspond")
+            .joinpath("data", "rulebook.toml")
+            .read_text("utf-8")
+        )
+        _SHIPPED.append(load(text, source="correspond:data/rulebook.toml"))
+    return _SHIPPED[0]
+
+
+def operator_path(config: Mapping[str, Any] | None = None) -> Path | None:
+    """The operator's rulebook file: ``rulebook = "<path>"`` at the top of the config, else ``rulebook.toml`` beside it when it exists; else ``None``.
+
+    A path the config names must exist: naming a file that is not there is a mistake that
+    stops every write, not a silent fallback to the shipped rules.
+    """
+    from correspond.settings import config_path, load_config
+
+    if config is None:
+        try:
+            config = load_config()
+        except CorrespondError as error:
+            raise RulebookError(
+                f"{error}; the operator's rulebook it may name is unknown"
+            ) from None
+    named = config.get(CONFIG_KEY)
+    if named is not None:
+        if not isinstance(named, str) or not named.strip():
+            raise RulebookError(
+                f"{CONFIG_KEY} in the config must be the path of a TOML file"
+            )
+        path = Path(os.path.expanduser(named.strip()))
+        if not path.is_absolute():
+            path = config_path().parent / path
+        if not path.is_file():
+            raise RulebookError(
+                f"{CONFIG_KEY} = {named!r} in the config names no file ({path})"
+            )
+        return path
+    beside = config_path().parent / OPERATOR_FILE
+    return beside if beside.is_file() else None
+
+
+_OPERATOR_CACHE: dict[tuple, Rulebook] = {}
+
+
+def default_rulebook(*, config: Mapping[str, Any] | None = None) -> Rulebook:
+    """The shipped rules plus the operator's file (:func:`operator_path`), reloaded when that file changes.
+
+    Raises :class:`RulebookError` when the operator's file does not load, which stops the write.
+    """
+    path = operator_path(config)
+    if path is None:
+        return shipped()
+    try:
+        stat = path.stat()
+    except OSError as error:
+        raise RulebookError(f"{path} cannot be read ({error})") from None
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if key not in _OPERATOR_CACHE:
+        _OPERATOR_CACHE.clear()
+        _OPERATOR_CACHE[key] = load(path, base=shipped())
+    return _OPERATOR_CACHE[key]
+
+
+def _as_rulebook(rulebook: Rulebook | Iterable[Rule] | None) -> Rulebook:
+    if rulebook is None:
+        return default_rulebook()
+    if isinstance(rulebook, Rulebook):
+        return rulebook
+    rules = tuple(rulebook)
+    if not all(isinstance(r, Rule) for r in rules):
+        raise RulebookError("rulebook= takes a Rulebook or a list of Rule")
+    return Rulebook(rules=rules, keywords=shipped().keywords, sources=("<rules>",))
+
+
+# ------------------------------------------------------------------------------ verdicts
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it."""
+
+    rule: str
+    version: int
+    severity: str
+    message: str
+    matches: tuple[str, ...]
+    override: str | None = None
+    overridden: bool = False
+
+    def to_dict(self) -> dict:
+        """JSON-ready."""
+        return dataclasses.asdict(self) | {"matches": list(self.matches)}
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """What the rulebook said about one draft: the findings, the overrides applied, and the overrides that did not apply."""
+
+    when: str
+    findings: tuple[Finding, ...] = ()
+    overrides: tuple[Mapping[str, str], ...] = ()
+    unapplied: tuple[str, ...] = ()
+    rules: Mapping[str, int] = field(default_factory=dict)
+
+    @property
+    def blocking(self) -> tuple[Finding, ...]:
+        """The ``block`` findings no override lifted."""
+        return tuple(
+            f for f in self.findings if f.severity == "block" and not f.overridden
+        )
+
+    @property
+    def blocked(self) -> bool:
+        """Whether the write must not go ahead."""
+        return bool(self.blocking)
+
+    @property
+    def outcome(self) -> str:
+        """``block``, ``warn``, ``note`` or ``pass``: the most severe finding still standing."""
+        standing = {f.severity for f in self.findings if not f.overridden}
+        return next((s for s in SEVERITIES if s in standing), "pass")
+
+    def line(self) -> str:
+        """One line for a plan: the outcome, each standing finding with its first match, and the overrides."""
+        standing = [f for f in self.findings if not f.overridden]
+        parts = [
+            f"{f.rule} ({f.matches[0]!r})" if f.matches else f.rule for f in standing
+        ]
+        if not parts:
+            head = f"passed ({len(self.rules)} rules, at {self.when})"
+        else:
+            head = f"{self.outcome}: " + ", ".join(parts)
+        if self.overrides:
+            head += "; overridden: " + ", ".join(
+                f"{o['rule']} (reason: {o['reason']})" for o in self.overrides
+            )
+        if self.unapplied:
+            head += "; not applied: " + "; ".join(self.unapplied)
+        return head
+
+    def reason(self) -> str:
+        """Why the write stops, for a result's ``error``: each blocking finding's message, and how to lift it."""
+        parts = []
+        for f in self.blocking:
+            how = (
+                f'override with "{f.rule}: {f.override}" and a reason'
+                if f.override
+                else "this rule cannot be overridden"
+            )
+            parts.append(f"{f.rule}: {f.message} ({how})")
+        return "the outbound rulebook blocks this message: " + "; ".join(parts)
+
+    def to_dict(self) -> dict:
+        """JSON-ready: the outcome, the findings, the overrides, and the rule versions that ran."""
+        return {
+            "outcome": self.outcome,
+            "when": self.when,
+            "findings": [f.to_dict() for f in self.findings],
+            "overrides": [dict(o) for o in self.overrides],
+            "unapplied": list(self.unapplied),
+            "rules": dict(self.rules),
+        }
+
+
+def _normalise(phrase: str) -> str:
+    return " ".join(phrase.casefold().split())
+
+
+def parse_overrides(
+    value: Mapping[str, str] | Iterable[str] | str | None,
+) -> dict[str, str]:
+    """``{rule id: phrase}`` from a mapping, from ``"<id>: <phrase>"`` strings, or from one string of them joined by ``;``.
+
+    >>> parse_overrides("placeholder.marker: send with the marker as written; draft.expired: send after the deadline")
+    {'placeholder.marker': 'send with the marker as written', 'draft.expired': 'send after the deadline'}
+    """
+    if value is None:
+        return {}
+    if isinstance(value, Mapping):
+        return {str(k).strip(): str(v) for k, v in value.items()}
+    items = value.split(";") if isinstance(value, str) else list(value)
+    found = {}
+    for item in items:
+        if not str(item).strip():
+            continue
+        rule_id, sep, phrase = str(item).partition(":")
+        if not sep or not rule_id.strip() or not phrase.strip():
+            raise RulebookError(
+                f'an override is "<rule id>: <the rule\'s override phrase>", not {item!r}'
+            )
+        found[rule_id.strip()] = phrase.strip()
+    return found
+
+
+def check(
+    draft: Any,
+    *,
+    when: str,
+    record: Mapping[str, Any] | None = None,
+    channel: str | None = None,
+    rulebook: Rulebook | Iterable[Rule] | None = None,
+    override: Mapping[str, str] | Iterable[str] | str | None = None,
+    reason: str | None = None,
+    now: datetime | None = None,
+) -> Verdict:
+    """Run every rule that applies ``when`` (``draft`` or ``send``) on ``channel`` against ``draft`` and its ``record``.
+
+    ``draft`` is a :class:`~correspond.model.Draft`, anything with ``text`` (and ``title``,
+    ``attachments``), a mapping with those keys, or a plain string. ``record`` is the draft's
+    outbound record, when there is one (pinned attachments, ``send_by``, ``preconditions``,
+    ``newer_messages``): the rules over it pass when it is ``None``.
+
+    ``override`` lifts ``block`` findings: ``{rule id: phrase}`` (or ``"<id>: <phrase>"``
+    strings), where the phrase is the rule's own ``override``. It needs a ``reason``, which
+    the verdict keeps and the log records; an override that names a rule that cannot be
+    lifted, or with the wrong phrase, lifts nothing and is listed in ``unapplied``.
+    Raises :class:`RulebookError` for an override without a reason, and when the operator's
+    rulebook does not load.
+    """
+    if when not in ("draft", "send"):
+        raise RulebookError(f"when is draft or send, not {when!r}")
+    overrides = parse_overrides(override)
+    if overrides and not (reason and reason.strip()):
+        raise RulebookError("an override needs a reason, which is logged with it")
+    book = _as_rulebook(rulebook)
+    subject = _subject(draft, record, now)
+    findings, ran = [], {}
+    for rule in book.rules:
+        if not rule.applies(when=when, channel=channel):
+            continue
+        ran[rule.id] = rule.version
+        matches = rule.matches(subject, book)
+        if matches:
+            findings.append(
+                Finding(
+                    rule=rule.id,
+                    version=rule.version,
+                    severity=rule.severity,
+                    message=rule.describe(matches[0]),
+                    matches=tuple(matches[:MAX_MATCHES]),
+                    override=rule.override,
+                )
+            )
+    applied, unapplied = [], []
+    for rule_id, phrase in overrides.items():
+        at = next((i for i, f in enumerate(findings) if f.rule == rule_id), None)
+        if at is None:
+            unapplied.append(f"{rule_id} did not fire")
+            continue
+        finding = findings[at]
+        if finding.override is None:
+            unapplied.append(f"{rule_id} cannot be overridden")
+        elif _normalise(phrase) != _normalise(finding.override):
+            unapplied.append(f'{rule_id} is lifted only by "{finding.override}"')
+        else:
+            findings[at] = dataclasses.replace(finding, overridden=True)
+            applied.append({"rule": rule_id, "reason": reason.strip()})
+            log.warning(
+                "rulebook override at %s%s: %s (reason: %s)",
+                when,
+                f" on {channel}" if channel else "",
+                rule_id,
+                reason.strip(),
+            )
+    return Verdict(
+        when=when,
+        findings=tuple(findings),
+        overrides=tuple(applied),
+        unapplied=tuple(unapplied),
+        rules=ran,
+    )

@@ -9,7 +9,7 @@ import pytest
 
 import correspond
 from correspond import registry, tools
-from correspond.errors import CHECK_KINDS, NeedsApproval, Refused
+from correspond.errors import CHECK_KINDS, RULEBOOK_KINDS, NeedsApproval, Refused
 from correspond.mcp import _resolve, _without, refs
 from correspond.model import Audience, ConversationRef, Draft, SendResult
 from correspond.outbound import DEFAULT, REQUIRE_CHECK_ENVVAR, notice
@@ -315,15 +315,19 @@ def test_a_configured_check_that_cannot_load_stops_every_write(fake, configure, 
 
 def test_a_config_file_that_does_not_parse_stops_every_write(fake, config_file):
     config_file("before_send = \n")
-    result = correspond.send("fake:example/demo", "x")
-    assert (result.ok, result.error_kind) == (False, "before_send_unavailable")
+    # The outbound rulebook reads the config first (it may name the operator's rules), so
+    # it is what stops the write, even when the caller passes its own check.
+    for check in (None, lambda ref, draft, audience, **context: None):
+        result = correspond.send("fake:example/demo", "x", before_send=check)
+        assert (result.ok, result.error_kind) == (False, "rulebook")
+        assert "does not parse" in result.error
     assert fake.sent == []
 
 
 def test_every_check_kind_is_a_valid_send_result_kind():
     for kind in CHECK_KINDS:
         SendResult(ok=False, channel="fake", conversation="fake:x", error_kind=kind)
-    assert tools._STOPPED.keys() == set(CHECK_KINDS)
+    assert tools._STOPPED.keys() == set(CHECK_KINDS + RULEBOOK_KINDS)
 
 
 # ------------------------------------------------------------------ the acceptance, on the command line
