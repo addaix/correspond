@@ -732,7 +732,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
 
     def read() -> bytes | None:
         """The key; ``None`` when the file stays empty (a first run that died while writing it)."""
-        for _ in range(_EMPTY_KEY_TRIES):  # another run may be writing it in place, or have it aside
+        for _ in range(
+            _EMPTY_KEY_TRIES
+        ):  # another run may be writing it in place, or have it aside
             try:
                 text = path.read_bytes()
             except FileNotFoundError:
@@ -754,7 +756,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         try:
             if os.name == "posix" and path.stat().st_mode & 0o077:
                 path.chmod(0o600)  # readable by others: made private again
-        except FileNotFoundError:  # taken aside by another run meanwhile: the key read is still the key
+        except (
+            FileNotFoundError
+        ):  # taken aside by another run meanwhile: the key read is still the key
             pass
         return key
 
@@ -778,7 +782,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 pass
             else:
                 if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
-                    aside.write_text(taken.read_text(encoding="ascii"), encoding="ascii")  # theirs, not a new one
+                    aside.write_text(
+                        taken.read_text(encoding="ascii"), encoding="ascii"
+                    )  # theirs, not a new one
                     try:
                         os.link(taken, path)
                     except FileExistsError:
@@ -786,7 +792,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
-    except OSError:  # no hard links here (exFAT, some network mounts): made in place instead
+    except (
+        OSError
+    ):  # no hard links here (exFAT, some network mounts): made in place instead
         try:
             made = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -799,7 +807,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
             os.unlink(aside)  # the key's own name stays
     key = read()
     if not key:  # never hash with no key: those hashes could be reversed
-        raise CorrespondError(f"{path} could not be made (an empty or missing key file after writing it): run again")
+        raise CorrespondError(
+            f"{path} could not be made (an empty or missing key file after writing it): run again"
+        )
     return key
 
 
@@ -858,7 +868,9 @@ def _followed(record: Mapping[str, Any], now: datetime) -> bool:
 def _to_and_cc(record: Mapping[str, Any]) -> list[str]:
     from urllib.parse import unquote
 
-    to = unquote(ConversationRef.parse(record["ref"]).id.split("?", 1)[0])  # o%27brien: o'brien
+    to = unquote(
+        ConversationRef.parse(record["ref"]).id.split("?", 1)[0]
+    )  # o%27brien: o'brien
     return [a for a in (to, *(record.get("cc") or ())) if a]  # cc is kept as written
 
 
@@ -896,7 +908,9 @@ def _floor(
     told apart by hand, never decided."""
     mailbox = record.get("mailbox") or {}
     made = parse_time(record.get("created_at"))
-    if low:  # what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)
+    if (
+        low
+    ):  # what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)
         return made - NEAR_SLACK if made else None
     times = [made]
     if not low:
@@ -981,7 +995,11 @@ def _observe(
                 "message_id": mid,
                 "sent_at": hit.get("sent_at"),
                 "reason": f"its Message-ID is in {sent_folder!r}"
-                + ("; a copy is still in Drafts" if mid in seen.get("in_drafts", {}) else ""),
+                + (
+                    "; a copy is still in Drafts"
+                    if mid in seen.get("in_drafts", {})
+                    else ""
+                ),
             }
         elif seen.get("drafts_error"):
             unknown(seen["drafts_error"])
@@ -992,11 +1010,15 @@ def _observe(
         elif record.get("state") == ABANDONED:  # found discarded: its Message-ID only
             found[rid] = {"state": "gone", "reason": _GONE}
         elif record.get("origin") == ADOPTED and record.get("key_id") != ours:
-            unknown("kept under another hashing key: it can be found in Sent by its Message-ID only")
+            unknown(
+                "kept under another hashing key: it can be found in Sent by its Message-ID only"
+            )
         else:
             mine = _fingerprint(record, key)
             if not mine["each"]:
-                unknown("no recipients to compare: it can be found in Sent by its Message-ID only")
+                unknown(
+                    "no recipients to compare: it can be found in Sent by its Message-ID only"
+                )
                 continue
             floor, high = _floor(record, low=True), _floor(record, last_read)
 
@@ -1016,7 +1038,11 @@ def _observe(
                 or (
                     c["each"] & mine["each"]
                     and after(c, made)
-                    and not (mine["thread"] and c["threads"] and mine["thread"] not in c["threads"])
+                    and not (
+                        mine["thread"]
+                        and c["threads"]
+                        and mine["thread"] not in c["threads"]
+                    )
                 )
             ]
             full = [
@@ -1030,7 +1056,9 @@ def _observe(
             ]
             early = [c for c in full if not after(c, high)]
             pending.append((record, near, full, early, floor))
-    taken: dict[str, int] = {}  # every full match counts, an early one too: a copy is one draft's at most
+    taken: dict[
+        str, int
+    ] = {}  # every full match counts, an early one too: a copy is one draft's at most
     for _, _, full, _, _ in pending:
         for c in full:
             taken[c["message_id"]] = taken.get(c["message_id"], 0) + 1
@@ -1150,7 +1178,9 @@ def _apply(
         record["mailbox"] = box
     if state == "gone" and record.get("state") == ABANDONED:
         return "unchanged"  # still discarded
-    if state == "gone":  # discarded once it stays gone a while (an outbox may still hold it)
+    if (
+        state == "gone"
+    ):  # discarded once it stays gone a while (an outbox may still hold it)
         since = parse_time(record["mailbox"].get("since")) or now
         if now - since < DISCARD_AFTER:
             return "gone"
@@ -1446,7 +1476,12 @@ def reconcile(
         cursor_problems: list[str] = []
         try:
             last_read = parse_time((cursors.get(name) or {}).get("drafts_read_at"))
-        except (OSError, ValueError, TypeError, AttributeError) as error:  # the floor stays lower: safe
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            AttributeError,
+        ) as error:  # the floor stays lower: safe
             cursor_problems.append(f"could not read when Drafts was last read: {error}")
             last_read = None
         wanted = set().union(*(_fingerprint(r, key)["each"] for r in open_ones))
@@ -1456,8 +1491,12 @@ def reconcile(
                 refresh=adopted_uid,
                 known=known,
                 adopt=_adopting(name),
-                fallback={r["message_id"]: _floor(r, low=True) or current for r in open_ones},
-                fallback_match=lambda addresses: bool(wanted & set(_each(key, addresses))),
+                fallback={
+                    r["message_id"]: _floor(r, low=True) or current for r in open_ones
+                },
+                fallback_match=lambda addresses: bool(
+                    wanted & set(_each(key, addresses))
+                ),
             )
         except ChannelError as error:
             failed(str(error), error.kind, bool(getattr(error, "retryable", False)))
@@ -1489,7 +1528,9 @@ def reconcile(
             seen_now = observed.get(record["id"]) or {}
             if seen_now.get("state") == "unknown" and seen_now.get("by_hand"):
                 # every run until someone looks: an open record nothing will settle on its own
-                entry["by_hand"].append({"id": record["id"], "reason": seen_now["reason"]})
+                entry["by_hand"].append(
+                    {"id": record["id"], "reason": seen_now["reason"]}
+                )
             if (
                 _blocked_adopted(record)
                 and (observed.get(record["id"]) or {}).get("state") == "draft"

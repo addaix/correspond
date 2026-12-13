@@ -1312,7 +1312,10 @@ class Email:
         """
         sent_ids, refresh = list(dict.fromkeys(sent_ids)), dict(refresh or {})
         known, fallback = set(known), dict(fallback or {})
-        user, trusted = value(NAME, "user") or "", _csv(value(NAME, "trusted_authserv_ids"))
+        user, trusted = (
+            value(NAME, "user") or "",
+            _csv(value(NAME, "trusted_authserv_ids")),
+        )
         seen: dict[str, Any] = {
             "in_sent": {},
             "in_drafts": {},
@@ -1407,7 +1410,9 @@ class Email:
                 no_id += 1
         last = {mid: uids[-1] for mid, uids in seen["in_drafts"].items()}
         again = {
-            last[m] for m, uid in refresh.items() if m in last and str(last[m]) != str(uid)
+            last[m]
+            for m, uid in refresh.items()
+            if m in last and str(last[m]) != str(uid)
         }
         new = {u for m, u in last.items() if m not in known} if adopt else set()
         bodies = dict(self._fetch(conn, sorted(again | new))) if again | new else {}
@@ -1447,7 +1452,9 @@ class Email:
         seen["truncated_for"] = {}
         for message_id, floor in floors.items():
             day = _imap_date(floor - timedelta(days=1))
-            if seen["truncated"] and day not in by_day:  # what Sent holds since this floor, by the server
+            if (
+                seen["truncated"] and day not in by_day
+            ):  # what Sent holds since this floor, by the server
                 by_day[day] = not set(self._search(conn, ["SINCE", day])) <= compared
             seen["truncated_for"][message_id] = by_day.get(day, False)
         heads = self._fetch(

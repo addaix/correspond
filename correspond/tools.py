@@ -908,7 +908,18 @@ def send_draft(
 def _drafts_report(report: dict) -> dict:
     """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report."""
     lines, failed, needs_operator = [], [], False
-    counts = {k: 0 for k in ("sent", "discarded", "gone", "reopened", "rechecked", "unknown", "adopted")}
+    counts = {
+        k: 0
+        for k in (
+            "sent",
+            "discarded",
+            "gone",
+            "reopened",
+            "rechecked",
+            "unknown",
+            "adopted",
+        )
+    }
     for entry in report.get("accounts") or ():
         name = entry["account"]
         if not entry.get("ok") and entry.get("error"):
@@ -925,9 +936,13 @@ def _drafts_report(report: dict) -> dict:
             for draft_id in entry.get(key) or ():
                 lines.append(f"drafts: {name}: {draft_id} {key}")
         for item in entry.get("reported") or ():
-            lines.append(f"drafts: {name}: {item['id']} REPORTED by the rulebook: {item.get('line')}")
+            lines.append(
+                f"drafts: {name}: {item['id']} REPORTED by the rulebook: {item.get('line')}"
+            )
         for item in entry.get("by_hand") or ():
-            lines.append(f"drafts: {name}: {item['id']} CHECK BY HAND: {item.get('reason')}")
+            lines.append(
+                f"drafts: {name}: {item['id']} CHECK BY HAND: {item.get('reason')}"
+            )
         lines += [f"drafts: {name}: problem: {p}" for p in entry.get("problems") or ()]
     parts = [f"{n} {k}" for k, n in counts.items() if n]
     by_hand = sum(len(e.get("by_hand") or ()) for e in report.get("accounts") or ())
@@ -936,7 +951,9 @@ def _drafts_report(report: dict) -> dict:
         parts.append(f"{by_hand} to CHECK BY HAND")
         needs_operator = True
     reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
-    if reported:  # every run, while a blocked adopted draft is in Drafts: it needs the operator
+    if (
+        reported
+    ):  # every run, while a blocked adopted draft is in Drafts: it needs the operator
         counts["reported"] = reported
         parts.append(f"{reported} REPORTED by the rulebook")
         needs_operator = True
