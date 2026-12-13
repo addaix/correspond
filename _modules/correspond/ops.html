@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1581,7 +1581,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">lines</span><span class="p">,</span> <span class="p">(</span><span class="s2">"rulebook_unavailable"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">; nothing is sent"</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not run: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">},</span> <span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span>
-    <span class="n">lines</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">line</span><span class="p">()}</span>
+    <span class="n">lines</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"rulebook"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">line</span><span class="p">(),</span>
+        <span class="s2">"rulebook_outcome"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">outcome</span><span class="p">,</span>
+        <span class="s2">"rulebook_rules"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">rules</span><span class="p">),</span>
+    <span class="p">}</span>
     <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">:</span>
         <span class="n">lines</span><span class="p">[</span><span class="s2">"rulebook_findings"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">overrides</span><span class="p">:</span>
@@ -2382,6 +2386,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">plan</span><span class="o">=</span><span class="p">{</span>
             <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span>
             <span class="s2">"idempotency"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">check_it</span><span class="si">}</span><span class="s2">; it did, as </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">: not sent again"</span><span class="p">,</span>
+            <span class="s2">"idempotency_outcome"</span><span class="p">:</span> <span class="s2">"read_back"</span><span class="p">,</span>
         <span class="p">},</span>
     <span class="p">)</span>
     <span class="n">sends</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">settled</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1393,10 +1393,23 @@ window.runMermaid = runMermaid;</script>
         <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">message_id</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
         <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"sent"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idempotency_outcome"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"read_back"</span><span class="p">:</span>  <span class="c1"># an earlier attempt, confirmed by reading back</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">log</span> <span class="o">=</span> <span class="n">sent_log</span>
+                <span class="k">if</span> <span class="n">log</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">sent_store</span>
+
+                    <span class="n">log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
+                <span class="n">_settle_sent_log</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="p">{</span><span class="s2">"message_id"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">message_id</span><span class="p">},</span> <span class="n">log</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"read_back"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the message went out: the record must say so</span>
+                <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+                    <span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"sent_log"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not settled: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+                <span class="p">)</span>
         <span class="n">discard</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="s2">"discard_draft"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">discard</span><span class="p">)</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform_draft_id"</span><span class="p">):</span>
-            <span class="c1"># the saved copy could be sent a second time from a mail client</span>
-            <span class="n">record</span><span class="p">[</span><span class="s2">"platform_draft"</span><span class="p">]</span> <span class="o">=</span> <span class="n">discard</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"platform_draft_id"</span><span class="p">])</span>
+        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">discard</span><span class="p">):</span>
+            <span class="c1"># the saved copy could be sent a second time from a mail client; with no place known</span>
+            <span class="c1"># (no APPENDUID) the adapter says so, and that note reaches the plan</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"platform_draft"</span><span class="p">]</span> <span class="o">=</span> <span class="n">discard</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"platform_draft_id"</span><span class="p">))</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
                 <span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"platform_draft"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"platform_draft"</span><span class="p">]}</span>
             <span class="p">)</span>
@@ -1417,8 +1430,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="s2">"rulebook"</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">:</span>  <span class="c1"># the send's own verdict (an override changes it)</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"when"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">,</span>
+            <span class="s2">"outcome"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook_outcome"</span><span class="p">),</span>
             <span class="s2">"line"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">[</span><span class="s2">"rulebook"</span><span class="p">],</span>
-            <span class="s2">"rules"</span><span class="p">:</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"check"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rules"</span><span class="p">),</span>
+            <span class="s2">"rules"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook_rules"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"check"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rules"</span><span class="p">),</span>
             <span class="s2">"overridden"</span><span class="p">:</span> <span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
@@ -1463,7 +1477,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The key; ``None`` when the file stays empty (a first run that died while writing it)."""</span>
-        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">_EMPTY_KEY_TRIES</span><span class="p">):</span>  <span class="c1"># another run may be writing it in place, or have it aside</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span>
+            <span class="n">_EMPTY_KEY_TRIES</span>
+        <span class="p">):</span>  <span class="c1"># another run may be writing it in place, or have it aside</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
             <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
@@ -1485,7 +1501,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o077</span><span class="p">:</span>
                 <span class="n">path</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="mo">0o600</span><span class="p">)</span>  <span class="c1"># readable by others: made private again</span>
-        <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>  <span class="c1"># taken aside by another run meanwhile: the key read is still the key</span>
+        <span class="k">except</span> <span class="p">(</span>
+            <span class="ne">FileNotFoundError</span>
+        <span class="p">):</span>  <span class="c1"># taken aside by another run meanwhile: the key read is still the key</span>
             <span class="k">pass</span>
         <span class="k">return</span> <span class="n">key</span>
 
@@ -1509,7 +1527,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">pass</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">taken</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span><span class="p">:</span>  <span class="c1"># another run's key, made since: put it back (if a third was quicker, it won)</span>
-                    <span class="n">aside</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">taken</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">)</span>  <span class="c1"># theirs, not a new one</span>
+                    <span class="n">aside</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+                        <span class="n">taken</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"ascii"</span>
+                    <span class="p">)</span>  <span class="c1"># theirs, not a new one</span>
                     <span class="k">try</span><span class="p">:</span>
                         <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">taken</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
                     <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
@@ -1517,7 +1537,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">os</span><span class="o">.</span><span class="n">link</span><span class="p">(</span><span class="n">aside</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>  <span class="c1"># fails if another run linked its key first: that one wins</span>
     <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
         <span class="k">pass</span>
-    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># no hard links here (exFAT, some network mounts): made in place instead</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="ne">OSError</span>
+    <span class="p">):</span>  <span class="c1"># no hard links here (exFAT, some network mounts): made in place instead</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">made</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_EXCL</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">FileExistsError</span><span class="p">:</span>
@@ -1530,7 +1552,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">aside</span><span class="p">)</span>  <span class="c1"># the key's own name stays</span>
     <span class="n">key</span> <span class="o">=</span> <span class="n">read</span><span class="p">()</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="p">:</span>  <span class="c1"># never hash with no key: those hashes could be reversed</span>
-        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> could not be made (an empty or missing key file after writing it): run again"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> could not be made (an empty or missing key file after writing it): run again"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">key</span></div>
 
 
@@ -1593,7 +1617,9 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_to_and_cc</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">unquote</span>
 
-    <span class="n">to</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"?"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>  <span class="c1"># o%27brien: o'brien</span>
+    <span class="n">to</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span>
+        <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span><span class="o">.</span><span class="n">id</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"?"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="p">)</span>  <span class="c1"># o%27brien: o'brien</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="n">to</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cc"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()))</span> <span class="k">if</span> <span class="n">a</span><span class="p">]</span>  <span class="c1"># cc is kept as written</span>
 
 
@@ -1631,7 +1657,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    told apart by hand, never decided."""</span>
     <span class="n">mailbox</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mailbox"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="n">made</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">))</span>
-    <span class="k">if</span> <span class="n">low</span><span class="p">:</span>  <span class="c1"># what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">low</span>
+    <span class="p">):</span>  <span class="c1"># what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)</span>
         <span class="k">return</span> <span class="n">made</span> <span class="o">-</span> <span class="n">NEAR_SLACK</span> <span class="k">if</span> <span class="n">made</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">times</span> <span class="o">=</span> <span class="p">[</span><span class="n">made</span><span class="p">]</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">low</span><span class="p">:</span>
@@ -1716,7 +1744,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">mid</span><span class="p">,</span>
                 <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">hit</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">),</span>
                 <span class="s2">"reason"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"its Message-ID is in </span><span class="si">{</span><span class="n">sent_folder</span><span class="si">!r}</span><span class="s2">"</span>
-                <span class="o">+</span> <span class="p">(</span><span class="s2">"; a copy is still in Drafts"</span> <span class="k">if</span> <span class="n">mid</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_drafts"</span><span class="p">,</span> <span class="p">{})</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
+                <span class="o">+</span> <span class="p">(</span>
+                    <span class="s2">"; a copy is still in Drafts"</span>
+                    <span class="k">if</span> <span class="n">mid</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_drafts"</span><span class="p">,</span> <span class="p">{})</span>
+                    <span class="k">else</span> <span class="s2">""</span>
+                <span class="p">),</span>
             <span class="p">}</span>
         <span class="k">elif</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_error"</span><span class="p">):</span>
             <span class="n">unknown</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="s2">"drafts_error"</span><span class="p">])</span>
@@ -1727,11 +1759,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>  <span class="c1"># found discarded: its Message-ID only</span>
             <span class="n">found</span><span class="p">[</span><span class="n">rid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"gone"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">_GONE</span><span class="p">}</span>
         <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ADOPTED</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ours</span><span class="p">:</span>
-            <span class="n">unknown</span><span class="p">(</span><span class="s2">"kept under another hashing key: it can be found in Sent by its Message-ID only"</span><span class="p">)</span>
+            <span class="n">unknown</span><span class="p">(</span>
+                <span class="s2">"kept under another hashing key: it can be found in Sent by its Message-ID only"</span>
+            <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">mine</span> <span class="o">=</span> <span class="n">_fingerprint</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]:</span>
-                <span class="n">unknown</span><span class="p">(</span><span class="s2">"no recipients to compare: it can be found in Sent by its Message-ID only"</span><span class="p">)</span>
+                <span class="n">unknown</span><span class="p">(</span>
+                    <span class="s2">"no recipients to compare: it can be found in Sent by its Message-ID only"</span>
+                <span class="p">)</span>
                 <span class="k">continue</span>
             <span class="n">floor</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">_floor</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">low</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">_floor</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">last_read</span><span class="p">)</span>
 
@@ -1751,7 +1787,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">or</span> <span class="p">(</span>
                     <span class="n">c</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]</span> <span class="o">&amp;</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"each"</span><span class="p">]</span>
                     <span class="ow">and</span> <span class="n">after</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">made</span><span class="p">)</span>
-                    <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">])</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+                        <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span>
+                        <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">]</span>
+                        <span class="ow">and</span> <span class="n">mine</span><span class="p">[</span><span class="s2">"thread"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span><span class="p">[</span><span class="s2">"threads"</span><span class="p">]</span>
+                    <span class="p">)</span>
                 <span class="p">)</span>
             <span class="p">]</span>
             <span class="n">full</span> <span class="o">=</span> <span class="p">[</span>
@@ -1765,7 +1805,9 @@ window.runMermaid = runMermaid;</script>
             <span class="p">]</span>
             <span class="n">early</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">full</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">after</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">high</span><span class="p">)]</span>
             <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">record</span><span class="p">,</span> <span class="n">near</span><span class="p">,</span> <span class="n">full</span><span class="p">,</span> <span class="n">early</span><span class="p">,</span> <span class="n">floor</span><span class="p">))</span>
-    <span class="n">taken</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># every full match counts, an early one too: a copy is one draft's at most</span>
+    <span class="n">taken</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
+        <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># every full match counts, an early one too: a copy is one draft's at most</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">full</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">pending</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">full</span><span class="p">:</span>
             <span class="n">taken</span><span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">taken</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
@@ -1828,8 +1870,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seen</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"mailbox"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The send log says what the mailbox showed: the record's own entry settled, or a new one, so ``replies --to draft:&lt;id&gt;`` finds the answers."""</span>
+<span class="w">    </span><span class="sd">"""The send log says what was found (``by``: the ``mailbox`` read back by ``drafts-sync``, or the conversation read back by a retried send): the record's own entry settled, or a new one, so ``replies --to draft:&lt;id&gt;`` finds the answers."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.sendlog</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_send</span>
 
     <span class="n">key</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span>
@@ -1839,7 +1883,7 @@ window.runMermaid = runMermaid;</script>
             <span class="o">**</span><span class="n">entry</span><span class="p">,</span>
             <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"sent"</span><span class="p">,</span>
             <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span>
-            <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"mailbox"</span><span class="p">,</span>
+            <span class="s2">"settled_by"</span><span class="p">:</span> <span class="n">by</span><span class="p">,</span>
         <span class="p">}</span>
         <span class="k">return</span>
     <span class="n">made</span> <span class="o">=</span> <span class="n">record_send</span><span class="p">(</span>
@@ -1850,7 +1894,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">at</span><span class="o">=</span><span class="n">parse_time</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">now</span><span class="p">,</span>
         <span class="n">rests_on</span><span class="o">=</span><span class="n">REPLY_REFERENCE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span>
     <span class="p">)</span>
-    <span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]],</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"mailbox"</span><span class="p">}</span>
+    <span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]],</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="n">by</span><span class="p">}</span>
     <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span>
 
 
@@ -1885,7 +1929,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">record</span><span class="p">[</span><span class="s2">"mailbox"</span><span class="p">]</span> <span class="o">=</span> <span class="n">box</span>
     <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">"unchanged"</span>  <span class="c1"># still discarded</span>
-    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span><span class="p">:</span>  <span class="c1"># discarded once it stays gone a while (an outbox may still hold it)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">state</span> <span class="o">==</span> <span class="s2">"gone"</span>
+    <span class="p">):</span>  <span class="c1"># discarded once it stays gone a while (an outbox may still hold it)</span>
         <span class="n">since</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"mailbox"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"since"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">now</span>
         <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&lt;</span> <span class="n">DISCARD_AFTER</span><span class="p">:</span>
             <span class="k">return</span> <span class="s2">"gone"</span>
@@ -2183,7 +2229,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cursor_problems</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">last_read</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">((</span><span class="n">cursors</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"drafts_read_at"</span><span class="p">))</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># the floor stays lower: safe</span>
+        <span class="k">except</span> <span class="p">(</span>
+            <span class="ne">OSError</span><span class="p">,</span>
+            <span class="ne">ValueError</span><span class="p">,</span>
+            <span class="ne">TypeError</span><span class="p">,</span>
+            <span class="ne">AttributeError</span><span class="p">,</span>
+        <span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># the floor stays lower: safe</span>
             <span class="n">cursor_problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"could not read when Drafts was last read: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="n">last_read</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">_fingerprint</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">key</span><span class="p">)[</span><span class="s2">"each"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">open_ones</span><span class="p">))</span>
@@ -2193,8 +2244,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">refresh</span><span class="o">=</span><span class="n">adopted_uid</span><span class="p">,</span>
                 <span class="n">known</span><span class="o">=</span><span class="n">known</span><span class="p">,</span>
                 <span class="n">adopt</span><span class="o">=</span><span class="n">_adopting</span><span class="p">(</span><span class="n">name</span><span class="p">),</span>
-                <span class="n">fallback</span><span class="o">=</span><span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]:</span> <span class="n">_floor</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">low</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="n">current</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">open_ones</span><span class="p">},</span>
-                <span class="n">fallback_match</span><span class="o">=</span><span class="k">lambda</span> <span class="n">addresses</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">wanted</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">addresses</span><span class="p">))),</span>
+                <span class="n">fallback</span><span class="o">=</span><span class="p">{</span>
+                    <span class="n">r</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]:</span> <span class="n">_floor</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">low</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="n">current</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">open_ones</span>
+                <span class="p">},</span>
+                <span class="n">fallback_match</span><span class="o">=</span><span class="k">lambda</span> <span class="n">addresses</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span>
+                    <span class="n">wanted</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">_each</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">addresses</span><span class="p">))</span>
+                <span class="p">),</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="n">failed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">),</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"retryable"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)))</span>
@@ -2226,7 +2281,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">seen_now</span> <span class="o">=</span> <span class="n">observed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span> <span class="ow">or</span> <span class="p">{}</span>
             <span class="k">if</span> <span class="n">seen_now</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"unknown"</span> <span class="ow">and</span> <span class="n">seen_now</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"by_hand"</span><span class="p">):</span>
                 <span class="c1"># every run until someone looks: an open record nothing will settle on its own</span>
-                <span class="n">entry</span><span class="p">[</span><span class="s2">"by_hand"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">seen_now</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]})</span>
+                <span class="n">entry</span><span class="p">[</span><span class="s2">"by_hand"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="n">seen_now</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">]}</span>
+                <span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span>
                 <span class="n">_blocked_adopted</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="p">(</span><span class="n">observed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"draft"</span>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../../../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1985,8 +1985,10 @@ window.runMermaid = runMermaid;</script>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">uid</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span>
-                <span class="s2">"left"</span><span class="p">,</span> <span class="s2">"its place in Drafts is unknown (the server has no UIDPLUS)"</span>
+                <span class="s2">"left"</span><span class="p">,</span>
+                <span class="s2">"its place in Drafts is unknown (the server has no UIDPLUS): the saved draft may still be there; delete it by hand"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="n">flagged</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_imap</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
                 <span class="n">typ</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">_quote</span><span class="p">(</span><span class="n">_mailbox</span><span class="p">(</span><span class="n">folder</span><span class="p">)))</span>
@@ -2001,6 +2003,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">typ</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span><span class="s2">"STORE"</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="s2">"+FLAGS"</span><span class="p">,</span> <span class="s2">"(</span><span class="se">\\</span><span class="s2">Deleted)"</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">typ</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
                     <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="s2">"the server refused to flag it"</span><span class="p">)</span>
+                <span class="n">flagged</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="n">answered</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
                     <span class="n">d</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
                     <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">data</span> <span class="ow">or</span> <span class="p">[]</span>
@@ -2013,11 +2016,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">typ</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span><span class="s2">"EXPUNGE"</span><span class="p">,</span> <span class="n">uid</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">typ</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
                     <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span>
-                        <span class="s2">"left"</span><span class="p">,</span> <span class="s2">"flagged deleted, but the server refused to expunge it"</span>
+                        <span class="s2">"left"</span><span class="p">,</span>
+                        <span class="s2">"flagged </span><span class="se">\\</span><span class="s2">Deleted, but the server refused to expunge it: a mail client may still show it"</span><span class="p">,</span>
                     <span class="p">)</span>
                 <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span><span class="s2">"removed"</span><span class="p">,</span> <span class="s2">"removed from Drafts"</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the message went out: report, never raise</span>
-            <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+            <span class="n">flag</span> <span class="o">=</span> <span class="s2">" (flagged </span><span class="se">\\</span><span class="s2">Deleted, maybe not expunged: a mail client may still show it)"</span> <span class="k">if</span> <span class="n">flagged</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="k">return</span> <span class="n">outcome</span><span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}{</span><span class="n">flag</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Email.read_drafts">
@@ -2060,7 +2065,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        """</span>
         <span class="n">sent_ids</span><span class="p">,</span> <span class="n">refresh</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">sent_ids</span><span class="p">)),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">refresh</span> <span class="ow">or</span> <span class="p">{})</span>
         <span class="n">known</span><span class="p">,</span> <span class="n">fallback</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">known</span><span class="p">),</span> <span class="nb">dict</span><span class="p">(</span><span class="n">fallback</span> <span class="ow">or</span> <span class="p">{})</span>
-        <span class="n">user</span><span class="p">,</span> <span class="n">trusted</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">_csv</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"trusted_authserv_ids"</span><span class="p">))</span>
+        <span class="n">user</span><span class="p">,</span> <span class="n">trusted</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="n">_csv</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"trusted_authserv_ids"</span><span class="p">)),</span>
+        <span class="p">)</span>
         <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"in_sent"</span><span class="p">:</span> <span class="p">{},</span>
             <span class="s2">"in_drafts"</span><span class="p">:</span> <span class="p">{},</span>
@@ -2156,7 +2164,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">no_id</span> <span class="o">+=</span> <span class="mi">1</span>
         <span class="n">last</span> <span class="o">=</span> <span class="p">{</span><span class="n">mid</span><span class="p">:</span> <span class="n">uids</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">mid</span><span class="p">,</span> <span class="n">uids</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"in_drafts"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
         <span class="n">again</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">refresh</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">last</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">])</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
+            <span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">uid</span> <span class="ow">in</span> <span class="n">refresh</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">last</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="n">m</span><span class="p">])</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span>
         <span class="p">}</span>
         <span class="n">new</span> <span class="o">=</span> <span class="p">{</span><span class="n">u</span> <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">last</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">}</span> <span class="k">if</span> <span class="n">adopt</span> <span class="k">else</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">bodies</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">again</span> <span class="o">|</span> <span class="n">new</span><span class="p">)))</span> <span class="k">if</span> <span class="n">again</span> <span class="o">|</span> <span class="n">new</span> <span class="k">else</span> <span class="p">{}</span>
@@ -2196,7 +2206,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated_for"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">floor</span> <span class="ow">in</span> <span class="n">floors</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">day</span> <span class="o">=</span> <span class="n">_imap_date</span><span class="p">(</span><span class="n">floor</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">day</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">by_day</span><span class="p">:</span>  <span class="c1"># what Sent holds since this floor, by the server</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">day</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">by_day</span>
+            <span class="p">):</span>  <span class="c1"># what Sent holds since this floor, by the server</span>
                 <span class="n">by_day</span><span class="p">[</span><span class="n">day</span><span class="p">]</span> <span class="o">=</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_search</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="p">[</span><span class="s2">"SINCE"</span><span class="p">,</span> <span class="n">day</span><span class="p">]))</span> <span class="o">&lt;=</span> <span class="n">compared</span>
             <span class="n">seen</span><span class="p">[</span><span class="s2">"truncated_for"</span><span class="p">][</span><span class="n">message_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">by_day</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
         <span class="n">heads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">(</span>

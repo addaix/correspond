@@ -1,4 +1,4 @@
-> built 2026-12-13 21:33 UTC from 866f9ff (main) · correspond 0.0.94. Details: build_info.json
+> built 2026-12-13 21:48 UTC from e104c05 (main) · correspond 0.0.95. Details: build_info.json
 
 # index.html.md
 
@@ -8217,18 +8217,16 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-13 21:33 UTC** from commit <a href="https://github.com/addaix/correspond/commit/866f9ffba9d667bb6b07b34caaacb080a4d6cbf8"><code>866f9ff</code></a> on branch <code>main</code>, for **correspond 0.0.94** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 21:48 UTC** from commit <a href="https://github.com/addaix/correspond/commit/e104c05759c60d0d672b5621c18798a28df3592f"><code>e104c05</code></a> on branch <code>main</code>, for **correspond 0.0.95** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.94) is behind the latest release on PyPI (0.0.95): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/866f9ffba9d667bb6b07b34caaacb080a4d6cbf8"><code>866f9ffba9d667bb6b07b34caaacb080a4d6cbf8</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/e104c05759c60d0d672b5621c18798a28df3592f"><code>e104c05759c60d0d672b5621c18798a28df3592f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -8239,9 +8237,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49166483342">49166483342</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49168126912">49168126912</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>866f9ffba9d667bb6b07b34caaacb080a4d6cbf8</code> (in the history of the built commit) |
+| Event commit | <code>e104c05759c60d0d672b5621c18798a28df3592f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8266,13 +8264,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.95/">0.0.95</a>, newer than the documented version (0.0.94).
+Latest release: <a href="https://pypi.org/project/correspond/0.0.95/">0.0.95</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 866f9ffba9d667bb6b07b34caaacb080a4d6cbf8
+git checkout e104c05759c60d0d672b5621c18798a28df3592f
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
