@@ -836,6 +836,17 @@ def test_a_reread_keeps_its_edit_time_when_the_copy_is_deidentified(stores):
     thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
     (result,) = _sync(stores, registry, deidentify=deid)
     assert result.changed == 0 and stores["copies"][key]["edited_at"]
+    _assert_settled(stores, registry, deid, key)
+
+
+def _assert_settled(stores, registry, deid, key):
+    """Once restored, a copy is left alone: later syncs neither de-identify it again nor queue or rewrite it (#178)."""
+    copy = dict(stores["copies"][key])
+    deid.batches.clear()
+    for _ in range(3):
+        (result,) = _sync(stores, registry, deidentify=deid)
+        assert (result.changed, result.queued) == (0, 0)
+    assert deid.batches == [] and stores["copies"][key] == copy
 
 
 def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified_copy(stores):
@@ -856,6 +867,7 @@ def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified
     copy = stores["copies"][key]
     assert result.changed == 0 and copy["edited_at"] == kept
     assert copy["native"] == {"labels": ["new"]}  # the new native fields are stored
+    _assert_settled(stores, registry, deid, key)
 
 
 def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_time(stores):
@@ -871,8 +883,10 @@ def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_t
     kept = stores["copies"][key]["edited_at"]
     assert kept
     thread[0] = dataclasses.replace(thread[0], edited_at=None)  # read back as created
-    (result,) = _sync(stores, registry, deidentify=FakeDeidentifier())
+    deid = FakeDeidentifier()
+    (result,) = _sync(stores, registry, deidentify=deid)
     assert result.changed == 0 and stores["copies"][key]["edited_at"] == kept
+    _assert_settled(stores, registry, deid, key)
 
 
 def test_new_words_still_drop_the_edit_time_of_a_deidentified_copy(stores):
