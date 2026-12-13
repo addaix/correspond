@@ -69,6 +69,7 @@ from correspond.channels._http import file_name, urllib_http
 from correspond.channels._oauth import OAuthClient, TokenSource, xoauth2_initial_response
 from correspond.channels._http import media_type as _media_type
 from correspond.errors import ChannelError, InvalidRef, NotSupported
+from correspond.idempotency import recipients_hash, text_hash
 from correspond.model import (
     Account,
     Attachment,
@@ -121,6 +122,10 @@ MAX_ATTACHMENTS = 20
 FETCH_BATCH = 50
 DEFAULT_READ_LIMIT = 50
 LISTEN_LOOKBACK = timedelta(days=1)
+#: How far a sent copy's Date may be before its draft was made and still be its copy (clocks differ).
+CLOCK_SKEW = timedelta(minutes=5)
+#: How many messages in Sent, newest first, the fallback match of a draft compares.
+FALLBACK_SCAN = 200
 TIMEOUT_S = 60
 _UID_RE = re.compile(rb"UID (\d+)")
 _MONTHS = (
@@ -488,6 +493,129 @@ def _with_notify(to: str, draft: Draft) -> tuple[Draft, tuple[str, ...]]:
     return replace(draft, cc=cc, bcc=bcc), cc[len(draft.cc) :]
 
 
+def _header(raw: bytes, name: str) -> str | None:
+    """One header of a raw message (or of its fetched headers), stripped; ``None`` when absent."""
+    parsed = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+    found = str(parsed.get(name) or "").strip()
+    return found or None
+
+
+def _header_addresses(raw: bytes, name: str) -> list[str]:
+    parsed = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True)
+    return [address for _, address in _addresses(parsed, name)]
+
+
+def _header_date(raw: bytes) -> datetime | None:
+    text = _header(raw, "Date")
+    try:
+        when = parsedate_to_datetime(text) if text else None
+    except (TypeError, ValueError):
+        return None
+    if when is not None and when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def _as_utc(text: Any) -> datetime | None:
+    """An ISO time as an aware datetime (UTC when it names no zone), or ``None``."""
+    if not text:
+        return None
+    try:
+        when = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _sent_copy(uid: int, raw: bytes) -> dict:
+    """What the fallback match compares of a message in Sent: no text, only hashes."""
+    parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
+    when = _header_date(raw)
+    return {
+        "uid": uid,
+        "message_id": str(parsed.get("Message-ID") or "").strip() or None,
+        "sent_at": when,
+        "recipients_hash": recipients_hash(
+            a for _, a in _addresses(parsed, "To") + _addresses(parsed, "Cc")
+        ),
+        "in_reply_to": str(parsed.get("In-Reply-To") or "").strip() or None,
+        "references": str(parsed.get("References") or "").split(),
+        "text_hash": text_hash(_body(parsed)[0]),
+    }
+
+
+def _read_back(
+    wanted: Mapping[str, Any],
+    *,
+    sent: Mapping[str, Any] | None,
+    in_drafts: bool,
+    candidates: list[dict],
+    claimed: set[str],
+    truncated: bool,
+    sent_error: str | None,
+    drafts_error: str | None,
+    folders: tuple[str, str],
+) -> dict:
+    """One record's state as the mailbox shows it (``sent``, ``draft``, ``gone`` or ``unknown``): the recipe of :meth:`Email.read_drafts`."""
+    drafts_folder, sent_folder = folders
+
+    def unknown(reason: str) -> dict:
+        return {"state": "unknown", "reason": reason}
+
+    if sent:
+        return {
+            "state": "sent",
+            "by": "message_id",
+            "message_id": sent["message_id"],
+            "sent_at": sent.get("sent_at"),
+            "reason": f"its Message-ID is in {sent_folder!r}"
+            + ("; a copy is still in Drafts" if in_drafts else ""),
+        }
+    if drafts_error:
+        return unknown(drafts_error)
+    if in_drafts:
+        return {"state": "draft", "reason": f"in {drafts_folder!r}"}
+    if sent_error:
+        return unknown(sent_error)
+    made, thread = _as_utc(wanted.get("created_at")), wanted.get("thread")
+    near = [
+        c
+        for c in candidates
+        if c["message_id"] not in claimed  # another record's own copy is not this one
+        and (made is None or (c["sent_at"] is not None and c["sent_at"] >= made - CLOCK_SKEW))
+        and c["recipients_hash"] == wanted.get("recipients_hash")
+        and (not thread or c["in_reply_to"] == thread or thread in c["references"])
+    ]
+    full = [
+        c for c in near if wanted.get("text_hash") and c["text_hash"] == wanted["text_hash"]
+    ]
+    if len(full) == 1:
+        found = full[0]
+        return {
+            "state": "sent",
+            "by": "fallback",
+            "message_id": found["message_id"],
+            "sent_at": found["sent_at"].isoformat() if found["sent_at"] else None,
+            "reason": f"a message in {sent_folder!r} on its thread, to its recipients, after it was drafted, has its text (its Message-ID was rewritten)",
+        }
+    if full:
+        return unknown(
+            f"{len(full)} messages in {sent_folder!r} match it: check by hand which one it is"
+        )
+    if near:
+        return unknown(
+            f"a message in {sent_folder!r} to its recipients after it was drafted has other text (edited before it was sent?): check by hand"
+        )
+    if truncated:
+        return unknown(
+            f"more than {FALLBACK_SCAN} messages in {sent_folder!r} since it was drafted: only the newest were compared"
+        )
+    return {
+        "state": "gone",
+        "reason": f"not in {drafts_folder!r}, and nothing in {sent_folder!r} matches",
+    }
+
+
 class Email:
     """A mailbox over IMAP and SMTP."""
 
@@ -554,6 +682,7 @@ class Email:
                 "native html is the HTML part when plain text won as the body (an HTML body is in body only); list_id, list_unsubscribe and list_post are the List-* headers when present",
                 "audience: the address plus cc and bcc; a list-shaped address has members nobody can list",
                 "draft saves the message in the Drafts folder (IMAP APPEND, flagged \\Draft) with a Message-ID correspond chose; the send of that draft carries the same Message-ID (native message_id), so the sent copy can be found",
+                "drafts-sync reads Drafts and Sent back (read-only): a Message-ID in Sent, or one message in Sent matching thread, To and Cc, date and text, is sent; gone from Drafts with nothing in Sent is discarded, never sent; Sent is sent_folder, else the folder marked \\Sent, else Sent; adopt_drafts = true adopts drafts other tools saved",
             ),
         )
 
@@ -762,13 +891,14 @@ class Email:
         return sorted(int(x) for x in ((data or [b""])[0] or b"").split())
 
     @staticmethod
-    def _fetch(conn: Any, uids: list[int]) -> list[tuple[int, bytes]]:
+    def _fetch(
+        conn: Any, uids: list[int], what: str = "(UID BODY.PEEK[])"
+    ) -> list[tuple[int, bytes]]:
+        """``(uid, bytes)`` for each of ``uids`` the server returns: the whole message, or ``what`` names a part (never marked seen)."""
         found: list[tuple[int, bytes]] = []
         for start in range(0, len(uids), FETCH_BATCH):
             chunk = uids[start : start + FETCH_BATCH]
-            typ, data = conn.uid(
-                "FETCH", ",".join(str(u) for u in chunk), "(UID BODY.PEEK[])"
-            )
+            typ, data = conn.uid("FETCH", ",".join(str(u) for u in chunk), what)
             if typ != "OK":
                 raise ChannelError(f"the IMAP fetch failed: {data!r}", kind="unavailable")
             data = data or []
@@ -1160,9 +1290,14 @@ class Email:
     @staticmethod
     def _drafts_folder(conn: Any) -> str:
         """The folder the server marks ``\\Drafts`` (RFC 6154), else ``Drafts``."""
+        return Email._special_folder(conn, "\\drafts", "Drafts")
+
+    @staticmethod
+    def _special_folder(conn: Any, use: str, default: str) -> str:
+        """The folder the server marks with the special use ``use`` (RFC 6154, lower case: ``\\sent``), else ``default``."""
         typ, listing = conn.list()
         if typ != "OK":
-            return "Drafts"
+            return default
         for line in listing or []:
             literal = None
             if isinstance(
@@ -1175,7 +1310,7 @@ class Email:
             match = re.match(
                 r'\((?P<flags>[^)]*)\) (?:"(?:[^"\\]|\\.)*"|NIL) (?P<name>.*)$', text
             )
-            if not match or "\\drafts" not in match.group("flags").lower():
+            if not match or use not in match.group("flags").lower().split():
                 continue
             name = match.group("name").strip()
             if literal is not None:
@@ -1190,7 +1325,7 @@ class Email:
                 name = re.sub(r"\\(.)", r"\1", name[1:-1])
             if name:
                 return _folder_name(name)
-        return "Drafts"
+        return default
 
     def discard_draft(self, platform_draft_id: Any) -> dict:
         """Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.
@@ -1242,6 +1377,213 @@ class Email:
                 return outcome("removed", "removed from Drafts")
         except Exception as error:  # noqa: BLE001 - the message went out: report, never raise
             return outcome("left", f"{type(error).__name__}: {error}")
+
+    def read_drafts(
+        self,
+        wanted: Iterable[Mapping[str, Any]],
+        *,
+        known: Iterable[str] = (),
+        adopt: bool = False,
+    ) -> dict:
+        """What the mailbox shows of each draft record in ``wanted``. Reads only: nothing is flagged, moved or deleted.
+
+        Each wanted entry is a mapping with ``id``, ``message_id``, ``created_at`` (ISO time),
+        ``thread`` (the Message-ID it answers, or ``None``), ``recipients_hash`` (To and Cc,
+        :func:`correspond.idempotency.recipients_hash`), ``text_hash``
+        (:func:`correspond.idempotency.text_hash`, or ``None``) and ``refresh`` (return the
+        draft itself while it is in Drafts: an adopted record, whose text lives there). Each
+        gets one of these, looked for in this order:
+
+        1. ``sent``, ``by="message_id"``: its ``Message-ID`` is in the Sent folder (Gmail:
+           ``X-GM-RAW rfc822msgid:``; elsewhere ``SEARCH HEADER Message-ID``, then an exact
+           check of the header). A copy left in Drafts does not change that.
+        2. ``draft``: its ``Message-ID`` is still in Drafts.
+        3. ``sent``, ``by="fallback"``: exactly one message in Sent dated after the draft was
+           made (:data:`CLOCK_SKEW` allowed), to the same To and Cc, on the same thread when
+           the record has one, with the same text hash. A message that matches all but the
+           text, several that match, or more messages in Sent since then than
+           :data:`FALLBACK_SCAN` make it ``unknown``: an ambiguous match is said, never
+           resolved.
+        4. ``gone``: not in Drafts, and nothing in Sent matches.
+
+        ``unknown`` also when a folder could not be read. With ``adopt``, ``unknown_drafts``
+        lists each draft whose ``Message-ID`` is in neither ``wanted`` nor ``known``, parsed
+        (``{"message": Message, "bcc": [...], "uidvalidity": ...}``); a draft with no
+        ``Message-ID`` cannot be followed and is only named in ``problems``. Raises
+        :class:`ChannelError` only when the mailbox cannot be reached at all.
+        """
+        wanted = [dict(w) for w in wanted]
+        known_ids = {str(m) for m in known if m} | {
+            str(w["message_id"]) for w in wanted if w.get("message_id")
+        }
+        user, trusted = value(NAME, "user") or "", _csv(value(NAME, "trusted_authserv_ids"))
+        seen: dict[str, dict] = {}
+        problems: list[str] = []
+        unknown_drafts: list[dict] = []
+        refreshed: dict[str, Message] = {}
+
+        def unread(folder: str, error: Exception) -> str:
+            problems.append(f"{folder!r} could not be read: {error}")
+            return f"{folder!r} could not be read"
+
+        with self._imap() as conn:
+            drafts_setting, sent_setting = value(NAME, "drafts_folder"), value(NAME, "sent_folder")
+            drafts_folder = (
+                _folder_name(drafts_setting)
+                if drafts_setting
+                else self._special_folder(conn, "\\drafts", "Drafts")
+            )
+            sent_folder = (
+                _folder_name(sent_setting)
+                if sent_setting
+                else self._special_folder(conn, "\\sent", "Sent")
+            )
+            gmail = self._has_gmail(conn)
+            # 1. Sent, by Message-ID
+            sent_by_id: dict[str, dict] = {}
+            sent_error = None
+            try:
+                self._select(conn, sent_folder)
+                for w in wanted:
+                    found = self._find_message_id(conn, w.get("message_id"), gmail=gmail)
+                    if found is not None:
+                        sent_by_id[w["id"]] = found
+            except (ChannelError, imaplib.IMAP4.error) as error:
+                if isinstance(error, imaplib.IMAP4.abort):
+                    raise
+                sent_error = unread(sent_folder, error)
+            # 2. Drafts: every Message-ID in the folder
+            in_drafts: dict[str, list[int]] = {}
+            no_id: list[int] = []
+            drafts_error, drafts_validity = None, None
+            try:
+                drafts_validity, _ = self._select(conn, drafts_folder)
+                uids = self._search(conn, [])
+                for uid, raw in self._fetch(
+                    conn, uids, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])"
+                ):
+                    found_id = _header(raw, "Message-ID")
+                    if found_id:
+                        in_drafts.setdefault(found_id, []).append(uid)
+                    else:
+                        no_id.append(uid)
+                wanted_back = [
+                    in_drafts[w["message_id"]][-1]
+                    for w in wanted
+                    if w.get("refresh") and w.get("message_id") in in_drafts
+                ]
+                new = (
+                    [uids[-1] for mid, uids in in_drafts.items() if mid not in known_ids]
+                    if adopt
+                    else []
+                )
+                parsed = {
+                    uid: raw
+                    for uid, raw in self._fetch(conn, sorted(set(wanted_back) | set(new)))
+                }
+                for w in wanted:
+                    uid = (in_drafts.get(w.get("message_id")) or [None])[-1]
+                    if w.get("refresh") and uid in parsed:
+                        refreshed[w["id"]] = self._message(
+                            uid, parsed[uid], folder=drafts_folder, user=user, trusted=trusted
+                        )
+                for uid in new:
+                    if uid not in parsed:
+                        continue
+                    message = self._message(
+                        uid, parsed[uid], folder=drafts_folder, user=user, trusted=trusted
+                    )
+                    unknown_drafts.append(
+                        {
+                            "message": message,
+                            "bcc": _header_addresses(parsed[uid], "Bcc"),
+                            "uidvalidity": drafts_validity,
+                        }
+                    )
+                if adopt and no_id:
+                    problems.append(
+                        f"{len(no_id)} draft(s) in {drafts_folder!r} have no Message-ID: they cannot be followed, so they are not adopted"
+                    )
+            except (ChannelError, imaplib.IMAP4.error) as error:
+                if isinstance(error, imaplib.IMAP4.abort):
+                    raise
+                drafts_error = unread(drafts_folder, error)
+            # 3. Sent, by thread, recipients, date and text
+            pending = [
+                w
+                for w in wanted
+                if w["id"] not in sent_by_id and w.get("message_id") not in in_drafts
+            ]
+            candidates: list[dict] = []
+            truncated = False
+            if pending and sent_error is None and drafts_error is None:
+                try:
+                    floor = min(
+                        _as_utc(w.get("created_at")) or datetime.now(timezone.utc)
+                        for w in pending
+                    ) - CLOCK_SKEW
+                    self._select(conn, sent_folder)
+                    uids = self._search(conn, ["SINCE", _imap_date(floor - timedelta(days=1))])
+                    truncated = len(uids) > FALLBACK_SCAN
+                    candidates = [
+                        _sent_copy(uid, raw) for uid, raw in self._fetch(conn, uids[-FALLBACK_SCAN:])
+                    ]
+                except (ChannelError, imaplib.IMAP4.error) as error:
+                    if isinstance(error, imaplib.IMAP4.abort):
+                        raise
+                    sent_error = unread(sent_folder, error)
+        for w in wanted:
+            seen[w["id"]] = _read_back(
+                w,
+                sent=sent_by_id.get(w["id"]),
+                in_drafts=w.get("message_id") in in_drafts,
+                candidates=candidates,
+                truncated=truncated,
+                sent_error=sent_error,
+                drafts_error=drafts_error,
+                claimed=known_ids,
+                folders=(drafts_folder, sent_folder),
+            )
+        return {
+            "drafts_folder": drafts_folder,
+            "sent_folder": sent_folder,
+            "seen": seen,
+            "unknown_drafts": unknown_drafts,
+            "drafts": refreshed,
+            "problems": problems,
+        }
+
+    @staticmethod
+    def _has_gmail(conn: Any) -> bool:
+        """Whether the server takes Gmail's search syntax; ``False`` when it cannot say."""
+        try:
+            typ, data = conn.capability()
+        except (AttributeError, imaplib.IMAP4.error):
+            return False
+        words = b" ".join(d for d in (data or []) if isinstance(d, bytes)).upper().split()
+        return typ == "OK" and GMAIL_CAPABILITY.encode() in words
+
+    def _find_message_id(
+        self, conn: Any, message_id: str | None, *, gmail: bool
+    ) -> dict | None:
+        """``{"message_id", "uid", "sent_at"}`` of the message in the selected folder whose ``Message-ID`` is exactly ``message_id``, or ``None``."""
+        if not message_id or not MESSAGE_ID_RE.match(message_id):
+            return None
+        if gmail:
+            uids = self._search(conn, [], gmail=f"rfc822msgid:{message_id[1:-1]}")
+        else:
+            uids = self._search(conn, ["HEADER", "Message-ID", _quote(message_id)])
+        for uid, raw in self._fetch(
+            conn, uids, "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE)])"
+        ):
+            if _header(raw, "Message-ID") == message_id:  # SEARCH HEADER matches substrings
+                when = _header_date(raw)
+                return {
+                    "message_id": message_id,
+                    "uid": uid,
+                    "sent_at": when.isoformat() if when else None,
+                }
+        return None
 
     def _send(
         self,

@@ -229,6 +229,17 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 what="the folder `correspond draft` saves drafts in (default: the one the server marks \\Drafts, else Drafts)",
             ),
             Setting(
+                key="sent_folder",
+                env="CORRESPOND_EMAIL_SENT_FOLDER",
+                what="the folder `correspond drafts-sync` looks for sent drafts in (default: the one the server marks \\Sent, else Sent)",
+            ),
+            Setting(
+                key="adopt_drafts",
+                env="CORRESPOND_EMAIL_ADOPT_DRAFTS",
+                what="true to let `correspond drafts-sync` adopt drafts made by other tools in this mailbox's Drafts folder (a record, the rulebook's verdict; the text stays in the mailbox)",
+                default="false",
+            ),
+            Setting(
                 key="trusted_authserv_ids",
                 env="CORRESPOND_EMAIL_TRUSTED_AUTHSERV_IDS",
                 what="comma-separated authserv-ids of your own receiving server; only their Authentication-Results can make a sender `domain`",

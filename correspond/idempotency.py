@@ -57,7 +57,9 @@ __all__ = [
     "fingerprint",
     "matching_message",
     "now",
+    "recipients_hash",
     "settled",
+    "text_hash",
 ]
 
 #: The key was claimed for a real write whose outcome is not known yet (or never became known).
@@ -103,6 +105,31 @@ def fingerprint(conversation: str, draft: Draft) -> str:
     """What a key is bound to: the conversation and everything the draft says, as SHA-256 hex."""
     data = {"conversation": conversation, "draft": draft.to_dict()}
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def text_hash(text: str | None) -> str:
+    """SHA-256 hex of a message's words as a mailbox shows them: line ends unified, trailing spaces and outer blank lines dropped.
+
+    It is how a sent copy is recognised when its ``Message-ID`` was rewritten: a mail client
+    may add a final newline or send ``\\r\\n``. A client that re-wraps the text or adds a
+    signature changes the hash, and then the copy is not recognised.
+
+    >>> text_hash("Hello\\r\\nAda  \\n\\n") == text_hash("Hello\\nAda")
+    True
+    """
+    lines = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    canonical = "\n".join(line.rstrip() for line in lines).strip("\n")
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def recipients_hash(addresses: Iterable[str]) -> str:
+    """SHA-256 hex of a set of addresses, case and order ignored: who a message is to, without naming them.
+
+    >>> recipients_hash(["Ada@example.org", "grace@example.org"]) == recipients_hash(["grace@example.org", "ada@example.org"])
+    True
+    """
+    canonical = ",".join(sorted({a.strip().lower() for a in addresses if a.strip()}))
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
