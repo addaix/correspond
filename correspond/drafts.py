@@ -1171,11 +1171,13 @@ def _assess(
         **(record.get("platform_draft_id") or {}),
         "uid": str(native.get("uid")),
     }
+    html = message.body if message.body_format == "html" else native.get("html")
     subject = {
-        "text": message.text or "",
+        # the reader sees the HTML when there is one: the text made from it keeps its quotes (#179)
+        "text": "" if html else (message.text or ""),
         "title": native.get("subject") or None,
-        "attachments": message.attachments,
-        "html": message.body if message.body_format == "html" else native.get("html"),
+        "attachments": list(message.attachments),
+        "html": html,
     }
     try:
         verdict = _verdict(

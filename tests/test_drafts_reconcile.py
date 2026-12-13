@@ -815,3 +815,16 @@ def test_a_copy_from_a_sender_clock_far_behind_is_never_discarded(mailbox):
                                                   date=NOW - timedelta(minutes=40)))  # fmt: skip
     entry = _discard(mailbox)["accounts"][0]
     assert entry["discarded"] == [] and mailbox["store"][record["id"]]["state"] != "abandoned", entry
+
+
+def test_an_adopted_html_draft_is_checked_as_its_html_without_the_quote(mailbox, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
+    html = EmailMessage()
+    html["From"], html["To"], html["Subject"] = "me@example.org", TO, "Re: figures"
+    html["Message-ID"] = "<client-h@mail.example.org>"
+    html.set_content("Thanks, done.\n\nTODO: send the figures\n")  # a flattened part keeps the quote as text
+    html.add_alternative('<p>Thanks, done.</p><div class="gmail_quote">On Mon, Ada wrote:'
+                         "<blockquote>TODO: send the figures</blockquote></div>", subtype="html")  # fmt: skip
+    mailbox["box"].put("[Gmail]/Drafts", html.as_bytes())
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["adopted"] and entry["reported"] == [], entry
