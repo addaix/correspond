@@ -28,10 +28,20 @@ class Files(FakeChannel):
             raise ChannelError("the conversation could not be read", kind=kind)
         return super().read(ref, since=since, limit=limit)
 
+    land_then_fail = None  # the post lands, then the connection drops before the answer
+
     def send(self, ref, draft, *, dry_run=False):
         if self.fail_next and not dry_run:
             kind, self.fail_next = self.fail_next, None
             raise ChannelError("the connection dropped mid-send", kind=kind)
+        if self.land_then_fail and not dry_run:
+            kind, self.land_then_fail = self.land_then_fail, None
+            import dataclasses
+
+            super().send(ref, draft, dry_run=dry_run)
+            thread = self.conversations[ref.id]  # posted now, as a real platform dates it
+            thread[-1] = dataclasses.replace(thread[-1], sent_at=datetime.now(timezone.utc))
+            raise ChannelError("the connection dropped after the post", kind=kind)
         return super().send(ref, draft, dry_run=dry_run)
 
     @property
@@ -565,3 +575,60 @@ def test_a_failed_send_keeps_its_send_record_and_the_plan_says_what_became_of_th
         now=NOW,
     )
     assert sent.plan["platform_draft"]["outcome"] == "removed"
+
+
+# ------------------------------------------------------------------ review leftovers of #176 (#181)
+
+
+def test_a_retry_that_reads_back_a_send_that_went_out_settles_its_log_entry(fake):
+    store, sends, log = {}, {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].land_then_fail = "network"
+    first = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    assert not first.ok and store[draft_id]["state"] == "failed"
+    entry = store[draft_id]["sent"]
+    assert log[entry]["state"] == "unconfirmed" and not log[entry].get("message_id")
+    again = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    assert again.ok and "idempotency" in again.plan, again.error
+    assert store[draft_id]["sent"] == entry and log[entry]["state"] == "sent"
+    assert log[entry]["message_id"] == again.message_id and log[entry]["settled_by"] == "read_back"
+
+
+def test_the_check_after_a_send_is_the_sends_own_verdict(fake):
+    store = {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    result = _send(fake, store, draft_id)
+    check = store[draft_id]["check"]
+    assert result.ok and check["when"] == "send" and check["outcome"] == result.plan["rulebook_outcome"]
+    assert check["line"] == result.plan["rulebook"] and check["rules"] == result.plan["rulebook_rules"]
+
+
+def test_a_server_without_appenduid_still_says_the_saved_draft_may_be_in_drafts(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+
+    class NoUidPlus(FakeDrafts):
+        def append(self, mailbox, flags, when, data):
+            self.appended.append((mailbox, flags, data))
+            return "OK", [b"APPEND completed"]
+
+    imap, smtp, store = NoUidPlus(), FakeSmtp(), {}
+    registry = {"email": Email(imap=lambda: imap, smtp=lambda: smtp)}
+    made = drafts.draft("email:ada@example.org", "Hello.", store=store, registry=registry, now=NOW)
+    assert made["ok"] and not made["draft"]["platform_draft_id"]
+    sent = drafts.send_draft(made["draft"]["id"], store=store, registry=registry, sent_log={}, sends={}, now=NOW)
+    assert sent.ok and sent.plan["platform_draft"]["outcome"] == "left"
+    assert "may still be there" in sent.plan["platform_draft"]["reason"]
+
+
+def test_a_refused_expunge_says_the_draft_is_flagged_deleted(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+
+    class NoExpunge(FakeDrafts):
+        def uid(self, command, *args):
+            if command == "EXPUNGE":
+                return "NO", [b"not allowed"]
+            return super().uid(command, *args)
+
+    imap = NoExpunge()
+    gone = Email(imap=lambda: imap).discard_draft({"folder": "[Gmail]/Drafts", "uidvalidity": "7", "uid": "42"})
+    assert gone["outcome"] == "left" and "\\Deleted" in gone["reason"] and "may still show it" in gone["reason"]

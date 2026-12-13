@@ -665,10 +665,18 @@ def send_draft(
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
         _set_state(record, SENT, current, note="sent")
+        if "idempotency" in result.plan and record.get("sent"):  # an earlier attempt, confirmed by reading back
+            log = sent_log
+            if log is None:
+                from correspond.stores import sent_store
+
+                log = sent_store()
+            _settle_sent_log(record, {"message_id": result.message_id}, log, current, by="read_back")
         discard = getattr(adapter, "discard_draft", None)
-        if callable(discard) and record.get("platform_draft_id"):
-            # the saved copy could be sent a second time from a mail client
-            record["platform_draft"] = discard(record["platform_draft_id"])
+        if callable(discard):
+            # the saved copy could be sent a second time from a mail client; with no place known
+            # (no APPENDUID) the adapter says so, and that note reaches the plan
+            record["platform_draft"] = discard(record.get("platform_draft_id"))
             result = dataclasses.replace(
                 result, plan={**result.plan, "platform_draft": record["platform_draft"]}
             )
@@ -689,8 +697,9 @@ def send_draft(
     if "rulebook" in result.plan:  # the send's own verdict (an override changes it)
         record["check"] = {
             "when": "send",
+            "outcome": result.plan.get("rulebook_outcome"),
             "line": result.plan["rulebook"],
-            "rules": (record.get("check") or {}).get("rules"),
+            "rules": result.plan.get("rulebook_rules"),
             "overridden": override or None,
         }
     records[draft_id] = record
@@ -1121,8 +1130,10 @@ def _settle_sent_log(
     seen: Mapping[str, Any],
     sent_log: MutableMapping[str, Any],
     now: datetime,
+    *,
+    by: str = "mailbox",
 ) -> None:
-    """The send log says what the mailbox showed: the record's own entry settled, or a new one, so ``replies --to draft:<id>`` finds the answers."""
+    """The send log says what was found (``by``: the ``mailbox`` read back by ``drafts-sync``, or the conversation read back by a retried send): the record's own entry settled, or a new one, so ``replies --to draft:<id>`` finds the answers."""
     from correspond.sendlog import record_send
 
     key = record.get("sent")
@@ -1132,7 +1143,7 @@ def _settle_sent_log(
             **entry,
             "state": "sent",
             "message_id": seen.get("message_id") or entry.get("message_id"),
-            "settled_by": "mailbox",
+            "settled_by": by,
         }
         return
     made = record_send(
@@ -1143,7 +1154,7 @@ def _settle_sent_log(
         at=parse_time(seen.get("sent_at")) or now,
         rests_on=REPLY_REFERENCE.format(id=record["id"]),
     )
-    sent_log[made["key"]] = {**sent_log[made["key"]], "settled_by": "mailbox"}
+    sent_log[made["key"]] = {**sent_log[made["key"]], "settled_by": by}
     record["sent"] = made["key"]
 
 
