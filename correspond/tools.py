@@ -905,6 +905,72 @@ def send_draft(
     )
 
 
+def _drafts_report(report: dict) -> dict:
+    """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report."""
+    lines, failed, needs_operator = [], [], False
+    counts = {k: 0 for k in ("sent", "discarded", "gone", "reopened", "rechecked", "unknown", "adopted")}
+    for entry in report.get("accounts") or ():
+        name = entry["account"]
+        if not entry.get("ok") and entry.get("error"):
+            failed.append(f"drafts in {name}")
+            needs_operator = needs_operator or not entry.get("retryable")
+            lines.append(
+                f"drafts: {name}: FAILED ({entry.get('error_kind')}{', retryable' if entry.get('retryable') else ''}): {entry['error']}"
+            )
+        elif not entry.get("ok"):
+            failed.append(f"drafts in {name}")
+            needs_operator = True
+        for key in counts:
+            counts[key] += len(entry.get(key) or ())
+            for draft_id in entry.get(key) or ():
+                lines.append(f"drafts: {name}: {draft_id} {key}")
+        for item in entry.get("reported") or ():
+            lines.append(f"drafts: {name}: {item['id']} REPORTED by the rulebook: {item.get('line')}")
+        for item in entry.get("by_hand") or ():
+            lines.append(f"drafts: {name}: {item['id']} CHECK BY HAND: {item.get('reason')}")
+        lines += [f"drafts: {name}: problem: {p}" for p in entry.get("problems") or ()]
+    parts = [f"{n} {k}" for k, n in counts.items() if n]
+    by_hand = sum(len(e.get("by_hand") or ()) for e in report.get("accounts") or ())
+    if by_hand:  # every run, until someone looks: nothing settles it on its own
+        counts["by_hand"] = by_hand
+        parts.append(f"{by_hand} to CHECK BY HAND")
+        needs_operator = True
+    reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
+    if reported:  # every run, while a blocked adopted draft is in Drafts: it needs the operator
+        counts["reported"] = reported
+        parts.append(f"{reported} REPORTED by the rulebook")
+        needs_operator = True
+    summary = "drafts: " + (", ".join(parts) if parts else "nothing changed")
+    return {
+        "lines": lines,
+        "summary": summary,
+        "failed": failed,
+        "needs_operator": needs_operator,
+        "counts": counts,
+    }
+
+
+@_as_result
+def drafts_sync(account: str | None = None) -> dict:
+    """Bring the outbound records up to date with what the mailbox shows (email: the Drafts and Sent folders over IMAP). Reads only; it changes correspond's records, never the mailbox. A draft whose Message-ID is in Sent, or that one message in Sent matches by thread, recipients, date and text, is marked sent (its log entry settled, so `replies --to draft:<id>` works); one gone from Drafts with nothing in Sent becomes abandoned (discarded), never sent; anything the mailbox cannot settle (a folder unreadable, an ambiguous match) is reported unknown and left as it was; one only a person can settle (a copy that could be it) is listed CHECK BY HAND on every run, with `needs_operator` true (nothing failed, so the exit status stays 0, as for a REPORTED draft). With `adopt_drafts = true` under [email] in the config, a draft another tool saved is adopted: a record with keyed hashes and the ids of the rules that fire (its subject and recipients through the configured de-identifier; its text stays in the mailbox), and a draft the rulebook blocks is REPORTED on every run while it is in Drafts. `account` names one channel (default: every one with records to follow or adoption on). `python -m correspond sync` runs it too."""
+    from correspond import drafts as _drafts
+
+    try:
+        report = _drafts.reconcile(account or None)
+    except (CorrespondError, OSError) as error:
+        summary = f"drafts-sync did not run: {error}"
+        return {**_failure(error, "validation"), "summary": summary, "text": summary,
+                "needs_operator": True}  # fmt: skip
+    shown = _drafts_report(report)
+    return {
+        "ok": report["ok"],
+        "accounts": report["accounts"],
+        "needs_operator": shown["needs_operator"],
+        "summary": shown["summary"],
+        "text": "\n".join([*shown["lines"], shown["summary"]]),
+    }
+
+
 @_as_result
 def label(
     ref: str, labels: str, *, dry_run: bool = False, require_check: bool = False
@@ -1259,8 +1325,34 @@ def sync(
         lines.append(f"rule {c.rule}: {'' if c.ok else 'FAILED: '}{c.note}")
     lines += [f"problem: {p}" for p in report.problems]
     lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
+    ok, needs_operator = report.ok, report.needs_operator
+    if not name:  # the whole sync reads the outbound drafts back too (#177)
+        from correspond import drafts as _drafts
+
+        try:
+            from correspond.stores import draft_store, sent_store
+
+            shown = _drafts_report(
+                _drafts.reconcile(
+                    store=draft_store(data_dir=data_dir),
+                    sent_log=sent_store(data_dir=data_dir),
+                    data_dir=data_dir,
+                )
+            )
+        except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
+            shown = {"lines": [f"drafts: FAILED: {type(error).__name__}: {error}"],
+                     "summary": "drafts: did not run", "failed": ["drafts"],
+                     "needs_operator": True, "counts": {}}  # fmt: skip
+        lines += shown["lines"]
+        needs_operator = needs_operator or shown["needs_operator"]  # a REPORTED draft too
+        if shown["failed"]:
+            failed += shown["failed"]
+            ok = False
+            summary += f"; failed: {', '.join(shown['failed'])}"
+        if any(shown["counts"].values()):
+            summary += f"; {shown['summary']}"
     return {
-        "ok": report.ok,
+        "ok": ok,
         "results": [r.to_dict() for r in results],
         "commands": [c.to_dict() for c in report.commands],
         "problems": report.problems,
@@ -1268,7 +1360,7 @@ def sync(
         "changed": changed,
         "queued": queued,
         "failed": failed,
-        "needs_operator": report.needs_operator,
+        "needs_operator": needs_operator,
         "summary": summary,
         "text": "\n".join([*lines, summary]),
     }
@@ -1489,6 +1581,7 @@ TOOLS = [
     drafts,
     draft_mark,
     send_draft,
+    drafts_sync,
     sent,
     replies,
     edit,
@@ -1539,6 +1632,7 @@ SIDE_EFFECTS = {
     "drafts": "read",
     "draft_mark": "local",
     "send_draft": "external",
+    "drafts_sync": "external-read",
     "sent": "read",
     "replies": "external-read",
     "edit": "external",

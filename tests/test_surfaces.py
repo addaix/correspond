@@ -26,6 +26,7 @@ TOOL_NAMES = [
     "drafts",
     "draft_mark",
     "send_draft",
+    "drafts_sync",
     "sent",
     "replies",
     "edit",
