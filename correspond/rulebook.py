@@ -318,12 +318,16 @@ _HTML_SIGNATURE_CLASSES = ("gmail_signature", "moz-signature")
 #: Elements that hold code, dropped when a check strips ``code``.
 _HTML_CODE = frozenset({"pre", "code"})
 #: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.
-_HTML_QUOTE_STARTS = frozenset({"divrplyfwdmsg", "appendonsend", "stopspelling"})
+_HTML_QUOTE_STARTS = frozenset(
+    {"divrplyfwdmsg", "appendonsend", "stopspelling", "mail-editor-reference-message-container"}
+)
 #: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is
 #: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
 #: starts with anything else is the sender's own.
 _OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
-_OUTLOOK_FROM = re.compile(r"(?i)^(?:from|de|von|van|da|fra|från|od|от|від)\s*:")
+_OUTLOOK_FROM = re.compile(
+    r"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람)\s*[:：]"
+)
 #: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).
 _HTML_SIGNATURE_IDS = ("signature", "_mailautosig")
 _HTML_VOID = frozenset(
@@ -373,6 +377,8 @@ def html_text(
             self.rest_quoted = False
             self.header_at: int | None = None  # where a bordered div that may be Outlook's header began
             self.links_at = 0
+            self.divs = 0  # open divs, so the candidate ends where its own div does
+            self.header_depth = 0
 
         def dropped(self, tag: str, values: Mapping[str, str]) -> bool:
             if tag in _HTML_HIDDEN:
@@ -409,8 +415,9 @@ def html_text(
                 and tag == "div"
                 and _OUTLOOK_HEADER.search(values.get("style", ""))
             ):
-                self.header_at = len(self.parts)  # decided by its first text
+                self.header_at = len(self.parts)  # decided by its first text inside it
                 self.links_at = len(links) if links is not None else 0
+                self.header_depth = self.divs + 1
             if tag in _HTML_BREAKS:
                 self.parts.append("\n")
             dropped = bool(self.skipping) or self.dropped(tag, values)
@@ -421,6 +428,8 @@ def html_text(
                     links.append(values["src"])  # an image uploaded with the message (GitHub)
             if tag in _HTML_VOID:
                 return
+            if tag == "div":
+                self.divs += 1
             if dropped:
                 self.skipping.append(tag)
                 self.open[tag] += 1
@@ -429,6 +438,10 @@ def html_text(
             self.handle_starttag(tag, attrs)
 
         def handle_endtag(self, tag):
+            if tag == "div" and self.divs:
+                if self.header_at is not None and self.divs == self.header_depth:
+                    self.header_at = None  # closed with no "From:" in it: the sender's own box
+                self.divs -= 1
             if self.open[tag]:
                 while self.skipping:
                     gone = self.skipping.pop()
@@ -588,8 +601,8 @@ _NEGATION_BEFORE = re.compile(rf"(?i){_NEGATION}\s*$")
 #: A condition before the negation in the same clause: "let me know if you can't see the
 #: attached" is said by someone who did attach it.
 _CONDITION = re.compile(
-    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où"
-    r"|s['’]\s*(?=ils?\b)(?!il\s+(?:vous|te)\s+pla[iî]t))"
+    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où)\b"
+    r"|\bs['’]\s*(?=ils?\b)(?!il[\s-]+(?:vous|te)[\s-]+pla[iî]t)"
 )
 _PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
 #: How much text before a phrase the negation check reads: a clause, never the whole message.

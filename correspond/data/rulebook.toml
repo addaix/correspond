@@ -260,6 +260,8 @@ examples.pass = [
     "S'il vous plait je n'arrive pas à voir la pièce jointe.",
     "Quand j'ouvre le mail je n'arrive pas à voir la pièce jointe.",
     "When I open it I can't see the attached file.",
+    "Since I can't see the attached file, could you resend it?",
+    "S'il-vous-plaît, je n'arrive pas à voir la pièce jointe.",
     "There was nothing in the attachment.",
     "I can't find the invoice you attached.",
     "I attach great importance to this.",

@@ -866,3 +866,13 @@ def test_a_bordered_box_of_the_senders_own_is_read_and_outlooks_header_is_not():
 def test_a_link_in_an_outlook_signature_is_not_this_messages_file():
     html = '<p>Please see the attached report.</p><div id="Signature"><a href="https://example.org/brochure.pdf">b</a></div>'
     assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_from_line_after_an_empty_bordered_div_is_the_senders_own():
+    html = ('<p>Hi,</p><div style="border-top:solid 1px #ccc"></div><p>From: the board, item 3.</p>'
+            "<p>Dear [Name], TODO: fix</p>")  # fmt: skip
+    assert "TODO: fix" in rulebook.html_text(html, quoted=False)
+    assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked
+    cjk = ('<p>了解。</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+           "<p><b>差出人：</b> Ada</p></div><p>TODO: old</p>")  # fmt: skip
+    assert rulebook.html_text(cjk, quoted=False).strip() == "了解。"
