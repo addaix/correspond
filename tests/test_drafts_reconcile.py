@@ -1,6 +1,7 @@
 """Reconciling outbound drafts against the mailbox (#177): a scripted IMAP server, nothing real is read or written."""
 
 import copy
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -558,7 +559,7 @@ def test_the_hash_key_is_made_once_private_and_kept(tmp_path):
     first = drafts.hash_key(data_dir=tmp_path)
     path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
     assert len(first) == 32 and drafts.hash_key(data_dir=tmp_path) == first
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert os.name != "posix" or stat.S_IMODE(path.stat().st_mode) == 0o600  # Windows has no such modes
 
 
 # ------------------------------------------------------------------ review round 2 (#177)
@@ -610,7 +611,8 @@ def test_the_hash_key_file_is_whole_private_and_never_silently_replaced(tmp_path
     first = drafts.hash_key(data_dir=tmp_path)
     assert drafts.hash_key(data_dir=tmp_path) == first and not list(path.parent.glob(".*"))
     path.chmod(0o644)
-    assert drafts.hash_key(data_dir=tmp_path) == first and stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert drafts.hash_key(data_dir=tmp_path) == first
+    assert os.name != "posix" or stat.S_IMODE(path.stat().st_mode) == 0o600
     for damaged in ("zz", "ab" * 8):  # an empty file held no key: made again (below)
         path.write_text(damaged, encoding="ascii")
         with pytest.raises(drafts.CorrespondError, match="not a 32-byte key"):
