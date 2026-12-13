@@ -220,6 +220,10 @@ examples.fire = [
     "Not urgent but please see attached.",
     "No rush, see attached.",
     "Pas de souci, voir le devis ci-joint.",
+    "N'hésitez pas à voir le devis ci-joint.",
+    "Never mind see attached.",
+    "Don't worry see attached.",
+    "Can't wait see attached.",
 ]
 examples.pass = [
     "I'll send the report tomorrow.",
@@ -243,6 +247,8 @@ examples.pass = [
     "I can't see the attached file.",
     "I don't see the attached PDF in your mail.",
     "Je n'ai pas reçu la pièce jointe.",
+    "Je n'arrive pas à voir la pièce jointe.",
+    "I never received the attached file.",
     "There was nothing in the attachment.",
     "I can't find the invoice you attached.",
     "I attach great importance to this.",

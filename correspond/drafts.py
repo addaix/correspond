@@ -647,7 +647,7 @@ def send_draft(
             result = dataclasses.replace(
                 result, plan={**result.plan, "platform_draft": record["platform_draft"]}
             )
-    elif result.error_kind == "conversation_moved":
+    elif result.error_kind == "conversation_moved" and record.get("state") != "stale":
         record["stale_reason"] = (
             "others wrote in the conversation after the draft was made"
         )
