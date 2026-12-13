@@ -1276,7 +1276,11 @@ class Email:
                     )
                 return outcome("removed", "removed from Drafts")
         except Exception as error:  # noqa: BLE001 - the message went out: report, never raise
-            flag = " (flagged \\Deleted, maybe not expunged: a mail client may still show it)" if flagged else ""
+            flag = (
+                " (flagged \\Deleted, maybe not expunged: a mail client may still show it)"
+                if flagged
+                else ""
+            )
             return outcome("left", f"{type(error).__name__}: {error}{flag}")
 
     def read_drafts(

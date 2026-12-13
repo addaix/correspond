@@ -665,17 +665,29 @@ def send_draft(
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
         _set_state(record, SENT, current, note="sent")
-        if result.plan.get("idempotency_outcome") == "read_back":  # an earlier attempt, confirmed by reading back
+        if (
+            result.plan.get("idempotency_outcome") == "read_back"
+        ):  # an earlier attempt, confirmed by reading back
             try:
                 log = sent_log
                 if log is None:
                     from correspond.stores import sent_store
 
                     log = sent_store()
-                _settle_sent_log(record, {"message_id": result.message_id}, log, current, by="read_back")
+                _settle_sent_log(
+                    record,
+                    {"message_id": result.message_id},
+                    log,
+                    current,
+                    by="read_back",
+                )
             except Exception as error:  # noqa: BLE001 - the message went out: the record must say so
                 result = dataclasses.replace(
-                    result, plan={**result.plan, "sent_log": f"not settled: {type(error).__name__}: {error}"}
+                    result,
+                    plan={
+                        **result.plan,
+                        "sent_log": f"not settled: {type(error).__name__}: {error}",
+                    },
                 )
         discard = getattr(adapter, "discard_draft", None)
         if callable(discard):
@@ -704,7 +716,8 @@ def send_draft(
             "when": "send",
             "outcome": result.plan.get("rulebook_outcome"),
             "line": result.plan["rulebook"],
-            "rules": result.plan.get("rulebook_rules") or (record.get("check") or {}).get("rules"),
+            "rules": result.plan.get("rulebook_rules")
+            or (record.get("check") or {}).get("rules"),
             "overridden": override or None,
         }
     records[draft_id] = record
