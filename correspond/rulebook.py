@@ -21,14 +21,24 @@ residue** (``[name]``, ``{{date}}``, TODO, "XX €") and **a deictic with nothin
   (``send``, ``edit``, ``upload``) at send time, *before* the configured ``before_send``
   check, so configuring another check never switches the rulebook off; the ``draft`` verb at
   draft time; and the ``check`` tool of :mod:`correspond.tools`, which every surface reaches.
-- **A** ``block`` **finding stops the write** (``error_kind`` ``rulebook``). It is lifted only
+- **A rule's severity may differ by channel** (``channel_severity = { github = "warn" }``):
+  "TODO:" is drafting residue in an email and ordinary review text on GitHub. An
+  operator's entry merges with the shipped ones (``"inherit"`` drops one), and an operator
+  ``severity`` without ``channel_severity`` holds on every channel.
+- **An HTML body is checked as its reader sees it**: a draft or message with ``html`` (or a
+  read message whose body is HTML) is turned to text first and checked beside the plain
+  part, its quoted earlier message (Gmail's ``gmail_quote``, a ``type="cite"`` blockquote,
+  Outlook's reply marker) dropped where a rule strips ``quoted``, and Outlook's conditional
+  comments never read (:func:`html_text`).
+- **A** ``block`` **finding stops the write** (``error_kind`` ``rulebook``, exit status 4;
+  ``conversation_moved``, exit status 3, when others wrote after the draft). It is lifted only
   by an override that names the rule with the rule's own phrase, plus a reason; the verdict
   keeps both, and so does the plan (and so the sent log). A rule without an ``override``
   phrase can never be lifted.
 
 This module imports nothing from :mod:`correspond.channels` or :mod:`correspond.ops`: a
-draft is anything with ``text`` (and optionally ``title`` and ``attachments``), or a plain
-string.
+draft is anything with ``text`` (and optionally ``title``, ``attachments`` and ``html``), or
+a plain string.
 
 # extraction candidate: liaise gate, bosun-fleet, openloops runbook
 
@@ -71,6 +81,7 @@ __all__ = [
     "Verdict",
     "check",
     "default_rulebook",
+    "html_text",
     "load",
     "loads",
     "operator_path",
@@ -94,6 +105,12 @@ CONFIG_KEY = "rulebook"
 OPERATOR_FILE = "rulebook.toml"
 #: A severity the operator's file may give to switch a shipped rule off.
 OFF = "off"
+#: What an operator's ``channel_severity`` entry says to drop a shipped one (the rule's ``severity`` then holds there).
+INHERIT = "inherit"
+#: The rule whose block means others wrote after the draft: ``error_kind`` ``conversation_moved``.
+MOVED_RULE = "conversation.moved"
+#: How that rule's match says others wrote (a record stale for another reason says otherwise).
+MOVED_MATCH = "message(s) from others"
 #: How many matches a finding lists.
 MAX_MATCHES = 5
 #: The longest reason an override may give: a reason, not a letter.
@@ -109,13 +126,22 @@ _RULE_KEYS = frozenset(
         "severity",
         "when",
         "scope",
+        "channel_severity",
         "override",
         "examples",
     }
 )
 _CHECK_KEYS = {
     "regex": {"type", "patterns", "pattern", "strip", "fields"},
-    "keywords": {"type", "lists", "locales", "strip", "fields", "unless_attached"},
+    "keywords": {
+        "type",
+        "lists",
+        "locales",
+        "strip",
+        "fields",
+        "unless_attached",
+        "unless_negated",
+    },
     "attachments": {"type", "test"},
     "staleness": {"type"},
     "record": {"type", "field", "test"},
@@ -146,17 +172,24 @@ class _Subject:
     record: Mapping[str, Any] | None
     now: datetime
     attachments_known: bool = True
+    #: The HTML the recipient will see, when there is one: the text rules then read it, as text, with quoted blocks removed where they strip ``quoted``.
+    html: str | None = None
 
 
 def _subject(
     draft: Any, record: Mapping[str, Any] | None, now: datetime | None
 ) -> _Subject:
     """The view of ``draft`` the rules read; a mapping with ``attachments: None`` says its files are unknown."""
-    known = True
+    known, html = True, None
     if isinstance(draft, str):
         text, title, attachments = draft, None, ()
     elif isinstance(draft, Mapping):
         text = draft.get("text") or ""
+        html = draft.get("html")
+        if html is None and draft.get("body_format") == "html":
+            html, text = draft.get("body"), ""  # a read message as a dict: as its object
+        if html is None and isinstance(draft.get("native"), Mapping):
+            html = draft["native"].get("html")
         title = draft.get("title")
         # ``attachments: None`` says they are unknown (an edit of a message posted earlier)
         known = "attachments" not in draft or draft["attachments"] is not None
@@ -165,6 +198,13 @@ def _subject(
         text = getattr(draft, "text", "") or ""
         title = getattr(draft, "title", None)
         attachments = tuple(getattr(draft, "attachments", ()) or ())
+        html = getattr(draft, "html", None)
+        if html is None and getattr(draft, "body_format", None) == "html":
+            # a read message whose body is HTML: its text was made from it (quotes and all), so
+            # the HTML alone is read
+            html, text = getattr(draft, "body", None), ""
+        if html is None and isinstance(getattr(draft, "native", None), Mapping):
+            html = draft.native.get("html")  # its HTML part, when plain text won
     return _Subject(
         text=str(text),
         title=None if title is None else str(title),
@@ -172,7 +212,20 @@ def _subject(
         record=record,
         now=now or datetime.now(timezone.utc),
         attachments_known=known,
+        html=_html_of(html),
     )
+
+
+def _html_of(html: Any) -> str | None:
+    """An HTML body as text, or ``None`` when there is none; bytes must be UTF-8 (anything else is decoded by its own charset first: a guess would hide the words the rules look for)."""
+    if isinstance(html, (bytes, bytearray)):
+        try:
+            html = bytes(html).decode("utf-8")
+        except UnicodeDecodeError:
+            raise RulebookError(
+                "the HTML body is bytes that are not UTF-8: decode it by its charset first"
+            ) from None
+    return html if isinstance(html, str) and html.strip() else None
 
 
 def _name(attachment: Any) -> str:
@@ -251,6 +304,173 @@ _INLINE_FILE = re.compile(
 _HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-"})
 
 
+#: Elements whose content is never shown as text.
+_HTML_HIDDEN = frozenset({"head", "style", "script", "title", "template"})
+#: Elements that hold an earlier message: Gmail's ``gmail_quote``, Yahoo's ``yahoo_quoted``,
+#: Thunderbird's ``moz-cite-prefix``, and (below) a ``type="cite"`` blockquote (Apple Mail,
+#: Thunderbird) or one drawn with a left border. A bare ``<blockquote>`` is the sender's own
+#: indented text (Gmail's and Apple Mail's Indent button make one), so it is read.
+_HTML_QUOTE_CLASSES = ("gmail_quote", "yahoo_quoted", "moz-cite-prefix", "protonmail_quote")
+#: A left border drawn (not ``none``, not zero wide): how clients draw a quoted message.
+_CITE_BORDER = re.compile(r"(?i)border-left\s*:\s*(?!none\b|0\b|0px\b|hidden\b)\S")
+#: Elements that hold a signature, dropped when a check strips ``signature``.
+_HTML_SIGNATURE_CLASSES = ("gmail_signature", "moz-signature")
+#: Elements that hold code, dropped when a check strips ``code``.
+_HTML_CODE = frozenset({"pre", "code"})
+#: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.
+_HTML_QUOTE_STARTS = frozenset(
+    {"divrplyfwdmsg", "appendonsend", "stopspelling", "mail-editor-reference-message-container"}
+)
+#: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is
+#: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
+#: starts with anything else is the sender's own.
+_OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
+_OUTLOOK_FROM = re.compile(
+    r"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람)\s*[:：]"
+)
+#: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).
+_HTML_SIGNATURE_IDS = ("signature", "_mailautosig")
+_HTML_VOID = frozenset(
+    {"br", "hr", "img", "meta", "link", "input", "wbr", "col", "area", "base", "source"}
+)
+_HTML_BREAKS = frozenset(
+    {"br", "p", "div", "li", "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6",
+     "blockquote", "hr", "table", "section", "article", "pre"}  # fmt: skip
+)
+
+
+def html_text(
+    html: str,
+    *,
+    quoted: bool = True,
+    signature: bool = True,
+    code: bool = True,
+    links: list[str] | None = None,
+) -> str:
+    """The text of an HTML body as a reader sees it; with ``quoted=False``, without the earlier messages a reply quotes.
+
+    Comments (Outlook's ``<!--[if mso]>`` blocks among them), ``<style>`` and ``<script>``
+    are dropped; a block element or a table cell starts a line. Without ``quoted``, an
+    element of class ``gmail_quote``, ``yahoo_quoted`` or ``moz-cite-prefix``, a
+    ``<blockquote type="cite">`` or one drawn with a left border, and everything after
+    Outlook's ``divRplyFwdMsg`` or ``appendonsend`` marker or its reply header (a ``div``
+    with a solid top border whose first text is "From:") are dropped (a bare
+    ``<blockquote>`` is the sender's own indented text, and is read). Without
+    ``signature``, a ``gmail_signature`` or ``moz-signature`` element; without ``code``,
+    ``<pre>`` and ``<code>``. ``links``, when given, receives the ``href`` of each link that
+    is read, and the ``src`` of an image uploaded with the message (``/user-attachments/``);
+    no other image counts as attached: in mail it is a logo or a tracking pixel far more
+    often than the file the text mentions.
+
+    >>> html_text('<p>Dear [Name],</p><!--[if mso]><p>x</p><![endif]--><div class="gmail_quote">On Mon, a wrote:<blockquote>TODO: old</blockquote></div>', quoted=False)
+    'Dear [Name],'
+    """
+    from collections import Counter
+    from html.parser import HTMLParser
+
+    class Text(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.parts: list[str] = []
+            self.skipping: list[str] = []  # the open elements whose content is dropped
+            self.open = Counter()  # how many of each are in ``skipping``: no scan per end tag
+            self.rest_quoted = False
+            self.header_at: int | None = None  # where a bordered div that may be Outlook's header began
+            self.links_at = 0
+            self.divs = 0  # open divs, so the candidate ends where its own div does
+            self.header_depth = 0
+
+        def dropped(self, tag: str, values: Mapping[str, str]) -> bool:
+            if tag in _HTML_HIDDEN:
+                return True
+            classes = values.get("class", "").lower().split()
+            if not quoted and (
+                any(c in classes for c in _HTML_QUOTE_CLASSES)
+                or (
+                    tag == "blockquote"
+                    and (
+                        values.get("type", "").lower() == "cite"
+                        or _CITE_BORDER.search(values.get("style", ""))
+                    )
+                )
+            ):
+                return True
+            if not signature and (
+                any(c in classes for c in _HTML_SIGNATURE_CLASSES)
+                or values.get("id", "").lower() in _HTML_SIGNATURE_IDS
+            ):
+                return True
+            return not code and tag in _HTML_CODE
+
+        def handle_starttag(self, tag, attrs):
+            if self.rest_quoted:
+                return
+            values = {k.lower(): (v or "") for k, v in attrs}
+            if not quoted and values.get("id", "").lower() in _HTML_QUOTE_STARTS:
+                self.rest_quoted = True
+                return
+            if (
+                not quoted
+                and not self.skipping
+                and tag == "div"
+                and _OUTLOOK_HEADER.search(values.get("style", ""))
+            ):
+                self.header_at = len(self.parts)  # decided by its first text inside it
+                self.links_at = len(links) if links is not None else 0
+                self.header_depth = self.divs + 1
+            if tag in _HTML_BREAKS:
+                self.parts.append("\n")
+            dropped = bool(self.skipping) or self.dropped(tag, values)
+            if links is not None and not dropped:
+                if tag == "a":
+                    links.append(values.get("href") or "")
+                elif tag == "img" and _UPLOADED in values.get("src", ""):
+                    links.append(values["src"])  # an image uploaded with the message (GitHub)
+            if tag in _HTML_VOID:
+                return
+            if tag == "div":
+                self.divs += 1
+            if dropped:
+                self.skipping.append(tag)
+                self.open[tag] += 1
+
+        def handle_startendtag(self, tag, attrs):
+            self.handle_starttag(tag, attrs)
+
+        def handle_endtag(self, tag):
+            if tag == "div" and self.divs:
+                if self.header_at is not None and self.divs == self.header_depth:
+                    self.header_at = None  # closed with no "From:" in it: the sender's own box
+                self.divs -= 1
+            if self.open[tag]:
+                while self.skipping:
+                    gone = self.skipping.pop()
+                    self.open[gone] -= 1
+                    if gone == tag:
+                        break
+            elif tag in _HTML_BREAKS and not self.rest_quoted:
+                self.parts.append("\n")
+
+        def handle_data(self, data):
+            if self.skipping or self.rest_quoted:
+                return
+            if self.header_at is not None and data.strip():
+                if _OUTLOOK_FROM.match(data.strip()):  # Outlook's header: the rest is quoted
+                    del self.parts[self.header_at :]
+                    if links is not None:
+                        del links[self.links_at :]
+                    self.rest_quoted = True
+                    return
+                self.header_at = None
+            self.parts.append(data)
+
+    parser = Text()
+    parser.feed(html)
+    parser.close()
+    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
+    return "\n".join(line for line in lines if line)
+
+
 def _strip(text: str, strips: Iterable[str], *, title: bool = False) -> str:
     """``text`` without what ``strips`` names, each piece replaced by a space so words never join.
 
@@ -286,6 +506,15 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
         value = subject.title if name == "title" else subject.text
         if value:
             found.append(_strip(value, strips, title=name == "title"))
+        if name == "text" and subject.html:  # what a mail client shows, beside the plain part
+            shown = html_text(
+                subject.html,
+                quoted="quoted" not in strips,
+                signature="signature" not in strips,
+                code="code" not in strips,
+            )
+            if shown:
+                found.append(_strip(shown, strips))
     return found
 
 
@@ -325,13 +554,94 @@ def _keywords(spec, subject, rulebook) -> list[str]:
     if unless_attached and (subject.attachments or not subject.attachments_known):
         return []
     pattern = rulebook._keyword_pattern(spec["lists"], spec.get("locales"))
+    negated = spec.get("unless_negated")
     found = []
-    for text in _texts(subject, spec):
+    texts = _texts(subject, spec)
+    for text in texts:
         text = unicodedata.normalize("NFC", text).translate(_HYPHENS)
-        found += [m.group(0) for m in pattern.finditer(text)]
-    if found and unless_attached and _INLINE_FILE.search(subject.text or ""):
+        found += [
+            m.group(0)
+            for m in pattern.finditer(text)
+            if not (negated and _negated(text, m.start(), m.end()))
+        ]
+    if found and unless_attached and _shown_inline(subject):
         return []  # looked for only once a phrase matched: most texts never pay for it
     return found
+
+
+#: A negated modal or auxiliary that can govern a verb of seeing or receiving ("can't",
+#: "didn't", "n'arrive pas à", "je ne l'ai pas"), with at most an adverb after it. "Don't
+#: worry", "N'hésitez pas à" and "Never mind" negate another verb, so they do not count.
+_NEGATION = (
+    r"(?:\b(?:can(?:no|['’]?)t|can\s+not|could(?:n['’]?t|\s+not)|do(?:n['’]?t|\s+not)"
+    r"|did(?:n['’]?t|\s+not)|have(?:n['’]?t|\s+not)|has(?:n['’]?t|\s+not)"
+    r"|unable\s+to|not\s+able\s+to)(?:\s+(?:really|even|yet|still|quite|seem\s+to))?"
+    r"|\b(?:n['’]\s*|ne\s+)(?:l['’]\s*|les\s+|la\s+|le\s+)?"
+    r"(?:ai|as|a|avons|avez|ont|arrive|arrives|arrivons|arrivez|parviens|parvient|parvenons"
+    r"|parvenez|peux|peut|pouvons|pouvez|vois|voit|voyons|voyez|trouve|trouvons|trouvez)"
+    r"\s+(?:pas|jamais|point)(?:\s+(?:pu|réussi\s+à|encore|toujours|vraiment|à))?)"
+)
+_PERCEPTION = (
+    r"(?:see|saw|seen|find|found|open|opened|get|got|receive|received|access|locate|download"
+    r"|spot|vu|trouvé|reçu|ouvert|voir|trouver|recevoir|ouvrir|lire|accès\s+à)"
+)
+_DETERMINERS = (
+    r"(?:\s+(?:the|your|any|an?|this|that|these|those|le|la|les|l['’]|votre|ta|ton|tes|vos"
+    r"|ce|cette|ces|de|du|des))*"
+)
+#: A negated perception right before a phrase: the sender says they lack the file ("I can't
+#: see the attached", "je n'ai pas reçu la pièce jointe", "I never received the attached"),
+#: so they mention none of their own. The verb comes right after the negation and right
+#: before the phrase (or is the phrase's own first word): "Not urgent, but see the attached",
+#: "No rush see attached" and "Don't worry see attached" still mention a file.
+_NEGATED_BEFORE = re.compile(
+    rf"(?i)(?:{_NEGATION}|\bnever)\s+{_PERCEPTION}\b{_DETERMINERS}\s*$"
+)
+_NEGATION_BEFORE = re.compile(rf"(?i){_NEGATION}\s*$")
+#: A condition before the negation in the same clause: "let me know if you can't see the
+#: attached" is said by someone who did attach it.
+_CONDITION = re.compile(
+    r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où)\b"
+    r"|\bs['’]\s*(?=ils?\b)(?!il[\s-]+(?:vous|te)[\s-]+pla[iî]t)"
+)
+_PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
+#: How much text before a phrase the negation check reads: a clause, never the whole message.
+_NEGATION_WINDOW = 300
+#: A link that is a file: an upload, or a document by its extension (never an image: see
+#: :func:`html_text`'s ``links``).
+_UPLOADED = "/user-attachments/"
+_LINKED_FILE = re.compile(
+    r"(?i)/user-attachments/|\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|zip)(?:[?#]|$)"
+)
+
+
+def _shown_inline(subject: _Subject) -> bool:
+    """Whether the text, or the HTML outside its quoted part and its signature, links an uploaded file or a document."""
+    if _INLINE_FILE.search(subject.text or ""):
+        return True
+    if not subject.html:
+        return False
+    links: list[str] = []
+    html_text(subject.html, quoted=False, signature=False, links=links)
+    return any(_LINKED_FILE.search(link.strip()) for link in links)
+
+
+#: Words that end a clause as a full stop does: what comes after is said on its own.
+_CLAUSE_END = re.compile(
+    r"(?i)[.!?;:,\n]|\b(?:but|so|however|though|although|yet|mais|donc|cependant)\b"
+)
+
+
+def _negated(text: str, start: int, end: int) -> bool:
+    """Whether the phrase ``text[start:end]`` follows a negated verb of seeing or receiving in the same clause: "I can't see the attached" mentions no file of the sender's own."""
+    window = text[max(0, start - _NEGATION_WINDOW) : start]
+    before = " ".join(_CLAUSE_END.split(window)[-1].split()[-8:])
+    if _CONDITION.search(before):
+        return False
+    if _NEGATED_BEFORE.search(before):
+        return True
+    # the phrase starts with the verb ("see the attached"): "I can't" right before it
+    return bool(_PERCEPTION_FIRST.match(text[start:end]) and _NEGATION_BEFORE.search(before))
 
 
 def _attachments(spec, subject, rulebook) -> list[str]:
@@ -369,9 +679,7 @@ def _staleness(spec, subject, rulebook) -> list[str]:
         raise RulebookError("the record's newer_messages must be a list")
     if newer:
         since = record.get("seen_through")
-        return [
-            f"{len(newer)} message(s) from others" + (f" after {since}" if since else "")
-        ]
+        return [f"{len(newer)} {MOVED_MATCH}" + (f" after {since}" if since else "")]
     if record.get("state") == "stale":
         return [f"the record is stale ({record.get('stale_reason') or 'marked stale'})"]
     return []
@@ -441,6 +749,8 @@ class Rule:
     severity: str = "block"
     when: str = "both"
     scope: Mapping[str, Any] = field(default_factory=dict)
+    #: ``{channel: severity}``: the rule's severity on those channels (``warn`` on ``github``, where "TODO:" is ordinary review text; ``off`` skips it there).
+    channel_severity: Mapping[str, str] = field(default_factory=dict)
     override: str | None = None
     examples: Mapping[str, tuple] = field(default_factory=dict)
     source: str = "shipped"
@@ -451,13 +761,21 @@ class Rule:
         ``channel`` may be several names for one channel (an account's own name and the
         built-in channel it is an account of): the scope is met when any of them is in it.
         """
-        if self.severity == OFF or self.when not in ("both", when):
+        if self.severity_on(channel) == OFF or self.when not in ("both", when):
             return False
         channels = self.scope.get("channels")
         if not channels or not channel:
             return True
         names = (channel,) if isinstance(channel, str) else tuple(channel)
         return any(name in channels for name in names)
+
+    def severity_on(self, channel: str | Sequence[str] | None) -> str:
+        """The rule's severity on ``channel`` (one name or several for one channel): its ``channel_severity`` entry for the first name that has one, else ``severity``."""
+        names = () if not channel else (channel,) if isinstance(channel, str) else channel
+        for name in names:
+            if str(name).lower() in self.channel_severity:
+                return self.channel_severity[str(name).lower()]
+        return self.severity
 
     def matches(self, subject: _Subject, rulebook: Rulebook) -> list[str]:
         """What fires in ``subject``, deduplicated, in order (empty: the rule passes)."""
@@ -529,6 +847,9 @@ def _check_spec(spec: Any, where: str) -> dict:
                 where, "a keywords check needs lists (the names of keyword lists)"
             )
         spec["lists"] = _string_list(spec["lists"], where, "lists")
+        for flag in ("unless_attached", "unless_negated"):
+            if flag in spec and not isinstance(spec[flag], bool):
+                raise _fail(where, f"{flag} is true or false")
         if "locales" in spec:
             spec["locales"] = _string_list(spec["locales"], where, "locales")
     elif kind == "attachments" and spec.get("test") not in _ATTACHMENT_TESTS:
@@ -591,6 +912,20 @@ def _rule(
         raise _fail(where, "scope takes only channels")
     if "channels" in scope:
         scope = {"channels": _string_list(scope["channels"], where, "scope.channels")}
+    by_channel = data.get("channel_severity") or {}
+    if isinstance(by_channel, Mapping) and INHERIT in by_channel.values():
+        raise _fail(where, f"{INHERIT!r} drops a shipped channel_severity entry: it goes in an operator's partial entry only")
+    if isinstance(by_channel, Mapping) and len({str(k).strip().lower() for k in by_channel}) < len(by_channel):
+        raise _fail(where, "channel_severity names one channel twice (names are not case-sensitive)")
+    if not isinstance(by_channel, Mapping) or any(
+        not isinstance(k, str) or not k.strip() or v not in (*SEVERITIES, OFF)
+        for k, v in by_channel.items()
+    ):
+        raise _fail(
+            where,
+            f"channel_severity maps a channel's or an account's name to a severity, one of {SEVERITIES} (or {OFF!r})",
+        )
+    by_channel = {k.strip().lower(): v for k, v in by_channel.items()}
     override = data.get("override")
     if override is not None and (not isinstance(override, str) or not override.strip()):
         raise _fail(where, "override, when given, is the phrase that lifts the rule")
@@ -608,6 +943,7 @@ def _rule(
         severity=severity,
         when=when,
         scope=scope,
+        channel_severity=dict(by_channel),
         override=override.strip() if override else None,
         examples=_examples(data.get("examples"), where),
         source=source,
@@ -700,7 +1036,9 @@ def _keyword_lists(data: Any, source: str) -> dict[str, dict[str, tuple[str, ...
 _ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 
 #: What an operator's ``[[rule]]`` with only an ``id`` of a rule already loaded may change.
-_PATCH_KEYS = frozenset({"id", "severity", "when", "scope", "override"})
+_PATCH_KEYS = frozenset(
+    {"id", "severity", "when", "scope", "channel_severity", "override"}
+)
 
 
 def _patch(rule: Rule, data: Mapping[str, Any], *, source: str) -> Rule:
@@ -716,7 +1054,20 @@ def _patch(rule: Rule, data: Mapping[str, Any], *, source: str) -> Rule:
         raise _fail(
             where, "a rule shipped without an override phrase cannot be given one"
         )
-    merged = {**rule.to_dict(), **data, "check": rule.check}
+    # the operator's severity holds on every channel the operator's own entries do not name
+    by_channel = {} if "severity" in data else dict(rule.channel_severity)
+    if "channel_severity" in data:  # merged, the operator's entries over the shipped ones
+        given = data["channel_severity"]
+        if not isinstance(given, Mapping):
+            raise _fail(where, "channel_severity is a table of <channel or account> = <severity>")
+        if len({str(k).strip().lower() for k in given}) < len(given):
+            raise _fail(where, "channel_severity names one channel twice (names are not case-sensitive)")
+        for name, severity in given.items():
+            if severity == INHERIT:
+                by_channel.pop(str(name).strip().lower(), None)
+            else:
+                by_channel[str(name).strip().lower()] = severity
+    merged = {**rule.to_dict(), **data, "check": rule.check, "channel_severity": by_channel}
     merged.pop("source", None)
     patched = _rule(
         {k: v for k, v in merged.items() if k in _RULE_KEYS},
@@ -961,6 +1312,18 @@ class Verdict:
         return bool(self.blocking)
 
     @property
+    def error_kind(self) -> str | None:
+        """Why a blocked write stops, as an ``error_kind``: ``conversation_moved`` (exit status 3, as ``send --seen-through``) when others wrote since the draft, else ``rulebook`` (exit status 4); ``None`` when it is not blocked."""
+        if not self.blocked:
+            return None
+        moved = [f for f in self.blocking if f.rule == MOVED_RULE]
+        if moved and len(moved) == len(self.blocking) and any(
+            MOVED_MATCH in m for f in moved for m in f.matches
+        ):  # others wrote, and nothing else is wrong with the text
+            return "conversation_moved"
+        return "rulebook"
+
+    @property
     def outcome(self) -> str:
         """``block``, ``warn``, ``note`` or ``pass``: the most severe finding still standing."""
         standing = {f.severity for f in self.findings if not f.overridden}
@@ -1101,7 +1464,7 @@ def check(
                 Finding(
                     rule=rule.id,
                     version=rule.version,
-                    severity=rule.severity,
+                    severity=rule.severity_on(channel),
                     message=rule.describe(matches[0]),
                     matches=tuple(matches[:MAX_MATCHES]),
                     override=rule.override,

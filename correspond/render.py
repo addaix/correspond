@@ -52,16 +52,22 @@ def render(result: Any) -> tuple[str, str, int]:
     return (out.rstrip("\n"), "\n".join(warnings), exit_status(result))
 
 
+#: The exit status of a write (or a ``check``) the outbound rulebook blocks: the draft must change.
+RULEBOOK_EXIT = 4
+
+
 def exit_status(result: dict) -> int:
-    """0 when ``ok``; when not, 3 if the conversation moved since the draft was written (``error_kind`` ``conversation_moved``), 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.
+    """0 when ``ok``; when not, 3 if the conversation moved since the draft was written (``error_kind`` ``conversation_moved``), 4 if the outbound rulebook blocks the draft (``error_kind`` ``rulebook``: fix the text), 2 if the result says it ``needs_operator`` (a retry will not fix it), else 1.
 
     >>> exit_status({"ok": False, "needs_operator": True}), exit_status({"ok": False}), exit_status({})
     (2, 1, 0)
-    >>> exit_status({"ok": False, "error_kind": "conversation_moved"})
-    3
+    >>> exit_status({"ok": False, "error_kind": "conversation_moved"}), exit_status({"ok": False, "error_kind": "rulebook"})
+    (3, 4)
     """
     if result.get("ok", True):
         return 0
     if result.get("error_kind") == "conversation_moved":
         return 3
+    if result.get("error_kind") == "rulebook":
+        return RULEBOOK_EXIT
     return 2 if result.get("needs_operator") else 1

@@ -375,7 +375,7 @@ def draft(
     if at_draft.blocked:
         return _failure(
             at_draft.reason(),
-            "rulebook",
+            at_draft.error_kind or "rulebook",
             check=_check_line(at_draft, "draft"),
             findings=[f.to_dict() for f in at_draft.findings],
             dry_run=dry_run,
@@ -647,7 +647,7 @@ def send_draft(
             result = dataclasses.replace(
                 result, plan={**result.plan, "platform_draft": record["platform_draft"]}
             )
-    elif result.error_kind == "conversation_moved":
+    elif result.error_kind == "conversation_moved" and record.get("state") != "stale":
         record["stale_reason"] = (
             "others wrote in the conversation after the draft was made"
         )

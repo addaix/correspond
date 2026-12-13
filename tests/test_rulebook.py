@@ -619,3 +619,260 @@ def test_the_check_tool_scopes_rules_like_send(fake, tmp_path, monkeypatch):
     )
     assert tools.check("fake:example/demo", "Hey Ada")["error_kind"] == "rulebook"
     assert correspond.send("fake:example/demo", "Hey Ada").error_kind == "rulebook"
+
+
+# ------------------------------------------------------------------- the follow-ups of #179
+
+
+def test_an_html_body_is_checked_as_its_reader_sees_it_without_the_quoted_reply():
+    quoted = (
+        "<p>Thanks, the figures are in.</p>"
+        '<div class="gmail_quote">On Mon, 2 Nov 2026, ada@example.org wrote:'
+        "<blockquote>Dear [Name], TODO: send the figures</blockquote></div>"
+    )
+    assert rulebook.check({"text": "", "html": quoted}, when="send", rulebook=SHIPPED).outcome == "pass"
+    own = "<p>Dear [Name],</p><p>the figures are in.</p>"
+    found = rulebook.check({"text": "", "html": own}, when="send", rulebook=SHIPPED)
+    assert [f.rule for f in found.findings] == ["placeholder.slot"]
+    # a read message whose body is HTML (an adopted draft) is checked the same way
+    from correspond.testing import demo_message
+
+    message = demo_message(text="Dear Name, the figures are in.")
+    import dataclasses
+
+    message = dataclasses.replace(message, body=own, body_format="html")
+    assert rulebook.check(message, when="send", rulebook=SHIPPED).blocked
+
+
+def test_outlook_markers_and_conditional_comments_are_not_the_message():
+    outlook = (
+        "<html><head><style>p {margin:0}</style></head><body>"
+        "<p>Done&nbsp;&amp; sent.</p><!--[if mso]><p>TODO: mso only</p><![endif]-->"
+        '<div id="appendonsend"></div><hr><div id="divRplyFwdMsg"><b>From:</b> ada@example.org</div>'
+        "<p>TODO: their old note</p></body></html>"
+    )
+    assert rulebook.html_text(outlook, quoted=False) == "Done & sent."
+    assert "TODO: their old note" in rulebook.html_text(outlook)  # kept when not stripping
+
+
+def test_a_rule_can_warn_on_one_channel_and_block_on_the_others():
+    text = "TODO: the release notes"
+    on_github = rulebook.check(text, when="send", channel="github", rulebook=SHIPPED)
+    assert (on_github.outcome, on_github.blocked) == ("warn", False)
+    # an account of github is github too
+    assert not rulebook.check(text, when="send", channel=("work", "github"), rulebook=SHIPPED).blocked
+    assert rulebook.check(text, when="send", channel="email", rulebook=SHIPPED).blocked
+    assert rulebook.check("Reply by DD/MM/YYYY.", when="send", channel="github", rulebook=SHIPPED).outcome == "warn"
+
+
+def test_an_operator_entry_sets_a_channel_severity_and_a_bad_one_stops_the_rulebook(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nchannel_severity = { github = "block", slack = "off" }\n',
+        encoding="utf-8",
+    )
+    book = rulebook.load(path, base=SHIPPED)
+    assert rulebook.check("TODO: x", when="send", channel="github", rulebook=book).blocked
+    assert rulebook.check("TODO: x", when="send", channel="slack", rulebook=book).outcome == "pass"
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nchannel_severity = { github = "loud" }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="channel_severity"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_a_negated_mention_of_an_attachment_is_not_one():
+    for text in ("I can't see the attached file.", "I don't see the attached PDF."):
+        assert not rulebook.check(text, when="send", rulebook=SHIPPED).blocked, text
+    for text in ("Not sure you got it, so see the attached.", "See the attached report."):
+        assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked, text
+
+
+def test_the_check_tool_has_an_exit_status_per_outcome(fake):
+    blocked = tools.check("fake:example/demo", "Hi [name], see you.")
+    assert (blocked["error_kind"], exit_status(blocked)) == ("rulebook", 4)
+    moved = tools.check(
+        "fake:example/demo", "Sounds good.", record='{"newer_messages": [{"id": "m3"}]}'
+    )
+    assert (moved["error_kind"], exit_status(moved)) == ("conversation_moved", 3)
+    bad = tools.check("fake:example/demo", "x", record="[1]")
+    assert (bad["error_kind"], exit_status(bad)) == ("validation", 1)
+    assert exit_status(tools.check("fake:example/demo", "Hello Ada.")) == 0
+
+
+# ------------------------------------------------------------- review round 1 of #179
+
+
+def test_an_operator_severity_holds_on_every_channel_and_channel_entries_merge(tmp_path):
+    path = tmp_path / "rulebook.toml"
+
+    def book(entry):
+        path.write_text(f'[[rule]]\nid = "placeholder.marker"\n{entry}\n', encoding="utf-8")
+        return rulebook.load(path, base=SHIPPED)
+
+    def outcome(channel, entry):
+        return rulebook.check("TODO: x", when="send", channel=channel, rulebook=book(entry)).outcome
+
+    # the operator's own severity wins over the shipped per-channel one
+    assert outcome("github", 'severity = "off"') == "pass"
+    assert outcome("github", 'severity = "block"') == "block"
+    # an entry for another channel keeps the shipped github one (merged, not replaced)
+    assert outcome("github", 'channel_severity = { slack = "off" }') == "warn"
+    assert outcome("slack", 'channel_severity = { slack = "off" }') == "pass"
+    # "inherit" drops a shipped entry; names are not case-sensitive
+    assert outcome("github", 'channel_severity = { github = "inherit" }') == "block"
+    assert outcome("github", 'channel_severity = { GitHub = "note" }') == "note"
+
+
+def test_a_bare_blockquote_is_the_senders_own_indented_text():
+    indented = '<p>Hello,</p><blockquote style="margin:0 0 0 40px;border:none">Dear [Name], TODO</blockquote>'
+    assert rulebook.check({"text": "", "html": indented}, when="send", rulebook=SHIPPED).blocked
+    cited = '<p>Hello,</p><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc">TODO</blockquote>'
+    assert rulebook.html_text(cited, quoted=False) == "Hello,"
+
+
+def test_both_the_plain_part_and_the_html_part_are_checked():
+    found = rulebook.check({"text": "Dear [Name],", "html": "<p>Hi Ada</p>"}, when="send", rulebook=SHIPPED)
+    assert found.blocked
+
+
+def test_html_cells_signatures_and_code_are_read_as_a_mail_client_shows_them():
+    assert rulebook.html_text("<table><tr><td>Dear</td><td>[Name]</td></tr></table>") == "Dear\n[Name]"
+    signed = '<p>Thanks.</p><div class="gmail_signature">Firstname Lastname</div>'
+    assert rulebook.html_text(signed, signature=False) == "Thanks."
+    assert rulebook.html_text("<p>Run</p><pre>TODO = 1</pre>", code=False) == "Run"
+    shown = '<p>See the attached screenshot</p><img src="https://example.org/user-attachments/assets/1">'
+    assert not rulebook.check({"text": "", "html": shown}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_deeply_nested_quoted_html_ends_and_keeps_what_follows():
+    html = '<div class="gmail_quote">' + "<div>" * 2000 + "TODO" + "</span>" * 2000 + "</div>" * 2001
+    assert rulebook.html_text(html + "<p>after</p>", quoted=False) == "after"
+
+
+def test_a_check_flag_must_be_true_or_false(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "my.rule"\nversion = 1\ndescription = "d"\nmessage = "m"\n'
+        'check = { type = "keywords", lists = "attachment", unless_negated = "false" }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="unless_negated is true or false"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_a_moved_conversation_has_one_error_kind_everywhere():
+    record = {"newer_messages": [{"id": "m3"}]}
+    verdict = rulebook.check("Sounds good.", when="send", record=record, rulebook=SHIPPED)
+    assert verdict.error_kind == "conversation_moved"
+    assert rulebook.check("Hi [name]", when="send", rulebook=SHIPPED).error_kind == "rulebook"
+    assert rulebook.check("Hello.", when="send", rulebook=SHIPPED).error_kind is None
+
+
+# ------------------------------------------------------------- review round 2 of #179
+
+
+def test_a_record_stale_for_its_date_is_a_rulebook_stop_not_a_moved_conversation():
+    dated = {"state": "stale", "stale_reason": "its stale_when date passed"}
+    assert rulebook.check("Sounds good.", when="send", record=dated, rulebook=SHIPPED).error_kind == "rulebook"
+    moved_and_wrong = {"newer_messages": [{"id": "m3"}]}
+    both = rulebook.check("Hi [name]", when="send", record=moved_and_wrong, rulebook=SHIPPED)
+    assert both.error_kind == "rulebook"  # the text needs fixing too: not only a re-read
+
+
+def test_a_read_html_message_is_read_as_html_alone():
+    import dataclasses
+
+    from correspond.testing import demo_message
+
+    body = '<p>Thanks, done.</p><div class="gmail_quote">On Mon, a wrote:<blockquote>TODO: see the attached</blockquote></div>'
+    derived = "Thanks, done.\nOn Mon, a wrote:TODO: see the attached"  # how a mail adapter flattens it
+    message = dataclasses.replace(demo_message(text=derived), body=body, body_format="html")
+    assert rulebook.check(message, when="send", rulebook=SHIPPED).outcome == "pass"
+    assert rulebook.check({"text": "", "html": body.encode()}, when="send", rulebook=SHIPPED).outcome == "pass"
+
+
+def test_a_file_shown_only_in_the_quoted_part_is_not_this_messages_file():
+    quoted_image = (
+        '<p>See the attached.</p><div class="gmail_quote">'
+        '<img src="https://example.org/user-attachments/assets/1"></div>'
+    )
+    assert rulebook.check({"text": "", "html": quoted_image}, when="send", rulebook=SHIPPED).blocked
+    own = '<p>See the attached.</p><img src="https://example.org/user-attachments/assets/2">'
+    assert not rulebook.check({"text": "", "html": own}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_an_operator_off_with_a_channel_entry_turns_the_rule_off_elsewhere(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text('[[rule]]\nid = "placeholder.marker"\nseverity = "off"\nchannel_severity = { slack = "block" }\n',
+                    encoding="utf-8")  # fmt: skip
+    book = rulebook.load(path, base=SHIPPED)
+    assert rulebook.check("TODO: x", when="send", channel="github", rulebook=book).outcome == "pass"
+    assert rulebook.check("TODO: x", when="send", channel="slack", rulebook=book).blocked
+    path.write_text('[[rule]]\nid = "placeholder.marker"\nchannel_severity = { github = "block", GITHUB = "off" }\n',
+                    encoding="utf-8")  # fmt: skip
+    with pytest.raises(rulebook.RulebookUnavailable, match="twice"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_a_drawn_border_is_a_quote_and_no_border_is_not():
+    assert rulebook.html_text('<blockquote style="border-left: none">mine</blockquote>', quoted=False) == "mine"
+    assert rulebook.html_text('<blockquote style="border-left:2px solid">theirs</blockquote>', quoted=False) == ""
+    assert rulebook.html_text('<div class="protonmail_quote">theirs</div><p>mine</p>', quoted=False) == "mine"
+
+
+# ------------------------------------------------------------- review round 3 of #179
+
+
+def test_a_signature_image_or_a_pixel_is_never_the_file_the_text_mentions():
+    for html in (
+        '<p>Please see the attached report.</p><img src="cid:image001.png@01D9">',
+        '<p>Please see the attached report.</p><div class="gmail_signature"><a href="https://example.org/brochure.pdf">x</a></div>',
+    ):
+        assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked, html
+    linked = '<p>Please see the attached report.</p><a href="https://example.org/user-attachments/files/1/r.pdf">r.pdf</a>'
+    assert not rulebook.check({"text": "", "html": linked}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_an_outlook_reply_header_starts_the_quoted_part():
+    html = ('<p>Thanks, done.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+            "<p>From: Ada</p></div><p>TODO: send the figures</p>")  # fmt: skip
+    assert rulebook.html_text(html, quoted=False).strip() == "Thanks, done."
+
+
+def test_a_read_message_as_a_dict_is_read_as_its_object_is():
+    body = '<p>Thanks, done.</p><div class="gmail_quote"><blockquote>TODO: see the attached</blockquote></div>'
+    as_dict = {"text": "Thanks, done.\nTODO: see the attached", "body": body, "body_format": "html"}
+    assert rulebook.check(as_dict, when="send", rulebook=SHIPPED).outcome == "pass"
+
+
+def test_html_bytes_that_are_not_utf8_are_refused_not_guessed():
+    with pytest.raises(rulebook.RulebookError, match="charset"):
+        rulebook.check({"text": "", "html": "<p>Voir la pièce jointe.</p>".encode("cp1252")}, when="send",
+                       rulebook=SHIPPED)  # fmt: skip
+
+
+def test_a_bordered_box_of_the_senders_own_is_read_and_outlooks_header_is_not():
+    box = '<div style="border-top: solid 2px #c00; padding: 8px">Note</div><p>Dear [Name], TODO: fix</p>'
+    assert rulebook.check({"text": "", "html": box}, when="send", rulebook=SHIPPED).blocked
+    word = '<p style="border:none;border-top:solid windowtext 1.0pt;padding:0">Heading</p><p>TODO: fix</p>'
+    assert rulebook.check({"text": "", "html": word}, when="send", rulebook=SHIPPED).blocked
+    french = ('<p>Merci.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+              "<p class=MsoNormal><b>De :</b> Ada</p></div><p>TODO: old</p>")  # fmt: skip
+    assert rulebook.html_text(french, quoted=False).strip() == "Merci."
+
+
+def test_a_link_in_an_outlook_signature_is_not_this_messages_file():
+    html = '<p>Please see the attached report.</p><div id="Signature"><a href="https://example.org/brochure.pdf">b</a></div>'
+    assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_from_line_after_an_empty_bordered_div_is_the_senders_own():
+    html = ('<p>Hi,</p><div style="border-top:solid 1px #ccc"></div><p>From: the board, item 3.</p>'
+            "<p>Dear [Name], TODO: fix</p>")  # fmt: skip
+    assert "TODO: fix" in rulebook.html_text(html, quoted=False)
+    assert rulebook.check({"text": "", "html": html}, when="send", rulebook=SHIPPED).blocked
+    cjk = ('<p>了解。</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+           "<p><b>差出人：</b> Ada</p></div><p>TODO: old</p>")  # fmt: skip
+    assert rulebook.html_text(cjk, quoted=False).strip() == "了解。"

@@ -96,7 +96,7 @@ examples.pass = [
 
 [[rule]]
 id = "placeholder.marker"
-version = 1
+version = 2
 description = "A drafting marker left in the text: TODO: or FIXME:, a line that is only TODO, XXX, lorem ipsum, Firstname Lastname."
 message = "{match!r} is a drafting marker"
 check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
@@ -109,6 +109,8 @@ check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
     '''(?i:\bpr[ée]nom nom\b)''',
 ] }
 severity = "block"
+# On GitHub "TODO:" and "XXX" are ordinary review text (a TODO in the diff, a task list).
+channel_severity = { github = "warn" }
 when = "both"
 override = "send with the marker as written"
 examples.fire = [
@@ -118,6 +120,8 @@ examples.fire = [
     "Dear XXX, thanks for the call.",
     "Lorem ipsum dolor sit amet.",
     "Signed, Firstname Lastname",
+    # an HTML body: what the reader sees is checked, comments and styles dropped
+    { html = "<style>p { color: red }</style><p>TODO: add the figures</p>" },
 ]
 examples.pass = [
     "The figures are in the second table.",
@@ -129,6 +133,11 @@ examples.pass = [
     "Drop the XXX comment in the parser.",
     "We agreed on the name last week.",
     "Venue: TBD, we will confirm on Monday.",
+    # an HTML reply: the quoted earlier message (Gmail, Outlook, a blockquote) is not this one
+    { html = '<p>Thanks, done.</p><div class="gmail_quote"><blockquote>TODO: send the figures</blockquote></div>' },
+    { html = '<p>Thanks, done.</p><blockquote type="cite">TODO: send the figures</blockquote>' },
+    { html = '<p>Thanks, done.</p><div id="divRplyFwdMsg"></div><p>TODO: send the figures</p>' },
+    { html = "<p>Thanks, done.</p><!--[if gte mso 9]><xml><o:OfficeDocumentSettings>TODO</o:OfficeDocumentSettings></xml><![endif]-->" },
 ]
 
 [[rule]]
@@ -147,7 +156,7 @@ examples.pass = ["The venue is the main hall.", "We will confirm on Monday."]
 
 [[rule]]
 id = "placeholder.unfilled"
-version = 1
+version = 2
 description = "An amount or a date left as its pattern: XX €, $X, DD/MM/YYYY."
 message = "{match!r} is a value nobody filled in"
 check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
@@ -159,6 +168,8 @@ check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
     '''(?<!as )(?<!be )(?<!is )(?<!in )(?<!use )(?<!expects )(?<!accepts )(?<!uses )(?<!format )(?<!format: )(?<!like )(?<!e\.g\. )(?<!\()\b(?:(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)|MM/DD/(?:YYYY|YY)|YYYY-MM-DD)\b''',
 ] }
 severity = "block"
+# On GitHub "YYYY-MM-DD" and "$X" are mostly about code and formats.
+channel_severity = { github = "warn" }
 when = "both"
 override = "send with the value as written"
 examples.fire = [
@@ -184,10 +195,10 @@ examples.pass = [
 
 [[rule]]
 id = "attachment.mentioned-missing"
-version = 1
+version = 2
 description = "The text says something is attached, and nothing is."
 message = "{match!r} mentions an attachment, but the message has none"
-check = { type = "keywords", lists = "attachment", unless_attached = true, strip = ["quoted", "signature", "urls", "code"] }
+check = { type = "keywords", lists = "attachment", unless_attached = true, unless_negated = true, strip = ["quoted", "signature", "urls", "code"] }
 severity = "block"
 when = "both"
 override = "send without attachment"
@@ -204,6 +215,23 @@ examples.fire = [
     "Ci-joint le compte rendu.",
     "Vous trouverez le devis en pièce jointe.",
     "Je vous joins le planning.",
+    "Not sure you got it, so see the attached.",
+    "I'm not in today but see the attached report.",
+    "Not urgent but please see attached.",
+    "No rush, see attached.",
+    "Pas de souci, voir le devis ci-joint.",
+    "N'hésitez pas à voir le devis ci-joint.",
+    "Never mind see attached.",
+    "Don't worry see attached.",
+    "Can't wait see attached.",
+    "Let me know if you don't see the attached PDF.",
+    "If you can't see the attached file, let me know.",
+    "Si vous n'arrivez pas à voir la pièce jointe, prévenez-moi.",
+    "Dites-moi si vous ne pouvez pas voir la pièce jointe.",
+    { html = '<p>Please see the attached report.</p><p>Ada<br><img src="cid:image001.png@01D9"></p>' },
+    { html = '<p>Please see the attached report.</p><img src="https://example.org/logo.png" alt="logo">' },
+    { html = '<p>Please see the attached report.</p><img src="https://example.org/t.gif" width="1" height="1">' },
+    { html = '<p>Please see the attached report.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm"><p>From: Ada</p><img src="cid:logo.png"><a href="https://example.org/old.pdf">old.pdf</a></div>' },
 ]
 examples.pass = [
     "I'll send the report tomorrow.",
@@ -224,6 +252,16 @@ examples.pass = [
     "I have grown quite attached.",
     "I can't see the attachment you mentioned.",
     "Could you send the PDF as an attachment?",
+    "I can't see the attached file.",
+    "I don't see the attached PDF in your mail.",
+    "Je n'ai pas reçu la pièce jointe.",
+    "Je n'arrive pas à voir la pièce jointe.",
+    "I never received the attached file.",
+    "S'il vous plait je n'arrive pas à voir la pièce jointe.",
+    "Quand j'ouvre le mail je n'arrive pas à voir la pièce jointe.",
+    "When I open it I can't see the attached file.",
+    "Since I can't see the attached file, could you resend it?",
+    "S'il-vous-plaît, je n'arrive pas à voir la pièce jointe.",
     "There was nothing in the attachment.",
     "I can't find the invoice you attached.",
     "I attach great importance to this.",
