@@ -310,7 +310,12 @@ _HTML_HIDDEN = frozenset({"head", "style", "script", "title", "template"})
 #: Thunderbird's ``moz-cite-prefix``, and (below) a ``type="cite"`` blockquote (Apple Mail,
 #: Thunderbird) or one drawn with a left border. A bare ``<blockquote>`` is the sender's own
 #: indented text (Gmail's and Apple Mail's Indent button make one), so it is read.
-_HTML_QUOTE_CLASSES = ("gmail_quote", "yahoo_quoted", "moz-cite-prefix", "protonmail_quote")
+_HTML_QUOTE_CLASSES = (
+    "gmail_quote",
+    "yahoo_quoted",
+    "moz-cite-prefix",
+    "protonmail_quote",
+)
 #: A left border drawn (not ``none``, not zero wide): how clients draw a quoted message.
 _CITE_BORDER = re.compile(r"(?i)border-left\s*:\s*(?!none\b|0\b|0px\b|hidden\b)\S")
 #: Elements that hold a signature, dropped when a check strips ``signature``.
@@ -319,7 +324,12 @@ _HTML_SIGNATURE_CLASSES = ("gmail_signature", "moz-signature")
 _HTML_CODE = frozenset({"pre", "code"})
 #: Outlook marks where the earlier message starts with an empty element: all that follows is quoted.
 _HTML_QUOTE_STARTS = frozenset(
-    {"divrplyfwdmsg", "appendonsend", "stopspelling", "mail-editor-reference-message-container"}
+    {
+        "divrplyfwdmsg",
+        "appendonsend",
+        "stopspelling",
+        "mail-editor-reference-message-container",
+    }
 )
 #: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is
 #: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
@@ -334,8 +344,27 @@ _HTML_VOID = frozenset(
     {"br", "hr", "img", "meta", "link", "input", "wbr", "col", "area", "base", "source"}
 )
 _HTML_BREAKS = frozenset(
-    {"br", "p", "div", "li", "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6",
-     "blockquote", "hr", "table", "section", "article", "pre"}  # fmt: skip
+    {
+        "br",
+        "p",
+        "div",
+        "li",
+        "tr",
+        "td",
+        "th",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "blockquote",
+        "hr",
+        "table",
+        "section",
+        "article",
+        "pre",
+    }  # fmt: skip
 )
 
 
@@ -373,9 +402,13 @@ def html_text(
             super().__init__(convert_charrefs=True)
             self.parts: list[str] = []
             self.skipping: list[str] = []  # the open elements whose content is dropped
-            self.open = Counter()  # how many of each are in ``skipping``: no scan per end tag
+            self.open = (
+                Counter()
+            )  # how many of each are in ``skipping``: no scan per end tag
             self.rest_quoted = False
-            self.header_at: int | None = None  # where a bordered div that may be Outlook's header began
+            self.header_at: int | None = (
+                None  # where a bordered div that may be Outlook's header began
+            )
             self.links_at = 0
             self.divs = 0  # open divs, so the candidate ends where its own div does
             self.header_depth = 0
@@ -425,7 +458,9 @@ def html_text(
                 if tag == "a":
                     links.append(values.get("href") or "")
                 elif tag == "img" and _UPLOADED in values.get("src", ""):
-                    links.append(values["src"])  # an image uploaded with the message (GitHub)
+                    links.append(
+                        values["src"]
+                    )  # an image uploaded with the message (GitHub)
             if tag in _HTML_VOID:
                 return
             if tag == "div":
@@ -440,7 +475,9 @@ def html_text(
         def handle_endtag(self, tag):
             if tag == "div" and self.divs:
                 if self.header_at is not None and self.divs == self.header_depth:
-                    self.header_at = None  # closed with no "From:" in it: the sender's own box
+                    self.header_at = (
+                        None  # closed with no "From:" in it: the sender's own box
+                    )
                 self.divs -= 1
             if self.open[tag]:
                 while self.skipping:
@@ -455,7 +492,9 @@ def html_text(
             if self.skipping or self.rest_quoted:
                 return
             if self.header_at is not None and data.strip():
-                if _OUTLOOK_FROM.match(data.strip()):  # Outlook's header: the rest is quoted
+                if _OUTLOOK_FROM.match(
+                    data.strip()
+                ):  # Outlook's header: the rest is quoted
                     del self.parts[self.header_at :]
                     if links is not None:
                         del links[self.links_at :]
@@ -506,7 +545,9 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
         value = subject.title if name == "title" else subject.text
         if value:
             found.append(_strip(value, strips, title=name == "title"))
-        if name == "text" and subject.html:  # what a mail client shows, beside the plain part
+        if (
+            name == "text" and subject.html
+        ):  # what a mail client shows, beside the plain part
             shown = html_text(
                 subject.html,
                 quoted="quoted" not in strips,
@@ -641,7 +682,9 @@ def _negated(text: str, start: int, end: int) -> bool:
     if _NEGATED_BEFORE.search(before):
         return True
     # the phrase starts with the verb ("see the attached"): "I can't" right before it
-    return bool(_PERCEPTION_FIRST.match(text[start:end]) and _NEGATION_BEFORE.search(before))
+    return bool(
+        _PERCEPTION_FIRST.match(text[start:end]) and _NEGATION_BEFORE.search(before)
+    )
 
 
 def _attachments(spec, subject, rulebook) -> list[str]:
@@ -914,9 +957,17 @@ def _rule(
         scope = {"channels": _string_list(scope["channels"], where, "scope.channels")}
     by_channel = data.get("channel_severity") or {}
     if isinstance(by_channel, Mapping) and INHERIT in by_channel.values():
-        raise _fail(where, f"{INHERIT!r} drops a shipped channel_severity entry: it goes in an operator's partial entry only")
-    if isinstance(by_channel, Mapping) and len({str(k).strip().lower() for k in by_channel}) < len(by_channel):
-        raise _fail(where, "channel_severity names one channel twice (names are not case-sensitive)")
+        raise _fail(
+            where,
+            f"{INHERIT!r} drops a shipped channel_severity entry: it goes in an operator's partial entry only",
+        )
+    if isinstance(by_channel, Mapping) and len(
+        {str(k).strip().lower() for k in by_channel}
+    ) < len(by_channel):
+        raise _fail(
+            where,
+            "channel_severity names one channel twice (names are not case-sensitive)",
+        )
     if not isinstance(by_channel, Mapping) or any(
         not isinstance(k, str) or not k.strip() or v not in (*SEVERITIES, OFF)
         for k, v in by_channel.items()
@@ -1059,15 +1110,25 @@ def _patch(rule: Rule, data: Mapping[str, Any], *, source: str) -> Rule:
     if "channel_severity" in data:  # merged, the operator's entries over the shipped ones
         given = data["channel_severity"]
         if not isinstance(given, Mapping):
-            raise _fail(where, "channel_severity is a table of <channel or account> = <severity>")
+            raise _fail(
+                where, "channel_severity is a table of <channel or account> = <severity>"
+            )
         if len({str(k).strip().lower() for k in given}) < len(given):
-            raise _fail(where, "channel_severity names one channel twice (names are not case-sensitive)")
+            raise _fail(
+                where,
+                "channel_severity names one channel twice (names are not case-sensitive)",
+            )
         for name, severity in given.items():
             if severity == INHERIT:
                 by_channel.pop(str(name).strip().lower(), None)
             else:
                 by_channel[str(name).strip().lower()] = severity
-    merged = {**rule.to_dict(), **data, "check": rule.check, "channel_severity": by_channel}
+    merged = {
+        **rule.to_dict(),
+        **data,
+        "check": rule.check,
+        "channel_severity": by_channel,
+    }
     merged.pop("source", None)
     patched = _rule(
         {k: v for k, v in merged.items() if k in _RULE_KEYS},
@@ -1317,8 +1378,10 @@ class Verdict:
         if not self.blocked:
             return None
         moved = [f for f in self.blocking if f.rule == MOVED_RULE]
-        if moved and len(moved) == len(self.blocking) and any(
-            MOVED_MATCH in m for f in moved for m in f.matches
+        if (
+            moved
+            and len(moved) == len(self.blocking)
+            and any(MOVED_MATCH in m for f in moved for m in f.matches)
         ):  # others wrote, and nothing else is wrong with the text
             return "conversation_moved"
         return "rulebook"
