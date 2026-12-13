@@ -29,7 +29,9 @@ def test_every_shipped_rules_examples(rule, kind, example):
     else:
         draft, record = example, example.get("record")
     verdict = rulebook.check(
-        draft, when=rule.when if rule.when != "both" else "send", record=record,
+        draft,
+        when=rule.when if rule.when != "both" else "send",
+        record=record,
         rulebook=SHIPPED,
     )
     fired = {f.rule for f in verdict.findings}
@@ -40,6 +42,7 @@ def test_the_shipped_rules_are_the_issue_s_table():
     expected = {
         "placeholder.slot": ("both", "block"),
         "placeholder.marker": ("both", "block"),
+        "placeholder.undecided": ("both", "warn"),
         "placeholder.unfilled": ("both", "block"),
         "attachment.mentioned-missing": ("both", "block"),
         "attachment.intended-missing": ("both", "block"),
@@ -54,7 +57,8 @@ def test_the_shipped_rules_are_the_issue_s_table():
     assert {r.id for r in SHIPPED if r.override is None} == {
         "attachment.intended-missing",
         "attachment.wrong-version",
-        "deixis.see-below",  # a warning: nothing to lift
+        "deixis.see-below",  # warnings: nothing to lift
+        "placeholder.undecided",
     }
 
 
@@ -74,23 +78,23 @@ examples.pass = ["Hello Ada"]
 
 def test_a_rule_without_both_kinds_of_example_does_not_load():
     with pytest.raises(rulebook.RulebookError, match="examples.pass"):
-        rulebook.load(RULE.replace('examples.pass = ["Hello Ada"]', ""))
+        rulebook.loads(RULE.replace('examples.pass = ["Hello Ada"]', ""))
     with pytest.raises(rulebook.RulebookError, match="examples.fire"):
-        rulebook.load(RULE.replace('examples.fire = ["Hey Ada"]', "examples.fire = []"))
+        rulebook.loads(RULE.replace('examples.fire = ["Hey Ada"]', "examples.fire = []"))
 
 
 def test_a_rule_whose_examples_are_wrong_does_not_load():
     with pytest.raises(rulebook.RulebookError, match="does not fire"):
-        rulebook.load(RULE.replace('["Hey Ada"]', '["Hi Ada"]'))
+        rulebook.loads(RULE.replace('["Hey Ada"]', '["Hi Ada"]'))
     with pytest.raises(rulebook.RulebookError, match="fires"):
-        rulebook.load(RULE.replace('["Hello Ada"]', '["Hey there"]'))
+        rulebook.loads(RULE.replace('["Hello Ada"]', '["Hey there"]'))
 
 
 @pytest.mark.parametrize(
     "change, words",
     [
         (('type = "regex"', 'type = "llm"'), "type is one of"),
-        (("severity = \"block\"", "severity = \"fatal\""), "severity"),
+        (('severity = "block"', 'severity = "fatal"'), "severity"),
         (("version = 1", "version = 0"), "version"),
         (("override = ", "overide = "), "unknown key"),
         (("'\\bHey\\b'", "'('"), "does not compile"),
@@ -99,7 +103,7 @@ def test_a_rule_whose_examples_are_wrong_does_not_load():
 )
 def test_a_malformed_rule_is_named(change, words):
     with pytest.raises(rulebook.RulebookError, match=words):
-        rulebook.load(RULE.replace(*change))
+        rulebook.loads(RULE.replace(*change))
 
 
 def test_the_operator_file_adds_and_replaces_rules_and_extends_lists(tmp_path):
@@ -136,7 +140,9 @@ de = ["anbei", "im Anhang"]
     assert [r.id for r in book][-1] == "local.greeting"
     assert book.get("placeholder.marker").severity == "warn"
     assert len(book) == len(SHIPPED) + 1
-    verdict = rulebook.check("TODO: Hey, the CV im Anhang. See below.", when="send", rulebook=book)
+    verdict = rulebook.check(
+        "TODO: Hey, the CV im Anhang. See below.", when="send", rulebook=book
+    )
     by_rule = {f.rule: f.severity for f in verdict.findings}
     assert by_rule == {
         "placeholder.marker": "warn",
@@ -155,7 +161,7 @@ def test_the_default_rulebook_reads_the_file_beside_the_config(tmp_path, fake):
 def test_a_rulebook_the_config_names_must_exist(config_file, fake):
     config_file('rulebook = "nowhere.toml"\n')
     result = correspond.send("fake:example/demo", "Hello Ada")
-    assert (result.ok, result.error_kind) == (False, "rulebook")
+    assert (result.ok, result.error_kind) == (False, "rulebook_unavailable")
     assert "names no file" in result.error
     assert fake.sent == []
 
@@ -163,7 +169,7 @@ def test_a_rulebook_the_config_names_must_exist(config_file, fake):
 def test_an_operator_rulebook_that_does_not_load_stops_every_write(tmp_path, fake):
     (tmp_path / "rulebook.toml").write_text("[[rule]]\nid = 'broken'\n", encoding="utf-8")
     result = correspond.send("fake:example/demo", "Hello Ada")
-    assert (result.ok, result.error_kind) == (False, "rulebook")
+    assert (result.ok, result.error_kind) == (False, "rulebook_unavailable")
     assert "nothing is sent" in result.error
     assert fake.sent == []
 
@@ -172,7 +178,7 @@ def test_an_operator_rulebook_that_does_not_load_stops_every_write(tmp_path, fak
 
 
 def test_a_block_finding_stops_the_send_and_the_plan_says_why(fake):
-    result = correspond.send("fake:example/demo", "Hi [name], report attached")
+    result = correspond.send("fake:example/demo", "Hi [name], the report is attached")
     assert (result.ok, result.error_kind) == (False, "rulebook")
     assert "rulebook" in RULEBOOK_KINDS
     assert fake.sent == []
@@ -181,7 +187,10 @@ def test_a_block_finding_stops_the_send_and_the_plan_says_why(fake):
         "placeholder.slot",
         "attachment.mentioned-missing",
     }
-    assert 'override with "placeholder.slot: send with the brackets as written"' in result.error
+    assert (
+        'override with "placeholder.slot: send with the brackets as written"'
+        in result.error
+    )
 
 
 def test_the_dry_run_shows_the_verdict_next_to_the_before_send_line(fake):
@@ -225,7 +234,7 @@ def test_an_override_without_a_reason_or_with_the_wrong_phrase_lifts_nothing(fak
         "The report is attached.",
         override={"attachment.mentioned-missing": "send without attachment"},
     )
-    assert (no_reason.ok, no_reason.error_kind) == (False, "rulebook")
+    assert (no_reason.ok, no_reason.error_kind) == (False, "validation")
     assert "needs a reason" in no_reason.error
     wrong = correspond.send(
         "fake:example/demo",
@@ -253,7 +262,7 @@ def test_a_rule_without_an_override_phrase_cannot_be_lifted():
 
 
 def test_rulebook_takes_a_list_of_rules_and_an_empty_one_checks_nothing(fake):
-    greeting = rulebook.load(RULE).get("local.greeting")
+    greeting = rulebook.loads(RULE).get("local.greeting")
     stopped = correspond.send("fake:example/demo", "Hey Ada", rulebook=[greeting])
     assert stopped.error_kind == "rulebook"
     assert correspond.send("fake:example/demo", "TODO [name]", rulebook=[]).ok
@@ -262,13 +271,35 @@ def test_rulebook_takes_a_list_of_rules_and_an_empty_one_checks_nothing(fake):
 def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch):
     written = []
     monkeypatch.setattr(
-        type(fake), "edit", lambda self, ref, mid, draft, dry_run=False: (dry_run or written.append(draft)) and None or
-        correspond.SendResult(ok=True, channel="fake", conversation=ref.encoded, operation="edit", dry_run=dry_run),
+        type(fake),
+        "edit",
+        lambda self, ref, mid, draft, dry_run=False: (
+            (dry_run or written.append(draft))
+            and None
+            or correspond.SendResult(
+                ok=True,
+                channel="fake",
+                conversation=ref.encoded,
+                operation="edit",
+                dry_run=dry_run,
+            )
+        ),
         raising=False,
     )
     monkeypatch.setattr(
-        type(fake), "upload", lambda self, ref, name, data, media_type="", dry_run=False: (dry_run or written.append(name)) and None or
-        correspond.SendResult(ok=True, channel="fake", conversation=ref.encoded, operation="upload", dry_run=dry_run),
+        type(fake),
+        "upload",
+        lambda self, ref, name, data, media_type="", dry_run=False: (
+            (dry_run or written.append(name))
+            and None
+            or correspond.SendResult(
+                ok=True,
+                channel="fake",
+                conversation=ref.encoded,
+                operation="upload",
+                dry_run=dry_run,
+            )
+        ),
         raising=False,
     )
     edited = correspond.edit("fake:example/demo", "m1", "Dear {{first_name}}")
@@ -276,12 +307,23 @@ def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch
     # a file's name is not prose: "TODO [name].txt" is a fine name for a file
     assert correspond.upload("fake:example/demo", "TODO [name].txt", b"x").ok
     assert written == ["TODO [name].txt"]
+    planned = correspond.upload("fake:example/demo", "notes.txt", b"x", dry_run=True)
+    assert planned.plan["rulebook"].startswith("passed")
+    # an edit cannot tell which files the message already has: no "mentioned, missing"
+    assert correspond.edit("fake:example/demo", "m1", "The report is attached.").ok
 
 
 def test_react_is_not_ruled(fake, monkeypatch):
     monkeypatch.setattr(
-        type(fake), "react", lambda self, ref, mid, reaction, dry_run=False:
-        correspond.SendResult(ok=True, channel="fake", conversation=ref.encoded, operation="react", dry_run=dry_run),
+        type(fake),
+        "react",
+        lambda self, ref, mid, reaction, dry_run=False: correspond.SendResult(
+            ok=True,
+            channel="fake",
+            conversation=ref.encoded,
+            operation="react",
+            dry_run=dry_run,
+        ),
         raising=False,
     )
     result = correspond.react("fake:example/demo", "m1", "eyes", dry_run=True)
@@ -291,7 +333,9 @@ def test_react_is_not_ruled(fake, monkeypatch):
 def test_a_draft_with_the_mentioned_file_attached_passes():
     draft = Draft(
         text="The report is attached.",
-        attachments=(Attachment(ref="file:report.pdf", name="report.pdf", size=1, sha256="s"),),
+        attachments=(
+            Attachment(ref="file:report.pdf", name="report.pdf", size=1, sha256="s"),
+        ),
     )
     assert rulebook.check(draft, when="send", rulebook=SHIPPED).outcome == "pass"
 
@@ -300,8 +344,14 @@ def test_a_draft_with_the_mentioned_file_attached_passes():
 
 
 def test_the_check_tool_blocks_and_names_both_rules(fake):
-    result = tools.check("fake:example/demo", "Hi [name], report attached", when="draft")
-    assert (result["ok"], result["error_kind"], result["outcome"]) == (False, "rulebook", "block")
+    result = tools.check(
+        "fake:example/demo", "Hi [name], the report is attached", when="draft"
+    )
+    assert (result["ok"], result["error_kind"], result["outcome"]) == (
+        False,
+        "rulebook",
+        "block",
+    )
     assert {f["rule"] for f in result["findings"]} == {
         "placeholder.slot",
         "attachment.mentioned-missing",
@@ -337,7 +387,7 @@ def test_the_check_command_exits_non_zero_and_names_the_rules(isolated):
             "correspond.testing",
             "check",
             "fake:example/demo",
-            "Hi [name], report attached",
+            "Hi [name], the report is attached",
             "--when",
             "draft",
         ],
@@ -348,3 +398,148 @@ def test_the_check_command_exits_non_zero_and_names_the_rules(isolated):
     assert found.returncode != 0
     out = found.stdout + found.stderr
     assert "placeholder.slot" in out and "attachment.mentioned-missing" in out
+
+
+# ------------------------------------------------------------------- review round 1 of #175
+
+
+def test_an_operator_entry_with_only_an_id_changes_only_what_it_names(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nseverity = "off"\n'
+        '[[rule]]\nid = "deixis.see-below"\nwhen = "send"\nscope = { channels = ["email"] }\n',
+        encoding="utf-8",
+    )
+    book = rulebook.load(path, base=SHIPPED)
+    assert book.get("placeholder.marker").severity == "off"
+    assert book.get("placeholder.marker").check == SHIPPED.get("placeholder.marker").check
+    see_below = book.get("deixis.see-below")
+    assert (see_below.when, see_below.scope) == ("send", {"channels": ("email",)})
+    assert not rulebook.check("TODO: figures", when="draft", rulebook=book).findings
+    path.write_text(
+        '[[rule]]\nid = "placeholder.marker"\nmessage = "x"\n', encoding="utf-8"
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="takes only"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_an_operator_file_may_take_words_out_of_a_list(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text('[keywords.attachment]\nremove = ["PFA"]\n', encoding="utf-8")
+    book = rulebook.load(path, base=SHIPPED)
+    assert "PFA" not in book.keywords["attachment"]["en"]
+    assert not rulebook.check("PFA the minutes.", when="draft", rulebook=book).findings
+    assert rulebook.check("PFA the minutes.", when="draft", rulebook=SHIPPED).blocked
+
+
+def test_two_rules_with_one_id_in_one_file_do_not_load():
+    with pytest.raises(rulebook.RulebookUnavailable, match="share the id"):
+        rulebook.loads(RULE + RULE)
+
+
+def test_an_operator_file_that_is_not_utf8_stops_every_write(tmp_path, fake):
+    (tmp_path / "rulebook.toml").write_bytes(b"\xff\xfe[[rule]]")
+    result = correspond.send("fake:example/demo", "Hello Ada")
+    assert (result.ok, result.error_kind) == (False, "rulebook_unavailable")
+    assert fake.sent == []
+
+
+def test_a_rulebook_that_does_not_load_needs_the_operator(tmp_path, fake):
+    (tmp_path / "rulebook.toml").write_text("[[rule]]\nid = 'broken'\n", encoding="utf-8")
+    result = tools.send("fake:example/demo", "Hello Ada")
+    assert result["needs_operator"] and result["error_kind"] == "rulebook_unavailable"
+    checked = tools.check("fake:example/demo", "Hello Ada")
+    assert checked["needs_operator"] and checked["error_kind"] == "rulebook_unavailable"
+
+
+def test_a_file_pinned_by_hash_counts_under_another_name():
+    record = {"attachments": [{"name": "report.pdf", "sha256": "a" * 64}]}
+    renamed = {
+        "text": "Here it is.",
+        "attachments": [{"name": "r2.pdf", "sha256": "a" * 64}],
+    }
+    verdict = rulebook.check(renamed, when="send", record=record, rulebook=SHIPPED)
+    assert not verdict.findings
+    changed = {
+        "text": "Here.",
+        "attachments": [{"name": "report.pdf", "sha256": "b" * 64}],
+    }
+    verdict = rulebook.check(changed, when="send", record=record, rulebook=SHIPPED)
+    assert [f.rule for f in verdict.findings] == ["attachment.wrong-version"]
+
+
+def test_unknown_attachments_never_fire_the_mentioned_missing_rule():
+    draft = {"text": "The report is attached.", "attachments": None}
+    assert not rulebook.check(draft, when="send", rulebook=SHIPPED).findings
+
+
+def test_an_inline_image_counts_as_an_attachment():
+    text = "The report is attached: ![report](https://example.org/r.png)"
+    assert not rulebook.check(text, when="draft", rulebook=SHIPPED).findings
+
+
+def test_a_scope_matches_an_account_by_its_own_name_or_its_channel():
+    book = rulebook.loads(
+        RULE.replace("severity", 'scope = { channels = ["slack"] }\nseverity')
+    )
+    assert rulebook.check(
+        "Hey Ada", when="send", channel=("work", "slack"), rulebook=book
+    ).blocked
+    assert not rulebook.check(
+        "Hey Ada", when="send", channel="email", rulebook=book
+    ).findings
+    assert rulebook.check("Hey Ada", when="send", channel=None, rulebook=book).blocked
+
+
+def test_draft_time_leaves_out_the_send_only_rules():
+    record = {"newer_messages": [{"id": "m9"}], "send_by": "2000-01-01"}
+    draft = rulebook.check("Hello Ada", when="draft", record=record, rulebook=SHIPPED)
+    assert not draft.findings and "conversation.moved" not in draft.rules
+    sent = rulebook.check("Hello Ada", when="send", record=record, rulebook=SHIPPED)
+    assert {f.rule for f in sent.findings} == {"conversation.moved", "draft.expired"}
+
+
+def test_a_record_the_rules_cannot_read_is_a_caller_mistake():
+    with pytest.raises(rulebook.RulebookError, match="newer_messages"):
+        rulebook.check("Hi", when="send", record={"newer_messages": 5}, rulebook=SHIPPED)
+    with pytest.raises(rulebook.RulebookError, match="mapping"):
+        rulebook.check("Hi", when="send", record=["x"], rulebook=SHIPPED)
+    assert (
+        tools.check("fake:example/demo", "Hi", record='{"newer_messages": 5}')[
+            "error_kind"
+        ]
+        == "validation"
+    )
+
+
+def test_a_reason_is_one_line_and_short():
+    over = {"attachment.mentioned-missing": "send without attachment"}
+    verdict = rulebook.check(
+        "The report is attached.",
+        when="send",
+        override=over,
+        reason="a\nb",
+        rulebook=SHIPPED,
+    )
+    assert verdict.overrides == (
+        {"rule": "attachment.mentioned-missing", "reason": "a b"},
+    )
+    with pytest.raises(rulebook.RulebookError, match="at most"):
+        rulebook.check(
+            "The report is attached.",
+            when="send",
+            override=over,
+            reason="x" * (rulebook.MAX_REASON_CHARS + 1),
+            rulebook=SHIPPED,
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Thanks.\n\n~~~\nHi [name]\n~~~\n",
+        "Thanks.\n\n-----Original Message-----\nHi [name], TODO: the figures",
+    ],
+)
+def test_tilde_fences_and_outlook_quotes_are_not_checked(text):
+    assert not rulebook.check(text, when="draft", rulebook=SHIPPED).findings

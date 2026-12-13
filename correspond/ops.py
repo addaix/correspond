@@ -759,9 +759,10 @@ def _rulebook(
     override: Any,
     reason: str | None,
 ) -> tuple[dict, str | None]:
-    """``(plan lines, why the write stops or None)``: the outbound rulebook's verdict at send time.
+    """``(plan lines, (error_kind, why the write stops) or None)``: the outbound rulebook's verdict at send time.
 
-    A rulebook that does not load, and an override without a reason, stop the write too.
+    A rulebook that does not load stops the write as ``rulebook_unavailable``; a caller's
+    mistake (an override without a reason) as ``validation``.
     """
     from correspond import rulebook as rules
 
@@ -769,19 +770,36 @@ def _rulebook(
         verdict = rules.check(
             ruled,
             when="send",
-            channel=ref.channel,
+            channel=_channel_names(ref),
             rulebook=rulebook,
             override=override,
             reason=reason,
         )
+    except rules.RulebookUnavailable as error:
+        lines = {"rulebook": f"unavailable: {error}"}
+        return lines, ("rulebook_unavailable", f"{error}; nothing is sent")
     except rules.RulebookError as error:
-        return {"rulebook": f"unavailable: {error}"}, f"{error}; nothing is sent"
+        return {"rulebook": f"not run: {error}"}, ("validation", str(error))
     lines: dict[str, Any] = {"rulebook": verdict.line()}
     if verdict.findings:
         lines["rulebook_findings"] = [f.to_dict() for f in verdict.findings]
     if verdict.overrides:
         lines["rulebook_overrides"] = [dict(o) for o in verdict.overrides]
-    return lines, (verdict.reason() if verdict.blocked else None)
+    return lines, (("rulebook", verdict.reason()) if verdict.blocked else None)
+
+
+def _channel_names(ref: ConversationRef) -> tuple[str, ...]:
+    """The names a rule's ``scope`` may use for ``ref``'s channel: its own, and for an account the built-in channel it is an account of."""
+    names = [ref.channel]
+    try:
+        from correspond.registry import accounts
+
+        base = accounts(strict=False).get(ref.channel)
+    except Exception:  # noqa: BLE001 -- an unreadable config stops the write elsewhere; the scope then has one name
+        base = None
+    if base and base not in names:
+        names.append(base)
+    return tuple(names)
 
 
 def _checked_write(
@@ -825,6 +843,7 @@ def _checked_write(
             reason=reason,
         )
         if blocked is not None:
+            kind, why = blocked
             return SendResult(
                 ok=False,
                 channel=adapter.name,
@@ -833,8 +852,8 @@ def _checked_write(
                 dry_run=dry_run,
                 account=rehearsal.account,
                 plan={**rehearsal.plan, **rule_lines},
-                error=blocked,
-                error_kind="rulebook",
+                error=why,
+                error_kind=kind,
             )
     lines, stopped = check(
         ref,
@@ -1603,7 +1622,8 @@ def edit(
         write=lambda rehearse: adapter.edit(
             ref, str(message_id), draft, dry_run=rehearse
         ),
-        ruled=None,
+        # the message was posted earlier, maybe with files: an edit cannot tell
+        ruled={"text": text, "attachments": None},
         rulebook=rulebook,
         override=override,
         reason=reason,

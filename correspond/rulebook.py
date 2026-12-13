@@ -7,8 +7,9 @@ residue** (``[name]``, ``{{date}}``, TODO, "XX €") and **a deictic with nothin
 - **Rules are data**, read from TOML: the shipped ones (``correspond/data/rulebook.toml``)
   plus the operator's own file, which adds rules and replaces shipped ones by ``id``. The
   operator's file is ``rulebook = "<path>"`` at the top of the config, else
-  ``rulebook.toml`` beside the config file. A file that does not load stops every write: a
-  configured check that cannot run is never skipped.
+  ``rulebook.toml`` beside the config file. A file that does not load stops every write
+  (``error_kind`` ``rulebook_unavailable``): a configured check that cannot run is never
+  skipped.
 - **A rule's check is one of a closed set of types**: ``regex``, ``keywords`` (whole words
   or phrases from a named list, one list per locale), ``attachments`` (over the draft's
   files and the record's pinned ones), ``staleness`` (the record says the conversation
@@ -66,10 +67,12 @@ __all__ = [
     "Rule",
     "Rulebook",
     "RulebookError",
+    "RulebookUnavailable",
     "Verdict",
     "check",
     "default_rulebook",
     "load",
+    "loads",
     "operator_path",
     "parse_overrides",
     "shipped",
@@ -93,6 +96,8 @@ OPERATOR_FILE = "rulebook.toml"
 OFF = "off"
 #: How many matches a finding lists.
 MAX_MATCHES = 5
+#: The longest reason an override may give: a reason, not a letter.
+MAX_REASON_CHARS = 500
 
 _RULE_KEYS = frozenset(
     {
@@ -121,7 +126,11 @@ _FIELDS = ("title", "text")
 
 
 class RulebookError(CorrespondError, ValueError):
-    """A rulebook that does not load (a malformed rule, an example its rule gets wrong), or an override given without a reason."""
+    """A caller's mistake the rulebook refuses: an override without a reason or in the wrong form, a record it cannot read."""
+
+
+class RulebookUnavailable(RulebookError):
+    """A rulebook that does not load (a malformed rule, an example its rule gets wrong, an operator file or config that cannot be read): every write stops until the operator fixes it."""
 
 
 # ------------------------------------------------------------------------------ the subject
@@ -136,16 +145,21 @@ class _Subject:
     attachments: tuple[Any, ...]
     record: Mapping[str, Any] | None
     now: datetime
+    attachments_known: bool = True
 
 
 def _subject(
     draft: Any, record: Mapping[str, Any] | None, now: datetime | None
 ) -> _Subject:
+    """The view of ``draft`` the rules read; a mapping with ``attachments: None`` says its files are unknown."""
+    known = True
     if isinstance(draft, str):
         text, title, attachments = draft, None, ()
     elif isinstance(draft, Mapping):
         text = draft.get("text") or ""
         title = draft.get("title")
+        # ``attachments: None`` says they are unknown (an edit of a message posted earlier)
+        known = "attachments" not in draft or draft["attachments"] is not None
         attachments = tuple(draft.get("attachments") or ())
     else:
         text = getattr(draft, "text", "") or ""
@@ -157,6 +171,7 @@ def _subject(
         attachments=attachments,
         record=record,
         now=now or datetime.now(timezone.utc),
+        attachments_known=known,
     )
 
 
@@ -188,20 +203,38 @@ def _sha256(attachment: Any) -> str | None:
 
 # ------------------------------------------------------------------------------ stripping
 
-_FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)
+_FENCE = re.compile(r"^[ \t]*(```|~~~).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _QUOTED = re.compile(r"^[ \t]*>.*$", re.M)
+#: Where a quoted earlier message starts when it is not marked with ``>`` (Outlook and the
+#: like): everything from there on is somebody else's text.
+_QUOTE_HEADER = re.compile(
+    r"^[ \t]*(?:-{2,}[ \t]*(?:Original Message|Message d'origine|Forwarded message|Message transféré)[ \t]*-{2,}"
+    r"|On\b[^\n]{0,200}\bwrote:|Le\b[^\n]{0,200}\ba écrit ?:)[ \t]*$.*",
+    re.M | re.S | re.I,
+)
 _SIGNATURE = re.compile(r"^-- ?$.*", re.M | re.S)
 _URL = re.compile(r"(?:\b(?:https?|ftp)://|\bwww\.|\bmailto:)\S+", re.I)
+#: Subject tags at the start of a title: ``Re:``, ``Fwd:``, ``[list-name]``, ``[WIP]``.
+_TITLE_TAGS = re.compile(r"^(?:\s*(?:(?:re|fwd?|tr|aw|wg)\s*:|\[[^\]\n]{1,60}\]))+", re.I)
+#: An image or file put inline the way GitHub and Markdown attach one: ``![alt](url)``.
+_INLINE_FILE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
+#: Hyphens a keyword's ``-`` stands for (non-breaking, Unicode hyphen, figure dash).
+_HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-"})
 
 
-def _strip(text: str, strips: Iterable[str]) -> str:
-    """``text`` without what ``strips`` names, each piece replaced by a space so words never join."""
+def _strip(text: str, strips: Iterable[str], *, title: bool = False) -> str:
+    """``text`` without what ``strips`` names, each piece replaced by a space so words never join.
+
+    A title also loses its leading subject tags (``Re:``, ``[list]``, ``[WIP]``), always.
+    """
     strips = set(strips)
+    if title:
+        text = _TITLE_TAGS.sub(" ", text)
     if "code" in strips:
         text = _INLINE_CODE.sub(" ", _FENCE.sub(" ", text))
     if "quoted" in strips:
-        text = _QUOTED.sub(" ", text)
+        text = _QUOTE_HEADER.sub(" ", _QUOTED.sub(" ", text))
     if "signature" in strips:
         text = _SIGNATURE.sub(" ", text)
     if "urls" in strips:
@@ -216,7 +249,7 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
     for name in fields:
         value = subject.title if name == "title" else subject.text
         if value:
-            found.append(_strip(value, strips))
+            found.append(_strip(value, strips, title=name == "title"))
     return found
 
 
@@ -246,14 +279,17 @@ def _regex(spec, subject, rulebook) -> list[str]:
 
 
 def _keywords(spec, subject, rulebook) -> list[str]:
-    if spec.get("unless_attached") and subject.attachments:
+    if spec.get("unless_attached") and (
+        subject.attachments
+        or not subject.attachments_known
+        or _INLINE_FILE.search(subject.text)
+    ):
         return []
     pattern = rulebook._keyword_pattern(spec["lists"], spec.get("locales"))
     found = []
     for text in _texts(subject, spec):
-        found += [
-            m.group(0) for m in pattern.finditer(unicodedata.normalize("NFC", text))
-        ]
+        text = unicodedata.normalize("NFC", text).translate(_HYPHENS)
+        found += [m.group(0) for m in pattern.finditer(text)]
     return found
 
 
@@ -261,27 +297,35 @@ def _attachments(spec, subject, rulebook) -> list[str]:
     pinned = (subject.record or {}).get("attachments") or ()
     if not pinned:
         return []
-    attached = {}
-    for a in subject.attachments:
-        attached.setdefault(_name(a), a)
+    if not isinstance(pinned, (list, tuple)):
+        raise RulebookError("the record's attachments must be a list of {name, sha256}")
+    attached = [(_name(a), a) for a in subject.attachments]
+    hashes: list[str | None] = []  # computed once, only when a pinned hash needs them
+
+    def attached_hashes() -> list[str | None]:
+        if not hashes:
+            hashes.extend(_sha256(a) for _, a in attached)
+        return hashes
+
     found = []
     for want in pinned:
-        name = _name(want)
-        have = attached.get(name)
+        name, pin = _name(want), _sha256(want)
+        same_name = [a for n, a in attached if n == name]
+        same_bytes = bool(pin) and pin in attached_hashes()
         if spec["test"] == "intended-missing":
-            if have is None:
+            # the pinned file is there under its name, or its very bytes under another
+            if not same_name and not same_bytes:
                 found.append(name)
-        elif have is not None and _sha256(
-            want
-        ):  # hash-changed: only a pinned hash can differ
-            if _sha256(have) != _sha256(want):
-                found.append(name)
+        elif pin and same_name and not same_bytes:  # hash-changed
+            found.append(name)
     return found
 
 
 def _staleness(spec, subject, rulebook) -> list[str]:
     record = subject.record or {}
     newer = record.get("newer_messages") or ()
+    if not isinstance(newer, (list, tuple)):
+        raise RulebookError("the record's newer_messages must be a list")
     if newer:
         since = record.get("seen_through")
         return [
@@ -360,12 +404,19 @@ class Rule:
     examples: Mapping[str, tuple] = field(default_factory=dict)
     source: str = "shipped"
 
-    def applies(self, *, when: str, channel: str | None) -> bool:
-        """Whether the rule runs at ``when`` on ``channel`` (an unknown channel meets every scope)."""
+    def applies(self, *, when: str, channel: str | Sequence[str] | None) -> bool:
+        """Whether the rule runs at ``when`` on ``channel`` (an unknown channel meets every scope).
+
+        ``channel`` may be several names for one channel (an account's own name and the
+        built-in channel it is an account of): the scope is met when any of them is in it.
+        """
         if self.severity == OFF or self.when not in ("both", when):
             return False
         channels = self.scope.get("channels")
-        return not channels or channel is None or channel in channels
+        if not channels or not channel:
+            return True
+        names = (channel,) if isinstance(channel, str) else tuple(channel)
+        return any(name in channels for name in names)
 
     def matches(self, subject: _Subject, rulebook: Rulebook) -> list[str]:
         """What fires in ``subject``, deduplicated, in order (empty: the rule passes)."""
@@ -383,8 +434,8 @@ class Rule:
         return data
 
 
-def _fail(where: str, problem: str) -> RulebookError:
-    return RulebookError(f"{where}: {problem}")
+def _fail(where: str, problem: str) -> RulebookUnavailable:
+    return RulebookUnavailable(f"{where}: {problem}")
 
 
 def _string_list(value: Any, where: str, key: str) -> tuple[str, ...]:
@@ -466,7 +517,13 @@ def _examples(value: Any, where: str) -> dict[str, tuple]:
     return found
 
 
-def _rule(data: Any, *, source: str, keyword_lists: Iterable[str]) -> Rule:
+def _rule(
+    data: Any,
+    *,
+    source: str,
+    keyword_lists: Iterable[str],
+    check: Mapping[str, Any] | None = None,
+) -> Rule:
     if not isinstance(data, Mapping):
         raise _fail(source, "a [[rule]] must be a table")
     where = f"{source}, rule {data.get('id')!r}"
@@ -492,8 +549,8 @@ def _rule(data: Any, *, source: str, keyword_lists: Iterable[str]) -> Rule:
     override = data.get("override")
     if override is not None and (not isinstance(override, str) or not override.strip()):
         raise _fail(where, "override, when given, is the phrase that lifts the rule")
-    spec = _check_spec(data.get("check"), where)
-    if spec["type"] == "keywords":
+    spec = dict(check) if check is not None else _check_spec(data.get("check"), where)
+    if check is None and spec["type"] == "keywords":
         missing = sorted(set(spec["lists"]) - set(keyword_lists))
         if missing:
             raise _fail(where, f"no keyword list named {missing}")
@@ -548,10 +605,13 @@ class Rulebook(Sequence):
             cache[key] = _keyword_pattern(words)
         return cache[key]
 
-    def verify(self) -> None:
-        """Run every rule's examples; raise :class:`RulebookError` for the first one its rule gets wrong."""
+    def verify(self, *, only: Iterable[str] | None = None) -> None:
+        """Run every rule's examples (or those of the rules ``only`` names); raise :class:`RulebookUnavailable` for the first one its rule gets wrong."""
         now = datetime.now(timezone.utc)
+        only = None if only is None else set(only)
         for rule in self.rules:
+            if only is not None and rule.id not in only:
+                continue
             for kind in ("fire", "pass"):
                 for example in rule.examples.get(kind, ()):
                     if isinstance(example, str):
@@ -560,8 +620,10 @@ class Rulebook(Sequence):
                         draft, record = example, example.get("record")
                     fired = rule.matches(_subject(draft, record, now), self)
                     if bool(fired) != (kind == "fire"):
+                        also = [s for s in self.sources if s != rule.source]
                         raise _fail(
-                            f"{rule.source}, rule {rule.id!r}",
+                            f"{rule.source}, rule {rule.id!r}"
+                            + (f" (with {', '.join(also)} loaded)" if also else ""),
                             f"the {kind} example {example!r} "
                             + (
                                 "does not fire"
@@ -589,76 +651,135 @@ def _keyword_lists(data: Any, source: str) -> dict[str, dict[str, tuple[str, ...
     return lists
 
 
+#: What an operator's ``[[rule]]`` with only an ``id`` of a rule already loaded may change.
+_PATCH_KEYS = frozenset({"id", "severity", "when", "scope", "override"})
+
+
+def _patch(rule: Rule, data: Mapping[str, Any], *, source: str) -> Rule:
+    """``rule`` with the few fields an operator's partial entry sets (``severity = "off"``, say)."""
+    where = f"{source}, rule {rule.id!r}"
+    unknown = sorted(set(data) - _PATCH_KEYS)
+    if unknown:
+        raise _fail(
+            where,
+            f"an entry without check changes a loaded rule, and takes only {sorted(_PATCH_KEYS)}; not {unknown}",
+        )
+    merged = {**rule.to_dict(), **data, "check": rule.check}
+    merged.pop("source", None)
+    patched = _rule(
+        {k: v for k, v in merged.items() if k in _RULE_KEYS},
+        source=source,
+        keyword_lists=(),
+        check=rule.check,
+    )
+    return patched
+
+
+def _remove_words(
+    keywords: dict[str, dict[str, tuple[str, ...]]], data: Any, source: str
+) -> None:
+    """Apply ``[keywords.<list>] remove = [...]``: those words leave every locale of the list."""
+    for name, locales in (data or {}).items():
+        if isinstance(locales, Mapping) and "remove" in locales:
+            gone = {
+                w.casefold()
+                for w in _string_list(
+                    locales["remove"], source, f"keywords.{name}.remove"
+                )
+            }
+            keywords[name] = {
+                locale: tuple(w for w in words if w.casefold() not in gone)
+                for locale, words in keywords.get(name, {}).items()
+            }
+
+
 def load(
-    data: str | bytes | os.PathLike | Mapping[str, Any],
+    data: str | os.PathLike | Mapping[str, Any],
     *,
     base: Rulebook | None = None,
     source: str | None = None,
 ) -> Rulebook:
-    """A rulebook from TOML (a path, the text, or the parsed table), on top of ``base``.
+    """A rulebook from a TOML file (its path) or an already parsed table, on top of ``base``.
 
-    A rule whose ``id`` is in ``base`` replaces it in place (``severity = "off"`` switches it
-    off); a new one is added at the end. Keyword lists add their words to ``base``'s. Every
-    rule's examples run before it is returned.
+    A rule whose ``id`` is in ``base`` replaces it in place; an entry with an ``id`` already
+    loaded and no ``check`` changes only that rule's ``severity`` (``"off"`` switches it
+    off), ``when``, ``scope`` or ``override``. A new rule is added at the end. Keyword lists
+    add their words to ``base``'s, and ``remove = [...]`` in a list takes words out. Every
+    rule's examples run before it is returned. :func:`loads` takes the TOML text.
     """
     if isinstance(data, Mapping):
-        table, source = data, source or "<table>"
-    elif isinstance(data, (str, bytes)) and not _looks_like_path(data):
-        text = data.decode() if isinstance(data, bytes) else data
-        source = source or "<text>"
-        table = _parse(text, source)
-    else:
-        path = Path(os.fsdecode(data))
-        source = source or str(path)
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as error:
-            raise _fail(source, f"cannot be read ({error})") from None
-        table = _parse(text, source)
+        return _build(data, base=base, source=source or "<table>")
+    path = Path(os.fsdecode(data))
+    source = source or str(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise _fail(source, f"cannot be read ({error})") from None
+    return loads(text, base=base, source=source)
+
+
+def loads(text: str, *, base: Rulebook | None = None, source: str = "<text>") -> Rulebook:
+    """A rulebook from TOML text, on top of ``base`` (see :func:`load`)."""
+    try:
+        table = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise _fail(source, f"is not valid TOML ({error})") from None
+    return _build(table, base=base, source=source)
+
+
+def _build(table: Mapping[str, Any], *, base: Rulebook | None, source: str) -> Rulebook:
     unknown = sorted(set(table) - {"rule", "keywords"})
     if unknown:
         raise _fail(
             source,
             f"unknown top-level key(s) {unknown}; a rulebook holds [[rule]] and [keywords]",
         )
+    raw_keywords = table.get("keywords")
+    if raw_keywords is not None and isinstance(raw_keywords, Mapping):
+        raw_keywords = {
+            name: (
+                {k: v for k, v in locales.items() if k != "remove"}
+                if isinstance(locales, Mapping)
+                else locales
+            )
+            for name, locales in raw_keywords.items()
+        }
     keywords = {k: dict(v) for k, v in (base.keywords if base else {}).items()}
-    for name, locales in _keyword_lists(table.get("keywords"), source).items():
+    for name, locales in _keyword_lists(raw_keywords, source).items():
         merged = keywords.setdefault(name, {})
         for locale, words in locales.items():
             merged[locale] = tuple(dict.fromkeys((*merged.get(locale, ()), *words)))
+    _remove_words(keywords, table.get("keywords"), source)
     rules = list(base.rules if base else ())
     items = table.get("rule") or []
     if not isinstance(items, list):
         raise _fail(source, "rule must be an array of tables ([[rule]])")
+    seen: set[str] = set()
+    written: list[str] = []  # rules this file writes in full: their examples run
     for item in items:
+        rule_id = item.get("id") if isinstance(item, Mapping) else None
+        if rule_id in seen:
+            raise _fail(source, f"two rules share the id {rule_id!r}")
+        seen.add(rule_id)
+        at = next((i for i, r in enumerate(rules) if r.id == rule_id), None)
+        if at is not None and isinstance(item, Mapping) and "check" not in item:
+            rules[at] = _patch(rules[at], item, source=source)
+            continue
         rule = _rule(item, source=source, keyword_lists=keywords)
-        at = next((i for i, r in enumerate(rules) if r.id == rule.id), None)
+        written.append(rule.id)
         if at is None:
             rules.append(rule)
         else:
             rules[at] = rule
-    ids = [r.id for r in rules]
-    if len(ids) != len(set(ids)):
-        raise _fail(source, "two rules share an id")
     book = Rulebook(
         rules=tuple(rules),
         keywords={k: dict(v) for k, v in keywords.items()},
         sources=(*(base.sources if base else ()), source),
     )
-    book.verify()
+    # the base's rules were checked when it loaded; a word list this file changes is the
+    # operator's call, so only the rules written here must still meet their examples
+    book.verify(only=None if base is None else written)
     return book
-
-
-def _looks_like_path(value: str | bytes) -> bool:
-    text = value.decode(errors="replace") if isinstance(value, bytes) else value
-    return "\n" not in text and "=" not in text
-
-
-def _parse(text: str, source: str) -> dict:
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        raise _fail(source, f"is not valid TOML ({error})") from None
 
 
 _SHIPPED: list[Rulebook] = []
@@ -672,7 +793,7 @@ def shipped() -> Rulebook:
             .joinpath("data", "rulebook.toml")
             .read_text("utf-8")
         )
-        _SHIPPED.append(load(text, source="correspond:data/rulebook.toml"))
+        _SHIPPED.append(loads(text, source="correspond:data/rulebook.toml"))
     return _SHIPPED[0]
 
 
@@ -688,20 +809,20 @@ def operator_path(config: Mapping[str, Any] | None = None) -> Path | None:
         try:
             config = load_config()
         except CorrespondError as error:
-            raise RulebookError(
+            raise RulebookUnavailable(
                 f"{error}; the operator's rulebook it may name is unknown"
             ) from None
     named = config.get(CONFIG_KEY)
     if named is not None:
         if not isinstance(named, str) or not named.strip():
-            raise RulebookError(
+            raise RulebookUnavailable(
                 f"{CONFIG_KEY} in the config must be the path of a TOML file"
             )
         path = Path(os.path.expanduser(named.strip()))
         if not path.is_absolute():
             path = config_path().parent / path
         if not path.is_file():
-            raise RulebookError(
+            raise RulebookUnavailable(
                 f"{CONFIG_KEY} = {named!r} in the config names no file ({path})"
             )
         return path
@@ -715,7 +836,7 @@ _OPERATOR_CACHE: dict[tuple, Rulebook] = {}
 def default_rulebook(*, config: Mapping[str, Any] | None = None) -> Rulebook:
     """The shipped rules plus the operator's file (:func:`operator_path`), reloaded when that file changes.
 
-    Raises :class:`RulebookError` when the operator's file does not load, which stops the write.
+    Raises :class:`RulebookUnavailable` when the operator's file does not load, which stops the write.
     """
     path = operator_path(config)
     if path is None:
@@ -723,7 +844,7 @@ def default_rulebook(*, config: Mapping[str, Any] | None = None) -> Rulebook:
     try:
         stat = path.stat()
     except OSError as error:
-        raise RulebookError(f"{path} cannot be read ({error})") from None
+        raise RulebookUnavailable(f"{path} cannot be read ({error})") from None
     key = (str(path), stat.st_mtime_ns, stat.st_size)
     if key not in _OPERATOR_CACHE:
         _OPERATOR_CACHE.clear()
@@ -867,7 +988,7 @@ def check(
     *,
     when: str,
     record: Mapping[str, Any] | None = None,
-    channel: str | None = None,
+    channel: str | Sequence[str] | None = None,
     rulebook: Rulebook | Iterable[Rule] | None = None,
     override: Mapping[str, str] | Iterable[str] | str | None = None,
     reason: str | None = None,
@@ -884,14 +1005,25 @@ def check(
     strings), where the phrase is the rule's own ``override``. It needs a ``reason``, which
     the verdict keeps and the log records; an override that names a rule that cannot be
     lifted, or with the wrong phrase, lifts nothing and is listed in ``unapplied``.
-    Raises :class:`RulebookError` for an override without a reason, and when the operator's
-    rulebook does not load.
+    ``channel`` is the channel's name, or several names for it (an account and the built-in
+    channel it is an account of), which a rule's ``scope`` is matched against.
+
+    Raises :class:`RulebookError` for a caller's mistake (an override without a reason, a
+    reason over :data:`MAX_REASON_CHARS`, a record the rules cannot read), and
+    :class:`RulebookUnavailable` when the operator's rulebook does not load.
     """
     if when not in ("draft", "send"):
         raise RulebookError(f"when is draft or send, not {when!r}")
+    if record is not None and not isinstance(record, Mapping):
+        raise RulebookError(f"the record must be a mapping, not {type(record).__name__}")
     overrides = parse_overrides(override)
-    if overrides and not (reason and reason.strip()):
+    reason = " ".join((reason or "").split())  # one line in any log
+    if overrides and not reason:
         raise RulebookError("an override needs a reason, which is logged with it")
+    if len(reason) > MAX_REASON_CHARS:
+        raise RulebookError(
+            f"an override's reason is at most {MAX_REASON_CHARS} characters: say why, briefly"
+        )
     book = _as_rulebook(rulebook)
     subject = _subject(draft, record, now)
     findings, ran = [], {}
@@ -899,7 +1031,14 @@ def check(
         if not rule.applies(when=when, channel=channel):
             continue
         ran[rule.id] = rule.version
-        matches = rule.matches(subject, book)
+        try:
+            matches = rule.matches(subject, book)
+        except RulebookError:
+            raise
+        except (TypeError, ValueError, AttributeError, KeyError) as error:
+            raise RulebookError(
+                f"rule {rule.id!r} could not read this draft or record ({type(error).__name__}: {error})"
+            ) from None
         if matches:
             findings.append(
                 Finding(
@@ -924,13 +1063,13 @@ def check(
             unapplied.append(f'{rule_id} is lifted only by "{finding.override}"')
         else:
             findings[at] = dataclasses.replace(finding, overridden=True)
-            applied.append({"rule": rule_id, "reason": reason.strip()})
+            applied.append({"rule": rule_id, "reason": reason})
             log.warning(
-                "rulebook override at %s%s: %s (reason: %s)",
+                "rulebook override at %s on %r: %s (reason: %r)",
                 when,
-                f" on {channel}" if channel else "",
+                channel,
                 rule_id,
-                reason.strip(),
+                reason,
             )
     return Verdict(
         when=when,

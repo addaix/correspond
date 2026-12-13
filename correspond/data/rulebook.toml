@@ -12,6 +12,9 @@
 # rule with no `override` can never be lifted.
 
 # ---------------------------------------------------------------------------- placeholders
+#
+# The pass examples are ordinary GitHub, Slack and email text: a rule that blocks one of
+# them blocks real sends, so a new false positive belongs here first.
 
 [[rule]]
 id = "placeholder.slot"
@@ -19,15 +22,17 @@ version = 1
 description = "A template slot left in the text: [name], {date}, {{company}}, <first name>."
 message = "{match!r} looks like a slot nobody filled"
 check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    # [Name], [your company]: not a Markdown link ([text](url), [text][ref], [ref]: url),
-    # a task box ([x]), a footnote ([^1]), a GitHub alert ([!NOTE]), a code with a digit
-    # in it ([ADA-12], a reply code) or a subject tag ([WIP], [RFC], [EXTERNAL]).
-    '''\[(?!(?i:wip|rfc|patch|draft|external|ext|fyi|ot|urgent|spam|resolved|solved|done|fixed|closed|ann|announce)\])[A-Za-z][A-Za-z .'’/-]{1,40}\](?![(\[:])''',
+    # [Name], [your company]: after a space or the start, never glued to a word (pkg[extra],
+    # dependabot[bot]); not a Markdown link ([text](url), [text][ref], [ref]: url, nor a
+    # shortcut reference whose [ref]: url is in the text), a task box, a footnote, a GitHub
+    # alert, a code with a digit or a slash in it ([ADA-12], [owner/repo]), or a common tag.
+    '''(?<![\w\]>\[\\])\[(?!(?i:wip|rfc|patch|draft|external|ext|fyi|ot|urgent|spam|resolved|solved|done|fixed|closed|ann|announce|sic|bot|edit|edited|update|updated|bug|feature|fix|docs|question|info|note|tip|important|warning|caution|deleted|removed|redacted|link|image|video|photo|pdf|attachment|screenshot)\])([A-Za-z][A-Za-z .'’-]{1,40})\](?![(\[:])(?![\s\S]*(?m:^)[ \t]*\[\1\]:)''',
     # {{date}} and {name}
-    '''\{\{\s*[A-Za-z_][\w .'’-]{0,40}\s*\}\}''',
-    '''(?<!\{)\{[A-Za-z_][\w .'’-]{1,40}\}(?!\})''',
-    # <first name>, <COMPANY>: not an HTML tag the text may carry on purpose.
-    '''<(?!(?i:br|b|i|u|p|s|a|em|strong|hr|sub|sup|kbd|code|pre|details|summary|div|span|ul|ol|li|table|tr|td|th|img|blockquote|del|ins|mark|small)>)[A-Za-z][\w .'’-]{1,40}>''',
+    '''(?<![\w$\\])\{\{\s*[A-Za-z_][\w .'’-]{0,40}\s*\}\}''',
+    '''(?<![\w${\\])\{[A-Za-z_][\w .'’-]{1,40}\}(?!\})''',
+    # <first name>, <COMPANY>: after a space or the start (not Promise<void>), and not an
+    # HTML tag the text may carry on purpose, with or without attributes.
+    '''(?<![\w<])<(?!/?(?i:br|b|i|u|p|s|a|em|strong|hr|h[1-6]|sub|sup|kbd|code|pre|details|summary|div|span|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|img|picture|source|video|blockquote|del|ins|mark|small|abbr|q|cite|center|font|samp|var|tt|section|article|header|footer|nav|figure|figcaption|caption|col|colgroup|wbr)\b)[A-Za-z][\w .'’-]{1,40}>''',
 ] }
 severity = "block"
 when = "both"
@@ -37,42 +42,75 @@ examples.fire = [
     "Dear {{first_name}}, thanks for your time.",
     "The meeting is on {date}.",
     "Best regards, <your name>",
+    "[Company] is pleased to confirm your place.",
+    { text = "Your order", title = "Invoice for [client name]" },
 ]
 examples.pass = [
     "See [the release notes](https://example.org/notes) for details.",
     "- [x] tests pass",
     "Line one<br>line two",
     "Run `print(f'{name}')` to see it.",
-    "Can you open the page? [ADA-12]",
-    "[WIP] Add the export",
     "> Hi [name], a quoted template from the earlier message.",
+    "Can you open the page? [ADA-12]",
+    { text = "Adds the export.", title = "[WIP] Add the export" },
+    { text = "Thanks!", title = "Re: [example/demo] Export drops the last row (Issue #12)" },
+    { text = "Crash on load, see below.", title = "[Bug] crash on load" },
+    "Thanks dependabot[bot], merging.",
+    "Install it with pip install correspond[mcp] first.",
+    "He wrote that it was [sic] final.",
+    "See [the docs] for the setup.\n\n[the docs]: https://example.org/docs",
+    "<details open><summary>Log</summary>\n\nall green\n</details>",
+    "<h2>Changes</h2>",
+    "It returns a Promise<void> once the upload ends.",
+    "The template uses ${name} and \\[escaped].",
+    "Ping <@example> and <!here> about it.",
 ]
 
 [[rule]]
 id = "placeholder.marker"
 version = 1
-description = "A drafting marker left in the text: TODO, TBD, XXX, FIXME, lorem ipsum, Firstname Lastname."
+description = "A drafting marker left in the text: TODO: or TODO at the start of a line, FIXME, XXX, lorem ipsum, Firstname Lastname."
 message = "{match!r} is a drafting marker"
 check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    '\b(?:TODO|TBD|XXX|FIXME)\b',
-    '(?i:\blorem ipsum\b)',
-    '(?i:\b(?:first ?name|name) (?:last ?name|surname)\b)',
-    '(?i:\bpr[ée]nom nom\b)',
+    # TODO and FIXME as a note to oneself (at the start of a line, or followed by a colon),
+    # not a word about one ("I removed the TODO in the parser").
+    '''(?m:^[ \t>*-]*(?:TODO|FIXME)\b|\b(?:TODO|FIXME)\s*:)''',
+    '''\bXXX\b''',
+    '''(?i:\blorem ipsum\b)''',
+    '''(?i:\b(?:first ?name|name) (?:last ?name|surname)\b)''',
+    '''(?i:\bpr[ée]nom nom\b)''',
 ] }
 severity = "block"
 when = "both"
 override = "send with the marker as written"
 examples.fire = [
-    "The deadline is TBD.",
     "TODO: add the figures",
+    "The figures:\nTODO add them before Friday",
+    "Dear XXX, thanks for the call.",
     "Lorem ipsum dolor sit amet.",
     "Signed, Firstname Lastname",
 ]
 examples.pass = [
     "The figures are in the second table.",
     "I made a todo list for Monday.",
+    "I removed the TODO in the parser.",
     "We agreed on the name last week.",
+    "Venue: TBD, we will confirm on Monday.",
 ]
+
+[[rule]]
+id = "placeholder.undecided"
+version = 1
+description = "A value still to be decided: TBD, TBC, à définir. Often meant, so a warning."
+message = "{match!r}: is this still to be decided, or was it to be filled in?"
+check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
+    '''\b(?:TBD|TBC|TBA)\b''',
+    '''(?i:\bà (?:définir|confirmer|compléter)\b)''',
+] }
+severity = "warn"
+when = "both"
+examples.fire = ["Venue: TBD, we will confirm on Monday.", "Date : à confirmer."]
+examples.pass = ["The venue is the main hall.", "We will confirm on Monday."]
 
 [[rule]]
 id = "placeholder.unfilled"
@@ -80,11 +118,11 @@ version = 1
 description = "An amount or a date left as its pattern: XX €, $X, DD/MM/YYYY."
 message = "{match!r} is a value nobody filled in"
 check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    '\b[Xx]{1,4}(?:[.,][Xx]{1,2})?\s?(?:€|EUR\b|USD\b|\$|£|%)',
-    '(?:€|\$|£)\s?[Xx]{1,4}\b',
-    '\b(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)\b',
-    '\bMM/DD/(?:YYYY|YY)\b',
-    '\bYYYY-MM-DD\b',
+    '''(?<!\$)\b[Xx]{1,4}(?:[.,][Xx]{1,2})?\s?(?:€|EUR\b|USD\b|\$|£|%)''',
+    # $X, but not inline math ($x$, $x_1$)
+    '''(?<!\$)(?:€|\$|£)\s?[Xx]{1,4}\b(?![$_^])''',
+    # a date pattern, unless it describes a format ("as YYYY-MM-DD", "format DD/MM/YYYY")
+    '''(?<!as )(?<!format )(?<!format: )(?<!like )(?<!e\.g\. )(?<!\()\b(?:(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)|MM/DD/(?:YYYY|YY)|YYYY-MM-DD)\b''',
 ] }
 severity = "block"
 when = "both"
@@ -98,6 +136,9 @@ examples.pass = [
     "The fee is 600 € per day.",
     "Use the format YYYY in the form's year field.",
     "Xavier will join us.",
+    "Please write dates as YYYY-MM-DD in the form.",
+    "Dates use the format DD/MM/YYYY there.",
+    "where $x$ is the input and $x_1$ the first one",
 ]
 
 # ----------------------------------------------------------------------------- attachments
@@ -113,14 +154,26 @@ when = "both"
 override = "send without attachment"
 examples.fire = [
     "Please find the report attached.",
+    "I've attached the slides.",
+    "Attaching the contract for review.",
+    "PFA the minutes.",
     "Mon CV est en pièce jointe.",
     "Voir le devis ci-joint.",
+    "Voir le devis ci‑joint.",
     "Le contrat en PJ.",
+    "Je vous joins le planning.",
 ]
 examples.pass = [
     "I'll send the report tomorrow.",
     "> Please find the report attached.",
     "The two sets are disjoint.",
+    "I'm attached to this design.",
+    "The name is enclosed in quotes.",
+    "This PR fixes the attachments bug.",
+    "PJ will join the call.",
+    "See the attached screenshot ![screen](https://example.org/s.png)",
+    "Thanks.\n\n-----Original Message-----\nPlease find the report attached.",
+    "Thanks.\n\nOn Monday, Ada wrote:\nPlease find the report attached.",
     { text = "Please find the report attached.", attachments = [{ name = "report.pdf" }] },
 ]
 
@@ -233,15 +286,25 @@ examples.pass = [
 #
 # Whole words or phrases, matched without regard to case, after quoted text, the signature,
 # URLs and code are removed. A hyphen counts as part of a word, so "ci-joint" never matches
-# inside "disjoint". Written for correspond (en and fr), in the spirit of the forgotten-
-# attachment lists mail clients ship; the operator's file may add words to a list.
+# inside "disjoint". Phrases rather than bare words: "attached" alone is also "attached to
+# this design", "PJ" also someone's initials. Written for correspond (en and fr), in the
+# spirit of the forgotten-attachment lists mail clients ship; the operator's file may add
+# words to a list, and take them out with remove = [...].
 
 [keywords.attachment]
 en = [
-    "attached", "attachment", "attachments", "enclosed", "herewith",
+    "is attached", "are attached", "attached is", "attached are", "attached please find",
+    "please find attached", "find attached", "find enclosed", "enclosed please find",
+    "enclosed is", "enclosed are", "I have attached", "I've attached", "I’ve attached",
+    "I attach", "I'm attaching", "I’m attaching", "I am attaching", "attaching",
+    "see attached", "see the attached", "see attachment", "see the attachment",
+    "in the attachment", "as an attachment", "as attachment", "attached file",
+    "attached files", "attached document", "attached documents", "attached.", "attached,",
+    "attached for", "attached herewith", "herewith", "PFA",
 ]
 fr = [
     "pièce jointe", "pièces jointes", "en pièce jointe", "en pièces jointes",
     "ci-joint", "ci-jointe", "ci-joints", "ci-jointes",
-    "PJ", "en PJ", "je joins", "je vous joins", "en annexe",
+    "en PJ", "PJ :", "PJ:", "voir PJ", "je joins", "je vous joins", "en annexe",
+    "le document joint", "les documents joints", "le fichier joint", "les fichiers joints",
 ]

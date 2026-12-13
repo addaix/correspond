@@ -433,6 +433,7 @@ _STOPPED = {
     "before_send_unavailable": "not attempted: the before_send check is unavailable",
     "before_send_failed": "not attempted: the before_send check failed",
     "rulebook": "stopped by the outbound rulebook",
+    "rulebook_unavailable": "not attempted: the outbound rulebook does not load",
 }
 
 
@@ -475,6 +476,12 @@ def _write_result(result: SendResult) -> dict:
     )
     return {
         **result.to_dict(),
+        # a rulebook that does not load is the operator's to fix: retrying changes nothing
+        **(
+            {"needs_operator": True}
+            if result.error_kind == "rulebook_unavailable"
+            else {}
+        ),
         "summary": summary,
         "text": summary + ("\n" + plan if plan else ""),
     }
@@ -715,8 +722,10 @@ def check(
             override=override or None,
             reason=reason or None,
         )
+    except rules.RulebookUnavailable as error:
+        return _failure(error, "rulebook_unavailable", ref=ref, needs_operator=True)
     except rules.RulebookError as error:
-        return _failure(error, "rulebook", ref=ref)
+        return _failure(error, "validation", ref=ref)
     summary = f"rulebook on {ref} at {when}: {verdict.line()}"
     lines = [summary] + [
         f"  {f.severity}{' (overridden)' if f.overridden else ''}: {f.rule}: {f.message}"

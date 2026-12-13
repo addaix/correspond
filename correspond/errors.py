@@ -72,6 +72,7 @@ CHECK_KINDS = (
 #: Why the outbound rulebook (:mod:`correspond.rulebook`) stopped a write: the draft itself is wrong.
 RULEBOOK_KINDS = (
     "rulebook",  # a block rule fired (an unfilled slot, an attachment mentioned and missing): fix the draft, or override with the rule's phrase and a reason
+    "rulebook_unavailable",  # the operator's rulebook (or the config naming it) does not load, so no write goes ahead until the operator fixes it (fail closed)
 )
 
 

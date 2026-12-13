@@ -319,7 +319,7 @@ def test_a_config_file_that_does_not_parse_stops_every_write(fake, config_file):
     # it is what stops the write, even when the caller passes its own check.
     for check in (None, lambda ref, draft, audience, **context: None):
         result = correspond.send("fake:example/demo", "x", before_send=check)
-        assert (result.ok, result.error_kind) == (False, "rulebook")
+        assert (result.ok, result.error_kind) == (False, "rulebook_unavailable")
         assert "does not parse" in result.error
     assert fake.sent == []
 

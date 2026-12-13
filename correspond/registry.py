@@ -762,7 +762,14 @@ ACCOUNTS_TABLE = "accounts"
 _ACCOUNT_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 #: Top-level keys of the config file that are not channel tables: never account names.
 RESERVED_CONFIG_KEYS = frozenset(
-    {"accounts", "before_send", "data_dir", "deidentify", "deidentify_project"}
+    {
+        "accounts",
+        "before_send",
+        "data_dir",
+        "deidentify",
+        "deidentify_project",
+        "rulebook",
+    }
 )
 
 
