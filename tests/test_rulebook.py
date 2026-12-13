@@ -178,7 +178,7 @@ def test_an_operator_rulebook_that_does_not_load_stops_every_write(tmp_path, fak
 
 
 def test_a_block_finding_stops_the_send_and_the_plan_says_why(fake):
-    result = correspond.send("fake:example/demo", "Hi [name], the report is attached")
+    result = correspond.send("fake:example/demo", "Hi [name], I have attached the report")
     assert (result.ok, result.error_kind) == (False, "rulebook")
     assert "rulebook" in RULEBOOK_KINDS
     assert fake.sent == []
@@ -216,7 +216,7 @@ def test_the_rulebook_runs_before_any_configured_check_and_is_not_replaced_by_it
 def test_an_override_with_the_phrase_and_a_reason_lifts_a_finding_and_is_recorded(fake):
     result = correspond.send(
         "fake:example/demo",
-        "The report is attached.",
+        "I have attached the report.",
         override="attachment.mentioned-missing: Send  WITHOUT attachment",
         reason="it is shared by link",
     )
@@ -231,14 +231,14 @@ def test_an_override_with_the_phrase_and_a_reason_lifts_a_finding_and_is_recorde
 def test_an_override_without_a_reason_or_with_the_wrong_phrase_lifts_nothing(fake):
     no_reason = correspond.send(
         "fake:example/demo",
-        "The report is attached.",
+        "I have attached the report.",
         override={"attachment.mentioned-missing": "send without attachment"},
     )
     assert (no_reason.ok, no_reason.error_kind) == (False, "validation")
     assert "needs a reason" in no_reason.error
     wrong = correspond.send(
         "fake:example/demo",
-        "The report is attached.",
+        "I have attached the report.",
         override={"attachment.mentioned-missing": "just send it"},
         reason="hurry",
     )
@@ -310,7 +310,7 @@ def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch
     planned = correspond.upload("fake:example/demo", "notes.txt", b"x", dry_run=True)
     assert planned.plan["rulebook"].startswith("passed")
     # an edit cannot tell which files the message already has: no "mentioned, missing"
-    assert correspond.edit("fake:example/demo", "m1", "The report is attached.").ok
+    assert correspond.edit("fake:example/demo", "m1", "I have attached the report.").ok
 
 
 def test_react_is_not_ruled(fake, monkeypatch):
@@ -332,7 +332,7 @@ def test_react_is_not_ruled(fake, monkeypatch):
 
 def test_a_draft_with_the_mentioned_file_attached_passes():
     draft = Draft(
-        text="The report is attached.",
+        text="I have attached the report.",
         attachments=(
             Attachment(ref="file:report.pdf", name="report.pdf", size=1, sha256="s"),
         ),
@@ -345,7 +345,7 @@ def test_a_draft_with_the_mentioned_file_attached_passes():
 
 def test_the_check_tool_blocks_and_names_both_rules(fake):
     result = tools.check(
-        "fake:example/demo", "Hi [name], the report is attached", when="draft"
+        "fake:example/demo", "Hi [name], I have attached the report", when="draft"
     )
     assert (result["ok"], result["error_kind"], result["outcome"]) == (
         False,
@@ -365,7 +365,9 @@ def test_the_check_tool_blocks_and_names_both_rules(fake):
 def test_the_check_tool_reads_attached_files_and_a_record(fake, tmp_path):
     report = tmp_path / "report.txt"
     report.write_text("figures", encoding="utf-8")
-    attached = tools.check("fake:example/demo", "Report attached.", attach=str(report))
+    attached = tools.check(
+        "fake:example/demo", "I have attached the report.", attach=str(report)
+    )
     assert attached["ok"], attached
     pinned = tools.check(
         "fake:example/demo",
@@ -387,7 +389,7 @@ def test_the_check_command_exits_non_zero_and_names_the_rules(isolated):
             "correspond.testing",
             "check",
             "fake:example/demo",
-            "Hi [name], the report is attached",
+            "Hi [name], I have attached the report",
             "--when",
             "draft",
         ],
@@ -469,7 +471,7 @@ def test_a_file_pinned_by_hash_counts_under_another_name():
 
 
 def test_unknown_attachments_never_fire_the_mentioned_missing_rule():
-    draft = {"text": "The report is attached.", "attachments": None}
+    draft = {"text": "I have attached the report.", "attachments": None}
     assert not rulebook.check(draft, when="send", rulebook=SHIPPED).findings
 
 
@@ -515,7 +517,7 @@ def test_a_record_the_rules_cannot_read_is_a_caller_mistake():
 def test_a_reason_is_one_line_and_short():
     over = {"attachment.mentioned-missing": "send without attachment"}
     verdict = rulebook.check(
-        "The report is attached.",
+        "I have attached the report.",
         when="send",
         override=over,
         reason="a\nb",
@@ -526,7 +528,7 @@ def test_a_reason_is_one_line_and_short():
     )
     with pytest.raises(rulebook.RulebookError, match="at most"):
         rulebook.check(
-            "The report is attached.",
+            "I have attached the report.",
             when="send",
             override=over,
             reason="x" * (rulebook.MAX_REASON_CHARS + 1),
@@ -543,3 +545,57 @@ def test_a_reason_is_one_line_and_short():
 )
 def test_tilde_fences_and_outlook_quotes_are_not_checked(text):
     assert not rulebook.check(text, when="draft", rulebook=SHIPPED).findings
+
+
+# ------------------------------------------------------------------- review round 2 of #175
+
+
+def test_a_long_message_full_of_brackets_and_links_is_checked_in_linear_time():
+    import time
+
+    chunk = "See [the docs] and [ref 2] and [ERROR] and <b>x</b> here.\n" * 50
+    text = chunk * 100 + "\n[the docs]: https://example.org/docs\n"  # about 300 kB
+    started = time.monotonic()
+    rulebook.check(text, when="send", rulebook=SHIPPED)
+    assert time.monotonic() - started < 5
+
+
+def test_an_on_wrote_line_without_a_date_or_address_hides_nothing():
+    text = "On the first point, here is what I wrote:\nHi [name], see you then."
+    assert rulebook.check(text, when="draft", rulebook=SHIPPED).blocked
+
+
+def test_a_record_may_pin_files_by_name():
+    record = {"attachments": ["cv.pdf"]}
+    with_it = {"text": "Here.", "attachments": [{"name": "cv.pdf"}]}
+    assert not rulebook.check(
+        with_it, when="send", record=record, rulebook=SHIPPED
+    ).findings
+    without = rulebook.check("Here.", when="send", record=record, rulebook=SHIPPED)
+    assert [f.matches for f in without.findings] == [("cv.pdf",)]
+
+
+def test_rule_ids_have_one_spelling_and_one_rule_each(tmp_path):
+    with pytest.raises(rulebook.RulebookUnavailable, match="no spaces"):
+        rulebook.loads(RULE.replace('id = "local.greeting"', 'id = " placeholder.slot"'))
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "attachment.intended-missing"\noverride = "send it anyway"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="cannot be given one"):
+        rulebook.load(path, base=SHIPPED)
+    with pytest.raises(rulebook.RulebookError, match="overridden twice"):
+        rulebook.parse_overrides("a.b: one; a.b: two")
+
+
+def test_the_check_tool_scopes_rules_like_send(fake, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        correspond.ops, "_channel_names", lambda ref: (ref.channel, "slack")
+    )
+    (tmp_path / "rulebook.toml").write_text(
+        RULE.replace("severity", 'scope = { channels = ["slack"] }\nseverity'),
+        encoding="utf-8",
+    )
+    assert tools.check("fake:example/demo", "Hey Ada")["error_kind"] == "rulebook"
+    assert correspond.send("fake:example/demo", "Hey Ada").error_kind == "rulebook"

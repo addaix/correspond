@@ -32,10 +32,10 @@ string.
 
 # extraction candidate: liaise gate, bosun-fleet, openloops runbook
 
->>> verdict = check("Hi [name], the report is attached.", when="draft", rulebook=shipped())
+>>> verdict = check("Hi [name], I have attached the report.", when="draft", rulebook=shipped())
 >>> verdict.outcome, [f.rule for f in verdict.findings]
 ('block', ['placeholder.slot', 'attachment.mentioned-missing'])
->>> check("Hi Ada, the report is attached.", when="send", rulebook=shipped(),
+>>> check("Hi Ada, I have attached the report.", when="send", rulebook=shipped(),
 ...       override={"attachment.mentioned-missing": "send without attachment"},
 ...       reason="the report goes by a shared link").outcome
 'pass'
@@ -87,7 +87,7 @@ WHENS = ("draft", "send", "both")
 #: The closed set of check types.
 CHECK_TYPES = ("regex", "keywords", "attachments", "staleness", "record")
 #: What a text check may remove before it looks.
-STRIPS = ("quoted", "signature", "urls", "code")
+STRIPS = ("quoted", "signature", "urls", "code", "references")
 #: The top-level key of the config file naming the operator's rulebook file.
 CONFIG_KEY = "rulebook"
 #: The operator's rulebook file, beside the config, when the config names none.
@@ -176,6 +176,8 @@ def _subject(
 
 
 def _name(attachment: Any) -> str:
+    if isinstance(attachment, (str, os.PathLike)):  # a record may pin files by name alone
+        return os.path.basename(os.fspath(attachment))
     if isinstance(attachment, Mapping):
         found = attachment.get("name") or attachment.get("ref") or ""
     else:
@@ -185,6 +187,8 @@ def _name(attachment: Any) -> str:
 
 def _sha256(attachment: Any) -> str | None:
     """The file's sha256: as given, else computed from its bytes when it can be read; ``None`` when it cannot."""
+    if isinstance(attachment, (str, os.PathLike)):
+        return None
     if isinstance(attachment, Mapping):
         return attachment.get("sha256")
     known = getattr(attachment, "sha256", None)
@@ -206,19 +210,34 @@ def _sha256(attachment: Any) -> str | None:
 _FENCE = re.compile(r"^[ \t]*(```|~~~).*?(?:^[ \t]*\1|\Z)", re.S | re.M)
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _QUOTED = re.compile(r"^[ \t]*>.*$", re.M)
-#: Where a quoted earlier message starts when it is not marked with ``>`` (Outlook and the
-#: like): everything from there on is somebody else's text.
+#: Where a quoted earlier message starts when it is not marked with ``>`` (Outlook, Gmail's
+#: plain text): everything from there on is somebody else's text. An "On … wrote:" line
+#: (which may wrap onto a second line) must carry a date, a time or an address, so "On the
+#: first point, here is what I wrote:" in one's own text is not taken for one.
 _QUOTE_HEADER = re.compile(
     r"^[ \t]*(?:-{2,}[ \t]*(?:Original Message|Message d'origine|Forwarded message|Message transféré)[ \t]*-{2,}"
-    r"|On\b[^\n]{0,200}\bwrote:|Le\b[^\n]{0,200}\ba écrit ?:)[ \t]*$.*",
+    r"|(?:On|Le)\b(?=[^\n]*(?:\n[^\n]*)?(?:\d|@))[^\n]{0,200}(?:\n[^\n]{0,200})?\b(?:wrote|a écrit) ?:"
+    r"|(?:From|De) ?:[^\n]*\n[ \t]*(?:Sent|Date|Envoyé|To|À) ?:[^\n]*)[ \t]*$.*",
     re.M | re.S | re.I,
 )
+#: A Markdown reference definition, ``[label]: url``; its label in the text is a link.
+_REFERENCE = re.compile(r"^[ \t]*\[([^\]\n]{1,100})\]:[ \t]*\S.*$", re.M)
 _SIGNATURE = re.compile(r"^-- ?$.*", re.M | re.S)
 _URL = re.compile(r"(?:\b(?:https?|ftp)://|\bwww\.|\bmailto:)\S+", re.I)
-#: Subject tags at the start of a title: ``Re:``, ``Fwd:``, ``[list-name]``, ``[WIP]``.
-_TITLE_TAGS = re.compile(r"^(?:\s*(?:(?:re|fwd?|tr|aw|wg)\s*:|\[[^\]\n]{1,60}\]))+", re.I)
-#: An image or file put inline the way GitHub and Markdown attach one: ``![alt](url)``.
-_INLINE_FILE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
+#: Reply and forward prefixes at the start of a title, with a list or repository tag
+#: (``[owner/repo]``, ``[list-2]``: a slash or a digit). A bracketed word alone stays: a
+#: subject line is where "[Company Name] proposal" is left unfilled.
+_TITLE_TAGS = re.compile(
+    r"^(?:\s*(?:(?:re|fwd?|tr|aw|wg)\s*:|\[[^\]\n]{0,60}[/\d][^\]\n]{0,60}\]))+", re.I
+)
+#: A file put inline the way GitHub and Markdown attach one: an image ``![alt](url)``, an
+#: uploaded file ``[name](…/user-attachments/…)``, or a link to a file by its extension.
+_INLINE_FILE = re.compile(
+    r"!\[[^\]\n]*\]\([^)\s]+\)"
+    r"|\[[^\]\n]*\]\((?:[^)\s]*/user-attachments/[^)\s]*"
+    r"|[^)\s]+\.(?:pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|log|zip|gz|tgz|png|jpe?g|gif|webp|svg|mp[34]|mov|wav|json|ya?ml|md))\)",
+    re.I,
+)
 #: Hyphens a keyword's ``-`` stands for (non-breaking, Unicode hyphen, figure dash).
 _HYPHENS = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-"})
 
@@ -231,6 +250,14 @@ def _strip(text: str, strips: Iterable[str], *, title: bool = False) -> str:
     strips = set(strips)
     if title:
         text = _TITLE_TAGS.sub(" ", text)
+    if "references" in strips:
+        labels = {m.group(1).strip().casefold() for m in _REFERENCE.finditer(text)}
+        if labels:  # one pass over the text, whatever the number of links
+            text = _REFERENCE.sub(" ", text)
+            refs = "|".join(
+                re.escape(label) for label in sorted(labels, key=len, reverse=True)
+            )
+            text = re.sub(rf"\[\s*(?:{refs})\s*\]", " ", text, flags=re.I)
     if "code" in strips:
         text = _INLINE_CODE.sub(" ", _FENCE.sub(" ", text))
     if "quoted" in strips:
@@ -256,8 +283,12 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
 # ------------------------------------------------------------------------------ check types
 
 
+#: What ``…`` stands for in a keyword phrase: up to four words.
+_GAP = r"(?:\s+[^\s]+){0,4}?"
+
+
 def _keyword_pattern(words: Iterable[str]) -> re.Pattern:
-    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word."""
+    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, and ``…`` stands for up to four words."""
     alternatives = sorted(
         {re.escape(unicodedata.normalize("NFC", w.strip())) for w in words if w.strip()},
         key=len,
@@ -265,7 +296,9 @@ def _keyword_pattern(words: Iterable[str]) -> re.Pattern:
     )
     if not alternatives:
         return re.compile(r"(?!x)x")
-    body = "|".join(a.replace(r"\ ", r"\s+") for a in alternatives)
+    body = "|".join(
+        a.replace(r"\ …\ ", _GAP + r"\s+").replace(r"\ ", r"\s+") for a in alternatives
+    )
     return re.compile(rf"(?<![\w-])(?:{body})(?![\w-])", re.I)
 
 
@@ -533,6 +566,10 @@ def _rule(
     for key in ("id", "description", "message"):
         if not isinstance(data.get(key), str) or not data[key].strip():
             raise _fail(where, f"{key} is required (a string)")
+    if not _ID.fullmatch(data["id"]):
+        raise _fail(
+            where, "an id is lowercase letters, digits, '.', '_' and '-' (no spaces)"
+        )
     if not isinstance(data.get("version"), int) or data["version"] < 1:
         raise _fail(where, "version is required (a whole number, from 1)")
     severity = data.get("severity", "block")
@@ -555,7 +592,7 @@ def _rule(
         if missing:
             raise _fail(where, f"no keyword list named {missing}")
     return Rule(
-        id=data["id"].strip(),
+        id=data["id"],
         version=data["version"],
         description=data["description"],
         message=data["message"],
@@ -651,6 +688,9 @@ def _keyword_lists(data: Any, source: str) -> dict[str, dict[str, tuple[str, ...
     return lists
 
 
+#: What a rule id may hold: ``placeholder.slot``, ``local.greeting``.
+_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+
 #: What an operator's ``[[rule]]`` with only an ``id`` of a rule already loaded may change.
 _PATCH_KEYS = frozenset({"id", "severity", "when", "scope", "override"})
 
@@ -663,6 +703,10 @@ def _patch(rule: Rule, data: Mapping[str, Any], *, source: str) -> Rule:
         raise _fail(
             where,
             f"an entry without check changes a loaded rule, and takes only {sorted(_PATCH_KEYS)}; not {unknown}",
+        )
+    if rule.override is None and data.get("override") is not None:
+        raise _fail(
+            where, "a rule shipped without an override phrase cannot be given one"
         )
     merged = {**rule.to_dict(), **data, "check": rule.check}
     merged.pop("source", None)
@@ -771,6 +815,9 @@ def _build(table: Mapping[str, Any], *, base: Rulebook | None, source: str) -> R
             rules.append(rule)
         else:
             rules[at] = rule
+    ids = [r.id for r in rules]
+    if len(ids) != len(set(ids)):
+        raise _fail(source, "two rules share an id")
     book = Rulebook(
         rules=tuple(rules),
         keywords={k: dict(v) for k, v in keywords.items()},
@@ -979,6 +1026,8 @@ def parse_overrides(
             raise RulebookError(
                 f'an override is "<rule id>: <the rule\'s override phrase>", not {item!r}'
             )
+        if rule_id.strip() in found:
+            raise RulebookError(f"{rule_id.strip()!r} is overridden twice")
         found[rule_id.strip()] = phrase.strip()
     return found
 

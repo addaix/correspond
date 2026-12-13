@@ -63,6 +63,13 @@ Discord and Slack follow the same logic when their adapters land. A Discord chan
 - The MCP write tools go through it even when the server runs with `--allow-send`.
 - It guards drafts, not the process: the environment and the config file decide which check runs, and a write made without correspond (`gh`) never meets it. liaise's hook covers those.
 
+## Built: the outbound rulebook
+
+- `correspond.rulebook` runs declarative rules on `send`, `edit` and `upload` before the `before_send` check, on the dry run too: unfilled slots, drafting markers, values left as their pattern, an attachment mentioned and missing, the record's pinned files, deadline and preconditions. The shipped rules are in `correspond/data/rulebook.toml`; the operator adds, replaces or switches them off in `rulebook.toml` beside the config.
+- A `block` finding stops the write (`rulebook`); only the rule's own phrase with a reason lifts it (`--override "<id>: <phrase>" --reason "…"`), and the sent record keeps both.
+- It fails closed: a rulebook that does not load stops every write (`rulebook_unavailable`, exit 2, the operator's to fix).
+- `correspond check <ref> "text"` runs the same rules without writing, for a message drafted or sent elsewhere.
+
 ## Not built yet
 
 - Audience readers for Discord, Slack, Signal and Apprise arrive with their adapters; until then they answer public, defaulted.

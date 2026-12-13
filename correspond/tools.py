@@ -704,6 +704,7 @@ def check(
 ) -> dict:
     """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
     from correspond import rulebook as rules
+    from correspond.ops import _channel_names
 
     channel = ConversationRef.parse(ref).channel
     draft = Draft(
@@ -718,7 +719,7 @@ def check(
             draft,
             when=when,
             record=_native(record, name="record") or None,
-            channel=channel,
+            channel=_channel_names(ConversationRef.parse(ref)),
             override=override or None,
             reason=reason or None,
         )

@@ -19,31 +19,39 @@
 [[rule]]
 id = "placeholder.slot"
 version = 1
-description = "A template slot left in the text: [name], {date}, {{company}}, <first name>."
+description = "A template slot left in the text: [name], [Company Name], {date}, {{company}}, <first name>."
 message = "{match!r} looks like a slot nobody filled"
-check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    # [Name], [your company]: after a space or the start, never glued to a word (pkg[extra],
-    # dependabot[bot]); not a Markdown link ([text](url), [text][ref], [ref]: url, nor a
-    # shortcut reference whose [ref]: url is in the text), a task box, a footnote, a GitHub
-    # alert, a code with a digit or a slash in it ([ADA-12], [owner/repo]), or a common tag.
-    '''(?<![\w\]>\[\\])\[(?!(?i:wip|rfc|patch|draft|external|ext|fyi|ot|urgent|spam|resolved|solved|done|fixed|closed|ann|announce|sic|bot|edit|edited|update|updated|bug|feature|fix|docs|question|info|note|tip|important|warning|caution|deleted|removed|redacted|link|image|video|photo|pdf|attachment|screenshot)\])([A-Za-z][A-Za-z .'’-]{1,40})\](?![(\[:])(?![\s\S]*(?m:^)[ \t]*\[\1\]:)''',
+# Not "signature": a template's signature block is where its slots live.
+check = { type = "regex", strip = ["quoted", "urls", "code", "references"], patterns = [
+    # [name], [your company], [Company Name], [NAME]: after a space or the start, never glued
+    # to a word (pkg[extra], dependabot[bot]), never a link ([text](url), [text][ref], [ref]:),
+    # and shaped like a slot: lowercase words (not an editorial "[the plan]" or a tag such as
+    # [wip]), two or more Capitalised Words, or one slot noun in any case. A log level
+    # ([ERROR]), a key ([Enter]), a ticket ([ADA-12]) or a tag ([WIP], [Bug]) is none of these.
+    '''(?<![\w\]>\[\\!])\[(?:(?i:(?:first |last |full |company |your )?(?:name|firstname|lastname|surname|company|date|title|address|e-?mail|phone|client|customer|recipient|organi[sz]ation|position|role|city|country|amount|price|product|project|team|manager|signature|nom|prénom|société|entreprise|adresse|ville|montant|poste|destinataire|signataire))(?=\])|(?!(?:the|a|an|le|la|les|l'|un|une|des|du|this|that|these|those|his|her|their|its|sic|wip|rfc|draft|patch|fyi|ot|bot|edit|edited|update|updated|done|fixed|resolved|deleted|removed|redacted)\b)[a-zà-öø-ÿ][^\W\d_][\w'’-]*(?: [\w'’-]+){0,5}|[A-ZÀ-ÖØ-Þ][\w'’-]*(?: [A-ZÀ-ÖØ-Þ][\w'’-]*){1,5})\](?![(\[:])''',
     # {{date}} and {name}
-    '''(?<![\w$\\])\{\{\s*[A-Za-z_][\w .'’-]{0,40}\s*\}\}''',
-    '''(?<![\w${\\])\{[A-Za-z_][\w .'’-]{1,40}\}(?!\})''',
-    # <first name>, <COMPANY>: after a space or the start (not Promise<void>), and not an
-    # HTML tag the text may carry on purpose, with or without attributes.
-    '''(?<![\w<])<(?!/?(?i:br|b|i|u|p|s|a|em|strong|hr|h[1-6]|sub|sup|kbd|code|pre|details|summary|div|span|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|img|picture|source|video|blockquote|del|ins|mark|small|abbr|q|cite|center|font|samp|var|tt|section|article|header|footer|nav|figure|figcaption|caption|col|colgroup|wbr)\b)[A-Za-z][\w .'’-]{1,40}>''',
+    '''(?<![\w$\\])\{\{\s*[^\W\d][\w .'’-]{0,40}\s*\}\}''',
+    '''(?<![\w${\\])\{[^\W\d][\w .'’-]{1,40}\}(?!\})''',
+    # <first name>, <Your Name>, <NAME>: the same shapes, after a space or the start (not
+    # Promise<void>), and not an HTML tag the text may carry on purpose.
+    '''(?<![\w<])<(?!/?(?i:html|head|body|title|meta|link|style|script|main|aside|label|input|button|form|select|option|textarea|iframe|svg|path|br|b|i|u|p|s|a|em|strong|hr|h[1-6]|sub|sup|kbd|code|pre|details|summary|div|span|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|img|picture|source|video|audio|blockquote|del|ins|mark|small|abbr|q|cite|center|font|samp|var|tt|section|article|header|footer|nav|figure|figcaption|caption|col|colgroup|wbr)\b)(?:(?i:(?:first |last |full |company |your )?(?:name|firstname|lastname|surname|company|date|address|e-?mail|phone|client|customer|recipient|organi[sz]ation|position|role|city|country|amount|price|product|project|team|manager|signature|nom|prénom|société|entreprise|adresse|ville|montant|poste|destinataire|signataire))(?=>)|[a-zà-öø-ÿ][^\W\d_][\w'’-]*(?: [\w'’-]+){0,5}|[A-ZÀ-ÖØ-Þ][\w'’-]*(?: [A-ZÀ-ÖØ-Þ][\w'’-]*){1,5})>''',
 ] }
 severity = "block"
 when = "both"
 override = "send with the brackets as written"
 examples.fire = [
     "Hi [name], here is the summary.",
+    "Hi [first_name], here is the summary.",
+    "Bonjour [prénom], voici le résumé.",
+    "Call me at [phone number 2].",
     "Dear {{first_name}}, thanks for your time.",
     "The meeting is on {date}.",
     "Best regards, <your name>",
     "[Company] is pleased to confirm your place.",
+    "Thanks,\n-- \n[Your Name]\n[Your Title]",
     { text = "Your order", title = "Invoice for [client name]" },
+    { text = "Hello", title = "[Company Name] partnership proposal" },
+    { text = "Hello", title = "Re: [Client] proposal" },
 ]
 examples.pass = [
     "See [the release notes](https://example.org/notes) for details.",
@@ -58,10 +66,18 @@ examples.pass = [
     "Thanks dependabot[bot], merging.",
     "Install it with pip install correspond[mcp] first.",
     "He wrote that it was [sic] final.",
+    "He said it [the plan] was final.",
+    "Il a dit qu'il [le client] viendrait.",
+    "As shown by [Smith et al], it holds.",
     "See [the docs] for the setup.\n\n[the docs]: https://example.org/docs",
+    "See [The Docs] for the setup.\n\n[the docs]: https://example.org/docs",
+    "The log says [ERROR] then [WARN] twice.",
+    "Press [Enter], then [Ctrl] and C.",
+    "Match it with [a-z] only.",
     "<details open><summary>Log</summary>\n\nall green\n</details>",
-    "<h2>Changes</h2>",
+    "<html><head><title>Report</title></head><body><h2>Changes</h2></body></html>",
     "It returns a Promise<void> once the upload ends.",
+    "It takes a List <String> as input.",
     "The template uses ${name} and \\[escaped].",
     "Ping <@example> and <!here> about it.",
 ]
@@ -69,12 +85,12 @@ examples.pass = [
 [[rule]]
 id = "placeholder.marker"
 version = 1
-description = "A drafting marker left in the text: TODO: or TODO at the start of a line, FIXME, XXX, lorem ipsum, Firstname Lastname."
+description = "A drafting marker left in the text: TODO: or FIXME:, a line that is only TODO, XXX, lorem ipsum, Firstname Lastname."
 message = "{match!r} is a drafting marker"
-check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    # TODO and FIXME as a note to oneself (at the start of a line, or followed by a colon),
-    # not a word about one ("I removed the TODO in the parser").
-    '''(?m:^[ \t>*-]*(?:TODO|FIXME)\b|\b(?:TODO|FIXME)\s*:)''',
+check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
+    # TODO and FIXME as a note to oneself (before a colon or a parenthesis, or alone on a
+    # line), not a word about one ("I removed the TODO in the parser").
+    '''(?m:^[ \t>*-]*(?:TODO|FIXME)[ \t]*$)|\b(?:TODO|FIXME)[ \t]*[:(]''',
     '''\bXXX\b''',
     '''(?i:\blorem ipsum\b)''',
     '''(?i:\b(?:first ?name|name) (?:last ?name|surname)\b)''',
@@ -85,7 +101,8 @@ when = "both"
 override = "send with the marker as written"
 examples.fire = [
     "TODO: add the figures",
-    "The figures:\nTODO add them before Friday",
+    "The figures:\nTODO\nThanks",
+    "FIXME(ada): the totals",
     "Dear XXX, thanks for the call.",
     "Lorem ipsum dolor sit amet.",
     "Signed, Firstname Lastname",
@@ -94,6 +111,7 @@ examples.pass = [
     "The figures are in the second table.",
     "I made a todo list for Monday.",
     "I removed the TODO in the parser.",
+    "FIXME comments are banned by the linter.",
     "We agreed on the name last week.",
     "Venue: TBD, we will confirm on Monday.",
 ]
@@ -103,7 +121,7 @@ id = "placeholder.undecided"
 version = 1
 description = "A value still to be decided: TBD, TBC, à définir. Often meant, so a warning."
 message = "{match!r}: is this still to be decided, or was it to be filled in?"
-check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
+check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
     '''\b(?:TBD|TBC|TBA)\b''',
     '''(?i:\bà (?:définir|confirmer|compléter)\b)''',
 ] }
@@ -117,12 +135,13 @@ id = "placeholder.unfilled"
 version = 1
 description = "An amount or a date left as its pattern: XX €, $X, DD/MM/YYYY."
 message = "{match!r} is a value nobody filled in"
-check = { type = "regex", strip = ["quoted", "signature", "urls", "code"], patterns = [
-    '''(?<!\$)\b[Xx]{1,4}(?:[.,][Xx]{1,2})?\s?(?:€|EUR\b|USD\b|\$|£|%)''',
+check = { type = "regex", strip = ["quoted", "urls", "code"], patterns = [
+    # XX € and XX%: a capital X, so "xx%" in someone's notes is left alone
+    '''(?<!\$)\bX{1,4}(?:[.,]X{1,2})?\s?(?:€|EUR\b|USD\b|\$|£|%)''',
     # $X, but not inline math ($x$, $x_1$)
     '''(?<!\$)(?:€|\$|£)\s?[Xx]{1,4}\b(?![$_^])''',
     # a date pattern, unless it describes a format ("as YYYY-MM-DD", "format DD/MM/YYYY")
-    '''(?<!as )(?<!format )(?<!format: )(?<!like )(?<!e\.g\. )(?<!\()\b(?:(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)|MM/DD/(?:YYYY|YY)|YYYY-MM-DD)\b''',
+    '''(?<!as )(?<!be )(?<!in )(?<!use )(?<!format )(?<!format: )(?<!like )(?<!e\.g\. )(?<!\()\b(?:(?:DD|JJ)/MM/(?:YYYY|AAAA|YY|AA)|MM/DD/(?:YYYY|YY)|YYYY-MM-DD)\b''',
 ] }
 severity = "block"
 when = "both"
@@ -138,6 +157,8 @@ examples.pass = [
     "Xavier will join us.",
     "Please write dates as YYYY-MM-DD in the form.",
     "Dates use the format DD/MM/YYYY there.",
+    "Dates must be YYYY-MM-DD.",
+    "xx% according to Ada's notes",
     "where $x$ is the input and $x_1$ the first one",
 ]
 
@@ -154,13 +175,15 @@ when = "both"
 override = "send without attachment"
 examples.fire = [
     "Please find the report attached.",
+    "Please find attached the minutes.",
     "I've attached the slides.",
-    "Attaching the contract for review.",
+    "The contract is attached to this email.",
     "PFA the minutes.",
     "Mon CV est en pièce jointe.",
     "Voir le devis ci-joint.",
     "Voir le devis ci‑joint.",
     "Le contrat en PJ.",
+    "Vous trouverez le devis en pièce jointe.",
     "Je vous joins le planning.",
 ]
 examples.pass = [
@@ -171,9 +194,21 @@ examples.pass = [
     "The name is enclosed in quotes.",
     "This PR fixes the attachments bug.",
     "PJ will join the call.",
+    "PJ: thanks for the review.",
+    "The click listener is attached on mount.",
+    "Event handlers are attached in init().",
+    "Attaching a listener here causes a leak.",
+    "I couldn't open the attached document you sent.",
+    "La pièce jointe que vous m'avez envoyée est illisible.",
+    "I herewith confirm the booking.",
+    "Voir l'article 3 en annexe du contrat.",
+    "I have grown quite attached.",
+    "I've attached the log: [build.log](https://example.org/user-attachments/files/1/build.log)",
     "See the attached screenshot ![screen](https://example.org/s.png)",
     "Thanks.\n\n-----Original Message-----\nPlease find the report attached.",
-    "Thanks.\n\nOn Monday, Ada wrote:\nPlease find the report attached.",
+    "Thanks.\n\nOn Mon, 7 Dec 2026 at 10:00, Ada <ada@example.org> wrote:\nPlease find the report attached.",
+    "Thanks.\n\nOn Mon, 7 Dec 2026 at 10:00, Ada <ada@example.org>\nwrote:\nPlease find the report attached.",
+    "Thanks.\n\nFrom: Ada\nSent: Monday\nSubject: report\n\nPlease find the report attached.",
     { text = "Please find the report attached.", attachments = [{ name = "report.pdf" }] },
 ]
 
@@ -286,25 +321,25 @@ examples.pass = [
 #
 # Whole words or phrases, matched without regard to case, after quoted text, the signature,
 # URLs and code are removed. A hyphen counts as part of a word, so "ci-joint" never matches
-# inside "disjoint". Phrases rather than bare words: "attached" alone is also "attached to
-# this design", "PJ" also someone's initials. Written for correspond (en and fr), in the
+# inside "disjoint". Phrases that point at the sender's own file, rather than bare words:
+# "attached" alone is also "the listener is attached", "PJ" also someone's initials, "la
+# pièce jointe" also the other person's file. Written for correspond (en and fr), in the
 # spirit of the forgotten-attachment lists mail clients ship; the operator's file may add
 # words to a list, and take them out with remove = [...].
 
 [keywords.attachment]
+# "…" stands for up to four words: "please find … attached" is "please find the report attached".
 en = [
-    "is attached", "are attached", "attached is", "attached are", "attached please find",
-    "please find attached", "find attached", "find enclosed", "enclosed please find",
-    "enclosed is", "enclosed are", "I have attached", "I've attached", "I’ve attached",
-    "I attach", "I'm attaching", "I’m attaching", "I am attaching", "attaching",
-    "see attached", "see the attached", "see attachment", "see the attachment",
-    "in the attachment", "as an attachment", "as attachment", "attached file",
-    "attached files", "attached document", "attached documents", "attached.", "attached,",
-    "attached for", "attached herewith", "herewith", "PFA",
+    "please find … attached", "please find attached", "find … attached", "attached please find",
+    "attached you will find", "enclosed please find", "please find … enclosed",
+    "I have attached", "I've attached", "I’ve attached", "I attach", "I'm attaching",
+    "I’m attaching", "I am attaching", "we have attached", "we've attached", "we’ve attached",
+    "attached to this email", "attached to this message", "attached to this mail",
+    "attached here", "see attached", "see the attached", "see attachment", "see the attachment",
+    "in the attachment", "as an attachment", "PFA",
 ]
 fr = [
-    "pièce jointe", "pièces jointes", "en pièce jointe", "en pièces jointes",
-    "ci-joint", "ci-jointe", "ci-joints", "ci-jointes",
-    "en PJ", "PJ :", "PJ:", "voir PJ", "je joins", "je vous joins", "en annexe",
-    "le document joint", "les documents joints", "le fichier joint", "les fichiers joints",
+    "en pièce jointe", "en pièces jointes", "ci-joint", "ci-jointe", "ci-joints", "ci-jointes",
+    "en PJ", "voir PJ", "voir pièce jointe", "je joins", "je vous joins", "nous vous joignons",
+    "vous trouverez … en pièce jointe", "vous trouverez … ci-joint",
 ]
