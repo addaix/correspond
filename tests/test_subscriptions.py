@@ -841,6 +841,7 @@ def test_a_reread_keeps_its_edit_time_when_the_copy_is_deidentified(stores):
 
 def _assert_settled(stores, registry, deid, key):
     """Once restored, a copy is left alone: later syncs neither de-identify it again nor queue or rewrite it (#178)."""
+    subs.set_rule("settled", "Everything.", stores=stores)  # so a re-queue would show
     copy = dict(stores["copies"][key])
     deid.batches.clear()
     for _ in range(3):
@@ -873,11 +874,12 @@ def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified
 class VaryingDeidentifier(FakeDeidentifier):
     """Stable surrogates until ``vary`` is set, then new ones on every call, as a model-based de-identifier's may be: running it again rewrites the copy."""
 
-    vary = False
+    vary, calls = False, 0
 
     def __call__(self, texts, *, learn=True):
         super().__call__(texts, learn=learn)
-        name = f"##NAME_{len(self.batches)}##" if self.vary else "##NAME_1##"
+        self.calls += 1
+        name = f"##VARY_{self.calls}##" if self.vary else "##NAME_1##"
         return [t.replace("Ada", name) for t in texts]
 
 
@@ -901,15 +903,25 @@ def test_a_restored_copy_is_not_rewritten_or_queued_again_when_surrogates_vary(s
     _assert_settled(stores, registry, deid, key)
 
 
-def test_a_copy_stored_with_a_wrong_digest_heals_after_one_sync(stores):
+def test_a_restored_copy_stored_with_the_old_wrong_digest_heals_after_one_sync(stores):
     channel = RereadAll("fake", conversations=demo_channel().conversations)
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    thread = channel.conversations["example/demo"]
+    edited = thread[0].sent_at + timedelta(hours=1)
+    thread[0] = dataclasses.replace(thread[0], text="Ada edited it", edited_at=edited)
     deid = FakeDeidentifier()
     _sync(stores, registry, deidentify=deid)
     key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
-    stores["copies"][key] = {**stores["copies"][key], "digest": "made-by-an-older-version"}
+    # a copy restored by a version before #178: a label moved, its digest one no re-read matches
+    thread[0] = dataclasses.replace(thread[0], edited_at=None, native={"labels": ["new"]})
     _sync(stores, registry, deidentify=deid)
+    stores["copies"][key] = {**stores["copies"][key], "digest": "made-by-an-older-version"}
+    (result,) = _sync(stores, registry, deidentify=deid)
+    healed = stores["copies"][key]
+    assert (result.changed, result.queued) == (0, 0)
+    assert healed["digest"] != "made-by-an-older-version" and healed["edited_at"]
     _assert_settled(stores, registry, deid, key)
 
 
