@@ -926,8 +926,15 @@ def _drafts_report(report: dict) -> dict:
                 lines.append(f"drafts: {name}: {draft_id} {key}")
         for item in entry.get("reported") or ():
             lines.append(f"drafts: {name}: {item['id']} REPORTED by the rulebook: {item.get('line')}")
+        for item in entry.get("by_hand") or ():
+            lines.append(f"drafts: {name}: {item['id']} CHECK BY HAND: {item.get('reason')}")
         lines += [f"drafts: {name}: problem: {p}" for p in entry.get("problems") or ()]
     parts = [f"{n} {k}" for k, n in counts.items() if n]
+    by_hand = sum(len(e.get("by_hand") or ()) for e in report.get("accounts") or ())
+    if by_hand:  # every run, until someone looks: nothing settles it on its own
+        counts["by_hand"] = by_hand
+        parts.append(f"{by_hand} to CHECK BY HAND")
+        needs_operator = True
     reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
     if reported:  # every run, while a blocked adopted draft is in Drafts: it needs the operator
         counts["reported"] = reported

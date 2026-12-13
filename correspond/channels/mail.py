@@ -1442,6 +1442,9 @@ class Email:
         heads = self._fetch(
             conn, uids[-FALLBACK_SCAN:], "(UID BODY.PEEK[HEADER.FIELDS (TO CC DATE)])"
         )
+        if seen["truncated"]:  # how far back the comparison reached: older records were not wholly looked at
+            dates = [d for d in (_header_date(raw) for _, raw in heads) if d is not None]
+            seen["compared_from"] = min(dates) if dates else None
         kept = [
             uid
             for uid, raw in heads

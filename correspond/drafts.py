@@ -701,6 +701,9 @@ def send_draft(
 
 #: How far a sent copy's Date may be before its draft was made and still be its copy (clocks differ).
 CLOCK_SKEW = timedelta(minutes=5)
+#: How far before a record was made a message in Sent may be dated and still be looked at as
+#: possibly its copy (never taken as it: that needs :data:`CLOCK_SKEW`): a sender's clock far behind.
+NEAR_SLACK = timedelta(days=1)
 #: How long a record found discarded is still looked for in Sent, by its Message-ID only.
 DISCARDED_FOLLOWED = timedelta(days=30)
 #: How long a draft must stay gone from Drafts, with nothing in Sent, before it counts as discarded
@@ -761,9 +764,11 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     with os.fdopen(fd, "w", encoding="ascii") as handle:
         handle.write(secrets.token_hex(HASH_KEY_BYTES))
     try:
-        if empty:
-            os.replace(aside, path)
-            return read() or b""
+        if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
+            try:
+                os.rename(path, path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}"))
+            except FileNotFoundError:
+                pass
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
@@ -866,14 +871,17 @@ def _fingerprint(record: Mapping[str, Any], key: bytes) -> dict:
 def _floor(
     record: Mapping[str, Any], last_read: datetime | None = None, *, low: bool = False
 ) -> datetime | None:
-    """How a sent copy of ``record`` is dated (:data:`CLOCK_SKEW` allowed). ``low``: not before it
-    was made (where Sent is searched, and what may be it). Otherwise not before it was last found
+    """How a sent copy of ``record`` is dated (:data:`CLOCK_SKEW` allowed). ``low``: not before a
+    day before it was made (:data:`NEAR_SLACK`: where Sent is searched, and what may be it). Otherwise not before it was last found
     in Drafts either: ``last_read`` (the last run that read Drafts) while its observation is
     ``draft``, else the time frozen when it left Drafts (what is taken as its copy). A copy dated
     between the two is the sender's clock or a phone that synced late, or another message:
     told apart by hand, never decided."""
     mailbox = record.get("mailbox") or {}
-    times = [parse_time(record.get("created_at"))]
+    made = parse_time(record.get("created_at"))
+    if low:  # what may be it: a sender's clock may be far behind (IMAP SINCE is by day anyway)
+        return made - NEAR_SLACK if made else None
+    times = [made]
     if not low:
         times.append(parse_time(mailbox.get("last_in_drafts")))
     if not low and (mailbox.get("observed") or {}).get("state") == "draft":
@@ -995,21 +1003,25 @@ def _observe(
                 and c["files"] == mine["files"]
             ]
             early = [c for c in full if not after(c, high)]
-            if early:  # a copy from before it was last seen in Drafts: by hand
-                unknown(
-                    f"a message in {sent_folder!r} has its text and recipients but is dated before "
-                    "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand"
-                )
-                continue
-            pending.append((record, near, full))
-    taken: dict[str, int] = {}
-    for _, _, full in pending:
+            pending.append((record, near, full, early, floor))
+    taken: dict[str, int] = {}  # every full match counts, an early one too: a copy is one draft's at most
+    for _, _, full, _, _ in pending:
         for c in full:
             taken[c["message_id"]] = taken.get(c["message_id"], 0) + 1
-    truncated = bool(seen.get("truncated"))
-    for record, near, full in pending:
+    compared_from = seen.get("compared_from")
+    for record, near, full, early, floor in pending:
         rid = record["id"]
-        if len(full) == 1 and taken[full[0]["message_id"]] > 1:
+        # only the newest messages were compared: a record dated before them was not wholly looked at
+        truncated = bool(seen.get("truncated")) and (
+            compared_from is None or floor is None or floor < compared_from
+        )
+        if early:  # a copy from before it was last seen in Drafts: by hand
+            found[rid] = {
+                "state": "unknown",
+                "reason": f"a message in {sent_folder!r} has its text and recipients but is dated before "
+                "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand",
+            }
+        elif len(full) == 1 and taken[full[0]["message_id"]] > 1:
             found[rid] = {
                 "state": "unknown",
                 "reason": f"one message in {sent_folder!r} matches {taken[full[0]['message_id']]} drafts: check by hand which one went",
@@ -1371,7 +1383,7 @@ def reconcile(
     for name in names:
         entry: dict[str, Any] = {
             "account": name, "ok": True, "sent": [], "discarded": [], "gone": [], "reopened": [],
-            "rechecked": [], "unknown": [], "adopted": [], "reported": [], "problems": [],
+            "rechecked": [], "unknown": [], "adopted": [], "reported": [], "by_hand": [], "problems": [],
             "unchanged": 0,
         }  # fmt: skip
         report["accounts"].append(entry)
@@ -1401,7 +1413,12 @@ def reconcile(
             from correspond.stores import json_folder
 
             cursors = json_folder("drafts-sync", data_dir=data_dir)
-        last_read = parse_time((cursors.get(name) or {}).get("drafts_read_at"))
+        cursor_problems: list[str] = []
+        try:
+            last_read = parse_time((cursors.get(name) or {}).get("drafts_read_at"))
+        except (OSError, ValueError, TypeError, AttributeError) as error:  # the floor stays lower: safe
+            cursor_problems.append(f"could not read when Drafts was last read: {error}")
+            last_read = None
         wanted = set().union(*(_fingerprint(r, key)["each"] for r in open_ones))
         try:
             seen = read_drafts(
@@ -1416,7 +1433,7 @@ def reconcile(
             failed(str(error), error.kind, bool(getattr(error, "retryable", False)))
             entry["unknown"] = [r["id"] for r in mine]
             continue
-        entry["problems"] = list(seen.get("problems") or ())
+        entry["problems"] = [*cursor_problems, *(seen.get("problems") or ())]
         entry["folders"] = {
             "drafts": seen.get("drafts_folder"),
             "sent": seen.get("sent_folder"),
@@ -1439,6 +1456,10 @@ def reconcile(
             )
             if what != "unchanged":
                 entry[what].append(record["id"])
+            seen_now = observed.get(record["id"]) or {}
+            if seen_now.get("state") == "unknown" and "check by hand" in str(seen_now.get("reason")):
+                # every run until someone looks: an open record nothing will settle on its own
+                entry["by_hand"].append({"id": record["id"], "reason": seen_now["reason"]})
             if (
                 _blocked_adopted(record)
                 and (observed.get(record["id"]) or {}).get("state") == "draft"

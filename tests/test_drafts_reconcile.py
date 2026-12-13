@@ -770,3 +770,48 @@ def test_a_cursor_that_cannot_be_written_is_a_problem_not_a_lost_report(mailbox)
     mailbox["cursors"] = Unwritable()
     entry = _sync(mailbox)["accounts"][0]
     assert any("Drafts was read" in p for p in entry["problems"])
+
+
+# ------------------------------------------------------------------ review of 2744e33 (#177)
+
+
+def test_one_old_open_record_never_turns_the_fallback_off_for_the_newer_ones(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 2)
+    old = _made(mailbox, text="An old idea.")
+    mailbox["store"][old["id"]] = {**mailbox["store"][old["id"]], "created_at": (NOW - timedelta(days=30)).isoformat()}
+    mailbox["box"].take("[Gmail]/Drafts", old["message_id"])  # left Drafts: its window is a month wide
+    for n in range(3):
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail(f"Other {n}.", message_id=f"<o{n}@x.example.org>",
+                                                      date=NOW - timedelta(days=20 - n)))  # fmt: skip
+    record = _made(mailbox)
+    _sent_by_client(mailbox, record, message_id="<rewritten@mail.example.org>")
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["sent"] == [record["id"]], entry
+    assert old["id"] not in entry["sent"] and old["id"] not in entry["discarded"]
+
+
+def test_a_twins_early_copy_is_never_given_to_the_other_twin(mailbox):
+    first = _made(mailbox)
+    _sync(mailbox, now=NOW + timedelta(minutes=60))  # first seen in Drafts at +60 min
+    twin = _made(mailbox)
+    mailbox["store"][twin["id"]] = {**mailbox["store"][twin["id"]], "created_at": (NOW + timedelta(minutes=50)).isoformat()}
+    mailbox["box"].take("[Gmail]/Drafts", first["message_id"])
+    mailbox["box"].take("[Gmail]/Drafts", twin["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<phone@mail.example.org>",
+                                                  date=NOW + timedelta(minutes=52)))  # a phone 10 minutes slow
+    report = _sync(mailbox, now=NOW + timedelta(hours=2))
+    entry = report["accounts"][0]
+    assert entry["sent"] == [] and mailbox["log"] == {}, entry
+    assert {i["id"] for i in entry["by_hand"]} >= {first["id"]}
+    assert tools._drafts_report(report)["needs_operator"]
+
+
+def test_a_copy_from_a_sender_clock_far_behind_is_never_discarded(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<slow@mail.example.org>",
+                                                  date=NOW - timedelta(minutes=40)))  # fmt: skip
+    entry = _discard(mailbox)["accounts"][0]
+    assert entry["discarded"] == [] and mailbox["store"][record["id"]]["state"] != "abandoned", entry
