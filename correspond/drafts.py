@@ -766,7 +766,8 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     try:
         if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
             try:
-                os.rename(path, path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}"))
+                if path.stat().st_size == 0:  # still the empty one: another run may have made its key since
+                    os.rename(path, path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}"))
             except FileNotFoundError:
                 pass
         os.link(aside, path)  # fails if another run linked its key first: that one wins
@@ -984,12 +985,15 @@ def _observe(
                 return when is None or (c["sent_at"] is not None and c["sent_at"] >= when)
 
             dated = [c for c in candidates if after(c, floor)]
+            made = parse_time(record.get("created_at"))
+            made = made - CLOCK_SKEW if made else None  # another text to its people: no day of slack
             near = [
                 c
                 for c in dated
                 if (mine["text"] and c["text"] == mine["text"])
                 or (
                     c["each"] & mine["each"]
+                    and after(c, made)
                     and not (mine["thread"] and c["threads"] and mine["thread"] not in c["threads"])
                 )
             ]
@@ -1008,22 +1012,22 @@ def _observe(
     for _, _, full, _, _ in pending:
         for c in full:
             taken[c["message_id"]] = taken.get(c["message_id"], 0) + 1
-    compared_from = seen.get("compared_from")
+    truncated_for = seen.get("truncated_for") or {}
     for record, near, full, early, floor in pending:
         rid = record["id"]
-        # only the newest messages were compared: a record dated before them was not wholly looked at
-        truncated = bool(seen.get("truncated")) and (
-            compared_from is None or floor is None or floor < compared_from
-        )
+        # whether Sent holds a message since this record's own floor that was not compared
+        truncated = bool(truncated_for.get(record["message_id"], seen.get("truncated")))
         if early:  # a copy from before it was last seen in Drafts: by hand
             found[rid] = {
                 "state": "unknown",
+                "by_hand": True,
                 "reason": f"a message in {sent_folder!r} has its text and recipients but is dated before "
                 "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand",
             }
         elif len(full) == 1 and taken[full[0]["message_id"]] > 1:
             found[rid] = {
                 "state": "unknown",
+                "by_hand": True,
                 "reason": f"one message in {sent_folder!r} matches {taken[full[0]['message_id']]} drafts: check by hand which one went",
             }
         elif len(full) == 1 and truncated:
@@ -1043,11 +1047,13 @@ def _observe(
         elif full:
             found[rid] = {
                 "state": "unknown",
+                "by_hand": True,
                 "reason": f"{len(full)} messages in {sent_folder!r} match it: check by hand which one it is",
             }
         elif near:
             found[rid] = {
                 "state": "unknown",
+                "by_hand": True,
                 "reason": f"a message in {sent_folder!r} since it was drafted could be it (its text to other people, or other text to its recipients): check by hand",
             }
         elif truncated:
@@ -1459,7 +1465,7 @@ def reconcile(
             if what != "unchanged":
                 entry[what].append(record["id"])
             seen_now = observed.get(record["id"]) or {}
-            if seen_now.get("state") == "unknown" and "check by hand" in str(seen_now.get("reason")):
+            if seen_now.get("state") == "unknown" and seen_now.get("by_hand"):
                 # every run until someone looks: an open record nothing will settle on its own
                 entry["by_hand"].append({"id": record["id"], "reason": seen_now["reason"]})
             if (

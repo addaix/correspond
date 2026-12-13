@@ -1302,8 +1302,10 @@ class Email:
           Sent dated from the earliest of those, the newest :data:`FALLBACK_SCAN` by their
           headers, kept when ``fallback_match(their To and Cc)`` says so, each as
           ``{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
-          attachments}`` (``attachments``: their SHA-256s); and ``truncated`` when Sent held
-          more since then. Nothing is scanned when Drafts could not be read.
+          attachments}`` (``attachments``: their SHA-256s); ``truncated`` when Sent held
+          more since then, and ``truncated_for`` (``{Message-ID: bool}``): whether a message
+          Sent holds since that draft's own floor was left out of the comparison (asked of
+          the server, by UID: a message's Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.
 
         ``drafts_error`` and ``sent_error`` say a folder could not be read. Raises
         :class:`ChannelError` only when the mailbox cannot be reached at all.
@@ -1353,11 +1355,12 @@ class Email:
                 )  # fmt: skip
             except (ChannelError, imaplib.IMAP4.error) as error:
                 unread("drafts", drafts_folder, error)
-            floors = [
-                at
+            pending = {
+                message_id: at
                 for message_id, at in fallback.items()
                 if message_id not in seen["in_drafts"] and at is not None
-            ]
+            }
+            floors = list(pending.values())
             scan = bool(floors and fallback_match and not seen["drafts_error"])
             if sent_ids or scan:
                 try:
@@ -1368,7 +1371,7 @@ class Email:
                         if found is not None:
                             seen["in_sent"][message_id] = found
                     if scan:
-                        self._sent_candidates(conn, seen, min(floors), fallback_match)
+                        self._sent_candidates(conn, seen, pending, fallback_match)
                 except (ChannelError, imaplib.IMAP4.error) as error:
                     unread("sent", sent_folder, error)
         return seen
@@ -1433,18 +1436,23 @@ class Email:
         self,
         conn: Any,
         seen: dict,
-        since: datetime,
+        floors: Mapping[str, datetime],
         match: Callable[[Sequence[str]], bool],
     ) -> None:
-        """The messages in the selected Sent folder from ``since`` whose To and Cc ``match`` takes: headers first, the whole message only for those."""
+        """The messages in the selected Sent folder from the earliest of ``floors`` whose To and Cc ``match`` takes: headers first, the whole message only for those."""
+        since = min(floors.values())
         uids = self._search(conn, ["SINCE", _imap_date(since - timedelta(days=1))])
         seen["truncated"] = len(uids) > FALLBACK_SCAN
+        compared, by_day = set(uids[-FALLBACK_SCAN:]), {}
+        seen["truncated_for"] = {}
+        for message_id, floor in floors.items():
+            day = _imap_date(floor - timedelta(days=1))
+            if seen["truncated"] and day not in by_day:  # what Sent holds since this floor, by the server
+                by_day[day] = not set(self._search(conn, ["SINCE", day])) <= compared
+            seen["truncated_for"][message_id] = by_day.get(day, False)
         heads = self._fetch(
             conn, uids[-FALLBACK_SCAN:], "(UID BODY.PEEK[HEADER.FIELDS (TO CC DATE)])"
         )
-        if seen["truncated"]:  # how far back the comparison reached: older records were not wholly looked at
-            dates = [d for d in (_header_date(raw) for _, raw in heads) if d is not None]
-            seen["compared_from"] = min(dates) if dates else None
         kept = [
             uid
             for uid, raw in heads

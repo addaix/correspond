@@ -828,3 +828,44 @@ def test_an_adopted_html_draft_is_checked_as_its_html_without_the_quote(mailbox,
     mailbox["box"].put("[Gmail]/Drafts", html.as_bytes())
     entry = _sync(mailbox)["accounts"][0]
     assert entry["adopted"] and entry["reported"] == [], entry
+
+
+# ------------------------------------------------------------------ review of the per-record truncation (#177)
+
+
+def test_a_late_upload_with_an_old_date_never_hides_a_records_copy(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 2)
+    old = _made(mailbox, text="An old idea.")
+    mailbox["store"][old["id"]] = {**mailbox["store"][old["id"]], "created_at": (NOW - timedelta(days=60)).isoformat()}
+    mailbox["box"].take("[Gmail]/Drafts", old["message_id"])
+    record = _made(mailbox)
+    _sent_by_client(mailbox, record, message_id="<rewritten@mail.example.org>")
+    for n, days in enumerate((1, 50)):  # arrived after its copy, one dated 50 days back (a phone's late upload)
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail(f"Other {n}.", message_id=f"<late{n}@x.example.org>",
+                                                      to="grace@example.org", date=NOW - timedelta(days=days)))  # fmt: skip
+    entry = _discard(mailbox)["accounts"][0]
+    assert record["id"] not in entry["discarded"] and mailbox["store"][record["id"]]["state"] != "abandoned", entry
+
+
+def test_another_text_to_the_same_person_the_day_before_is_not_its_copy(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Something else entirely.", message_id="<morning@x.example.org>",
+                                                  date=NOW - timedelta(hours=3)))  # fmt: skip
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    entry = _discard(mailbox)["accounts"][0]
+    assert entry["discarded"] == [record["id"]] and entry["by_hand"] == [], entry
+
+
+def test_an_unknown_because_sent_was_too_full_is_not_an_operator_task(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 1)
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    for n in range(3):
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail(f"Other {n}.", message_id=f"<o{n}@x.example.org>",
+                                                      to="grace@example.org", date=NOW + timedelta(minutes=n)))  # fmt: skip
+    entry = _sync(mailbox)["accounts"][0]
+    assert mailbox["store"][record["id"]]["mailbox"]["observed"]["state"] == "unknown" and entry["by_hand"] == []
