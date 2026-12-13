@@ -865,7 +865,9 @@ def _store(
         # the digest of the original with its edit time back, taken before the record
         # carries a digest of its own, so a restored copy matches on the next re-read (#178)
         with_edit = (
-            _digest({**record, "edited_at": earlier["edited_at"]}, tag) if unedited else None
+            _digest({**record, "edited_at": earlier["edited_at"]}, tag)
+            if unedited
+            else None
         )
         if unedited and with_edit == earlier.get("digest"):
             record["edited_at"] = earlier[
