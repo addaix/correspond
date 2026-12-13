@@ -375,7 +375,7 @@ def draft(
     if at_draft.blocked:
         return _failure(
             at_draft.reason(),
-            "rulebook",
+            at_draft.error_kind or "rulebook",
             check=_check_line(at_draft, "draft"),
             findings=[f.to_dict() for f in at_draft.findings],
             dry_run=dry_run,

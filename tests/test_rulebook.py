@@ -699,3 +699,72 @@ def test_the_check_tool_has_an_exit_status_per_outcome(fake):
     bad = tools.check("fake:example/demo", "x", record="[1]")
     assert (bad["error_kind"], exit_status(bad)) == ("validation", 1)
     assert exit_status(tools.check("fake:example/demo", "Hello Ada.")) == 0
+
+
+# ------------------------------------------------------------- review round 1 of #179
+
+
+def test_an_operator_severity_holds_on_every_channel_and_channel_entries_merge(tmp_path):
+    path = tmp_path / "rulebook.toml"
+
+    def book(entry):
+        path.write_text(f'[[rule]]\nid = "placeholder.marker"\n{entry}\n', encoding="utf-8")
+        return rulebook.load(path, base=SHIPPED)
+
+    def outcome(channel, entry):
+        return rulebook.check("TODO: x", when="send", channel=channel, rulebook=book(entry)).outcome
+
+    # the operator's own severity wins over the shipped per-channel one
+    assert outcome("github", 'severity = "off"') == "pass"
+    assert outcome("github", 'severity = "block"') == "block"
+    # an entry for another channel keeps the shipped github one (merged, not replaced)
+    assert outcome("github", 'channel_severity = { slack = "off" }') == "warn"
+    assert outcome("slack", 'channel_severity = { slack = "off" }') == "pass"
+    # "inherit" drops a shipped entry; names are not case-sensitive
+    assert outcome("github", 'channel_severity = { github = "inherit" }') == "block"
+    assert outcome("github", 'channel_severity = { GitHub = "note" }') == "note"
+
+
+def test_a_bare_blockquote_is_the_senders_own_indented_text():
+    indented = '<p>Hello,</p><blockquote style="margin:0 0 0 40px;border:none">Dear [Name], TODO</blockquote>'
+    assert rulebook.check({"text": "", "html": indented}, when="send", rulebook=SHIPPED).blocked
+    cited = '<p>Hello,</p><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc">TODO</blockquote>'
+    assert rulebook.html_text(cited, quoted=False) == "Hello,"
+
+
+def test_both_the_plain_part_and_the_html_part_are_checked():
+    found = rulebook.check({"text": "Dear [Name],", "html": "<p>Hi Ada</p>"}, when="send", rulebook=SHIPPED)
+    assert found.blocked
+
+
+def test_html_cells_signatures_and_code_are_read_as_a_mail_client_shows_them():
+    assert rulebook.html_text("<table><tr><td>Dear</td><td>[Name]</td></tr></table>") == "Dear\n[Name]"
+    signed = '<p>Thanks.</p><div class="gmail_signature">Firstname Lastname</div>'
+    assert rulebook.html_text(signed, signature=False) == "Thanks."
+    assert rulebook.html_text("<p>Run</p><pre>TODO = 1</pre>", code=False) == "Run"
+    shown = '<p>See the attached screenshot</p><img src="https://example.org/user-attachments/assets/1">'
+    assert not rulebook.check({"text": "", "html": shown}, when="send", rulebook=SHIPPED).blocked
+
+
+def test_deeply_nested_quoted_html_ends_and_keeps_what_follows():
+    html = '<div class="gmail_quote">' + "<div>" * 2000 + "TODO" + "</span>" * 2000 + "</div>" * 2001
+    assert rulebook.html_text(html + "<p>after</p>", quoted=False) == "after"
+
+
+def test_a_check_flag_must_be_true_or_false(tmp_path):
+    path = tmp_path / "rulebook.toml"
+    path.write_text(
+        '[[rule]]\nid = "my.rule"\nversion = 1\ndescription = "d"\nmessage = "m"\n'
+        'check = { type = "keywords", lists = "attachment", unless_negated = "false" }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(rulebook.RulebookUnavailable, match="unless_negated is true or false"):
+        rulebook.load(path, base=SHIPPED)
+
+
+def test_a_moved_conversation_has_one_error_kind_everywhere():
+    record = {"newer_messages": [{"id": "m3"}]}
+    verdict = rulebook.check("Sounds good.", when="send", record=record, rulebook=SHIPPED)
+    assert verdict.error_kind == "conversation_moved"
+    assert rulebook.check("Hi [name]", when="send", rulebook=SHIPPED).error_kind == "rulebook"
+    assert rulebook.check("Hello.", when="send", rulebook=SHIPPED).error_kind is None

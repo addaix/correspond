@@ -788,7 +788,7 @@ def _rulebook(
         lines["rulebook_findings"] = [f.to_dict() for f in verdict.findings]
     if verdict.overrides:
         lines["rulebook_overrides"] = [dict(o) for o in verdict.overrides]
-    return lines, (("rulebook", verdict.reason()) if verdict.blocked else None)
+    return lines, ((verdict.error_kind, verdict.reason()) if verdict.blocked else None)
 
 
 def _channel_names(ref: ConversationRef) -> tuple[str, ...]:

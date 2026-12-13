@@ -134,9 +134,10 @@ examples.pass = [
     "We agreed on the name last week.",
     "Venue: TBD, we will confirm on Monday.",
     # an HTML reply: the quoted earlier message (Gmail, Outlook, a blockquote) is not this one
-    { html = '<p>Thanks, done.</p><div class="gmail_quote">On Mon, 2 Nov 2026 at 09:00, ada@example.org wrote:<blockquote>TODO: send the figures</blockquote></div>' },
-    { html = '<p>Thanks, done.</p><div id="divRplyFwdMsg"></div><p>From: ada@example.org</p><p>TODO: send the figures</p>' },
-    { html = "<p>Thanks, done.</p><!--[if mso]><p>TODO: an Outlook-only note</p><![endif]-->" },
+    { html = '<p>Thanks, done.</p><div class="gmail_quote"><blockquote>TODO: send the figures</blockquote></div>' },
+    { html = '<p>Thanks, done.</p><blockquote type="cite">TODO: send the figures</blockquote>' },
+    { html = '<p>Thanks, done.</p><div id="divRplyFwdMsg"></div><p>TODO: send the figures</p>' },
+    { html = "<p>Thanks, done.</p><!--[if gte mso 9]><xml><o:OfficeDocumentSettings>TODO</o:OfficeDocumentSettings></xml><![endif]-->" },
 ]
 
 [[rule]]
@@ -215,6 +216,10 @@ examples.fire = [
     "Vous trouverez le devis en pièce jointe.",
     "Je vous joins le planning.",
     "Not sure you got it, so see the attached.",
+    "I'm not in today but see the attached report.",
+    "Not urgent but please see attached.",
+    "No rush, see attached.",
+    "Pas de souci, voir le devis ci-joint.",
 ]
 examples.pass = [
     "I'll send the report tomorrow.",
@@ -237,6 +242,7 @@ examples.pass = [
     "Could you send the PDF as an attachment?",
     "I can't see the attached file.",
     "I don't see the attached PDF in your mail.",
+    "Je n'ai pas reçu la pièce jointe.",
     "There was nothing in the attachment.",
     "I can't find the invoice you attached.",
     "I attach great importance to this.",
