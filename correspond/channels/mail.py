@@ -1184,44 +1184,64 @@ class Email:
                     if isinstance(literal, bytes)
                     else str(literal)
                 )
-            elif name.startswith('"') and name.endswith('"') and len(name) > 1:
+            elif name.startswith('"'):
+                if len(name) < 2 or not name.endswith('"'):
+                    continue  # an unterminated quoted name: not a folder
                 name = re.sub(r"\\(.)", r"\1", name[1:-1])
             if name:
                 return _folder_name(name)
         return "Drafts"
 
-    def discard_draft(self, platform_draft_id: Any) -> str:
+    def discard_draft(self, platform_draft_id: Any) -> dict:
         """Remove a saved draft once it was sent, so it cannot be sent a second time from a mail client.
 
-        It is flagged ``\\Deleted`` and, where the server has UIDPLUS, expunged by its UID
-        alone. Returns what was done; never raises (the message already went out).
+        It is flagged ``\\Deleted`` and expunged by its UID alone (``UID EXPUNGE``: a
+        ``platform_draft_id`` exists only when the server answered ``APPENDUID``, so it has
+        UIDPLUS). Returns ``{"outcome", "reason"}``: ``removed``, ``not_found`` (no message
+        has that UID any more: edited or deleted in a mail client), or ``left`` (still
+        there, or unknown). Never raises: the message already went out.
         """
         where = platform_draft_id if isinstance(platform_draft_id, Mapping) else {}
-        folder, uid = where.get("folder"), where.get("uid")
+        folder, uid = where.get("folder"), str(where.get("uid") or "")
+
+        def outcome(kind: str, reason: str) -> dict:
+            return {"outcome": kind, "reason": reason}
+
         if not folder or not uid:
-            return (
-                "left in Drafts: its place there is unknown (the server has no UIDPLUS)"
+            return outcome(
+                "left", "its place in Drafts is unknown (the server has no UIDPLUS)"
             )
         try:
             with self._imap() as conn:
                 typ, _ = conn.select(_quote(_mailbox(folder)))
                 if typ != "OK":
-                    return f"left in Drafts: {folder!r} could not be opened"
+                    return outcome("left", f"{folder!r} could not be opened")
                 if str(_last(conn.response("UIDVALIDITY")) or "") != str(
                     where.get("uidvalidity")
                 ):
-                    return f"left in Drafts: {folder!r} was renumbered since the draft was saved"
-                typ, _ = conn.uid("STORE", str(uid), "+FLAGS", "(\\Deleted)")
+                    return outcome(
+                        "left", f"{folder!r} was renumbered since the draft was saved"
+                    )
+                typ, data = conn.uid("STORE", uid, "+FLAGS", "(\\Deleted)")
                 if typ != "OK":
-                    return "left in Drafts: the server refused to flag it"
-                if "UIDPLUS" in {
-                    str(c).upper() for c in getattr(conn, "capabilities", ())
-                }:
-                    conn.uid("EXPUNGE", str(uid))
-                    return "removed from Drafts"
-                return "flagged deleted in Drafts (the server expunges it)"
-        except (ChannelError, OSError, imaplib.IMAP4.error) as error:
-            return f"left in Drafts: {error}"
+                    return outcome("left", "the server refused to flag it")
+                answered = b" ".join(
+                    d if isinstance(d, bytes) else str(d or "").encode()
+                    for d in data or []
+                )
+                if not re.search(rb"\bUID " + uid.encode() + rb"\b", answered):
+                    return outcome(
+                        "not_found",
+                        "no draft has that UID any more (edited or deleted in a mail client): check Drafts by hand",
+                    )
+                typ, _ = conn.uid("EXPUNGE", uid)
+                if typ != "OK":
+                    return outcome(
+                        "left", "flagged deleted, but the server refused to expunge it"
+                    )
+                return outcome("removed", "removed from Drafts")
+        except Exception as error:  # noqa: BLE001 - the message went out: report, never raise
+            return outcome("left", f"{type(error).__name__}: {error}")
 
     def _send(
         self,

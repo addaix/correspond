@@ -246,7 +246,7 @@ def test_an_abandoned_record_is_never_sent(fake):
 class FakeDrafts:
     """An IMAP server with a Drafts folder: LIST marks it, APPEND stores what is saved."""
 
-    capabilities = ("IMAP4REV1", "UIDPLUS")
+    capabilities = ("IMAP4REV1",)  # as imaplib keeps them: from before the login
 
     def __init__(self, name="[Gmail]/Drafts"):
         self.name = name
@@ -260,8 +260,12 @@ class FakeDrafts:
     def response(self, code):
         return code, [b"7"] if code == "UIDVALIDITY" else [None]
 
+    gone = False  # the draft was edited in a mail client: its UID no longer exists
+
     def uid(self, command, *args):
         (self.stored if command == "STORE" else self.expunged).append(args)
+        if command == "STORE" and not self.gone:
+            return "OK", [f"1 (UID {args[0]} FLAGS (\\Deleted \\Draft))".encode()]
         return "OK", [None]
 
     def list(self):
@@ -322,7 +326,21 @@ def test_an_email_draft_is_appended_to_drafts_and_sent_with_the_same_message_id(
     assert [s["fingerprint"] for s in sends.values()] == [record["body_hash"]]
     # the saved copy leaves Drafts, so a mail client cannot send it a second time
     assert imap.stored == [("42", "+FLAGS", "(\\Deleted)")] and imap.expunged == [("42",)]
-    assert store[record["id"]]["platform_draft"] == "removed from Drafts"
+    assert store[record["id"]]["platform_draft"]["outcome"] == "removed"
+    imap.gone = True
+    assert (
+        Email(imap=lambda: imap).discard_draft(record["platform_draft_id"])["outcome"]
+        == "not_found"
+    )
+
+    class Broken(FakeDrafts):
+        def select(self, mailbox, readonly=False):
+            raise ValueError("a reply it could not parse")
+
+    assert (
+        Email(imap=lambda: Broken()).discard_draft(record["platform_draft_id"])["outcome"]
+        == "left"
+    )
 
 
 def test_the_drafts_folder_setting_wins_and_a_server_without_one_gets_drafts(monkeypatch):
@@ -471,3 +489,28 @@ def test_pairs_take_a_command_with_semicolons_one_per_line_and_a_precondition_wi
     assert _pairs("cv.pdf=https://example.org/p?a=1", "shown") == {
         "cv.pdf": "https://example.org/p?a=1"
     }
+
+
+def test_a_failed_record_reads_back_before_any_retry_and_a_passed_date_does_not_hide_it(
+    fake,
+):
+    store, sends = {}, {}
+    draft_id = _draft(fake, store, stale_when="2026-11-04")["draft"]["id"]
+    fake["fake"].fail_next = "unavailable"
+    drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=NOW
+    )
+    later = NOW + timedelta(days=3)
+    drafts.mark(draft_id, store=store, registry=fake, now=later)
+    assert store[draft_id]["state"] == "failed"
+    again = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log={}, sends=sends, now=later
+    )
+    assert not again.ok and again.error_kind == "unconfirmed" and fake["fake"].sent == []
+
+
+def test_an_email_dry_run_has_no_body_hash_yet(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    made = drafts.draft("email:ada@example.org", "Hello.", dry_run=True, store={},
+                        registry={"email": Email(imap=lambda: FakeDrafts())}, now=NOW)  # fmt: skip
+    assert made["ok"] and made["draft"]["body_hash"] is None

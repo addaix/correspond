@@ -404,7 +404,12 @@ def draft(
         plan = {
             "platform_draft": f"{adapter.name} has no drafts: correspond holds the text until the send"
         }
-    record["body_hash"] = fingerprint(parsed.encoded, _as_sent(record, adapter))
+    # a dry run of a channel that picks the Message-ID when saving cannot know the hash yet
+    record["body_hash"] = (
+        None
+        if dry_run and callable(save)
+        else fingerprint(parsed.encoded, _as_sent(record, adapter))
+    )
     if not dry_run:
         records = _store(store)
         while record["id"] in records:  # never overwrite another record
@@ -536,7 +541,7 @@ def _recheck(record: dict, *, registry: Any, rulebook: Any, now: datetime) -> di
     from correspond import rulebook as rules
 
     ref = ConversationRef.parse(record["ref"])
-    if record.get("state") != "stale" and (why := _moved(record, now)):
+    if record.get("state") not in ("stale", "failed") and (why := _moved(record, now)):
         record["stale_reason"] = why
         _set_state(record, "stale", now, note=why)
     subject = Draft(
@@ -600,21 +605,15 @@ def send_draft(
             error_kind="validation",
         )
     current = _now(now)
-    if record.get("state") != "stale" and (why := _moved(record, current)):
+    if record.get("state") not in ("stale", "failed") and (
+        why := _moved(record, current)
+    ):
         record["stale_reason"] = why
         _set_state(record, "stale", current, note=why)
         if not dry_run:
             records[draft_id] = record
-    if record.get("state") == "failed":
-        return SendResult(
-            ok=False,
-            channel=ConversationRef.parse(record["ref"]).channel,
-            conversation=record["ref"],
-            operation="send",
-            dry_run=dry_run,
-            error=f"{draft_id} failed in a way that may have gone out: check the conversation, then `draft-mark {draft_id} --retry` to send it again",
-            error_kind="unconfirmed",
-        )
+    # a failed record goes through with the key of the attempt that may have gone out: the
+    # send posts nothing new, it reads back, and finds it (sent) or says it cannot tell
     adapter, ref = ops._adapter_for(record["ref"], "send", registry)
     to_send = _as_sent(record, adapter)
     result = ops.send(
@@ -652,11 +651,16 @@ def send_draft(
         _set_state(record, "stale", current, note=record["stale_reason"])
     elif result.error_kind in ops.MAY_HAVE_GONE_OUT:
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
-    if "rulebook" in result.plan:
+        result = dataclasses.replace(
+            result,
+            error=f"{result.error}; once you have checked it did not go out, `draft-mark {draft_id} --retry` sends it again",
+        )
+    if "rulebook" in result.plan:  # the send's own verdict (an override changes it)
         record["check"] = {
-            **(record.get("check") or {}),
             "when": "send",
             "line": result.plan["rulebook"],
+            "rules": (record.get("check") or {}).get("rules"),
+            "overridden": override or None,
         }
     records[draft_id] = record
     return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})
