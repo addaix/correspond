@@ -101,6 +101,7 @@
    registry
    render
    routing
+   rulebook
    sendlog
    settings
    stores

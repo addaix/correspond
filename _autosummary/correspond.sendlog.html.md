@@ -5,7 +5,8 @@ The record of every real send: what correspond already said, and where.
 A send is recorded when it goes out (`state` `sent`; a write that failed in a way that may still have posted is recorded `unconfirmed`), with or without an `idempotency_key`: the
 conversation, the time, the message id and link, the draft’s fingerprint
 ([`correspond.idempotency.fingerprint()`](correspond.idempotency.html.md#correspond.idempotency.fingerprint)) and the `approval` and `rests_on`
-references the caller passed, untouched. **The text is never kept**: the fingerprint says
+references the caller passed, untouched, and the outbound rulebook findings it overrode, with
+their reasons. **The text is never kept**: the fingerprint says
 whether a draft is one already sent, and the conversation itself holds the words.
 [`sent()`](#correspond.sendlog.sent) lists the records (`correspond sent <ref> [--since]`). The default store is
 files under the data root ([`correspond.stores.sent_store()`](correspond.stores.html.md#correspond.stores.sent_store)); a `dict` replaces it in
@@ -24,9 +25,12 @@ tests. A send made with another tool leaves no record: post through [`correspond
 |----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`sent`](#correspond.sendlog.sent)(log[, conversation, since])                  | The records of `log`, oldest first, for one `conversation` (encoded) and from `since` on.                                                                   |
 
-### correspond.sendlog.record_send(log, conversation, result, , fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent')
+### correspond.sendlog.record_send(log, conversation, result, , fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None)
 
 Add one record to `log` and return it; `result` is the [`SendResult`](correspond.model.html.md#correspond.model.SendResult) as a dict.
+
+`overrides` are the outbound rulebook findings the send lifted, each `{rule, reason}`
+([`correspond.rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)), kept as `rulebook_overrides` when there are any.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

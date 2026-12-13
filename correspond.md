@@ -1,4 +1,4 @@
-> built 2026-12-12 16:24 UTC from 5fea841 (main) · correspond 0.0.89. Details: build_info.json
+> built 2026-12-13 11:14 UTC from c06ae86 (main) · correspond 0.0.90. Details: build_info.json
 
 # index.html.md
 
@@ -120,9 +120,10 @@ scope: public
 - `--cc` and `--bcc` (comma-separated) copy further recipients on channels that grade `cc` (email); elsewhere they are refused by name. Bcc addresses go on the envelope only, never in a header, and they count in the audience.
 - `--notify` (comma-separated, `notify=` in Python) names who must be notified, and the writer guarantees it: on GitHub (and Telegram, for a member of the chat with a public username) a mention (`@octocat`) the text lacks is added on a closing `cc` line; on email an address that is neither To nor Cc goes in Cc, and so counts in the audience. The plan shows what was added (`mentions_added`, `cc_added`). A channel that cannot guarantee it refuses the draft with `NotSupported("notify")` rather than sending without it.
 - **Files.** `correspond upload <ref> <path>` sends one file; `correspond send <ref> "text" --attach a.pdf,b.csv` sends files with the text (email: each attached; Telegram: one, the text its caption). Paths are read only when they are regular files outside hidden folders (`--include-hidden` to allow one), and the plan names each file’s real path. `--idempotency-key` keeps a retried upload from posting twice, and on Telegram `--native '{"as_document": true}'` sends an image as the file it is.
-- **Every write (`send`, `edit`, `react`, `upload`, `label`, `unlabel`, `close`, `reopen`) passes the `before_send` check first** (an upload’s check sees only the file name), on the dry run too. The plan shows `audience` (who can read it, in words), `audience_hash`, `before_send` (the verdict) and `before_send_check` (the `module:attr` of the check that ran, on real writes too, so a log of results shows which went out unchecked). With nothing configured the check lets the write go ahead, so the audience line is all it adds; a caller that must not write unchecked passes `--require-check` (or sets `CORRESPOND_REQUIRE_CHECK=1`), and then a write with no real check configured stops with `before_send_unavailable`. A check can stop the write: `refused` (not as written, not here) or `needs_approval` (wait for the operator), with any details it attached in `before_send_details`. A configured check that does not load stops every write (`before_send_unavailable`), and one that crashes stops that write (`before_send_failed`). Nothing is sent in any of these cases, and `--allow-send` on the MCP server does not skip the check.
+- **`send`, `edit` and `upload` pass the outbound rulebook first** (`correspond.rulebook`): declarative rules, the shipped ones plus the operator’s `rulebook.toml` beside the config (or `rulebook = "<path>"` at its top), that stop a draft with an unfilled slot (`[name]`, `{{date}}`, `<first name>`), a drafting marker (`TODO:`, lorem ipsum), a value left as its pattern (`XX €`, `DD/MM/YYYY`), or an attachment it mentions and lacks (“please find attached”, “ci-joint”, “en PJ”); `TBD` and “see below” at the very end only warn. The operator’s file adds rules, replaces a shipped one by its `id`, or changes only its `severity` (`"off"`), `when`, `scope` or `override` with an entry holding just those keys; `[keywords.attachment] en = [...]` adds words and `remove = [...]` takes them out. A `block` stops the write with `error_kind` `rulebook`; the plan’s `rulebook` line gives the verdict on the dry run too. A rulebook that does not load (the operator’s file, or the config naming it) stops every write with `rulebook_unavailable` (exit status 2): the operator fixes it, a retry cannot. `--override "<rule id>: <the rule's phrase>" --reason "<why>"` lifts one finding, and the sent record keeps both; a rule with no phrase cannot be lifted. `correspond check <ref> "text" [--attach …] [--when draft]` runs the same rules without writing, for a message drafted or sent with another tool. Each rule carries examples that must fire and must pass, run whenever the rulebook loads.
+- **Every write (`send`, `edit`, `react`, `upload`, `label`, `unlabel`, `close`, `reopen`) passes the `before_send` check** (after the rulebook, on the writes it covers) (an upload’s check sees only the file name), on the dry run too. The plan shows `audience` (who can read it, in words), `audience_hash`, `before_send` (the verdict) and `before_send_check` (the `module:attr` of the check that ran, on real writes too, so a log of results shows which went out unchecked). With nothing configured the check lets the write go ahead, so the audience line is all it adds; a caller that must not write unchecked passes `--require-check` (or sets `CORRESPOND_REQUIRE_CHECK=1`), and then a write with no real check configured stops with `before_send_unavailable`. A check can stop the write: `refused` (not as written, not here) or `needs_approval` (wait for the operator), with any details it attached in `before_send_details`. A configured check that does not load stops every write (`before_send_unavailable`), and one that crashes stops that write (`before_send_failed`). Nothing is sent in any of these cases, and `--allow-send` on the MCP server does not skip the check.
 - The check guards drafts, not the process running correspond: whoever sets its environment or edits the config file (`$CORRESPOND_CONFIG` can point at another file) chooses the check. Commands that write without correspond (`gh issue comment`, say) are covered by liaise’s hook, not by this check.
-- A write that fails is a result, not an exception: `ok: false`, an `error_kind` (`auth`, `permission`, `not_found`, `rate_limited`, `network`, `validation`, `unavailable`, `unconfirmed`, or one of the four check kinds above), and whether a retry can help (`retryable`, `retry_after`).
+- A write that fails is a result, not an exception: `ok: false`, an `error_kind` (`auth`, `permission`, `not_found`, `rate_limited`, `network`, `validation`, `unavailable`, `unconfirmed`, one of the four check kinds above, `rulebook` or `rulebook_unavailable` (the outbound rulebook), or `conversation_moved`), and whether a retry can help (`retryable`, `retry_after`).
 - **`--idempotency-key KEY` (`idempotency_key=` in Python) keeps a message from going out twice.** A channel can post and then fail (the platform took the message, and its answer never came), so a retry would post it again. With a key, correspond remembers what the key did (under the data root, in `sends/`): the same key after a send that went out posts nothing and returns that result. After a failure that may have posted (`network`, `unavailable`, a crash), it reads the conversation back for its own message with the same text and returns it if found. If it cannot confirm, it sends nothing and fails with `unconfirmed`: check the conversation, then send with a new key. A key reused for a different message is refused (`validation`). Nothing is added to the posted text. Two processes sending with the same key at the same moment are not covered.
 - `-` as the text reads it from stdin; `--json` prints the whole result.
 
@@ -3316,6 +3317,7 @@ verbs report it as a `SendResult` whose `error_kind` is one of [`CHECK_KINDS`](_
 | [`ERROR_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.ERROR_KINDS)        | Why a platform call failed, for a caller deciding whether to retry, fix the draft, or ask a human.   |
 |---------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`CHECK_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.CHECK_KINDS)        | Why the `before_send` check stopped a write.                                                         |
+| [`RULEBOOK_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.RULEBOOK_KINDS)     | the draft itself is wrong.                                                                           |
 | [`PRECONDITION_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.PRECONDITION_KINDS) | the world moved.                                                                                     |
 
 ### Exceptions
@@ -3403,6 +3405,13 @@ the world moved.
 * **Type:**
   Why a send did not go out although nothing is wrong with the draft
 
+### correspond.errors.RULEBOOK_KINDS *= ('rulebook', 'rulebook_unavailable')*
+
+the draft itself is wrong.
+
+* **Type:**
+  Why the outbound rulebook ([`correspond.rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)) stopped a write
+
 ### *exception* correspond.errors.Refused(reason, \*\*details)
 
 Bases: [`Stopped`](_autosummary/correspond.errors.html.md#correspond.errors.Stopped)
@@ -3462,7 +3471,7 @@ the same verbs, through [`correspond.tools`](_autosummary/correspond.tools.html.
 | [`check_binding`](_autosummary/correspond.html.md#correspond.check_binding)(pattern, \*[, registry])             | What would make a binding never match, found when bindings are loaded instead of by messages quietly going unrouted.                                                                        |
 | [`check_requirements`](_autosummary/correspond.html.md#correspond.check_requirements)(channel, \*[, registry, ...])   | What a channel needs and what is missing: the install command, binaries, platform, and every setting's source.                                                                              |
 | [`close`](_autosummary/correspond.html.md#correspond.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text.           |
-| [`edit`](_autosummary/correspond.html.md#correspond.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the `before_send` check runs first, as for [`send()`](_autosummary/correspond.html.md#correspond.send).                               |
+| [`edit`](_autosummary/correspond.html.md#correspond.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](_autosummary/correspond.html.md#correspond.send).      |
 | [`get_channel`](_autosummary/correspond.html.md#correspond.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](_autosummary/correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.                     |
 | [`label`](_autosummary/correspond.html.md#correspond.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                       |
 | [`listen`](_autosummary/correspond.html.md#correspond.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                                     |
@@ -4169,9 +4178,9 @@ Close a conversation (an issue or a discussion), with an optional `reason` in th
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
 
-Replace the text of a message correspond’s account wrote; the `before_send` check runs first, as for [`send()`](_autosummary/correspond.html.md#correspond.send).
+Replace the text of a message correspond’s account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](_autosummary/correspond.html.md#correspond.send).
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -4284,7 +4293,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](_autosummary/correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
+### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -4311,7 +4320,14 @@ silently dropped.
 `notify` names who must be notified (`Draft.notify`); the channel’s writer
 guarantees it (a mention added, an address copied) or the send fails with
 `NotSupported("notify")`.
-`before_send(ref, draft, audience)` runs first, on the dry run too; when `None`, the
+The outbound rulebook ([`correspond.rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)) runs first, on the dry run too: a
+`block` finding (an unfilled `[name]`, “attached” with nothing attached) stops the
+send with `error_kind="rulebook"`, and the plan’s `rulebook` line gives the verdict.
+`rulebook` replaces the rules (default: the shipped ones plus the operator’s file);
+`override` (`{rule id: the rule's override phrase}`, or `"<id>: <phrase>"` strings)
+lifts a finding, with a `reason`, which the plan and so the sent log keep. `edit` and
+`upload` take the same three.
+`before_send(ref, draft, audience)` runs next, on the dry run too; when `None`, the
 config’s `before_send` reference, else [`correspond.outbound.notice()`](_autosummary/correspond.outbound.html.md#correspond.outbound.notice).
 `require_check` (or `$CORRESPOND_REQUIRE_CHECK`) stops the send with
 `before_send_unavailable` when that would be [`notice()`](_autosummary/correspond.outbound.html.md#correspond.outbound.notice): for
@@ -4349,7 +4365,7 @@ Remove a channel from the registry.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
 
 Send a file to a conversation.
 
@@ -4364,6 +4380,9 @@ and the file’s metadata in `draft.native["upload"]`: `name`, `media_type`,
 `bytes`, `sha256` and, when the caller read it from disk, `source` (its path), so a
 check can hold a large, unknown or out-of-place file. It never sees the contents: a
 check that must vet them should hold or refuse.
+
+The outbound rulebook runs before that check, as for [`send()`](_autosummary/correspond.html.md#correspond.send): an upload carries no
+text (its name is not prose), so only the rules over attachments and a record apply.
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -4393,6 +4412,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
 | [`render`](_autosummary/correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
 | [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                      |
+| [`rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
 | [`sendlog`](_autosummary/correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                          |
 | [`settings`](_autosummary/correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
 | [`stores`](_autosummary/correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
@@ -5330,29 +5350,29 @@ check that refuses, holds for approval, cannot be loaded or fails stops the writ
 
 ### Functions
 
-| [`audience`](_autosummary/correspond.ops.html.md#correspond.ops.audience)(ref[, draft, registry])                   | Who can read a conversation, asked of its channel now.                                                                                                                            |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`capabilities`](_autosummary/correspond.ops.html.md#correspond.ops.capabilities)(channel, \*[, registry])              | What a channel can do, graded, with its limits.                                                                                                                                   |
-| [`close`](_autosummary/correspond.ops.html.md#correspond.ops.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text. |
-| [`edit`](_autosummary/correspond.ops.html.md#correspond.ops.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the `before_send` check runs first, as for [`send()`](_autosummary/correspond.ops.html.md#correspond.ops.send).                     |
-| [`get_channel`](_autosummary/correspond.ops.html.md#correspond.ops.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](_autosummary/correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.           |
-| [`implemented`](_autosummary/correspond.ops.html.md#correspond.ops.implemented)(adapter)                               | The operations an adapter implements, in [`OPERATIONS`](_autosummary/correspond.model.html.md#correspond.model.OPERATIONS) order.                                           |
-| [`label`](_autosummary/correspond.ops.html.md#correspond.ops.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                             |
-| [`listen`](_autosummary/correspond.ops.html.md#correspond.ops.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                           |
-| [`parse_ref`](_autosummary/correspond.ops.html.md#correspond.ops.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                    |
-| [`react`](_autosummary/correspond.ops.html.md#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                            |
-| [`read`](_autosummary/correspond.ops.html.md#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                |
-| [`reopen`](_autosummary/correspond.ops.html.md#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                          |
-| [`replies`](_autosummary/correspond.ops.html.md#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                 |
-| [`send`](_autosummary/correspond.ops.html.md#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                   |
-| [`unlabel`](_autosummary/correspond.ops.html.md#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                        |
-| [`upload`](_autosummary/correspond.ops.html.md#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                    |
-| [`verify`](_autosummary/correspond.ops.html.md#correspond.ops.verify)(channel, headers, body, \*[, registry])     | Grade an inbound delivery on `channel` from its headers and raw body.                                                                                                             |
-| [`webhook_info`](_autosummary/correspond.ops.html.md#correspond.ops.webhook_info)(channel, \*[, registry])              | Where `channel`'s platform delivers its updates now (an empty `url`: polling).                                                                                                    |
-| [`set_webhook`](_autosummary/correspond.ops.html.md#correspond.ops.set_webhook)(channel, url, \*[, dry_run, ...])      | Have `channel`'s platform POST its updates to `url`: listening by polling stops until [`delete_webhook()`](_autosummary/correspond.ops.html.md#correspond.ops.delete_webhook).                          |
-| [`delete_webhook`](_autosummary/correspond.ops.html.md#correspond.ops.delete_webhook)(channel, \*[, ...])                 | Stop webhook delivery for `channel`, so it can be polled again; the `before_send` check runs (`operation="delete_webhook"`).                                                      |
-| [`window`](_autosummary/correspond.ops.html.md#correspond.ops.window)(messages, \*[, since, limit])               | Messages sent or edited at or after `since`, oldest first, keeping the last `limit`.                                                                                              |
-| [`with_final_cursor`](_autosummary/correspond.ops.html.md#correspond.ops.with_final_cursor)(events, final_cursor)            | Yield `events`, then hand `final_cursor` to [`listen()`](_autosummary/correspond.ops.html.md#correspond.ops.listen), so a quiet poll still moves the cursor forward.                            |
+| [`audience`](_autosummary/correspond.ops.html.md#correspond.ops.audience)(ref[, draft, registry])                   | Who can read a conversation, asked of its channel now.                                                                                                                                 |
+|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`capabilities`](_autosummary/correspond.ops.html.md#correspond.ops.capabilities)(channel, \*[, registry])              | What a channel can do, graded, with its limits.                                                                                                                                        |
+| [`close`](_autosummary/correspond.ops.html.md#correspond.ops.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text.      |
+| [`edit`](_autosummary/correspond.ops.html.md#correspond.ops.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](_autosummary/correspond.ops.html.md#correspond.ops.send). |
+| [`get_channel`](_autosummary/correspond.ops.html.md#correspond.ops.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](_autosummary/correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.                |
+| [`implemented`](_autosummary/correspond.ops.html.md#correspond.ops.implemented)(adapter)                               | The operations an adapter implements, in [`OPERATIONS`](_autosummary/correspond.model.html.md#correspond.model.OPERATIONS) order.                                                |
+| [`label`](_autosummary/correspond.ops.html.md#correspond.ops.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                  |
+| [`listen`](_autosummary/correspond.ops.html.md#correspond.ops.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                                |
+| [`parse_ref`](_autosummary/correspond.ops.html.md#correspond.ops.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                         |
+| [`react`](_autosummary/correspond.ops.html.md#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                                 |
+| [`read`](_autosummary/correspond.ops.html.md#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                     |
+| [`reopen`](_autosummary/correspond.ops.html.md#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                               |
+| [`replies`](_autosummary/correspond.ops.html.md#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                      |
+| [`send`](_autosummary/correspond.ops.html.md#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                        |
+| [`unlabel`](_autosummary/correspond.ops.html.md#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                             |
+| [`upload`](_autosummary/correspond.ops.html.md#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                         |
+| [`verify`](_autosummary/correspond.ops.html.md#correspond.ops.verify)(channel, headers, body, \*[, registry])     | Grade an inbound delivery on `channel` from its headers and raw body.                                                                                                                  |
+| [`webhook_info`](_autosummary/correspond.ops.html.md#correspond.ops.webhook_info)(channel, \*[, registry])              | Where `channel`'s platform delivers its updates now (an empty `url`: polling).                                                                                                         |
+| [`set_webhook`](_autosummary/correspond.ops.html.md#correspond.ops.set_webhook)(channel, url, \*[, dry_run, ...])      | Have `channel`'s platform POST its updates to `url`: listening by polling stops until [`delete_webhook()`](_autosummary/correspond.ops.html.md#correspond.ops.delete_webhook).                               |
+| [`delete_webhook`](_autosummary/correspond.ops.html.md#correspond.ops.delete_webhook)(channel, \*[, ...])                 | Stop webhook delivery for `channel`, so it can be polled again; the `before_send` check runs (`operation="delete_webhook"`).                                                           |
+| [`window`](_autosummary/correspond.ops.html.md#correspond.ops.window)(messages, \*[, since, limit])               | Messages sent or edited at or after `since`, oldest first, keeping the last `limit`.                                                                                                   |
+| [`with_final_cursor`](_autosummary/correspond.ops.html.md#correspond.ops.with_final_cursor)(events, final_cursor)            | Yield `events`, then hand `final_cursor` to [`listen()`](_autosummary/correspond.ops.html.md#correspond.ops.listen), so a quiet poll still moves the cursor forward.                                 |
 
 ### Classes
 
@@ -5504,9 +5524,9 @@ Stop webhook delivery for `channel`, so it can be polled again; the `before_send
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
 
-Replace the text of a message correspond’s account wrote; the `before_send` check runs first, as for [`send()`](_autosummary/correspond.ops.html.md#correspond.ops.send).
+Replace the text of a message correspond’s account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](_autosummary/correspond.ops.html.md#correspond.ops.send).
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -5598,7 +5618,7 @@ replies do not carry the sent message’s id (GitHub issue comments) finds them 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
+### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -5625,7 +5645,14 @@ silently dropped.
 `notify` names who must be notified (`Draft.notify`); the channel’s writer
 guarantees it (a mention added, an address copied) or the send fails with
 `NotSupported("notify")`.
-`before_send(ref, draft, audience)` runs first, on the dry run too; when `None`, the
+The outbound rulebook ([`correspond.rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)) runs first, on the dry run too: a
+`block` finding (an unfilled `[name]`, “attached” with nothing attached) stops the
+send with `error_kind="rulebook"`, and the plan’s `rulebook` line gives the verdict.
+`rulebook` replaces the rules (default: the shipped ones plus the operator’s file);
+`override` (`{rule id: the rule's override phrase}`, or `"<id>: <phrase>"` strings)
+lifts a finding, with a `reason`, which the plan and so the sent log keep. `edit` and
+`upload` take the same three.
+`before_send(ref, draft, audience)` runs next, on the dry run too; when `None`, the
 config’s `before_send` reference, else [`correspond.outbound.notice()`](_autosummary/correspond.outbound.html.md#correspond.outbound.notice).
 `require_check` (or `$CORRESPOND_REQUIRE_CHECK`) stops the send with
 `before_send_unavailable` when that would be [`notice()`](_autosummary/correspond.outbound.html.md#correspond.outbound.notice): for
@@ -5660,7 +5687,7 @@ Remove `labels` from a conversation; the `before_send` check sees them, comma-jo
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.ops.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
 
 Send a file to a conversation.
 
@@ -5675,6 +5702,9 @@ and the file’s metadata in `draft.native["upload"]`: `name`, `media_type`,
 `bytes`, `sha256` and, when the caller read it from disk, `source` (its path), so a
 check can hold a large, unknown or out-of-place file. It never sees the contents: a
 check that must vet them should hold or refuse.
+
+The outbound rulebook runs before that check, as for [`send()`](_autosummary/correspond.ops.html.md#correspond.ops.send): an upload carries no
+text (its name is not prose), so only the rules over attachments and a record apply.
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -6361,6 +6391,318 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
   [`RouteDecision`](_autosummary/correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/correspond.rulebook.html.md
+
+# correspond.rulebook
+
+The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.
+
+Two failures recur when an agent drafts for a person who skims before sending: \*\*template
+residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with nothing behind it**
+(“please find attached”, “ci-joint” with no file). The rulebook catches both, as data:
+
+- **Rules are data**, read from TOML: the shipped ones (`correspond/data/rulebook.toml`)
+  plus the operator’s own file, which adds rules and replaces shipped ones by `id`. The
+  operator’s file is `rulebook = "<path>"` at the top of the config, else
+  `rulebook.toml` beside the config file. A file that does not load stops every write
+  (`error_kind` `rulebook_unavailable`): a configured check that cannot run is never
+  skipped.
+- **A rule’s check is one of a closed set of types**: `regex`, `keywords` (whole words
+  or phrases from a named list, one list per locale), `attachments` (over the draft’s
+  files and the record’s pinned ones), `staleness` (the record says the conversation
+  moved) and `record` (over the draft record’s own fields). No `module:attr` predicate
+  and no model call: a hidden plugin point and a judge in the send path are both later steps.
+- **Every rule carries examples** that must fire and must pass; they run when the rulebook
+  loads, so a rule that does not do what its examples say never loads.
+- **One runner**, [`check()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.check), with three callers: the write verbs of [`correspond.ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)
+  (`send`, `edit`, `upload`) at send time, *before* the configured `before_send`
+  check, so configuring another check never switches the rulebook off; the `draft` verb at
+  draft time; and the `check` tool of [`correspond.tools`](_autosummary/correspond.tools.html.md#module-correspond.tools), which every surface reaches.
+- **A** `block` **finding stops the write** (`error_kind` `rulebook`). It is lifted only
+  by an override that names the rule with the rule’s own phrase, plus a reason; the verdict
+  keeps both, and so does the plan (and so the sent log). A rule without an `override`
+  phrase can never be lifted.
+
+This module imports nothing from [`correspond.channels`](_autosummary/correspond.channels.html.md#module-correspond.channels) or [`correspond.ops`](_autosummary/correspond.ops.html.md#module-correspond.ops): a
+draft is anything with `text` (and optionally `title` and `attachments`), or a plain
+string.
+
+# extraction candidate: liaise gate, bosun-fleet, openloops runbook
+
+```pycon
+>>> verdict = check("Hi [name], I have attached the report.", when="draft", rulebook=shipped())
+>>> verdict.outcome, [f.rule for f in verdict.findings]
+('block', ['placeholder.slot', 'attachment.mentioned-missing'])
+>>> check("Hi Ada, I have attached the report.", when="send", rulebook=shipped(),
+...       override={"attachment.mentioned-missing": "send without attachment"},
+...       reason="the report goes by a shared link").outcome
+'pass'
+```
+
+### Module Attributes
+
+| [`SEVERITIES`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.SEVERITIES)   | `block` stops it, `warn` and `note` are shown.                            |
+|---------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`WHENS`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.WHENS)        | when a draft is made, when a message is sent, or both.                    |
+| [`CHECK_TYPES`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.CHECK_TYPES)  | The closed set of check types.                                            |
+| [`CONFIG_KEY`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.CONFIG_KEY)   | The top-level key of the config file naming the operator's rulebook file. |
+
+### Functions
+
+| [`check`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.check)(draft, \*, when[, record, channel, ...])   | Run every rule that applies `when` (`draft` or `send`) on `channel` against `draft` and its `record`.                                           |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.default_rulebook)(\*[, config])                   | The shipped rules plus the operator's file ([`operator_path()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.operator_path)), reloaded when that file changes. |
+| [`load`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.load)(data, \*[, base, source])                   | A rulebook from a TOML file (its path) or an already parsed table, on top of `base`.                                                            |
+| [`loads`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.loads)(text, \*[, base, source])                  | A rulebook from TOML text, on top of `base` (see [`load()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.load)).                                      |
+| [`operator_path`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.operator_path)([config])                          | The operator's rulebook file: `rulebook = "<path>"` at the top of the config, else `rulebook.toml` beside it when it exists; else `None`.       |
+| [`parse_overrides`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.parse_overrides)(value)                           | `{rule id: phrase}` from a mapping, from `"<id>: <phrase>"` strings, or from one string of them joined by `;`.                                  |
+| [`shipped`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.shipped)()                                        | The rules correspond ships (`correspond/data/rulebook.toml`), loaded once.                                                                      |
+
+### Classes
+
+| [`Finding`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Finding)(rule, version, severity, message, ...)   | One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it.        |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| [`Rule`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rule)(id, version, description, message, check)   | One rule: what it looks for (`check`), how sure it is (`severity`), when it runs, where, and how it is lifted.     |
+| [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)([rules, keywords, sources])             | The rules a write runs, in order, with the keyword lists their `keywords` checks name.                             |
+| [`Verdict`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Verdict)(when[, findings, overrides, ...])        | What the rulebook said about one draft: the findings, the overrides applied, and the overrides that did not apply. |
+
+### Exceptions
+
+| [`RulebookError`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookError)       | A caller's mistake the rulebook refuses: an override without a reason or in the wrong form, a record it cannot read.                                                             |
+|----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`RulebookUnavailable`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookUnavailable) | A rulebook that does not load (a malformed rule, an example its rule gets wrong, an operator file or config that cannot be read): every write stops until the operator fixes it. |
+
+### correspond.rulebook.CHECK_TYPES *= ('regex', 'keywords', 'attachments', 'staleness', 'record')*
+
+The closed set of check types.
+
+### correspond.rulebook.CONFIG_KEY *= 'rulebook'*
+
+The top-level key of the config file naming the operator’s rulebook file.
+
+### *class* correspond.rulebook.Finding(rule, version, severity, message, matches, override=None, overridden=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it.
+
+#### to_dict()
+
+JSON-ready.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### *class* correspond.rulebook.Rule(id, version, description, message, check, severity='block', when='both', scope=dict(), override=None, examples=dict(), source='shipped')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One rule: what it looks for (`check`), how sure it is (`severity`), when it runs, where, and how it is lifted.
+
+#### applies(, when, channel)
+
+Whether the rule runs at `when` on `channel` (an unknown channel meets every scope).
+
+`channel` may be several names for one channel (an account’s own name and the
+built-in channel it is an account of): the scope is met when any of them is in it.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### describe(match)
+
+The rule’s message for one match: `{match}` and `{match!r}` filled in, nothing else.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### matches(subject, rulebook)
+
+What fires in `subject`, deduplicated, in order (empty: the rule passes).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### to_dict()
+
+The rule as data (without its compiled patterns).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### *class* correspond.rulebook.Rulebook(rules=(), keywords=dict(), sources=())
+
+Bases: [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)
+
+The rules a write runs, in order, with the keyword lists their `keywords` checks name.
+
+A sequence of [`Rule`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rule): `rulebook=` takes one, or a plain list of rules (which
+then read the shipped keyword lists).
+
+#### get(rule_id)
+
+The rule with this id, or `None`.
+
+* **Return type:**
+  [`Rule`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rule) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### verify(, only=None)
+
+Run every rule’s examples (or those of the rules `only` names); raise [`RulebookUnavailable`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookUnavailable) for the first one its rule gets wrong.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### *exception* correspond.rulebook.RulebookError
+
+Bases: [`CorrespondError`](_autosummary/correspond.errors.html.md#correspond.errors.CorrespondError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+A caller’s mistake the rulebook refuses: an override without a reason or in the wrong form, a record it cannot read.
+
+### *exception* correspond.rulebook.RulebookUnavailable
+
+Bases: [`RulebookError`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookError)
+
+A rulebook that does not load (a malformed rule, an example its rule gets wrong, an operator file or config that cannot be read): every write stops until the operator fixes it.
+
+### correspond.rulebook.SEVERITIES *= ('block', 'warn', 'note')*
+
+`block` stops it, `warn` and `note` are shown.
+
+* **Type:**
+  How sure a finding is that the message must not go
+
+### *class* correspond.rulebook.Verdict(when, findings=(), overrides=(), unapplied=(), rules=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What the rulebook said about one draft: the findings, the overrides applied, and the overrides that did not apply.
+
+#### *property* blocked *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the write must not go ahead.
+
+#### *property* blocking *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Finding](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Finding), ...]*
+
+The `block` findings no override lifted.
+
+#### line()
+
+One line for a plan: the outcome, each standing finding with its first match, and the overrides.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### *property* outcome *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the most severe finding still standing.
+
+* **Type:**
+  `block`, `warn`, `note` or `pass`
+
+#### reason()
+
+Why the write stops, for a result’s `error`: each blocking finding’s message, and how to lift it.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### to_dict()
+
+JSON-ready: the outcome, the findings, the overrides, and the rule versions that ran.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### correspond.rulebook.WHENS *= ('draft', 'send', 'both')*
+
+when a draft is made, when a message is sent, or both.
+
+* **Type:**
+  When a rule runs
+
+### correspond.rulebook.check(draft, , when, record=None, channel=None, rulebook=None, override=None, reason=None, now=None)
+
+Run every rule that applies `when` (`draft` or `send`) on `channel` against `draft` and its `record`.
+
+`draft` is a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft), anything with `text` (and `title`,
+`attachments`), a mapping with those keys, or a plain string. `record` is the draft’s
+outbound record, when there is one (pinned attachments, `send_by`, `preconditions`,
+`newer_messages`): the rules over it pass when it is `None`.
+
+`override` lifts `block` findings: `{rule id: phrase}` (or `"<id>: <phrase>"`
+strings), where the phrase is the rule’s own `override`. It needs a `reason`, which
+the verdict keeps and the log records; an override that names a rule that cannot be
+lifted, or with the wrong phrase, lifts nothing and is listed in `unapplied`.
+`channel` is the channel’s name, or several names for it (an account and the built-in
+channel it is an account of), which a rule’s `scope` is matched against.
+
+Raises [`RulebookError`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookError) for a caller’s mistake (an override without a reason, a
+reason over `MAX_REASON_CHARS`, a record the rules cannot read), and
+[`RulebookUnavailable`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookUnavailable) when the operator’s rulebook does not load.
+
+* **Return type:**
+  [`Verdict`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Verdict)
+
+### correspond.rulebook.default_rulebook(, config=None)
+
+The shipped rules plus the operator’s file ([`operator_path()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.operator_path)), reloaded when that file changes.
+
+Raises [`RulebookUnavailable`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.RulebookUnavailable) when the operator’s file does not load, which stops the write.
+
+* **Return type:**
+  [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)
+
+### correspond.rulebook.load(data, , base=None, source=None)
+
+A rulebook from a TOML file (its path) or an already parsed table, on top of `base`.
+
+A rule whose `id` is in `base` replaces it in place; an entry with an `id` already
+loaded and no `check` changes only that rule’s `severity` (`"off"` switches it
+off), `when`, `scope` or `override`. A new rule is added at the end. Keyword lists
+add their words to `base`’s, and `remove = [...]` in a list takes words out. Every
+rule’s examples run before it is returned. [`loads()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.loads) takes the TOML text.
+
+* **Return type:**
+  [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)
+
+### correspond.rulebook.loads(text, , base=None, source='<text>')
+
+A rulebook from TOML text, on top of `base` (see [`load()`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.load)).
+
+* **Return type:**
+  [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)
+
+### correspond.rulebook.operator_path(config=None)
+
+The operator’s rulebook file: `rulebook = "<path>"` at the top of the config, else `rulebook.toml` beside it when it exists; else `None`.
+
+A path the config names must exist: naming a file that is not there is a mistake that
+stops every write, not a silent fallback to the shipped rules.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.rulebook.parse_overrides(value)
+
+`{rule id: phrase}` from a mapping, from `"<id>: <phrase>"` strings, or from one string of them joined by `;`.
+
+```pycon
+>>> parse_overrides("placeholder.marker: send with the marker as written; draft.expired: send after the deadline")
+{'placeholder.marker': 'send with the marker as written', 'draft.expired': 'send after the deadline'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### correspond.rulebook.shipped()
+
+The rules correspond ships (`correspond/data/rulebook.toml`), loaded once.
+
+* **Return type:**
+  [`Rulebook`](_autosummary/correspond.rulebook.html.md#correspond.rulebook.Rulebook)
+
+
 # _autosummary/correspond.sendlog.html.md
 
 # correspond.sendlog
@@ -6370,7 +6712,8 @@ The record of every real send: what correspond already said, and where.
 A send is recorded when it goes out (`state` `sent`; a write that failed in a way that may still have posted is recorded `unconfirmed`), with or without an `idempotency_key`: the
 conversation, the time, the message id and link, the draft’s fingerprint
 ([`correspond.idempotency.fingerprint()`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.fingerprint)) and the `approval` and `rests_on`
-references the caller passed, untouched. **The text is never kept**: the fingerprint says
+references the caller passed, untouched, and the outbound rulebook findings it overrode, with
+their reasons. **The text is never kept**: the fingerprint says
 whether a draft is one already sent, and the conversation itself holds the words.
 [`sent()`](_autosummary/correspond.sendlog.html.md#correspond.sendlog.sent) lists the records (`correspond sent <ref> [--since]`). The default store is
 files under the data root ([`correspond.stores.sent_store()`](_autosummary/correspond.stores.html.md#correspond.stores.sent_store)); a `dict` replaces it in
@@ -6389,9 +6732,12 @@ tests. A send made with another tool leaves no record: post through [`correspond
 |----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`sent`](_autosummary/correspond.sendlog.html.md#correspond.sendlog.sent)(log[, conversation, since])                  | The records of `log`, oldest first, for one `conversation` (encoded) and from `since` on.                                                                   |
 
-### correspond.sendlog.record_send(log, conversation, result, , fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent')
+### correspond.sendlog.record_send(log, conversation, result, , fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None)
 
 Add one record to `log` and return it; `result` is the [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult) as a dict.
+
+`overrides` are the outbound rulebook findings the send lifted, each `{rule, reason}`
+([`correspond.rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)), kept as `rulebook_overrides` when there are any.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -7224,42 +7570,43 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 
 ### Functions
 
-| [`audience`](_autosummary/correspond.tools.html.md#correspond.tools.audience)(ref, \*[, cc, bcc, notify])               | Who can read a conversation, now and later: its scope (operator, named, group, org, public), known readers, reader classes that cannot be listed, what a send leaves behind and how the readership can grow.   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`authored`](_autosummary/correspond.tools.html.md#correspond.tools.authored)(text)                                     | What the sender of one email body wrote: their text and inline answers, apart from quoted replies, forwards, signature and disclaimer.                                                                         |
-| [`authored_thread`](_autosummary/correspond.tools.html.md#correspond.tools.authored_thread)(path, \*[, author])                | What each sender of an email thread wrote, oldest first, with inline answers recovered by comparing each message with the earlier ones.                                                                        |
-| [`capabilities`](_autosummary/correspond.tools.html.md#correspond.tools.capabilities)(channel)                              | What a channel can do, graded per operation (full, partial, none), with its limits, rate limits and notes.                                                                                                     |
-| [`channels`](_autosummary/correspond.tools.html.md#correspond.tools.channels)()                                         | List the channels correspond knows: available, missing a module, planned (with its tracking issue), or registered from outside.                                                                                |
-| [`close`](_autosummary/correspond.tools.html.md#correspond.tools.close)(ref, \*[, reason, dry_run, require_check])   | Close a conversation, e.g. an issue whose question has been answered (`capabilities` says whether a channel supports it).                                                                                      |
-| [`edit`](_autosummary/correspond.tools.html.md#correspond.tools.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message this account wrote (`message_id` as `read` shows it).                                                                                                                            |
-| [`done`](_autosummary/correspond.tools.html.md#correspond.tools.done)(rule, \*[, keys, data_dir])                   | Settle a rule's work items (they leave the queue): `keys` (comma-separated, as `pending` gives them), or every pending item of the rule.                                                                       |
-| [`import_export`](_autosummary/correspond.tools.html.md#correspond.tools.import_export)(path, ref, \*[, date_order, tz])     | Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into the local archive of `ref` (whatsapp:<chat>, a name you choose).                                                                 |
-| [`label`](_autosummary/correspond.tools.html.md#correspond.tools.label)(ref, labels, \*[, dry_run, require_check])   | Add labels (comma-separated; a label name may not itself contain a comma) to a conversation (`capabilities` says whether a channel supports it).                                                               |
-| [`listen`](_autosummary/correspond.tools.html.md#correspond.tools.listen)(ref, \*[, limit, peek, data_dir])           | New activity on a conversation since the last listen (a first listen looks back a little).                                                                                                                     |
-| [`pending`](_autosummary/correspond.tools.html.md#correspond.tools.pending)([rule, limit, data_dir])                   | The pending work items of the processing rules (one rule, or all), oldest message first: each with its key, rule, subscription, context and message.                                                           |
-| [`react`](_autosummary/correspond.tools.html.md#correspond.tools.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (`capabilities` lists the reactions a channel accepts).                                                                                                                            |
-| [`read`](_autosummary/correspond.tools.html.md#correspond.tools.read)(ref, \*[, since, limit])                      | Read a conversation: messages oldest first (`since`: an ISO time or an age such as 14d, 12h, 2w), each with its author, authenticity grade, time and text.                                                     |
-| [`ref`](_autosummary/correspond.tools.html.md#correspond.tools.ref)(ref)                                           | Parse and normalise a conversation reference (`<channel>:<id>`): its channel, id, kind, parent, and the canonical form, which parses back to the same reference.                                               |
-| [`remove_rule`](_autosummary/correspond.tools.html.md#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                |
-| [`reopen`](_autosummary/correspond.tools.html.md#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                  |
-| [`requirements`](_autosummary/correspond.tools.html.md#correspond.tools.requirements)(channel)                              | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                              |
-| [`rules`](_autosummary/correspond.tools.html.md#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions and command.                                                                                                                             |
-| [`search`](_autosummary/correspond.tools.html.md#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                             |
-| [`send`](_autosummary/correspond.tools.html.md#correspond.tools.send)(ref, text, \*[, title, reply_to, ...])        | Send a message to a conversation.                                                                                                                                                                              |
-| [`set_rule`](_autosummary/correspond.tools.html.md#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule: what should happen to new messages of a context.                                                                                                                             |
-| [`subscribe`](_autosummary/correspond.tools.html.md#correspond.tools.subscribe)(ref, \*[, name, context, since, ...])    | Follow a conversation: `correspond sync` then keeps a local copy of it up to date.                                                                                                                             |
-| [`subscriptions`](_autosummary/correspond.tools.html.md#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, and its last error.                                                                       |
-| [`sync`](_autosummary/correspond.tools.html.md#correspond.tools.sync)([name, no_process, limit, data_dir])          | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                |
-| [`thread`](_autosummary/correspond.tools.html.md#correspond.tools.thread)(name, message_id, \*[, conversation, ...])  | A message and the rest of its thread (its replies, and what it answers), oldest first, from the local copy of subscription `name`; nothing is contacted, so only what `sync` copied is there.                  |
-| [`unlabel`](_autosummary/correspond.tools.html.md#correspond.tools.unlabel)(ref, labels, \*[, dry_run, require_check]) | Remove labels (comma-separated; a label name may not itself contain a comma) from a conversation.                                                                                                              |
-| [`unsubscribe`](_autosummary/correspond.tools.html.md#correspond.tools.unsubscribe)(name, \*[, delete_copy, data_dir])     | Stop following a subscription (by name, or by its reference).                                                                                                                                                  |
-| [`upload`](_autosummary/correspond.tools.html.md#correspond.tools.upload)(ref, path, \*[, name, media_type, ...])     | Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`).                                                                                    |
-| [`webhook_info`](_autosummary/correspond.tools.html.md#correspond.tools.webhook_info)(channel)                              | Where a channel's platform delivers its updates now (Telegram: none means listen polls with getUpdates; a host means a webhook receiver gets them, with `pending_update_count` and the last delivery error).   |
-| [`window`](_autosummary/correspond.tools.html.md#correspond.tools.window)(name, around, \*[, minutes, ...])           | The messages sent within `minutes` (a whole number, default 30) either side of the time `around` (ISO 8601), oldest first, from the local copy of subscription `name`; nothing is contacted.                   |
-| [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                 |
-| [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                              |
+| [`audience`](_autosummary/correspond.tools.html.md#correspond.tools.audience)(ref, \*[, cc, bcc, notify])               | Who can read a conversation, now and later: its scope (operator, named, group, org, public), known readers, reader classes that cannot be listed, what a send leaves behind and how the readership can grow.                      |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`authored`](_autosummary/correspond.tools.html.md#correspond.tools.authored)(text)                                     | What the sender of one email body wrote: their text and inline answers, apart from quoted replies, forwards, signature and disclaimer.                                                                                            |
+| [`authored_thread`](_autosummary/correspond.tools.html.md#correspond.tools.authored_thread)(path, \*[, author])                | What each sender of an email thread wrote, oldest first, with inline answers recovered by comparing each message with the earlier ones.                                                                                           |
+| [`capabilities`](_autosummary/correspond.tools.html.md#correspond.tools.capabilities)(channel)                              | What a channel can do, graded per operation (full, partial, none), with its limits, rate limits and notes.                                                                                                                        |
+| [`channels`](_autosummary/correspond.tools.html.md#correspond.tools.channels)()                                         | List the channels correspond knows: available, missing a module, planned (with its tracking issue), or registered from outside.                                                                                                   |
+| [`check`](_autosummary/correspond.tools.html.md#correspond.tools.check)(ref, text, \*[, title, attach, ...])         | Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. |
+| [`close`](_autosummary/correspond.tools.html.md#correspond.tools.close)(ref, \*[, reason, dry_run, require_check])   | Close a conversation, e.g. an issue whose question has been answered (`capabilities` says whether a channel supports it).                                                                                                         |
+| [`edit`](_autosummary/correspond.tools.html.md#correspond.tools.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message this account wrote (`message_id` as `read` shows it).                                                                                                                                               |
+| [`done`](_autosummary/correspond.tools.html.md#correspond.tools.done)(rule, \*[, keys, data_dir])                   | Settle a rule's work items (they leave the queue): `keys` (comma-separated, as `pending` gives them), or every pending item of the rule.                                                                                          |
+| [`import_export`](_autosummary/correspond.tools.html.md#correspond.tools.import_export)(path, ref, \*[, date_order, tz])     | Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into the local archive of `ref` (whatsapp:<chat>, a name you choose).                                                                                    |
+| [`label`](_autosummary/correspond.tools.html.md#correspond.tools.label)(ref, labels, \*[, dry_run, require_check])   | Add labels (comma-separated; a label name may not itself contain a comma) to a conversation (`capabilities` says whether a channel supports it).                                                                                  |
+| [`listen`](_autosummary/correspond.tools.html.md#correspond.tools.listen)(ref, \*[, limit, peek, data_dir])           | New activity on a conversation since the last listen (a first listen looks back a little).                                                                                                                                        |
+| [`pending`](_autosummary/correspond.tools.html.md#correspond.tools.pending)([rule, limit, data_dir])                   | The pending work items of the processing rules (one rule, or all), oldest message first: each with its key, rule, subscription, context and message.                                                                              |
+| [`react`](_autosummary/correspond.tools.html.md#correspond.tools.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (`capabilities` lists the reactions a channel accepts).                                                                                                                                               |
+| [`read`](_autosummary/correspond.tools.html.md#correspond.tools.read)(ref, \*[, since, limit])                      | Read a conversation: messages oldest first (`since`: an ISO time or an age such as 14d, 12h, 2w), each with its author, authenticity grade, time and text.                                                                        |
+| [`ref`](_autosummary/correspond.tools.html.md#correspond.tools.ref)(ref)                                           | Parse and normalise a conversation reference (`<channel>:<id>`): its channel, id, kind, parent, and the canonical form, which parses back to the same reference.                                                                  |
+| [`remove_rule`](_autosummary/correspond.tools.html.md#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                                   |
+| [`reopen`](_autosummary/correspond.tools.html.md#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                                     |
+| [`requirements`](_autosummary/correspond.tools.html.md#correspond.tools.requirements)(channel)                              | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                 |
+| [`rules`](_autosummary/correspond.tools.html.md#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions and command.                                                                                                                                                |
+| [`search`](_autosummary/correspond.tools.html.md#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                                                |
+| [`send`](_autosummary/correspond.tools.html.md#correspond.tools.send)(ref, text, \*[, title, reply_to, ...])        | Send a message to a conversation.                                                                                                                                                                                                 |
+| [`set_rule`](_autosummary/correspond.tools.html.md#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule: what should happen to new messages of a context.                                                                                                                                                |
+| [`subscribe`](_autosummary/correspond.tools.html.md#correspond.tools.subscribe)(ref, \*[, name, context, since, ...])    | Follow a conversation: `correspond sync` then keeps a local copy of it up to date.                                                                                                                                                |
+| [`subscriptions`](_autosummary/correspond.tools.html.md#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, and its last error.                                                                                          |
+| [`sync`](_autosummary/correspond.tools.html.md#correspond.tools.sync)([name, no_process, limit, data_dir])          | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                                   |
+| [`thread`](_autosummary/correspond.tools.html.md#correspond.tools.thread)(name, message_id, \*[, conversation, ...])  | A message and the rest of its thread (its replies, and what it answers), oldest first, from the local copy of subscription `name`; nothing is contacted, so only what `sync` copied is there.                                     |
+| [`unlabel`](_autosummary/correspond.tools.html.md#correspond.tools.unlabel)(ref, labels, \*[, dry_run, require_check]) | Remove labels (comma-separated; a label name may not itself contain a comma) from a conversation.                                                                                                                                 |
+| [`unsubscribe`](_autosummary/correspond.tools.html.md#correspond.tools.unsubscribe)(name, \*[, delete_copy, data_dir])     | Stop following a subscription (by name, or by its reference).                                                                                                                                                                     |
+| [`upload`](_autosummary/correspond.tools.html.md#correspond.tools.upload)(ref, path, \*[, name, media_type, ...])     | Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`).                                                                                                       |
+| [`webhook_info`](_autosummary/correspond.tools.html.md#correspond.tools.webhook_info)(channel)                              | Where a channel's platform delivers its updates now (Telegram: none means listen polls with getUpdates; a host means a webhook receiver gets them, with `pending_update_count` and the last delivery error).                      |
+| [`window`](_autosummary/correspond.tools.html.md#correspond.tools.window)(name, around, \*[, minutes, ...])           | The messages sent within `minutes` (a whole number, default 30) either side of the time `around` (ISO 8601), oldest first, from the local copy of subscription `name`; nothing is contacted.                                      |
+| [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                                    |
+| [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                                                 |
 
-### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'close': 'external', 'delete_webhook': 'external', 'done': 'local', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'search': 'read', 'send': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'webhook_info': 'external-read', 'window': 'read'}*
+### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'check': 'read', 'close': 'external', 'delete_webhook': 'external', 'done': 'local', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'search': 'read', 'send': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'webhook_info': 'external-read', 'window': 'read'}*
 
 What each tool touches, for surfaces deciding what to expose. `read` stays on this
 machine (`import_export` writes only the local archive under the data root); `external-read` reads a remote service (`listen` also stores its cursor
@@ -7269,7 +7616,7 @@ processing rules); `external` writes to a remote service, where people see it;
 items); `local-exec` sets something correspond will later execute (a rule’s command),
 so no MCP server exposes it: the operator sets rules from the command line.
 
-### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function ref>, <function read>, <function listen>, <function audience>, <function send>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
+### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function ref>, <function read>, <function listen>, <function audience>, <function check>, <function send>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
 
 Every tool, in the order surfaces list them.
 
@@ -7308,6 +7655,13 @@ List the channels correspond knows: available, missing a module, planned (with i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### correspond.tools.check(ref, text, , title=None, attach=None, include_hidden=False, when='send', record=None, override=None, reason=None)
+
+Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### correspond.tools.close(ref, , reason=None, dry_run=False, require_check=False)
 
 Close a conversation, e.g. an issue whose question has been answered (`capabilities` says whether a channel supports it). `reason` is in the channel’s vocabulary (GitHub issues: completed, not_planned or duplicate; GitHub discussions: resolved, outdated or duplicate). Run it with `dry_run` first. It passes the before_send check, as for `send`.
@@ -7329,9 +7683,9 @@ Settle a rule’s work items (they leave the queue): `keys` (comma-separated, as
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.edit(ref, message_id, text, , dry_run=False, require_check=False)
+### correspond.tools.edit(ref, message_id, text, , dry_run=False, require_check=False, override=None, reason=None)
 
-Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the before_send check, as for `send`.
+Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the outbound rulebook and the before_send check, as for `send` (`override` and `reason` too).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7420,9 +7774,9 @@ Search the local copies (nothing is contacted): messages whose text, title or au
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None, seen_through=None, approval=None, rests_on=None)
+### correspond.tools.send(ref, text, , title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None, seen_through=None, approval=None, rests_on=None, override=None, reason=None)
 
-Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator’s before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
+Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, “attached” with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`, both logged. Then the operator’s before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7483,9 +7837,9 @@ Stop following a subscription (by name, or by its reference). Its local copy sta
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.upload(ref, path, , name=None, media_type=None, include_hidden=False, native=None, idempotency_key=None, dry_run=False, require_check=False)
+### correspond.tools.upload(ref, path, , name=None, media_type=None, include_hidden=False, native=None, idempotency_key=None, dry_run=False, require_check=False, override=None, reason=None)
 
-Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file’s own name by default); `media_type` is guessed from the file’s real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel’s own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The before_send check sees that metadata, never the contents, so never upload a file the user did not ask to send.
+Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file’s own name by default); `media_type` is guessed from the file’s real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel’s own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The outbound rulebook’s file rules and the before_send check see that metadata, never the contents, so never upload a file the user did not ask to send (`override` and `reason` as for `send`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -7511,7 +7865,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-12 16:24 UTC** from commit <a href="https://github.com/addaix/correspond/commit/5fea84186d958b89e1b6effb923ed645069b4d46"><code>5fea841</code></a> on branch <code>main</code>, for **correspond 0.0.89** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 11:14 UTC** from commit <a href="https://github.com/addaix/correspond/commit/c06ae86ef36909f0490724da0e04d0318367bcb6"><code>c06ae86</code></a> on branch <code>main</code>, for **correspond 0.0.90** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -7520,7 +7874,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/5fea84186d958b89e1b6effb923ed645069b4d46"><code>5fea84186d958b89e1b6effb923ed645069b4d46</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/c06ae86ef36909f0490724da0e04d0318367bcb6"><code>c06ae86ef36909f0490724da0e04d0318367bcb6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -7531,9 +7885,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/48997123655">48997123655</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49102457504">49102457504</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>5fea84186d958b89e1b6effb923ed645069b4d46</code> (in the history of the built commit) |
+| Event commit | <code>c06ae86ef36909f0490724da0e04d0318367bcb6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -7558,13 +7912,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.89/">0.0.89</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.90/">0.0.90</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 5fea84186d958b89e1b6effb923ed645069b4d46
+git checkout c06ae86ef36909f0490724da0e04d0318367bcb6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -32,6 +32,7 @@ verbs report it as a `SendResult` whose `error_kind` is one of [`CHECK_KINDS`](#
 | [`ERROR_KINDS`](#correspond.errors.ERROR_KINDS)        | Why a platform call failed, for a caller deciding whether to retry, fix the draft, or ask a human.   |
 |---------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`CHECK_KINDS`](#correspond.errors.CHECK_KINDS)        | Why the `before_send` check stopped a write.                                                         |
+| [`RULEBOOK_KINDS`](#correspond.errors.RULEBOOK_KINDS)     | the draft itself is wrong.                                                                           |
 | [`PRECONDITION_KINDS`](#correspond.errors.PRECONDITION_KINDS) | the world moved.                                                                                     |
 
 ### Exceptions
@@ -118,6 +119,13 @@ the world moved.
 
 * **Type:**
   Why a send did not go out although nothing is wrong with the draft
+
+### correspond.errors.RULEBOOK_KINDS *= ('rulebook', 'rulebook_unavailable')*
+
+the draft itself is wrong.
+
+* **Type:**
+  Why the outbound rulebook ([`correspond.rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)) stopped a write
 
 ### *exception* correspond.errors.Refused(reason, \*\*details)
 

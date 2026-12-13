@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=db840bda"></script>
+    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.89" />
+  <meta name="docsearch:version" content="0.0.90" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,7 +717,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A send is recorded when it goes out (``state`` ``sent``; a write that failed in a way that may still have posted is recorded ``unconfirmed``), with or without an ``idempotency_key``: the</span>
 <span class="sd">conversation, the time, the message id and link, the draft's fingerprint</span>
 <span class="sd">(:func:`correspond.idempotency.fingerprint`) and the ``approval`` and ``rests_on``</span>
-<span class="sd">references the caller passed, untouched. **The text is never kept**: the fingerprint says</span>
+<span class="sd">references the caller passed, untouched, and the outbound rulebook findings it overrode, with</span>
+<span class="sd">their reasons. **The text is never kept**: the fingerprint says</span>
 <span class="sd">whether a draft is one already sent, and the conversation itself holds the words.</span>
 <span class="sd">:func:`sent` lists the records (``correspond sent &lt;ref&gt; [--since]``). The default store is</span>
 <span class="sd">files under the data root (:func:`correspond.stores.sent_store`); a ``dict`` replaces it in</span>
@@ -754,8 +755,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"sent"</span><span class="p">,</span>
+    <span class="n">overrides</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict."""</span>
+<span class="w">    </span><span class="sd">"""Add one record to ``log`` and return it; ``result`` is the :class:`~correspond.model.SendResult` as a dict.</span>
+
+<span class="sd">    ``overrides`` are the outbound rulebook findings the send lifted, each ``{rule, reason}``</span>
+<span class="sd">    (:mod:`correspond.rulebook`), kept as ``rulebook_overrides`` when there are any.</span>
+<span class="sd">    """</span>
     <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">conversation</span><span class="p">,</span>
         <span class="s2">"sent_in"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
@@ -770,6 +776,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">idempotency_key</span><span class="p">,</span>
         <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
     <span class="p">}</span>
+    <span class="k">if</span> <span class="n">overrides</span><span class="p">:</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"rulebook_overrides"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">o</span><span class="p">)</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">overrides</span><span class="p">]</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">sha256</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conversation</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">fingerprint</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'at'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[</span>
         <span class="p">:</span><span class="mi">16</span>
     <span class="p">]</span>

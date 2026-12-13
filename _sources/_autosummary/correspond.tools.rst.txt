@@ -20,6 +20,7 @@ correspond.tools
       authored_thread
       capabilities
       channels
+      check
       close
       edit
       done

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=db840bda"></script>
+    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.89" />
+  <meta name="docsearch:version" content="0.0.90" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -770,6 +770,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"authored_thread"</span><span class="p">,</span>
     <span class="s2">"capabilities"</span><span class="p">,</span>
     <span class="s2">"channels"</span><span class="p">,</span>
+    <span class="s2">"check"</span><span class="p">,</span>
     <span class="s2">"close"</span><span class="p">,</span>
     <span class="s2">"edit"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">,</span>
@@ -1094,18 +1095,18 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_native</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""A draft's channel-specific fields, given flat as a JSON object (``None`` or blank: none)."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_native</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"native"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A draft's channel-specific fields (or another ``name``d object), given flat as a JSON object (``None`` or blank: none)."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
         <span class="k">return</span> <span class="p">{}</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"native must be a JSON object; could not parse it: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a JSON object; could not parse it: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"native must be a JSON object, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a JSON object, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">value</span>
 
 
@@ -1166,6 +1167,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"needs_approval"</span><span class="p">:</span> <span class="s2">"held for the operator's approval by the before_send check"</span><span class="p">,</span>
     <span class="s2">"before_send_unavailable"</span><span class="p">:</span> <span class="s2">"not attempted: the before_send check is unavailable"</span><span class="p">,</span>
     <span class="s2">"before_send_failed"</span><span class="p">:</span> <span class="s2">"not attempted: the before_send check failed"</span><span class="p">,</span>
+    <span class="s2">"rulebook"</span><span class="p">:</span> <span class="s2">"stopped by the outbound rulebook"</span><span class="p">,</span>
+    <span class="s2">"rulebook_unavailable"</span><span class="p">:</span> <span class="s2">"not attempted: the outbound rulebook does not load"</span><span class="p">,</span>
 <span class="p">}</span>
 
 
@@ -1208,6 +1211,12 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+        <span class="c1"># a rulebook that does not load is the operator's to fix: retrying changes nothing</span>
+        <span class="o">**</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"needs_operator"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span> <span class="o">==</span> <span class="s2">"rulebook_unavailable"</span>
+            <span class="k">else</span> <span class="p">{}</span>
+        <span class="p">),</span>
         <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
         <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">plan</span> <span class="k">if</span> <span class="n">plan</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
     <span class="p">}</span>
@@ -1236,8 +1245,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">seen_through</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">approval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "&lt;name or slug&gt;"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the operator's before_send check first; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""</span>
+<span class="w">    </span><span class="sd">"""Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "&lt;name or slug&gt;"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, "attached" with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` ("&lt;rule id&gt;: &lt;the rule's override phrase&gt;", several joined by `;`) with a `reason`, both logged. Then the operator's before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""</span>
     <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>
         <span class="n">ops</span><span class="o">.</span><span class="n">send</span><span class="p">(</span>
             <span class="n">ref</span><span class="p">,</span>
@@ -1259,6 +1270,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">seen_through</span><span class="o">=</span><span class="n">seen_through</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">approval</span><span class="o">=</span><span class="n">approval</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">rests_on</span><span class="o">=</span><span class="n">rests_on</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="p">)</span></div>
 
@@ -1274,10 +1287,20 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the before_send check, as for `send`."""</span>
+<span class="w">    </span><span class="sd">"""Replace the text of a message this account wrote (`message_id` as `read` shows it). Run it with `dry_run` first. The new text passes the outbound rulebook and the before_send check, as for `send` (`override` and `reason` too)."""</span>
     <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>
-        <span class="n">ops</span><span class="o">.</span><span class="n">edit</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">message_id</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span> <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">)</span>
+        <span class="n">ops</span><span class="o">.</span><span class="n">edit</span><span class="p">(</span>
+            <span class="n">ref</span><span class="p">,</span>
+            <span class="n">message_id</span><span class="p">,</span>
+            <span class="n">text</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+            <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="p">)</span></div>
 
 
@@ -1300,14 +1323,17 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_local_file</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_local_file</span><span class="p">(</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">for_upload</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""``(real path, bytes)`` of a regular file to send on ``channel``, read no further than the channel's limit.</span>
 
 <span class="sd">    A path through a hidden file or folder is refused unless ``include_hidden``; a folder,</span>
-<span class="sd">    a device or a pipe is refused before it is opened.</span>
+<span class="sd">    a device or a pipe is refused before it is opened. ``for_upload=False`` (a file only</span>
+<span class="sd">    checked, never sent) skips what the channel can take.</span>
 <span class="sd">    """</span>
-    <span class="n">caps</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">capabilities</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">caps</span><span class="o">.</span><span class="n">upload</span> <span class="ow">is</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span>
+    <span class="n">caps</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">capabilities</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span> <span class="k">if</span> <span class="n">for_upload</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">caps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">caps</span><span class="o">.</span><span class="n">upload</span> <span class="ow">is</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span><span class="s2">"upload"</span><span class="p">,</span> <span class="n">channel</span><span class="p">)</span>
     <span class="n">real</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">include_hidden</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
@@ -1330,7 +1356,7 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">real</span><span class="si">}</span><span class="s2"> is not a regular file (a folder, a device or a pipe)"</span><span class="p">,</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="n">limit</span> <span class="o">=</span> <span class="n">caps</span><span class="o">.</span><span class="n">max_upload_bytes</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">caps</span><span class="o">.</span><span class="n">max_upload_bytes</span> <span class="k">if</span> <span class="n">caps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
             <span class="n">data</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">limit</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
@@ -1350,11 +1376,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">mimetypes</span><span class="o">.</span><span class="n">guess_type</span><span class="p">(</span><span class="n">real</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"application/octet-stream"</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_attachments</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">paths</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_attachments</span><span class="p">(</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">paths</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">for_upload</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The files at ``paths`` (comma-separated) as draft attachments, each ``ref`` its real path."""</span>
     <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">paths</span><span class="p">):</span>
-        <span class="n">real</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">_local_file</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">)</span>
+        <span class="n">real</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">_local_file</span><span class="p">(</span>
+            <span class="n">channel</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">,</span> <span class="n">for_upload</span><span class="o">=</span><span class="n">for_upload</span>
+        <span class="p">)</span>
         <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">Attachment</span><span class="p">(</span>
                 <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"file:</span><span class="si">{</span><span class="n">real</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -1382,8 +1412,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file's own name by default); `media_type` is guessed from the file's real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel's own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The before_send check sees that metadata, never the contents, so never upload a file the user did not ask to send."""</span>
+<span class="w">    </span><span class="sd">"""Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`). `name` is what recipients see (the file's own name by default); `media_type` is guessed from the file's real name when not given. A path through a hidden file or folder (a dot name, such as ~/.ssh) is refused unless `include_hidden`. `native` is a JSON object of the channel's own options (`upload_fields` in its capabilities; on Telegram `{"as_document": true}` sends an image as the file it is, not a recompressed photo). Give an `idempotency_key` when you may upload it again after a failure: the same key never posts it twice. Run it with `dry_run` first: the plan shows `source` (the real path read), the name, size and SHA-256; show the operator the source. The outbound rulebook's file rules and the before_send check see that metadata, never the contents, so never upload a file the user did not ask to send (`override` and `reason` as for `send`)."""</span>
     <span class="n">channel</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">channel</span>
     <span class="n">real</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">_local_file</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>
@@ -1397,8 +1429,70 @@ window.runMermaid = runMermaid;</script>
             <span class="n">idempotency_key</span><span class="o">=</span><span class="n">idempotency_key</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
             <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="check">
+<a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.check">[docs]</a>
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attach</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"send"</span><span class="p">,</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("&lt;rule id&gt;: &lt;the rule's override phrase&gt;", several joined by `;`) with a `reason`."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">rulebook</span> <span class="k">as</span> <span class="n">rules</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">_channel_names</span>
+
+    <span class="n">channel</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">channel</span>
+    <span class="n">draft</span> <span class="o">=</span> <span class="n">Draft</span><span class="p">(</span>
+        <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+        <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+        <span class="n">attachments</span><span class="o">=</span><span class="n">_attachments</span><span class="p">(</span>
+            <span class="n">channel</span><span class="p">,</span> <span class="n">attach</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">,</span> <span class="n">for_upload</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">verdict</span> <span class="o">=</span> <span class="n">rules</span><span class="o">.</span><span class="n">check</span><span class="p">(</span>
+            <span class="n">draft</span><span class="p">,</span>
+            <span class="n">when</span><span class="o">=</span><span class="n">when</span><span class="p">,</span>
+            <span class="n">record</span><span class="o">=</span><span class="n">_native</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"record"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">_channel_names</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)),</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookUnavailable</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"rulebook_unavailable"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">,</span> <span class="n">needs_operator</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"rulebook on </span><span class="si">{</span><span class="n">ref</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">when</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">verdict</span><span class="o">.</span><span class="n">line</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">summary</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">severity</span><span class="si">}{</span><span class="s1">' (overridden)'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">f</span><span class="o">.</span><span class="n">overridden</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">rule</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">f</span><span class="o">.</span><span class="n">message</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">blocked</span><span class="p">,</span>
+        <span class="o">**</span><span class="p">(</span>
+            <span class="p">{</span><span class="s2">"error_kind"</span><span class="p">:</span> <span class="s2">"rulebook"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="p">()}</span>
+            <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">blocked</span>
+            <span class="k">else</span> <span class="p">{}</span>
+        <span class="p">),</span>
+        <span class="s2">"ref"</span><span class="p">:</span> <span class="n">ref</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">verdict</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
+    <span class="p">}</span></div>
 
 
 
@@ -2046,6 +2140,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">read</span><span class="p">,</span>
     <span class="n">listen</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">,</span>
+    <span class="n">check</span><span class="p">,</span>
     <span class="n">send</span><span class="p">,</span>
     <span class="n">sent</span><span class="p">,</span>
     <span class="n">replies</span><span class="p">,</span>
@@ -2091,6 +2186,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"read"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"listen"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
+    <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"send"</span><span class="p">:</span> <span class="s2">"external"</span><span class="p">,</span>
     <span class="s2">"sent"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"replies"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>

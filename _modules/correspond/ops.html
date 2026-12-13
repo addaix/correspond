@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=db840bda"></script>
+    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.89" />
+  <meta name="docsearch:version" content="0.0.90" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1545,6 +1545,61 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="c1">#: ``_checked_write(ruled=...)`` for a write the outbound rulebook does not cover (a reaction, a label, closing).</span>
+<span class="n">_NOT_RULED</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rulebook</span><span class="p">(</span>
+    <span class="n">ruled</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(plan lines, (error_kind, why the write stops) or None)``: the outbound rulebook's verdict at send time.</span>
+
+<span class="sd">    A rulebook that does not load stops the write as ``rulebook_unavailable``; a caller's</span>
+<span class="sd">    mistake (an override without a reason) as ``validation``.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">rulebook</span> <span class="k">as</span> <span class="n">rules</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">verdict</span> <span class="o">=</span> <span class="n">rules</span><span class="o">.</span><span class="n">check</span><span class="p">(</span>
+            <span class="n">ruled</span><span class="p">,</span>
+            <span class="n">when</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">_channel_names</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span>
+            <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookUnavailable</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">lines</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"unavailable: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">lines</span><span class="p">,</span> <span class="p">(</span><span class="s2">"rulebook_unavailable"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">; nothing is sent"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">rules</span><span class="o">.</span><span class="n">RulebookError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not run: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">},</span> <span class="p">(</span><span class="s2">"validation"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">))</span>
+    <span class="n">lines</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">line</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">:</span>
+        <span class="n">lines</span><span class="p">[</span><span class="s2">"rulebook_findings"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">overrides</span><span class="p">:</span>
+        <span class="n">lines</span><span class="p">[</span><span class="s2">"rulebook_overrides"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">o</span><span class="p">)</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">overrides</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">lines</span><span class="p">,</span> <span class="p">((</span><span class="s2">"rulebook"</span><span class="p">,</span> <span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="p">())</span> <span class="k">if</span> <span class="n">verdict</span><span class="o">.</span><span class="n">blocked</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_channel_names</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The names a rule's ``scope`` may use for ``ref``'s channel: its own, and for an account the built-in channel it is an account of."""</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">ref</span><span class="o">.</span><span class="n">channel</span><span class="p">]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">accounts</span>
+
+        <span class="n">base</span> <span class="o">=</span> <span class="n">accounts</span><span class="p">(</span><span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">channel</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- an unreadable config stops the write elsewhere; the scope then has one name</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">base</span> <span class="ow">and</span> <span class="n">base</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_checked_write</span><span class="p">(</span>
     <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span>
@@ -1558,18 +1613,46 @@ window.runMermaid = runMermaid;</script>
     <span class="n">write</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">bool</span><span class="p">],</span> <span class="n">SendResult</span><span class="p">],</span>
     <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ruled</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_NOT_RULED</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Rehearse the write, run the ``before_send`` check, then write for real unless ``dry_run``.</span>
+<span class="w">    </span><span class="sd">"""Rehearse the write, run the outbound rulebook and the ``before_send`` check, then write for real unless ``dry_run``.</span>
 
 <span class="sd">    The adapter's own dry run goes first (it contacts nothing), so a draft the channel</span>
 <span class="sd">    rejects is reported before any audience lookup, and a stopped write still shows the plan</span>
-<span class="sd">    it would have run. Nothing is sent unless the check lets it go.</span>
+<span class="sd">    it would have run. The rulebook (:mod:`correspond.rulebook`) reads ``ruled`` (the draft</span>
+<span class="sd">    unless given; ``_NOT_RULED`` for a write it does not cover) and runs before the</span>
+<span class="sd">    ``before_send`` check, whatever check is configured. Nothing is sent unless both let it go.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.outbound</span><span class="w"> </span><span class="kn">import</span> <span class="n">check</span>
 
     <span class="n">rehearsal</span> <span class="o">=</span> <span class="n">_write</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">operation</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">write</span><span class="p">(</span><span class="kc">True</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">rehearsal</span><span class="o">.</span><span class="n">error_kind</span> <span class="o">==</span> <span class="s2">"validation"</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">rehearsal</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">)</span>
+    <span class="n">rule_lines</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">ruled</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_NOT_RULED</span><span class="p">:</span>
+        <span class="n">rule_lines</span><span class="p">,</span> <span class="n">blocked</span> <span class="o">=</span> <span class="n">_rulebook</span><span class="p">(</span>
+            <span class="n">draft</span> <span class="k">if</span> <span class="n">ruled</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ruled</span><span class="p">,</span>
+            <span class="n">ref</span><span class="p">,</span>
+            <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+            <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="p">,</span>
+            <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">blocked</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">kind</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">blocked</span>
+            <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
+                <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+                <span class="n">operation</span><span class="o">=</span><span class="n">operation</span><span class="p">,</span>
+                <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+                <span class="n">account</span><span class="o">=</span><span class="n">rehearsal</span><span class="o">.</span><span class="n">account</span><span class="p">,</span>
+                <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">rehearsal</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="o">**</span><span class="n">rule_lines</span><span class="p">},</span>
+                <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span>
+                <span class="n">error_kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="n">lines</span><span class="p">,</span> <span class="n">stopped</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span>
         <span class="n">ref</span><span class="p">,</span>
         <span class="n">draft</span><span class="p">,</span>
@@ -1587,7 +1670,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">dry_run</span>
             <span class="k">else</span> <span class="n">_write</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">operation</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">write</span><span class="p">(</span><span class="kc">False</span><span class="p">))</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="o">**</span><span class="n">lines</span><span class="p">})</span>
+        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="o">**</span><span class="n">rule_lines</span><span class="p">,</span> <span class="o">**</span><span class="n">lines</span><span class="p">})</span>
     <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
         <span class="n">ok</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">channel</span><span class="o">=</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
@@ -1595,7 +1678,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">operation</span><span class="o">=</span><span class="n">operation</span><span class="p">,</span>
         <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
         <span class="n">account</span><span class="o">=</span><span class="n">rehearsal</span><span class="o">.</span><span class="n">account</span><span class="p">,</span>
-        <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">rehearsal</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="o">**</span><span class="n">lines</span><span class="p">},</span>
+        <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">rehearsal</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="o">**</span><span class="n">rule_lines</span><span class="p">,</span> <span class="o">**</span><span class="n">lines</span><span class="p">},</span>
         <span class="n">error</span><span class="o">=</span><span class="n">stopped</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
         <span class="n">error_kind</span><span class="o">=</span><span class="n">stopped</span><span class="o">.</span><span class="n">error_kind</span><span class="p">,</span>
     <span class="p">)</span>
@@ -1755,6 +1838,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">rests_on</span><span class="o">=</span><span class="n">rests_on</span><span class="p">,</span>
             <span class="n">idempotency_key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span>
             <span class="n">state</span><span class="o">=</span><span class="s2">"sent"</span> <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span> <span class="k">else</span> <span class="s2">"unconfirmed"</span><span class="p">,</span>
+            <span class="n">overrides</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook_overrides"</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the message is out: say so, do not raise</span>
         <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
@@ -1924,6 +2008,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">approval</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">rests_on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.</span>
 
@@ -1950,7 +2037,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``notify`` names who must be notified (``Draft.notify``); the channel's writer</span>
 <span class="sd">    guarantees it (a mention added, an address copied) or the send fails with</span>
 <span class="sd">    ``NotSupported("notify")``.</span>
-<span class="sd">    ``before_send(ref, draft, audience)`` runs first, on the dry run too; when ``None``, the</span>
+<span class="sd">    The outbound rulebook (:mod:`correspond.rulebook`) runs first, on the dry run too: a</span>
+<span class="sd">    ``block`` finding (an unfilled ``[name]``, "attached" with nothing attached) stops the</span>
+<span class="sd">    send with ``error_kind="rulebook"``, and the plan's ``rulebook`` line gives the verdict.</span>
+<span class="sd">    ``rulebook`` replaces the rules (default: the shipped ones plus the operator's file);</span>
+<span class="sd">    ``override`` (``{rule id: the rule's override phrase}``, or ``"&lt;id&gt;: &lt;phrase&gt;"`` strings)</span>
+<span class="sd">    lifts a finding, with a ``reason``, which the plan and so the sent log keep. ``edit`` and</span>
+<span class="sd">    ``upload`` take the same three.</span>
+<span class="sd">    ``before_send(ref, draft, audience)`` runs next, on the dry run too; when ``None``, the</span>
 <span class="sd">    config's ``before_send`` reference, else :func:`correspond.outbound.notice`.</span>
 <span class="sd">    ``require_check`` (or ``$CORRESPOND_REQUIRE_CHECK``) stops the send with</span>
 <span class="sd">    ``before_send_unavailable`` when that would be :func:`~correspond.outbound.notice`: for</span>
@@ -2101,6 +2195,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
         <span class="n">write</span><span class="o">=</span><span class="n">write</span><span class="p">,</span>
         <span class="n">audience</span><span class="o">=</span><span class="n">audience</span><span class="p">,</span>
+        <span class="n">ruled</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+        <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="p">,</span>
+        <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">:</span>  <span class="c1"># what is really sent: each file's own ref (a real path, say)</span>
         <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">draft</span><span class="o">.</span><span class="n">attachments</span><span class="p">]</span>
@@ -2308,8 +2406,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">before_send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Replace the text of a message correspond's account wrote; the ``before_send`` check runs first, as for :func:`send`."""</span>
+<span class="w">    </span><span class="sd">"""Replace the text of a message correspond's account wrote; the outbound rulebook and the ``before_send`` check run first, as for :func:`send`."""</span>
     <span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">_adapter_for</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"edit"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)</span>
     <span class="n">draft</span> <span class="o">=</span> <span class="n">Draft</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
     <span class="n">problem</span> <span class="o">=</span> <span class="n">_feature_check</span><span class="p">(</span><span class="n">adapter</span><span class="p">,</span> <span class="n">draft</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
@@ -2330,6 +2431,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">write</span><span class="o">=</span><span class="k">lambda</span> <span class="n">rehearse</span><span class="p">:</span> <span class="n">adapter</span><span class="o">.</span><span class="n">edit</span><span class="p">(</span>
             <span class="n">ref</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">message_id</span><span class="p">),</span> <span class="n">draft</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">rehearse</span>
         <span class="p">),</span>
+        <span class="c1"># the message was posted earlier, maybe with files: an edit cannot tell</span>
+        <span class="n">ruled</span><span class="o">=</span><span class="p">{</span><span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span> <span class="s2">"attachments"</span><span class="p">:</span> <span class="kc">None</span><span class="p">},</span>
+        <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+        <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="p">,</span>
+        <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -2453,6 +2559,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">require_check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">idempotency_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sends</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">override</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SendResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Send a file to a conversation.</span>
 
@@ -2467,6 +2576,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``bytes``, ``sha256`` and, when the caller read it from disk, ``source`` (its path), so a</span>
 <span class="sd">    check can hold a large, unknown or out-of-place file. It never sees the contents: a</span>
 <span class="sd">    check that must vet them should hold or refuse.</span>
+
+<span class="sd">    The outbound rulebook runs before that check, as for :func:`send`: an upload carries no</span>
+<span class="sd">    text (its name is not prose), so only the rules over attachments and a record apply.</span>
 <span class="sd">    """</span>
     <span class="n">adapter</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">_adapter_for</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="s2">"upload"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)</span>
     <span class="n">native</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{})</span>
@@ -2538,6 +2650,21 @@ window.runMermaid = runMermaid;</script>
         <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span><span class="p">,</span>
         <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
         <span class="n">write</span><span class="o">=</span><span class="n">write</span><span class="p">,</span>
+        <span class="n">ruled</span><span class="o">=</span><span class="n">Draft</span><span class="p">(</span>
+            <span class="n">text</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+            <span class="n">attachments</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">Attachment</span><span class="p">(</span>
+                    <span class="n">ref</span><span class="o">=</span><span class="n">source</span> <span class="ow">or</span> <span class="n">name</span><span class="p">,</span>
+                    <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
+                    <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
+                    <span class="n">sha256</span><span class="o">=</span><span class="n">upload</span><span class="p">[</span><span class="s2">"sha256"</span><span class="p">],</span>
+                <span class="p">),</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">rulebook</span><span class="o">=</span><span class="n">rulebook</span><span class="p">,</span>
+        <span class="n">override</span><span class="o">=</span><span class="n">override</span><span class="p">,</span>
+        <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">source</span><span class="p">:</span>  <span class="c1"># what is really sent, whatever the name says</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">})</span>

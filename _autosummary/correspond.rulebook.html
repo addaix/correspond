@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="alternate" type="text/markdown" href="correspond.rulebook.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+<link rel="alternate" type="text/markdown" href="correspond.rulebook.html.md">
+<link rel="describedby" href="llms.txt">
+    <title>correspond.rulebook &#8212; correspond</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=c6155191" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_autosummary/correspond.rulebook';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="correspond.sendlog" href="correspond.sendlog.html" />
+    <link rel="prev" title="correspond.routing" href="correspond.routing.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.0.90" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">correspond</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/correspond" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="correspond.html">correspond</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="correspond.auth.html">correspond.auth</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.authored.html">correspond.authored</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.channel.html">correspond.channel</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="correspond.channels.html">correspond.channels</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.apprise.html">correspond.channels.apprise</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.discord.html">correspond.channels.discord</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gdrive.html">correspond.channels.gdrive</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gforms.html">correspond.channels.gforms</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.mail.html">correspond.channels.mail</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.ntfy.html">correspond.channels.ntfy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.signal.html">correspond.channels.signal</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack.html">correspond.channels.slack</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.slack_events.html">correspond.channels.slack_events</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.telegram.html">correspond.channels.telegram</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.wacli.html">correspond.channels.wacli</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.webhook.html">correspond.channels.webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.webinbox.html">correspond.channels.webinbox</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp.html">correspond.channels.whatsapp</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp_desktop.html">correspond.channels.whatsapp_desktop</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.ops.html">correspond.ops</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.rulebook</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.sendlog.html">correspond.sendlog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.stores.html">correspond.stores</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.subscriptions.html">correspond.subscriptions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.testing.html">correspond.testing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.tools.html">correspond.tools</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="correspond.html" class="nav-link">correspond</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">correspond.rulebook</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-correspond.rulebook">
+<span id="correspond-rulebook"></span><h1>correspond.rulebook<a class="headerlink" href="#module-correspond.rulebook" title="Link to this heading">#</a></h1>
+<p>The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.</p>
+<p>Two failures recur when an agent drafts for a person who skims before sending: **template
+residue** (<code class="docutils literal notranslate"><span class="pre">[name]</span></code>, <code class="docutils literal notranslate"><span class="pre">{{date}}</span></code>, TODO, “XX €”) and <strong>a deictic with nothing behind it</strong>
+(“please find attached”, “ci-joint” with no file). The rulebook catches both, as data:</p>
+<ul class="simple">
+<li><p><strong>Rules are data</strong>, read from TOML: the shipped ones (<code class="docutils literal notranslate"><span class="pre">correspond/data/rulebook.toml</span></code>)
+plus the operator’s own file, which adds rules and replaces shipped ones by <code class="docutils literal notranslate"><span class="pre">id</span></code>. The
+operator’s file is <code class="docutils literal notranslate"><span class="pre">rulebook</span> <span class="pre">=</span> <span class="pre">&quot;&lt;path&gt;&quot;</span></code> at the top of the config, else
+<code class="docutils literal notranslate"><span class="pre">rulebook.toml</span></code> beside the config file. A file that does not load stops every write
+(<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">rulebook_unavailable</span></code>): a configured check that cannot run is never
+skipped.</p></li>
+<li><p><strong>A rule’s check is one of a closed set of types</strong>: <code class="docutils literal notranslate"><span class="pre">regex</span></code>, <code class="docutils literal notranslate"><span class="pre">keywords</span></code> (whole words
+or phrases from a named list, one list per locale), <code class="docutils literal notranslate"><span class="pre">attachments</span></code> (over the draft’s
+files and the record’s pinned ones), <code class="docutils literal notranslate"><span class="pre">staleness</span></code> (the record says the conversation
+moved) and <code class="docutils literal notranslate"><span class="pre">record</span></code> (over the draft record’s own fields). No <code class="docutils literal notranslate"><span class="pre">module:attr</span></code> predicate
+and no model call: a hidden plugin point and a judge in the send path are both later steps.</p></li>
+<li><p><strong>Every rule carries examples</strong> that must fire and must pass; they run when the rulebook
+loads, so a rule that does not do what its examples say never loads.</p></li>
+<li><p><strong>One runner</strong>, <a class="reference internal" href="#correspond.rulebook.check" title="correspond.rulebook.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a>, with three callers: the write verbs of <a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.ops</span></code></a>
+(<code class="docutils literal notranslate"><span class="pre">send</span></code>, <code class="docutils literal notranslate"><span class="pre">edit</span></code>, <code class="docutils literal notranslate"><span class="pre">upload</span></code>) at send time, <em>before</em> the configured <code class="docutils literal notranslate"><span class="pre">before_send</span></code>
+check, so configuring another check never switches the rulebook off; the <code class="docutils literal notranslate"><span class="pre">draft</span></code> verb at
+draft time; and the <code class="docutils literal notranslate"><span class="pre">check</span></code> tool of <a class="reference internal" href="correspond.tools.html#module-correspond.tools" title="correspond.tools"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.tools</span></code></a>, which every surface reaches.</p></li>
+<li><p><strong>A</strong> <code class="docutils literal notranslate"><span class="pre">block</span></code> <strong>finding stops the write</strong> (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">rulebook</span></code>). It is lifted only
+by an override that names the rule with the rule’s own phrase, plus a reason; the verdict
+keeps both, and so does the plan (and so the sent log). A rule without an <code class="docutils literal notranslate"><span class="pre">override</span></code>
+phrase can never be lifted.</p></li>
+</ul>
+<p>This module imports nothing from <a class="reference internal" href="correspond.channels.html#module-correspond.channels" title="correspond.channels"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.channels</span></code></a> or <a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.ops</span></code></a>: a
+draft is anything with <code class="docutils literal notranslate"><span class="pre">text</span></code> (and optionally <code class="docutils literal notranslate"><span class="pre">title</span></code> and <code class="docutils literal notranslate"><span class="pre">attachments</span></code>), or a plain
+string.</p>
+<p># extraction candidate: liaise gate, bosun-fleet, openloops runbook</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">verdict</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span><span class="s2">"Hi [name], I have attached the report."</span><span class="p">,</span> <span class="n">when</span><span class="o">=</span><span class="s2">"draft"</span><span class="p">,</span> <span class="n">rulebook</span><span class="o">=</span><span class="n">shipped</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">verdict</span><span class="o">.</span><span class="n">outcome</span><span class="p">,</span> <span class="p">[</span><span class="n">f</span><span class="o">.</span><span class="n">rule</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">findings</span><span class="p">]</span>
+<span class="go">('block', ['placeholder.slot', 'attachment.mentioned-missing'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">check</span><span class="p">(</span><span class="s2">"Hi Ada, I have attached the report."</span><span class="p">,</span> <span class="n">when</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span> <span class="n">rulebook</span><span class="o">=</span><span class="n">shipped</span><span class="p">(),</span>
+<span class="gp">... </span>      <span class="n">override</span><span class="o">=</span><span class="p">{</span><span class="s2">"attachment.mentioned-missing"</span><span class="p">:</span> <span class="s2">"send without attachment"</span><span class="p">},</span>
+<span class="gp">... </span>      <span class="n">reason</span><span class="o">=</span><span class="s2">"the report goes by a shared link"</span><span class="p">)</span><span class="o">.</span><span class="n">outcome</span>
+<span class="go">'pass'</span>
+</pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.SEVERITIES" title="correspond.rulebook.SEVERITIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SEVERITIES</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">block</span></code> stops it, <code class="docutils literal notranslate"><span class="pre">warn</span></code> and <code class="docutils literal notranslate"><span class="pre">note</span></code> are shown.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.WHENS" title="correspond.rulebook.WHENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WHENS</span></code></a></p></td>
+<td><p>when a draft is made, when a message is sent, or both.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.CHECK_TYPES" title="correspond.rulebook.CHECK_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CHECK_TYPES</span></code></a></p></td>
+<td><p>The closed set of check types.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.CONFIG_KEY" title="correspond.rulebook.CONFIG_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFIG_KEY</span></code></a></p></td>
+<td><p>The top-level key of the config file naming the operator's rulebook file.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.check" title="correspond.rulebook.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>(draft, *, when[, record, channel, ...])</p></td>
+<td><p>Run every rule that applies <code class="docutils literal notranslate"><span class="pre">when</span></code> (<code class="docutils literal notranslate"><span class="pre">draft</span></code> or <code class="docutils literal notranslate"><span class="pre">send</span></code>) on <code class="docutils literal notranslate"><span class="pre">channel</span></code> against <code class="docutils literal notranslate"><span class="pre">draft</span></code> and its <code class="docutils literal notranslate"><span class="pre">record</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.default_rulebook" title="correspond.rulebook.default_rulebook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_rulebook</span></code></a>(*[, config])</p></td>
+<td><p>The shipped rules plus the operator's file (<a class="reference internal" href="#correspond.rulebook.operator_path" title="correspond.rulebook.operator_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">operator_path()</span></code></a>), reloaded when that file changes.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.load" title="correspond.rulebook.load"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load</span></code></a>(data, *[, base, source])</p></td>
+<td><p>A rulebook from a TOML file (its path) or an already parsed table, on top of <code class="docutils literal notranslate"><span class="pre">base</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.loads" title="correspond.rulebook.loads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">loads</span></code></a>(text, *[, base, source])</p></td>
+<td><p>A rulebook from TOML text, on top of <code class="docutils literal notranslate"><span class="pre">base</span></code> (see <a class="reference internal" href="#correspond.rulebook.load" title="correspond.rulebook.load"><code class="xref py py-func docutils literal notranslate"><span class="pre">load()</span></code></a>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.operator_path" title="correspond.rulebook.operator_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">operator_path</span></code></a>([config])</p></td>
+<td><p>The operator's rulebook file: <code class="docutils literal notranslate"><span class="pre">rulebook</span> <span class="pre">=</span> <span class="pre">&quot;&lt;path&gt;&quot;</span></code> at the top of the config, else <code class="docutils literal notranslate"><span class="pre">rulebook.toml</span></code> beside it when it exists; else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.parse_overrides" title="correspond.rulebook.parse_overrides"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_overrides</span></code></a>(value)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{rule</span> <span class="pre">id:</span> <span class="pre">phrase}</span></code> from a mapping, from <code class="docutils literal notranslate"><span class="pre">&quot;&lt;id&gt;:</span> <span class="pre">&lt;phrase&gt;&quot;</span></code> strings, or from one string of them joined by <code class="docutils literal notranslate"><span class="pre">;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.shipped" title="correspond.rulebook.shipped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shipped</span></code></a>()</p></td>
+<td><p>The rules correspond ships (<code class="docutils literal notranslate"><span class="pre">correspond/data/rulebook.toml</span></code>), loaded once.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.Finding" title="correspond.rulebook.Finding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Finding</span></code></a>(rule, version, severity, message, ...)</p></td>
+<td><p>One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.Rule" title="correspond.rulebook.Rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rule</span></code></a>(id, version, description, message, check)</p></td>
+<td><p>One rule: what it looks for (<code class="docutils literal notranslate"><span class="pre">check</span></code>), how sure it is (<code class="docutils literal notranslate"><span class="pre">severity</span></code>), when it runs, where, and how it is lifted.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.Rulebook" title="correspond.rulebook.Rulebook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Rulebook</span></code></a>([rules, keywords, sources])</p></td>
+<td><p>The rules a write runs, in order, with the keyword lists their <code class="docutils literal notranslate"><span class="pre">keywords</span></code> checks name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.Verdict" title="correspond.rulebook.Verdict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Verdict</span></code></a>(when[, findings, overrides, ...])</p></td>
+<td><p>What the rulebook said about one draft: the findings, the overrides applied, and the overrides that did not apply.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Exceptions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.rulebook.RulebookError" title="correspond.rulebook.RulebookError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RulebookError</span></code></a></p></td>
+<td><p>A caller's mistake the rulebook refuses: an override without a reason or in the wrong form, a record it cannot read.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.rulebook.RulebookUnavailable" title="correspond.rulebook.RulebookUnavailable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RulebookUnavailable</span></code></a></p></td>
+<td><p>A rulebook that does not load (a malformed rule, an example its rule gets wrong, an operator file or config that cannot be read): every write stops until the operator fixes it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.rulebook.CHECK_TYPES">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">CHECK_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('regex',</span> <span class="pre">'keywords',</span> <span class="pre">'attachments',</span> <span class="pre">'staleness',</span> <span class="pre">'record')</span></span><a class="headerlink" href="#correspond.rulebook.CHECK_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>The closed set of check types.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.rulebook.CONFIG_KEY">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">CONFIG_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'rulebook'</span></span><a class="headerlink" href="#correspond.rulebook.CONFIG_KEY" title="Link to this definition">#</a></dt>
+<dd><p>The top-level key of the config file naming the operator’s rulebook file.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.rulebook.Finding">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">Finding</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">severity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">matches</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overridden</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Finding"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Finding" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Finding.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Finding.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Finding.to_dict" title="Link to this definition">#</a></dt>
+<dd><p>JSON-ready.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.rulebook.Rule">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">Rule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">check</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">severity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'block'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'both'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">examples</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'shipped'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rule" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One rule: what it looks for (<code class="docutils literal notranslate"><span class="pre">check</span></code>), how sure it is (<code class="docutils literal notranslate"><span class="pre">severity</span></code>), when it runs, where, and how it is lifted.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rule.applies">
+<span class="sig-name descname"><span class="pre">applies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rule.applies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rule.applies" title="Link to this definition">#</a></dt>
+<dd><p>Whether the rule runs at <code class="docutils literal notranslate"><span class="pre">when</span></code> on <code class="docutils literal notranslate"><span class="pre">channel</span></code> (an unknown channel meets every scope).</p>
+<p><code class="docutils literal notranslate"><span class="pre">channel</span></code> may be several names for one channel (an account’s own name and the
+built-in channel it is an account of): the scope is met when any of them is in it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rule.describe">
+<span class="sig-name descname"><span class="pre">describe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">match</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rule.describe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rule.describe" title="Link to this definition">#</a></dt>
+<dd><p>The rule’s message for one match: <code class="docutils literal notranslate"><span class="pre">{match}</span></code> and <code class="docutils literal notranslate"><span class="pre">{match!r}</span></code> filled in, nothing else.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rule.matches">
+<span class="sig-name descname"><span class="pre">matches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">subject</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rule.matches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rule.matches" title="Link to this definition">#</a></dt>
+<dd><p>What fires in <code class="docutils literal notranslate"><span class="pre">subject</span></code>, deduplicated, in order (empty: the rule passes).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rule.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rule.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rule.to_dict" title="Link to this definition">#</a></dt>
+<dd><p>The rule as data (without its compiled patterns).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.rulebook.Rulebook">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">Rulebook</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rules</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keywords</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rulebook"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rulebook" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a></p>
+<p>The rules a write runs, in order, with the keyword lists their <code class="docutils literal notranslate"><span class="pre">keywords</span></code> checks name.</p>
+<p>A sequence of <a class="reference internal" href="#correspond.rulebook.Rule" title="correspond.rulebook.Rule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rule</span></code></a>: <code class="docutils literal notranslate"><span class="pre">rulebook=</span></code> takes one, or a plain list of rules (which
+then read the shipped keyword lists).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rulebook.get">
+<span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rule_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rulebook.get"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rulebook.get" title="Link to this definition">#</a></dt>
+<dd><p>The rule with this id, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Rule" title="correspond.rulebook.Rule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rule</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Rulebook.verify">
+<span class="sig-name descname"><span class="pre">verify</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Rulebook.verify"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Rulebook.verify" title="Link to this definition">#</a></dt>
+<dd><p>Run every rule’s examples (or those of the rules <code class="docutils literal notranslate"><span class="pre">only</span></code> names); raise <a class="reference internal" href="#correspond.rulebook.RulebookUnavailable" title="correspond.rulebook.RulebookUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">RulebookUnavailable</span></code></a> for the first one its rule gets wrong.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="correspond.rulebook.RulebookError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">RulebookError</span></span><a class="reference internal" href="../_modules/correspond/rulebook.html#RulebookError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.RulebookError" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="correspond.errors.html#correspond.errors.CorrespondError" title="correspond.errors.CorrespondError"><code class="xref py py-class docutils literal notranslate"><span class="pre">CorrespondError</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>A caller’s mistake the rulebook refuses: an override without a reason or in the wrong form, a record it cannot read.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="correspond.rulebook.RulebookUnavailable">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">RulebookUnavailable</span></span><a class="reference internal" href="../_modules/correspond/rulebook.html#RulebookUnavailable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.RulebookUnavailable" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#correspond.rulebook.RulebookError" title="correspond.rulebook.RulebookError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RulebookError</span></code></a></p>
+<p>A rulebook that does not load (a malformed rule, an example its rule gets wrong, an operator file or config that cannot be read): every write stops until the operator fixes it.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.rulebook.SEVERITIES">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">SEVERITIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('block',</span> <span class="pre">'warn',</span> <span class="pre">'note')</span></span><a class="headerlink" href="#correspond.rulebook.SEVERITIES" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">block</span></code> stops it, <code class="docutils literal notranslate"><span class="pre">warn</span></code> and <code class="docutils literal notranslate"><span class="pre">note</span></code> are shown.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How sure a finding is that the message must not go</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">Verdict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">when</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">findings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overrides</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unapplied</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rules</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Verdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Verdict" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What the rulebook said about one draft: the findings, the overrides applied, and the overrides that did not apply.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.blocked">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">blocked</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#correspond.rulebook.Verdict.blocked" title="Link to this definition">#</a></dt>
+<dd><p>Whether the write must not go ahead.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.blocking">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">blocking</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#correspond.rulebook.Finding" title="correspond.rulebook.Finding"><span class="pre">Finding</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#correspond.rulebook.Verdict.blocking" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">block</span></code> findings no override lifted.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.line">
+<span class="sig-name descname"><span class="pre">line</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Verdict.line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Verdict.line" title="Link to this definition">#</a></dt>
+<dd><p>One line for a plan: the outcome, each standing finding with its first match, and the overrides.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.outcome">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outcome</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#correspond.rulebook.Verdict.outcome" title="Link to this definition">#</a></dt>
+<dd><p>the most severe finding still standing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">block</span></code>, <code class="docutils literal notranslate"><span class="pre">warn</span></code>, <code class="docutils literal notranslate"><span class="pre">note</span></code> or <code class="docutils literal notranslate"><span class="pre">pass</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.reason">
+<span class="sig-name descname"><span class="pre">reason</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Verdict.reason"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Verdict.reason" title="Link to this definition">#</a></dt>
+<dd><p>Why the write stops, for a result’s <code class="docutils literal notranslate"><span class="pre">error</span></code>: each blocking finding’s message, and how to lift it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.rulebook.Verdict.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#Verdict.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.Verdict.to_dict" title="Link to this definition">#</a></dt>
+<dd><p>JSON-ready: the outcome, the findings, the overrides, and the rule versions that ran.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.rulebook.WHENS">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">WHENS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('draft',</span> <span class="pre">'send',</span> <span class="pre">'both')</span></span><a class="headerlink" href="#correspond.rulebook.WHENS" title="Link to this definition">#</a></dt>
+<dd><p>when a draft is made, when a message is sent, or both.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>When a rule runs</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.check">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">when</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.check" title="Link to this definition">#</a></dt>
+<dd><p>Run every rule that applies <code class="docutils literal notranslate"><span class="pre">when</span></code> (<code class="docutils literal notranslate"><span class="pre">draft</span></code> or <code class="docutils literal notranslate"><span class="pre">send</span></code>) on <code class="docutils literal notranslate"><span class="pre">channel</span></code> against <code class="docutils literal notranslate"><span class="pre">draft</span></code> and its <code class="docutils literal notranslate"><span class="pre">record</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">draft</span></code> is a <a class="reference internal" href="correspond.model.html#correspond.model.Draft" title="correspond.model.Draft"><code class="xref py py-class docutils literal notranslate"><span class="pre">Draft</span></code></a>, anything with <code class="docutils literal notranslate"><span class="pre">text</span></code> (and <code class="docutils literal notranslate"><span class="pre">title</span></code>,
+<code class="docutils literal notranslate"><span class="pre">attachments</span></code>), a mapping with those keys, or a plain string. <code class="docutils literal notranslate"><span class="pre">record</span></code> is the draft’s
+outbound record, when there is one (pinned attachments, <code class="docutils literal notranslate"><span class="pre">send_by</span></code>, <code class="docutils literal notranslate"><span class="pre">preconditions</span></code>,
+<code class="docutils literal notranslate"><span class="pre">newer_messages</span></code>): the rules over it pass when it is <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">override</span></code> lifts <code class="docutils literal notranslate"><span class="pre">block</span></code> findings: <code class="docutils literal notranslate"><span class="pre">{rule</span> <span class="pre">id:</span> <span class="pre">phrase}</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;&lt;id&gt;:</span> <span class="pre">&lt;phrase&gt;&quot;</span></code>
+strings), where the phrase is the rule’s own <code class="docutils literal notranslate"><span class="pre">override</span></code>. It needs a <code class="docutils literal notranslate"><span class="pre">reason</span></code>, which
+the verdict keeps and the log records; an override that names a rule that cannot be
+lifted, or with the wrong phrase, lifts nothing and is listed in <code class="docutils literal notranslate"><span class="pre">unapplied</span></code>.
+<code class="docutils literal notranslate"><span class="pre">channel</span></code> is the channel’s name, or several names for it (an account and the built-in
+channel it is an account of), which a rule’s <code class="docutils literal notranslate"><span class="pre">scope</span></code> is matched against.</p>
+<p>Raises <a class="reference internal" href="#correspond.rulebook.RulebookError" title="correspond.rulebook.RulebookError"><code class="xref py py-class docutils literal notranslate"><span class="pre">RulebookError</span></code></a> for a caller’s mistake (an override without a reason, a
+reason over <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_REASON_CHARS</span></code>, a record the rules cannot read), and
+<a class="reference internal" href="#correspond.rulebook.RulebookUnavailable" title="correspond.rulebook.RulebookUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">RulebookUnavailable</span></code></a> when the operator’s rulebook does not load.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Verdict" title="correspond.rulebook.Verdict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Verdict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.default_rulebook">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">default_rulebook</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#default_rulebook"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.default_rulebook" title="Link to this definition">#</a></dt>
+<dd><p>The shipped rules plus the operator’s file (<a class="reference internal" href="#correspond.rulebook.operator_path" title="correspond.rulebook.operator_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">operator_path()</span></code></a>), reloaded when that file changes.</p>
+<p>Raises <a class="reference internal" href="#correspond.rulebook.RulebookUnavailable" title="correspond.rulebook.RulebookUnavailable"><code class="xref py py-class docutils literal notranslate"><span class="pre">RulebookUnavailable</span></code></a> when the operator’s file does not load, which stops the write.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Rulebook" title="correspond.rulebook.Rulebook"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rulebook</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.load">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.load" title="Link to this definition">#</a></dt>
+<dd><p>A rulebook from a TOML file (its path) or an already parsed table, on top of <code class="docutils literal notranslate"><span class="pre">base</span></code>.</p>
+<p>A rule whose <code class="docutils literal notranslate"><span class="pre">id</span></code> is in <code class="docutils literal notranslate"><span class="pre">base</span></code> replaces it in place; an entry with an <code class="docutils literal notranslate"><span class="pre">id</span></code> already
+loaded and no <code class="docutils literal notranslate"><span class="pre">check</span></code> changes only that rule’s <code class="docutils literal notranslate"><span class="pre">severity</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;off&quot;</span></code> switches it
+off), <code class="docutils literal notranslate"><span class="pre">when</span></code>, <code class="docutils literal notranslate"><span class="pre">scope</span></code> or <code class="docutils literal notranslate"><span class="pre">override</span></code>. A new rule is added at the end. Keyword lists
+add their words to <code class="docutils literal notranslate"><span class="pre">base</span></code>’s, and <code class="docutils literal notranslate"><span class="pre">remove</span> <span class="pre">=</span> <span class="pre">[...]</span></code> in a list takes words out. Every
+rule’s examples run before it is returned. <a class="reference internal" href="#correspond.rulebook.loads" title="correspond.rulebook.loads"><code class="xref py py-func docutils literal notranslate"><span class="pre">loads()</span></code></a> takes the TOML text.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Rulebook" title="correspond.rulebook.Rulebook"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rulebook</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.loads">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">loads</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'&lt;text&gt;'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#loads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.loads" title="Link to this definition">#</a></dt>
+<dd><p>A rulebook from TOML text, on top of <code class="docutils literal notranslate"><span class="pre">base</span></code> (see <a class="reference internal" href="#correspond.rulebook.load" title="correspond.rulebook.load"><code class="xref py py-func docutils literal notranslate"><span class="pre">load()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Rulebook" title="correspond.rulebook.Rulebook"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rulebook</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.operator_path">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">operator_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#operator_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.operator_path" title="Link to this definition">#</a></dt>
+<dd><p>The operator’s rulebook file: <code class="docutils literal notranslate"><span class="pre">rulebook</span> <span class="pre">=</span> <span class="pre">&quot;&lt;path&gt;&quot;</span></code> at the top of the config, else <code class="docutils literal notranslate"><span class="pre">rulebook.toml</span></code> beside it when it exists; else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p>A path the config names must exist: naming a file that is not there is a mistake that
+stops every write, not a silent fallback to the shipped rules.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.parse_overrides">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">parse_overrides</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#parse_overrides"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.parse_overrides" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{rule</span> <span class="pre">id:</span> <span class="pre">phrase}</span></code> from a mapping, from <code class="docutils literal notranslate"><span class="pre">&quot;&lt;id&gt;:</span> <span class="pre">&lt;phrase&gt;&quot;</span></code> strings, or from one string of them joined by <code class="docutils literal notranslate"><span class="pre">;</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_overrides</span><span class="p">(</span><span class="s2">"placeholder.marker: send with the marker as written; draft.expired: send after the deadline"</span><span class="p">)</span>
+<span class="go">{'placeholder.marker': 'send with the marker as written', 'draft.expired': 'send after the deadline'}</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.rulebook.shipped">
+<span class="sig-prename descclassname"><span class="pre">correspond.rulebook.</span></span><span class="sig-name descname"><span class="pre">shipped</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/rulebook.html#shipped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.rulebook.shipped" title="Link to this definition">#</a></dt>
+<dd><p>The rules correspond ships (<code class="docutils literal notranslate"><span class="pre">correspond/data/rulebook.toml</span></code>), loaded once.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#correspond.rulebook.Rulebook" title="correspond.rulebook.Rulebook"><code class="xref py py-class docutils literal notranslate"><span class="pre">Rulebook</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="correspond.routing.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">correspond.routing</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="correspond.sendlog.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">correspond.sendlog</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.CHECK_TYPES"><code class="docutils literal notranslate"><span class="pre">CHECK_TYPES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.CONFIG_KEY"><code class="docutils literal notranslate"><span class="pre">CONFIG_KEY</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Finding"><code class="docutils literal notranslate"><span class="pre">Finding</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Finding.to_dict"><code class="docutils literal notranslate"><span class="pre">Finding.to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rule"><code class="docutils literal notranslate"><span class="pre">Rule</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rule.applies"><code class="docutils literal notranslate"><span class="pre">Rule.applies()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rule.describe"><code class="docutils literal notranslate"><span class="pre">Rule.describe()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rule.matches"><code class="docutils literal notranslate"><span class="pre">Rule.matches()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rule.to_dict"><code class="docutils literal notranslate"><span class="pre">Rule.to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rulebook"><code class="docutils literal notranslate"><span class="pre">Rulebook</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rulebook.get"><code class="docutils literal notranslate"><span class="pre">Rulebook.get()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Rulebook.verify"><code class="docutils literal notranslate"><span class="pre">Rulebook.verify()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.RulebookError"><code class="docutils literal notranslate"><span class="pre">RulebookError</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.RulebookUnavailable"><code class="docutils literal notranslate"><span class="pre">RulebookUnavailable</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.SEVERITIES"><code class="docutils literal notranslate"><span class="pre">SEVERITIES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict"><code class="docutils literal notranslate"><span class="pre">Verdict</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.blocked"><code class="docutils literal notranslate"><span class="pre">Verdict.blocked</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.blocking"><code class="docutils literal notranslate"><span class="pre">Verdict.blocking</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.line"><code class="docutils literal notranslate"><span class="pre">Verdict.line()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.outcome"><code class="docutils literal notranslate"><span class="pre">Verdict.outcome</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.reason"><code class="docutils literal notranslate"><span class="pre">Verdict.reason()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.Verdict.to_dict"><code class="docutils literal notranslate"><span class="pre">Verdict.to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.WHENS"><code class="docutils literal notranslate"><span class="pre">WHENS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.default_rulebook"><code class="docutils literal notranslate"><span class="pre">default_rulebook()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.loads"><code class="docutils literal notranslate"><span class="pre">loads()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.operator_path"><code class="docutils literal notranslate"><span class="pre">operator_path()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.parse_overrides"><code class="docutils literal notranslate"><span class="pre">parse_overrides()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.rulebook.shipped"><code class="docutils literal notranslate"><span class="pre">shipped()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/_autosummary/correspond.rulebook.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

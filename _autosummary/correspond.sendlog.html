@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=db840bda"></script>
+    <script src="../_static/documentation_options.js?v=38a06c88"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -54,11 +54,11 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="correspond.settings" href="correspond.settings.html" />
-    <link rel="prev" title="correspond.routing" href="correspond.routing.html" />
+    <link rel="prev" title="correspond.rulebook" href="correspond.rulebook.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.89" />
+  <meta name="docsearch:version" content="0.0.90" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -355,6 +355,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.rulebook.html">correspond.rulebook</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">correspond.sendlog</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.settings.html">correspond.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.stores.html">correspond.stores</a></li>
@@ -432,7 +433,8 @@
 <p>A send is recorded when it goes out (<code class="docutils literal notranslate"><span class="pre">state</span></code> <code class="docutils literal notranslate"><span class="pre">sent</span></code>; a write that failed in a way that may still have posted is recorded <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>), with or without an <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code>: the
 conversation, the time, the message id and link, the draft’s fingerprint
 (<a class="reference internal" href="correspond.idempotency.html#correspond.idempotency.fingerprint" title="correspond.idempotency.fingerprint"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.idempotency.fingerprint()</span></code></a>) and the <code class="docutils literal notranslate"><span class="pre">approval</span></code> and <code class="docutils literal notranslate"><span class="pre">rests_on</span></code>
-references the caller passed, untouched. <strong>The text is never kept</strong>: the fingerprint says
+references the caller passed, untouched, and the outbound rulebook findings it overrode, with
+their reasons. <strong>The text is never kept</strong>: the fingerprint says
 whether a draft is one already sent, and the conversation itself holds the words.
 <a class="reference internal" href="#correspond.sendlog.sent" title="correspond.sendlog.sent"><code class="xref py py-func docutils literal notranslate"><span class="pre">sent()</span></code></a> lists the records (<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">sent</span> <span class="pre">&lt;ref&gt;</span> <span class="pre">[--since]</span></code>). The default store is
 files under the data root (<a class="reference internal" href="correspond.stores.html#correspond.stores.sent_store" title="correspond.stores.sent_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.stores.sent_store()</span></code></a>); a <code class="docutils literal notranslate"><span class="pre">dict</span></code> replaces it in
@@ -457,8 +459,10 @@ tests. A send made with another tool leaves no record: post through <a class="re
 </div>
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.sendlog.record_send">
-<span class="sig-prename descclassname"><span class="pre">correspond.sendlog.</span></span><span class="sig-name descname"><span class="pre">record_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fingerprint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">approval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rests_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sent'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/sendlog.html#record_send"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.sendlog.record_send" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.sendlog.</span></span><span class="sig-name descname"><span class="pre">record_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fingerprint</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">approval</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rests_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sent'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overrides</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/sendlog.html#record_send"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.sendlog.record_send" title="Link to this definition">#</a></dt>
 <dd><p>Add one record to <code class="docutils literal notranslate"><span class="pre">log</span></code> and return it; <code class="docutils literal notranslate"><span class="pre">result</span></code> is the <a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a> as a dict.</p>
+<p><code class="docutils literal notranslate"><span class="pre">overrides</span></code> are the outbound rulebook findings the send lifted, each <code class="docutils literal notranslate"><span class="pre">{rule,</span> <span class="pre">reason}</span></code>
+(<a class="reference internal" href="correspond.rulebook.html#module-correspond.rulebook" title="correspond.rulebook"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.rulebook</span></code></a>), kept as <code class="docutils literal notranslate"><span class="pre">rulebook_overrides</span></code> when there are any.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>]</span></p>
@@ -490,12 +494,12 @@ tests. A send made with another tool leaves no record: post through <a class="re
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="correspond.routing.html"
+       href="correspond.rulebook.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">correspond.routing</p>
+        <p class="prev-next-title">correspond.rulebook</p>
       </div>
     </a>
     <a class="right-next"

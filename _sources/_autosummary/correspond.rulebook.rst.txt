@@ -1,0 +1,43 @@
+correspond.rulebook
+===================
+
+.. automodule:: correspond.rulebook
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SEVERITIES
+      WHENS
+      CHECK_TYPES
+      CONFIG_KEY
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      default_rulebook
+      load
+      loads
+      operator_path
+      parse_overrides
+      shipped
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Finding
+      Rule
+      Rulebook
+      Verdict
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      RulebookError
+      RulebookUnavailable
+   

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=db840bda"></script>
+    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.89" />
+  <meta name="docsearch:version" content="0.0.90" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -746,6 +746,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"CHECK_KINDS"</span><span class="p">,</span>
     <span class="s2">"PRECONDITION_KINDS"</span><span class="p">,</span>
+    <span class="s2">"RULEBOOK_KINDS"</span><span class="p">,</span>
     <span class="s2">"ERROR_KINDS"</span><span class="p">,</span>
     <span class="s2">"BeforeSendFailed"</span><span class="p">,</span>
     <span class="s2">"BeforeSendUnavailable"</span><span class="p">,</span>
@@ -779,6 +780,13 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"needs_approval"</span><span class="p">,</span>  <span class="c1"># the check holds the draft until the operator approves it</span>
     <span class="s2">"before_send_unavailable"</span><span class="p">,</span>  <span class="c1"># the configured check could not be loaded, so no write goes ahead (fail closed)</span>
     <span class="s2">"before_send_failed"</span><span class="p">,</span>  <span class="c1"># the check crashed or answered outside its contract, so the write did not go ahead</span>
+<span class="p">)</span>
+
+
+<span class="c1">#: Why the outbound rulebook (:mod:`correspond.rulebook`) stopped a write: the draft itself is wrong.</span>
+<span class="n">RULEBOOK_KINDS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"rulebook"</span><span class="p">,</span>  <span class="c1"># a block rule fired (an unfilled slot, an attachment mentioned and missing): fix the draft, or override with the rule's phrase and a reason</span>
+    <span class="s2">"rulebook_unavailable"</span><span class="p">,</span>  <span class="c1"># the operator's rulebook (or the config naming it) does not load, so no write goes ahead until the operator fixes it (fail closed)</span>
 <span class="p">)</span>
 
 

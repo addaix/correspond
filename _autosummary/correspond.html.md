@@ -33,7 +33,7 @@ the same verbs, through [`correspond.tools`](correspond.tools.html.md#module-cor
 | [`check_binding`](#correspond.check_binding)(pattern, \*[, registry])             | What would make a binding never match, found when bindings are loaded instead of by messages quietly going unrouted.                                                                        |
 | [`check_requirements`](#correspond.check_requirements)(channel, \*[, registry, ...])   | What a channel needs and what is missing: the install command, binaries, platform, and every setting's source.                                                                              |
 | [`close`](#correspond.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text.           |
-| [`edit`](#correspond.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the `before_send` check runs first, as for [`send()`](#correspond.send).                               |
+| [`edit`](#correspond.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.send).      |
 | [`get_channel`](#correspond.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.                     |
 | [`label`](#correspond.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                       |
 | [`listen`](#correspond.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                                     |
@@ -740,9 +740,9 @@ Close a conversation (an issue or a discussion), with an optional `reason` in th
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
 
-Replace the text of a message correspond’s account wrote; the `before_send` check runs first, as for [`send()`](#correspond.send).
+Replace the text of a message correspond’s account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.send).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
@@ -855,7 +855,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None)
+### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -882,7 +882,14 @@ silently dropped.
 `notify` names who must be notified (`Draft.notify`); the channel’s writer
 guarantees it (a mention added, an address copied) or the send fails with
 `NotSupported("notify")`.
-`before_send(ref, draft, audience)` runs first, on the dry run too; when `None`, the
+The outbound rulebook ([`correspond.rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)) runs first, on the dry run too: a
+`block` finding (an unfilled `[name]`, “attached” with nothing attached) stops the
+send with `error_kind="rulebook"`, and the plan’s `rulebook` line gives the verdict.
+`rulebook` replaces the rules (default: the shipped ones plus the operator’s file);
+`override` (`{rule id: the rule's override phrase}`, or `"<id>: <phrase>"` strings)
+lifts a finding, with a `reason`, which the plan and so the sent log keep. `edit` and
+`upload` take the same three.
+`before_send(ref, draft, audience)` runs next, on the dry run too; when `None`, the
 config’s `before_send` reference, else [`correspond.outbound.notice()`](correspond.outbound.html.md#correspond.outbound.notice).
 `require_check` (or `$CORRESPOND_REQUIRE_CHECK`) stops the send with
 `before_send_unavailable` when that would be [`notice()`](correspond.outbound.html.md#correspond.outbound.notice): for
@@ -920,7 +927,7 @@ Remove a channel from the registry.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None)
+### correspond.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
 
 Send a file to a conversation.
 
@@ -935,6 +942,9 @@ and the file’s metadata in `draft.native["upload"]`: `name`, `media_type`,
 `bytes`, `sha256` and, when the caller read it from disk, `source` (its path), so a
 check can hold a large, unknown or out-of-place file. It never sees the contents: a
 check that must vet them should hold or refuse.
+
+The outbound rulebook runs before that check, as for [`send()`](#correspond.send): an upload carries no
+text (its name is not prose), so only the rules over attachments and a record apply.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
@@ -964,6 +974,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`registry`](correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
 | [`render`](correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
 | [`routing`](correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                      |
+| [`rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
 | [`sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                          |
 | [`settings`](correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
 | [`stores`](correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
