@@ -11,7 +11,8 @@ residue** (``[name]``, ``{{date}}``, TODO, "XX €") and **a deictic with nothin
   (``error_kind`` ``rulebook_unavailable``): a configured check that cannot run is never
   skipped.
 - **A rule's check is one of a closed set of types**: ``regex``, ``keywords`` (whole words
-  or phrases from a named list, one list per locale), ``attachments`` (over the draft's
+  or phrases from a named list, one list per locale; ``…`` is up to four words, a trailing
+  `` .`` makes the phrase end its clause, ``{list}`` is each word of another list), ``attachments`` (over the draft's
   files and the record's pinned ones), ``staleness`` (the record says the conversation
   moved) and ``record`` (over the draft record's own fields). No ``module:attr`` predicate
   and no model call: a hidden plugin point and a judge in the send path are both later steps.
@@ -654,21 +655,38 @@ def _texts(subject: _Subject, spec: Mapping[str, Any]) -> list[str]:
 
 #: What ``…`` stands for in a keyword phrase: up to four words, within one sentence.
 _GAP = r"(?:\s+[^\s.!?;]+){0,4}?"
+#: A phrase written with a trailing `` .`` must end its clause: what follows is a stop, a
+#: comma, a colon, a closing parenthesis, a line end or the end of the text, never ``?`` (a
+#: question asks for a file). "The report is attached." claims a file; "the listener is
+#: attached on mount" and "send it attached?" do not.
+_CLAUSE_CLOSES = r"(?=[ \t]*(?:[.!;:,)]|\n|$))"
+_ENDS_CLAUSE = r"\ \."
+#: ``{name}`` in a keyword phrase: every word of the keyword list ``name``, same locale.
+_SLOT = re.compile(r"\{([\w-]+)\}")
 
 
 def _keyword_pattern(words: Iterable[str]) -> re.Pattern:
-    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, and ``…`` stands for up to four words of one sentence."""
+    """One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, ``…`` stands for up to four words of one sentence, and a trailing `` .`` means the phrase ends its clause.
+
+    >>> p = _keyword_pattern(["report attached ."])
+    >>> [bool(p.search(t)) for t in ("Report attached.", "report attached", "report attached to #12", "report attached?")]
+    [True, True, False, False]
+    """
+
+    def regex(word: str) -> str:
+        escaped = re.escape(unicodedata.normalize("NFC", word))
+        closes = escaped.endswith(_ENDS_CLAUSE)
+        if closes:
+            escaped = escaped[: -len(_ENDS_CLAUSE)]
+        escaped = escaped.replace(r"\ …\ ", _GAP + r"\s+").replace(r"\ ", r"\s+")
+        return escaped + (_CLAUSE_CLOSES if closes else "")
+
     alternatives = sorted(
-        {re.escape(unicodedata.normalize("NFC", w.strip())) for w in words if w.strip()},
-        key=len,
-        reverse=True,
+        {regex(w.strip()) for w in words if w.strip()}, key=len, reverse=True
     )
     if not alternatives:
         return re.compile(r"(?!x)x")
-    body = "|".join(
-        a.replace(r"\ …\ ", _GAP + r"\s+").replace(r"\ ", r"\s+") for a in alternatives
-    )
-    return re.compile(rf"(?<![\w-])(?:{body})(?![\w-])", re.I)
+    return re.compile(rf"(?<![\w-])(?:{'|'.join(alternatives)})(?![\w-])", re.I)
 
 
 def _regex(spec, subject, rulebook) -> list[str]:
@@ -1203,14 +1221,38 @@ class Rulebook(Sequence):
         cache = self.__dict__.setdefault("_patterns", {})
         if key not in cache:
             words = [
-                word
+                expanded
                 for name in lists
                 for locale, items in (self.keywords.get(name) or {}).items()
                 if not locales or locale in locales
                 for word in items
+                for expanded in self._expand(word, locale)
             ]
             cache[key] = _keyword_pattern(words)
         return cache[key]
+
+    def _expand(self, word: str, locale: str) -> list[str]:
+        """``word`` with each ``{list}`` in it replaced by every word of that keyword list in the same locale: ``{document} attached .`` is ``report attached .``, ``CV attached .``…
+
+        One level only: a word of the named list that itself names a list is refused.
+        """
+        slot = _SLOT.search(word)
+        if slot is None:
+            return [word]
+        name = slot.group(1)
+        fillers = (self.keywords.get(name) or {}).get(locale)
+        if not fillers:
+            raise RulebookError(
+                f"{word!r} names the keyword list {name!r}, which has no {locale!r} words"
+            )
+        nested = [f for f in fillers if _SLOT.search(f)]
+        if nested:
+            raise RulebookError(
+                f"{nested[0]!r} in the keyword list {name!r} names another list; "
+                "a list named in a phrase holds plain words"
+            )
+        head, tail = word[: slot.start()], word[slot.end() :]
+        return [done for f in fillers for done in self._expand(head + f + tail, locale)]
 
     def verify(self, *, only: Iterable[str] | None = None) -> None:
         """Run every rule's examples (or those of the rules ``only`` names); raise :class:`RulebookUnavailable` for the first one its rule gets wrong."""

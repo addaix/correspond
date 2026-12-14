@@ -195,7 +195,7 @@ examples.pass = [
 
 [[rule]]
 id = "attachment.mentioned-missing"
-version = 2
+version = 3
 description = "The text says something is attached, and nothing is."
 message = "{match!r} mentions an attachment, but the message has none"
 check = { type = "keywords", lists = "attachment", unless_attached = true, unless_negated = true, strip = ["quoted", "signature", "urls", "code"] }
@@ -220,6 +220,16 @@ examples.fire = [
     "Not urgent but please see attached.",
     "No rush, see attached.",
     "Pas de souci, voir le devis ci-joint.",
+    "Hi Ada, report attached",
+    "The report is attached.",
+    "CV attached",
+    "Signed copy attached, thanks!",
+    "Attached is the report.",
+    "Attached you'll find the minutes.",
+    "The slides are attached for your review.",
+    "CV en PJ",
+    "Mon CV en pièce jointe.",
+    "Bonjour, le devis ci-joint.",
     "N'hésitez pas à voir le devis ci-joint.",
     "Never mind see attached.",
     "Don't worry see attached.",
@@ -267,6 +277,11 @@ examples.pass = [
     "I attach great importance to this.",
     "Pourriez-vous me l'envoyer en pièce jointe ?",
     "Le document ci-joint ne s'ouvre pas.",
+    "The bug report attached to #12 shows the crash.",
+    "Is the CV attached?",
+    "Can you send the report attached?",
+    "Le CV en PJ ?",
+    "The listener is attached.",
     "Je vous joins par téléphone demain.",
     "Please find it. The slides are attached to the wiki page.",
     "I've attached a screenshot.\n\n<img width=\"400\" src=\"https://example.org/user-attachments/assets/1\">",
@@ -389,7 +404,9 @@ examples.pass = [
 #
 # Whole words or phrases, matched without regard to case, after quoted text, the signature,
 # URLs and code are removed. A hyphen counts as part of a word, so "ci-joint" never matches
-# inside "disjoint". Phrases that point at the sender's own file, rather than bare words:
+# inside "disjoint". "…" stands for up to four words of one sentence; a trailing " ." means
+# the phrase must end its clause (never with "?"); "{name}" stands for each word of the
+# keyword list "name" in the same locale. Phrases that point at the sender's own file, rather than bare words:
 # "attached" alone is also "the listener is attached", "PJ" also someone's initials, "la
 # pièce jointe" also the other person's file. Written for correspond (en and fr), in the
 # spirit of the forgotten-attachment lists mail clients ship; the operator's file may add
@@ -407,6 +424,15 @@ en = [
     "we have attached", "we've attached", "we’ve attached", "we attach the",
     "attached to this email", "attached to this message", "attached to this mail",
     "attached here", "see attached", "see the attached", "PFA",
+    # The short forms claim a file only when a document closes the clause (a trailing " ."):
+    # "The report is attached." and "CV attached" do; "the listener is attached on mount",
+    # "the report attached to #12" and "Is the CV attached?" do not.
+    "{document} attached .", "{document} is attached .", "{document} are attached .",
+    "attached is the", "attached is my", "attached is our", "attached is a",
+    "attached are the", "attached are my", "attached are our",
+    "attached you'll find", "attached you’ll find", "attached herewith", "herewith attached",
+    "attached for your review", "attached for your reference", "attached for your records",
+    "attached for your information", "attached for your consideration", "attached for reference",
 ]
 fr = [
     "est en pièce jointe", "sont en pièces jointes", "est en PJ", "sont en PJ",
@@ -423,4 +449,29 @@ fr = [
     "je joins le", "je joins la", "je joins les", "je joins mon", "je joins ma", "je joins mes",
     "nous vous joignons le", "nous vous joignons la", "nous vous joignons les",
     "nous vous joignons notre", "nous vous joignons nos",
+    "{document} en PJ .", "{document} en pièce jointe .", "{document} en pièces jointes .",
+    "{document} ci-joint .", "{document} ci-jointe .", "{document} ci-joints .",
+    "{document} ci-jointes .",
+]
+
+[keywords.document]
+# What the short forms above name: "{document} attached ." is "report attached .", "CV
+# attached .", and so on. Plain words only; a rule names this list through a phrase.
+en = [
+    "CV", "résumé", "resume", "report", "reports", "file", "files", "document", "documents",
+    "invoice", "invoices", "quote", "quotation", "estimate", "slides", "deck", "contract",
+    "contracts", "minutes", "agenda", "proposal", "presentation", "copy", "signed copy",
+    "draft", "letter", "cover letter", "spreadsheet", "PDF", "PDFs", "screenshot",
+    "screenshots", "photo", "photos", "picture", "pictures", "form", "forms", "receipt",
+    "receipts", "statement", "offer", "notes", "summary", "schedule", "portfolio",
+    "certificate", "transcript", "brochure", "plan", "plans", "timesheet", "specs",
+]
+fr = [
+    "CV", "devis", "facture", "factures", "rapport", "contrat", "contrats", "document",
+    "documents", "fichier", "fichiers", "compte rendu", "compte-rendu", "présentation",
+    "planning", "programme", "lettre de motivation", "attestation", "attestations",
+    "justificatif", "justificatifs", "photo", "photos", "capture d'écran",
+    "captures d'écran", "formulaire", "proposition", "offre", "bon de commande", "relevé",
+    "convention", "procès-verbal", "dossier", "fiche de paie", "RIB", "copie", "brochure",
+    "maquette", "tableau",
 ]
