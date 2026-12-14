@@ -700,13 +700,14 @@ def check(
     *,
     title: str | None = None,
     attach: str | None = None,
+    attached: str | None = None,
     include_hidden: bool = False,
     when: str = "send",
     record: str | None = None,
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
+    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft's, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
     from correspond import rulebook as rules
     from correspond.ops import _channel_names
 
@@ -716,7 +717,8 @@ def check(
         title=title,
         attachments=_attachments(
             channel, attach, include_hidden=include_hidden, for_upload=False
-        ),
+        )
+        + _named_attachments(attached),
     )
     try:
         verdict = rules.check(
@@ -751,6 +753,19 @@ def check(
         "summary": summary,
         "text": "\n".join(lines),
     }
+
+
+def _named_attachments(names: str | None) -> tuple[Attachment, ...]:
+    """Files attached where this machine cannot read them, by name only (comma-separated): no bytes, no hash.
+
+    >>> [a.name for a in _named_attachments("cv.pdf, letter.pdf,")]
+    ['cv.pdf', 'letter.pdf']
+    """
+    return tuple(
+        Attachment(ref=f"attached:{name}", media_type=_guess_type(name), name=name)
+        for name in (n.strip() for n in (names or "").split(","))
+        if name
+    )
 
 
 def _flag_or_text(text: str | None) -> bool | str:
