@@ -167,6 +167,42 @@ def _as_sent(record: Mapping[str, Any], adapter: Any) -> Draft:
     )
 
 
+def _promises_of(
+    record: dict, *, sent_at: datetime, deidentify: Any = "configured", local: bool
+) -> None:
+    """Set ``record["promises"]`` from the text it still holds (before the text is dropped), dated from the send.
+
+    A gist is a clipped part of the text, so it goes through the configured de-identifier
+    (seam 6) like the rest a record keeps about people; the message is already out, so a
+    de-identifier that fails leaves ``promises`` empty and says why in ``promises_error``,
+    never a gist in clear. ``local`` reads "Friday" in this machine's own zone (the real
+    clock is UTC; an injected ``now`` is read as given).
+    """
+    found = promises.find(
+        record.get("text") or "", now=sent_at, tz=sent_at.astimezone().tzinfo if local else None
+    )
+    if found and deidentify == "configured":
+        try:
+            from correspond.subscriptions import configured_deidentify
+
+            deidentify = configured_deidentify()
+        except CorrespondError as error:
+            record["promises"], record["promises_error"] = [], str(error)
+            return
+    if found and deidentify is not None:
+        try:
+            cleaned = deidentify([p["gist"] for p in found], learn=True)
+            if not isinstance(cleaned, list) or len(cleaned) != len(found):
+                raise CorrespondError("the de-identifier did not return one text per gist")
+        except Exception as error:  # noqa: BLE001 - the message is out; a gist in clear is not kept
+            record["promises"] = []
+            record["promises_error"] = f"{type(error).__name__}: {error}"
+            return
+        found = [{**p, "gist": g} for p, g in zip(found, cleaned)]
+    record["promises"] = found
+    record.pop("promises_error", None)
+
+
 def _attempt_key(record: Mapping[str, Any]) -> str:
     """The idempotency key of the record's send: a retry the operator asked for gets a new one."""
     attempt = int(record.get("attempt") or 0)
@@ -663,7 +699,7 @@ def send_draft(
         return result
     if result.ok:
         # what the message promised, as gists with dates: read before the text is dropped
-        record["promises"] = promises.find(record.get("text") or "", now=current)
+        _promises_of(record, sent_at=current, local=now is None)
         record.pop("text", None)
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
@@ -1217,6 +1253,8 @@ def _apply(
         if now - since < DISCARD_AFTER:
             return "gone"
     if state == "sent":
+        # dated from the copy's own Date: a sync may run days after the send
+        _promises_of(record, sent_at=parse_time(seen.get("sent_at")) or now, local=False)
         record.pop("text", None)
         record["message_id"] = seen.get("message_id") or record.get("message_id")
         record["sent_via"] = "mailbox"

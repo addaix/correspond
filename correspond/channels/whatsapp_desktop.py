@@ -59,6 +59,7 @@ from correspond import conversation_audience
 from correspond.model import (
     AUDIENCE_GROUP,
     AUDIENCE_ONE,
+    AUDIENCE_UNKNOWN,
     Attachment,
     Audience,
     Authenticity,
@@ -104,6 +105,9 @@ JID_RE = re.compile(
 )
 #: ZWACHATSESSION.ZSESSIONTYPE: 0 a person, 1 a group, 2 status, 3 status, 5 a channel.
 GROUP_SESSION = 1
+#: What each of those sessions is between: a person's chat is one-to-one, a group is a group;
+#: status posts and followed channels are neither.
+_SESSION_AUDIENCE = {0: AUDIENCE_ONE, GROUP_SESSION: AUDIENCE_GROUP}
 #: The sessions ``*`` reads: people and groups (not status posts or followed channels).
 PERSON_AND_GROUP_SESSIONS = frozenset({0, GROUP_SESSION})
 #: ZWAMESSAGE.ZMESSAGETYPE values with a known meaning; any other is ``type-<n>``.
@@ -506,7 +510,7 @@ class WhatsAppDesktop:
             id=chat_jid or str(session_pk),
             kind="group" if group else "chat",
             # The store's own session type says whether a chat is a group.
-            audience=AUDIENCE_GROUP if group else AUDIENCE_ONE,
+            audience=_SESSION_AUDIENCE.get(session, AUDIENCE_UNKNOWN),
             parent=asked
             or _named(
                 chat_name,

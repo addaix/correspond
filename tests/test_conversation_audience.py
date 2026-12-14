@@ -8,7 +8,7 @@ from correspond.channels.signal import Signal
 from correspond.channels.slack import Slack
 from correspond.channels.telegram import Telegram
 from correspond.channels.wacli import WhatsAppLinked
-from correspond.errors import InvalidRef
+from correspond.errors import ChannelError, InvalidRef
 from correspond.model import ConversationRef
 
 from tests.test_discord import CHANNEL, FakeBackend, _message
@@ -135,3 +135,21 @@ def test_a_discord_direct_channel_that_cannot_be_looked_up_is_unknown_never_gues
     backend = FakeBackend([_message(1001, created=T, jump_url=f"https://discord.com/channels/@me/{CHANNEL}/1")])
     (message,) = _read(backend)
     assert message.conversation.audience == "unknown"
+
+
+def test_a_stored_audience_from_a_newer_version_reads_as_unknown_not_as_a_failure():
+    data = ConversationRef(channel="slack", id="x").to_dict() | {"audience": "organisation"}
+    assert ConversationRef.from_dict(data).audience == "unknown"
+
+
+def test_a_discord_lookup_that_failed_is_not_repeated_for_every_message():
+    class Failing(FakeBackend):
+        lookups = 0
+
+        def channel(self, channel_id):
+            Failing.lookups += 1
+            raise ChannelError("no", kind="permission")
+
+    link = {"jump_url": f"https://discord.com/channels/@me/{CHANNEL}/1"}
+    messages = _read(Failing([_message(1001, created=T, **link), _message(1002, created=T, **link)]))
+    assert {m.conversation.audience for m in messages} == {"unknown"} and Failing.lookups == 1
