@@ -1,6 +1,6 @@
 """What a sent message promised (#188): gists with a resolved date, never the text."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -147,11 +147,10 @@ def test_a_gist_never_holds_an_address_or_a_handle_and_is_cut_to_two_hundred_cha
 
 
 def test_the_day_is_read_in_the_senders_zone():
-    from zoneinfo import ZoneInfo
 
     late = datetime(2026, 12, 15, 1, 30, tzinfo=timezone.utc)  # still Monday evening in Los Angeles
     assert _one("I'll call tomorrow.", now=late)["complete_by"] == "2026-12-16"
-    pacific = promises.find("I'll call tomorrow.", now=late, tz=ZoneInfo("America/Los_Angeles"))
+    pacific = promises.find("I'll call tomorrow.", now=late, tz=timezone(timedelta(hours=-8)))  # a fixed offset: Windows has no tz database
     assert pacific[0]["complete_by"] == "2026-12-15"
 
 
