@@ -1,4 +1,4 @@
-> built 2026-12-14 18:59 UTC from fe47e32 (main) · correspond 0.0.100. Details: build_info.json
+> built 2026-12-14 19:10 UTC from 020ba81 (main) · correspond 0.0.101. Details: build_info.json
 
 # index.html.md
 
@@ -8225,9 +8225,9 @@ List the channels correspond knows: available, missing a module, planned (with i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.check(ref, text, `*`, title=None, attach=None, include_hidden=False, when='send', record=None, override=None, reason=None)
+### correspond.tools.check(ref, text, `*`, title=None, attach=None, attached=None, include_hidden=False, when='send', record=None, override=None, reason=None)
 
-Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
+Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft’s, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -8483,16 +8483,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-14 18:59 UTC** from commit fe47e32 on branch main, for **correspond 0.0.100** (from pyproject.toml).
+This documentation was built on **2026-12-14 19:10 UTC** from commit 020ba81 on branch main, for **correspond 0.0.101** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.101) is behind the latest release on PyPI (0.0.102): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2 |
+| Commit              | 020ba81eafb7ec09948eb5d76a779c43b1a0b4c1 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -8503,9 +8505,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 49366424362                                                                   |
+| Run          | 49368731250                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2 (in the history of the built commit) |
+| Event commit | 020ba81eafb7ec09948eb5d76a779c43b1a0b4c1 (in the history of the built commit) |
 
 ## Tools
 
@@ -8530,13 +8532,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.100, the same as the documented version.
+Latest release: 0.0.102, newer than the documented version (0.0.101).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2
+git checkout 020ba81eafb7ec09948eb5d76a779c43b1a0b4c1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

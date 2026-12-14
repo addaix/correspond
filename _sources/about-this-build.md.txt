@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-14 18:59 UTC** from commit <a href="https://github.com/addaix/correspond/commit/fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2"><code>fe47e32</code></a> on branch <code>main</code>, for **correspond 0.0.100** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 19:10 UTC** from commit <a href="https://github.com/addaix/correspond/commit/020ba81eafb7ec09948eb5d76a779c43b1a0b4c1"><code>020ba81</code></a> on branch <code>main</code>, for **correspond 0.0.101** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.101) is behind the latest release on PyPI (0.0.102): `pip install correspond` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/correspond/commit/fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2"><code>fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2</code></a> |
+| Commit | <a href="https://github.com/addaix/correspond/commit/020ba81eafb7ec09948eb5d76a779c43b1a0b4c1"><code>020ba81eafb7ec09948eb5d76a779c43b1a0b4c1</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/correspond</code> |
-| Run | <a href="https://github.com/addaix/correspond/actions/runs/49366424362">49366424362</a> |
+| Run | <a href="https://github.com/addaix/correspond/actions/runs/49368731250">49368731250</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2</code> (in the history of the built commit) |
+| Event commit | <code>020ba81eafb7ec09948eb5d76a779c43b1a0b4c1</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.100/">0.0.100</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.102/">0.0.102</a>, newer than the documented version (0.0.101).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout fe47e3241cae60fabd9ce68ed668d1a7aa8a62d2
+git checkout 020ba81eafb7ec09948eb5d76a779c43b1a0b4c1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
