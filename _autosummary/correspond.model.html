@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../_static/documentation_options.js?v=5751785c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp_desktop.html">correspond.channels.whatsapp_desktop</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.conversation_audience.html">correspond.conversation_audience</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
@@ -353,6 +354,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.ops.html">correspond.ops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.promises.html">correspond.promises</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -472,7 +474,16 @@ readers the same way: as channel identities, never as people.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.model.CLASS_WORDS" title="correspond.model.CLASS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLASS_WORDS</span></code></a></p></td>
 <td><p>Short phrases for reader classes, used by <a class="reference internal" href="#correspond.model.Audience.in_words" title="correspond.model.Audience.in_words"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Audience.in_words()</span></code></a>; a class not listed here is shown as written.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.model.AUDIENCE_UNHASHED" title="correspond.model.AUDIENCE_UNHASHED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUDIENCE_UNHASHED</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.model.AUDIENCE_ONE" title="correspond.model.AUDIENCE_ONE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUDIENCE_ONE</span></code></a></p></td>
+<td><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.model.AUDIENCE_GROUP" title="correspond.model.AUDIENCE_GROUP"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUDIENCE_GROUP</span></code></a></p></td>
+<td><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.model.AUDIENCE_UNKNOWN" title="correspond.model.AUDIENCE_UNKNOWN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUDIENCE_UNKNOWN</span></code></a></p></td>
+<td><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.model.AUDIENCE_UNHASHED" title="correspond.model.AUDIENCE_UNHASHED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AUDIENCE_UNHASHED</span></code></a></p></td>
 <td><p>they differ between two computations of the same audience.</p></td>
 </tr>
 </tbody>
@@ -511,7 +522,7 @@ readers the same way: as channel identities, never as people.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.model.ChannelIdentity" title="correspond.model.ChannelIdentity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChannelIdentity</span></code></a>(*, channel, native_id[, ...])</p></td>
 <td><p>Who a channel says sent something: its native id and what the platform attests about it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConversationRef</span></code></a>(*, channel[, id, kind, parent])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConversationRef</span></code></a>(*, channel[, id, kind, ...])</p></td>
 <td><p>Where a conversation lives: a channel and that channel's own id, encoded <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;id&gt;</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.model.Draft" title="correspond.model.Draft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Draft</span></code></a>(*, text[, title, reply_to, priority, ...])</p></td>
@@ -548,6 +559,32 @@ readers the same way: as channel identities, never as people.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="correspond.model.AUDIENCE_GROUP">
+<span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_GROUP</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'group'</span></span><a class="headerlink" href="#correspond.model.AUDIENCE_GROUP" title="Link to this definition">#</a></dt>
+<dd><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the
+channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Who a conversation is between</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.model.AUDIENCE_ONE">
+<span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_ONE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'one'</span></span><a class="headerlink" href="#correspond.model.AUDIENCE_ONE" title="Link to this definition">#</a></dt>
+<dd><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the
+channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Who a conversation is between</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="correspond.model.AUDIENCE_UNHASHED">
 <span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_UNHASHED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('as_of',</span> <span class="pre">'evidence')</span></span><a class="headerlink" href="#correspond.model.AUDIENCE_UNHASHED" title="Link to this definition">#</a></dt>
 <dd><p>they differ between two computations of
@@ -555,6 +592,19 @@ the same audience.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The fields <a class="reference internal" href="#correspond.model.Audience.hash" title="correspond.model.Audience.hash"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Audience.hash</span></code></a> leaves out</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.model.AUDIENCE_UNKNOWN">
+<span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">AUDIENCE_UNKNOWN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'unknown'</span></span><a class="headerlink" href="#correspond.model.AUDIENCE_UNKNOWN" title="Link to this definition">#</a></dt>
+<dd><p>exactly two people (<code class="docutils literal notranslate"><span class="pre">one</span></code>), more (<code class="docutils literal notranslate"><span class="pre">group</span></code>), or the
+channel cannot tell (<code class="docutils literal notranslate"><span class="pre">unknown</span></code>). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Who a conversation is between</p>
 </dd>
 </dl>
 </dd></dl>
@@ -883,12 +933,14 @@ send a file on its own).</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="correspond.model.ConversationRef">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">ConversationRef</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/model.html#ConversationRef"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.model.ConversationRef" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.model.</span></span><span class="sig-name descname"><span class="pre">ConversationRef</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'unknown'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/model.html#ConversationRef"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.model.ConversationRef" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Where a conversation lives: a channel and that channel’s own id, encoded <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;id&gt;</span></code>.</p>
 <p>Two references are equal when channel and id are. <code class="docutils literal notranslate"><span class="pre">kind</span></code> (<code class="docutils literal notranslate"><span class="pre">issue</span></code>, <code class="docutils literal notranslate"><span class="pre">discussion</span></code>,
-<code class="docutils literal notranslate"><span class="pre">chat</span></code>, <code class="docutils literal notranslate"><span class="pre">address</span></code>, …) and <code class="docutils literal notranslate"><span class="pre">parent</span></code> describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.</p>
+<code class="docutils literal notranslate"><span class="pre">chat</span></code>, <code class="docutils literal notranslate"><span class="pre">address</span></code>, …), <code class="docutils literal notranslate"><span class="pre">audience</span></code> (<code class="docutils literal notranslate"><span class="pre">one</span></code>, <code class="docutils literal notranslate"><span class="pre">group</span></code> or <code class="docutils literal notranslate"><span class="pre">unknown</span></code>: how many people
+the conversation is between, as the platform’s own ids say) and <code class="docutils literal notranslate"><span class="pre">parent</span></code> describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">"telegram:-4001/7"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="s2">"telegram"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"-4001/7"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"topic"</span><span class="p">)</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">"nonsense"</span><span class="p">)</span>
@@ -1259,7 +1311,10 @@ raises, because <code class="docutils literal notranslate"><span class="pre">dom
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.ACTS_AS"><code class="docutils literal notranslate"><span class="pre">ACTS_AS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.AUDIENCE_GROUP"><code class="docutils literal notranslate"><span class="pre">AUDIENCE_GROUP</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.AUDIENCE_ONE"><code class="docutils literal notranslate"><span class="pre">AUDIENCE_ONE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.AUDIENCE_UNHASHED"><code class="docutils literal notranslate"><span class="pre">AUDIENCE_UNHASHED</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.AUDIENCE_UNKNOWN"><code class="docutils literal notranslate"><span class="pre">AUDIENCE_UNKNOWN</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.Account"><code class="docutils literal notranslate"><span class="pre">Account</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.Account.from_dict"><code class="docutils literal notranslate"><span class="pre">Account.from_dict()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.model.Account.to_dict"><code class="docutils literal notranslate"><span class="pre">Account.to_dict()</span></code></a></li>

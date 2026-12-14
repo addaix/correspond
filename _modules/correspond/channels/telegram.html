@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../../../_static/documentation_options.js?v=5751785c"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -771,6 +771,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">urllib_http</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">NotSupported</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">conversation_audience</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Attachment</span><span class="p">,</span>
     <span class="n">Account</span><span class="p">,</span>
@@ -1138,10 +1139,21 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"telegram references are telegram:, telegram:&lt;chat id&gt;, telegram:@name or telegram:&lt;chat id&gt;/&lt;topic id&gt;, not telegram:</span><span class="si">{</span><span class="nb">id</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
-        <span class="n">chat_ref</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">chat</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"chat"</span><span class="p">)</span>
+        <span class="n">chat_ref</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="p">(</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="nb">id</span><span class="o">=</span><span class="n">chat</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"chat"</span><span class="p">,</span>
+            <span class="n">audience</span><span class="o">=</span><span class="n">conversation_audience</span><span class="o">.</span><span class="n">telegram</span><span class="p">(</span><span class="n">chat</span><span class="p">),</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">topic</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">chat_ref</span>
-        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="nb">id</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"topic"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">chat_ref</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="nb">id</span><span class="o">=</span><span class="nb">id</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"topic"</span><span class="p">,</span>
+            <span class="n">audience</span><span class="o">=</span><span class="n">chat_ref</span><span class="o">.</span><span class="n">audience</span><span class="p">,</span>
+            <span class="n">parent</span><span class="o">=</span><span class="n">chat_ref</span><span class="p">,</span>
+        <span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------ plumbing</span>

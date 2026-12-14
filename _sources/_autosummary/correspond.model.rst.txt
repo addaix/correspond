@@ -15,6 +15,9 @@ correspond.model
       DURABILITY
       WIDENING
       CLASS_WORDS
+      AUDIENCE_ONE
+      AUDIENCE_GROUP
+      AUDIENCE_UNKNOWN
       AUDIENCE_UNHASHED
    
    .. rubric:: Functions

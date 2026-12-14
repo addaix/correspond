@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../../_static/documentation_options.js?v=5751785c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -755,6 +755,10 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"AUDIENCE_GROUP"</span><span class="p">,</span>
+    <span class="s2">"AUDIENCE_ONE"</span><span class="p">,</span>
+    <span class="s2">"AUDIENCE_UNKNOWN"</span><span class="p">,</span>
+    <span class="s2">"CONVERSATION_AUDIENCES"</span><span class="p">,</span>
     <span class="s2">"ACTS_AS"</span><span class="p">,</span>
     <span class="s2">"AUDIENCE_UNHASHED"</span><span class="p">,</span>
     <span class="s2">"CLASS_WORDS"</span><span class="p">,</span>
@@ -1025,6 +1029,13 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Who a conversation is between: exactly two people (``one``), more (``group``), or the</span>
+<span class="c1">#: channel cannot tell (``unknown``). A reader that treats a request in a direct message</span>
+<span class="c1">#: as addressed to the operator, and one in a group as not, reads this.</span>
+<span class="n">AUDIENCE_ONE</span><span class="p">,</span> <span class="n">AUDIENCE_GROUP</span><span class="p">,</span> <span class="n">AUDIENCE_UNKNOWN</span> <span class="o">=</span> <span class="s2">"one"</span><span class="p">,</span> <span class="s2">"group"</span><span class="p">,</span> <span class="s2">"unknown"</span>
+<span class="n">CONVERSATION_AUDIENCES</span> <span class="o">=</span> <span class="p">(</span><span class="n">AUDIENCE_ONE</span><span class="p">,</span> <span class="n">AUDIENCE_GROUP</span><span class="p">,</span> <span class="n">AUDIENCE_UNKNOWN</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="ConversationRef">
 <a class="viewcode-back" href="../../_autosummary/correspond.model.html#correspond.ConversationRef">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1032,8 +1043,10 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Where a conversation lives: a channel and that channel's own id, encoded ``&lt;channel&gt;:&lt;id&gt;``.</span>
 
 <span class="sd">    Two references are equal when channel and id are. ``kind`` (``issue``, ``discussion``,</span>
-<span class="sd">    ``chat``, ``address``, …) and ``parent`` describe the conversation and are filled in by</span>
-<span class="sd">    the channel's adapter, so a freshly parsed reference equals its normalised form.</span>
+<span class="sd">    ``chat``, ``address``, …), ``audience`` (``one``, ``group`` or ``unknown``: how many people</span>
+<span class="sd">    the conversation is between, as the platform's own ids say) and ``parent`` describe the</span>
+<span class="sd">    conversation and are filled in by the channel's adapter, so a freshly parsed reference</span>
+<span class="sd">    equals its normalised form. A thread has its parent's audience.</span>
 
 <span class="sd">    &gt;&gt;&gt; ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")</span>
 <span class="sd">    True</span>
@@ -1047,8 +1060,13 @@ window.runMermaid = runMermaid;</script>
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">parent</span><span class="p">:</span> <span class="n">ConversationRef</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">audience</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="n">AUDIENCE_UNKNOWN</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">audience</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CONVERSATION_AUDIENCES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"a conversation's audience is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">CONVERSATION_AUDIENCES</span><span class="p">)</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">audience</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">CHANNEL_NAME_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"channel name </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="si">!r}</span><span class="s2"> must be lowercase letters, digits, '-' or '_', starting with a letter"</span>
@@ -1094,6 +1112,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"channel"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">channel</span><span class="p">,</span>
             <span class="s2">"id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
             <span class="s2">"kind"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
+            <span class="s2">"audience"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">audience</span><span class="p">,</span>
             <span class="s2">"parent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">}</span></div>
 
@@ -1108,10 +1127,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="s2">"channel"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
         <span class="n">parent</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"parent"</span><span class="p">)</span>
+        <span class="n">audience</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">)</span>  <span class="c1"># stored data from a newer version: unknown, not a failure</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">channel</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"channel"</span><span class="p">],</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
             <span class="n">kind</span><span class="o">=</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="n">audience</span><span class="o">=</span><span class="n">audience</span> <span class="k">if</span> <span class="n">audience</span> <span class="ow">in</span> <span class="n">CONVERSATION_AUDIENCES</span> <span class="k">else</span> <span class="n">AUDIENCE_UNKNOWN</span><span class="p">,</span>
             <span class="n">parent</span><span class="o">=</span><span class="bp">cls</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">parent</span><span class="p">)</span> <span class="k">if</span> <span class="n">parent</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span></div>
 </div>

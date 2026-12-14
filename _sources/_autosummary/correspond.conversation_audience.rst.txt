@@ -1,0 +1,20 @@
+correspond.conversation\_audience
+=================================
+
+.. automodule:: correspond.conversation_audience
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      WHATSAPP_PERSON_SUFFIXES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      slack
+      telegram
+      whatsapp
+   

@@ -1,0 +1,25 @@
+correspond.promises
+===================
+
+.. automodule:: correspond.promises
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_GIST_WORDS
+      MAX_GIST_CHARS
+      MAX_PROMISES
+      STRIPPED
+      BASIS
+      MAX_AHEAD_DAYS
+      REJECT
+      MAX_SENTENCE_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      find
+   

@@ -32,6 +32,9 @@ True
 | [`DURABILITY`](#correspond.model.DURABILITY)        | searchable, archived by third parties, copies delivered to readers (email notifications), an edit history anyone who reads can see.                          |
 | [`WIDENING`](#correspond.model.WIDENING)          | How a readership can grow after a send.                                                                                                                      |
 | [`CLASS_WORDS`](#correspond.model.CLASS_WORDS)       | Short phrases for reader classes, used by [`Audience.in_words()`](#correspond.model.Audience.in_words); a class not listed here is shown as written. |
+| [`AUDIENCE_ONE`](#correspond.model.AUDIENCE_ONE)      | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
+| [`AUDIENCE_GROUP`](#correspond.model.AUDIENCE_GROUP)    | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
+| [`AUDIENCE_UNKNOWN`](#correspond.model.AUDIENCE_UNKNOWN)  | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
 | [`AUDIENCE_UNHASHED`](#correspond.model.AUDIENCE_UNHASHED) | they differ between two computations of the same audience.                                                                                                   |
 
 ### Functions
@@ -49,7 +52,7 @@ True
 | [`Authenticity`](#correspond.model.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                            |
 | [`Capabilities`](#correspond.model.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                              |
 | [`ChannelIdentity`](#correspond.model.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                     |
-| [`ConversationRef`](#correspond.model.ConversationRef)(\*, channel[, id, kind, parent])   | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
+| [`ConversationRef`](#correspond.model.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
 | [`Draft`](#correspond.model.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                              |
 | [`Event`](#correspond.model.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                               |
 | [`Grade`](#correspond.model.Grade)(\*values)                                    | How sure the channel is about who sent a message: a vocabulary, not a ranking.                                                               |
@@ -63,6 +66,24 @@ True
 
 Whose name a write goes out under.
 
+### correspond.model.AUDIENCE_GROUP *= 'group'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
+
+### correspond.model.AUDIENCE_ONE *= 'one'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
+
 ### correspond.model.AUDIENCE_UNHASHED *= ('as_of', 'evidence')*
 
 they differ between two computations of
@@ -70,6 +91,15 @@ the same audience.
 
 * **Type:**
   The fields [`Audience.hash`](#correspond.model.Audience.hash) leaves out
+
+### correspond.model.AUDIENCE_UNKNOWN *= 'unknown'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
 
 ### *class* correspond.model.Account(, channel, id, acts_as='user')
 
@@ -304,15 +334,17 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.ConversationRef(, channel, id='', kind='', parent=None)
+### *class* correspond.model.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Where a conversation lives: a channel and that channel’s own id, encoded `<channel>:<id>`.
 
 Two references are equal when channel and id are. `kind` (`issue`, `discussion`,
-`chat`, `address`, …) and `parent` describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.
+`chat`, `address`, …), `audience` (`one`, `group` or `unknown`: how many people
+the conversation is between, as the platform’s own ids say) and `parent` describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.
 
 ```pycon
 >>> ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")

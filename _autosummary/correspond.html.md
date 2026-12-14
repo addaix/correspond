@@ -62,7 +62,7 @@ the same verbs, through [`correspond.tools`](correspond.tools.html.md#module-cor
 | [`Authenticity`](#correspond.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                            |
 | [`Capabilities`](#correspond.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                              |
 | [`ChannelIdentity`](#correspond.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                     |
-| [`ConversationRef`](#correspond.ConversationRef)(\*, channel[, id, kind, parent])   | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
+| [`ConversationRef`](#correspond.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
 | [`Draft`](#correspond.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                              |
 | [`Editor`](#correspond.Editor)(\*args, \*\*kwargs)                         | Replace the text of a message correspond's account wrote.                                                                                    |
 | [`Event`](#correspond.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                               |
@@ -343,15 +343,17 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Settle a conversation (close an issue or a discussion), optionally saying why.
 
-### *class* correspond.ConversationRef(, channel, id='', kind='', parent=None)
+### *class* correspond.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Where a conversation lives: a channel and that channel’s own id, encoded `<channel>:<id>`.
 
 Two references are equal when channel and id are. `kind` (`issue`, `discussion`,
-`chat`, `address`, …) and `parent` describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.
+`chat`, `address`, …), `audience` (`one`, `group` or `unknown`: how many people
+the conversation is between, as the platform’s own ids say) and `parent` describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.
 
 ```pycon
 >>> ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")
@@ -960,27 +962,29 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 
 ### Modules
 
-| [`auth`](correspond.auth.html.md#module-correspond.auth)                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
-|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| [`authored`](correspond.authored.html.md#module-correspond.authored)           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
-| [`channel`](correspond.channel.html.md#module-correspond.channel)             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
-| [`channels`](correspond.channels.html.md#module-correspond.channels)           | The built-in channel adapters, one module each.                                                                                  |
-| [`drafts`](correspond.drafts.html.md#module-correspond.drafts)               | Outbound drafts: one record per message, from the draft to the send.                                                             |
-| [`errors`](correspond.errors.html.md#module-correspond.errors)               | What correspond raises, and the vocabulary a failed write reports.                                                               |
-| [`idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
-| [`mcp`](correspond.mcp.html.md#module-correspond.mcp)                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
-| [`model`](correspond.model.html.md#module-correspond.model)                 | The data model every channel is described in.                                                                                    |
-| [`notify`](correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
-| [`ops`](correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
-| [`outbound`](correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
-| [`policies`](correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
-| [`registry`](correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
-| [`render`](correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
-| [`routing`](correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                      |
-| [`rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
-| [`sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                          |
-| [`settings`](correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
-| [`stores`](correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
-| [`subscriptions`](correspond.subscriptions.html.md#module-correspond.subscriptions) | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
-| [`testing`](correspond.testing.html.md#module-correspond.testing)             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
-| [`tools`](correspond.tools.html.md#module-correspond.tools)                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |
+| [`auth`](correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
+|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`authored`](correspond.authored.html.md#module-correspond.authored)                           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
+| [`channel`](correspond.channel.html.md#module-correspond.channel)                             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
+| [`channels`](correspond.channels.html.md#module-correspond.channels)                           | The built-in channel adapters, one module each.                                                                                  |
+| [`conversation_audience`](correspond.conversation_audience.html.md#module-correspond.conversation_audience) | How many people a conversation is between, read from the platform's own ids.                                                     |
+| [`drafts`](correspond.drafts.html.md#module-correspond.drafts)                               | Outbound drafts: one record per message, from the draft to the send.                                                             |
+| [`errors`](correspond.errors.html.md#module-correspond.errors)                               | What correspond raises, and the vocabulary a failed write reports.                                                               |
+| [`idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)                     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
+| [`mcp`](correspond.mcp.html.md#module-correspond.mcp)                                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
+| [`model`](correspond.model.html.md#module-correspond.model)                                 | The data model every channel is described in.                                                                                    |
+| [`notify`](correspond.notify.html.md#module-correspond.notify)                               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
+| [`ops`](correspond.ops.html.md#module-correspond.ops)                                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
+| [`outbound`](correspond.outbound.html.md#module-correspond.outbound)                           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
+| [`policies`](correspond.policies.html.md#module-correspond.policies)                           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
+| [`promises`](correspond.promises.html.md#module-correspond.promises)                           | What a sent message promised: short gists with a resolved date, never the text.                                                  |
+| [`registry`](correspond.registry.html.md#module-correspond.registry)                           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
+| [`render`](correspond.render.html.md#module-correspond.render)                               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
+| [`routing`](correspond.routing.html.md#module-correspond.routing)                             | Deciding what a message is about: a transparent rule chain.                                                                      |
+| [`rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)                           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
+| [`sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)                             | The record of every real send: what correspond already said, and where.                                                          |
+| [`settings`](correspond.settings.html.md#module-correspond.settings)                           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
+| [`stores`](correspond.stores.html.md#module-correspond.stores)                               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
+| [`subscriptions`](correspond.subscriptions.html.md#module-correspond.subscriptions)                 | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
+| [`testing`](correspond.testing.html.md#module-correspond.testing)                             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
+| [`tools`](correspond.tools.html.md#module-correspond.tools)                                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |

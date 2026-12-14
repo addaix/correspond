@@ -180,7 +180,7 @@ that reaches Sent more than `DISCARD_AFTER` after the draft left Drafts is not f
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.send_draft(draft_id, , dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, now=None)
+### correspond.drafts.send_draft(draft_id, , dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, deidentify='configured', now=None)
 
 Send the record `draft_id`: every send-time check runs again, against the record.
 

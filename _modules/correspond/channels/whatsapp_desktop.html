@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../../../_static/documentation_options.js?v=5751785c"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -769,7 +769,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">MissingRequirement</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">conversation_audience</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AUDIENCE_GROUP</span><span class="p">,</span>
+    <span class="n">AUDIENCE_ONE</span><span class="p">,</span>
+    <span class="n">AUDIENCE_UNKNOWN</span><span class="p">,</span>
     <span class="n">Attachment</span><span class="p">,</span>
     <span class="n">Audience</span><span class="p">,</span>
     <span class="n">Authenticity</span><span class="p">,</span>
@@ -815,6 +819,18 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="c1">#: ZWACHATSESSION.ZSESSIONTYPE: 0 a person, 1 a group, 2 status, 3 status, 5 a channel.</span>
 <span class="n">GROUP_SESSION</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="c1">#: What each of those sessions is between: a person's chat is one-to-one, a group is a group;</span>
+<span class="c1">#: status posts and followed channels are neither.</span>
+<span class="n">_SESSION_AUDIENCE</span> <span class="o">=</span> <span class="p">{</span><span class="mi">0</span><span class="p">:</span> <span class="n">AUDIENCE_ONE</span><span class="p">,</span> <span class="n">GROUP_SESSION</span><span class="p">:</span> <span class="n">AUDIENCE_GROUP</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_chat_audience</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">jid</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a stored chat is between: its session type says a person or a group, unless its JID says it is a broadcast list or a followed channel."""</span>
+    <span class="k">if</span> <span class="n">jid</span> <span class="ow">and</span> <span class="n">conversation_audience</span><span class="o">.</span><span class="n">whatsapp</span><span class="p">(</span><span class="n">jid</span><span class="p">)</span> <span class="o">==</span> <span class="n">AUDIENCE_UNKNOWN</span> <span class="ow">and</span> <span class="s2">"@"</span> <span class="ow">in</span> <span class="n">jid</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">AUDIENCE_UNKNOWN</span>
+    <span class="k">return</span> <span class="n">_SESSION_AUDIENCE</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">AUDIENCE_UNKNOWN</span><span class="p">)</span>
+
+
 <span class="c1">#: The sessions ``*`` reads: people and groups (not status posts or followed channels).</span>
 <span class="n">PERSON_AND_GROUP_SESSIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">0</span><span class="p">,</span> <span class="n">GROUP_SESSION</span><span class="p">})</span>
 <span class="c1">#: ZWAMESSAGE.ZMESSAGETYPE values with a known meaning; any other is ``type-&lt;n&gt;``.</span>
@@ -1084,7 +1100,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">ALL_CHATS</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"account"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">JID_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
             <span class="n">kind</span> <span class="o">=</span> <span class="s2">"group"</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"@g.us"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"chat"</span>
-            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+                <span class="n">audience</span><span class="o">=</span><span class="n">conversation_audience</span><span class="o">.</span><span class="n">whatsapp</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"chat"</span><span class="p">)</span></div>
 
 
@@ -1109,6 +1130,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">jid</span><span class="p">,</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">jid</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"@g.us"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">,</span>
+            <span class="n">audience</span><span class="o">=</span><span class="n">conversation_audience</span><span class="o">.</span><span class="n">whatsapp</span><span class="p">(</span><span class="n">jid</span><span class="p">),</span>
         <span class="p">)</span></div>
 
 
@@ -1224,6 +1246,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="nb">id</span><span class="o">=</span><span class="n">chat_jid</span> <span class="ow">or</span> <span class="nb">str</span><span class="p">(</span><span class="n">session_pk</span><span class="p">),</span>
             <span class="n">kind</span><span class="o">=</span><span class="s2">"group"</span> <span class="k">if</span> <span class="n">group</span> <span class="k">else</span> <span class="s2">"chat"</span><span class="p">,</span>
+            <span class="c1"># The store's own session type says whether a chat is a group.</span>
+            <span class="n">audience</span><span class="o">=</span><span class="n">_chat_audience</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">chat_jid</span><span class="p">),</span>
             <span class="n">parent</span><span class="o">=</span><span class="n">asked</span>
             <span class="ow">or</span> <span class="n">_named</span><span class="p">(</span>
                 <span class="n">chat_name</span><span class="p">,</span>

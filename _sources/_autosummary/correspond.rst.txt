@@ -90,6 +90,7 @@
    authored
    channel
    channels
+   conversation_audience
    drafts
    errors
    idempotency
@@ -99,6 +100,7 @@
    ops
    outbound
    policies
+   promises
    registry
    render
    routing

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../_static/documentation_options.js?v=5751785c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.whatsapp_desktop.html">correspond.channels.whatsapp_desktop</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.conversation_audience.html">correspond.conversation_audience</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
@@ -353,6 +354,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.ops.html">correspond.ops</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.promises.html">correspond.promises</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -548,7 +550,7 @@ the same verbs, through <a class="reference internal" href="correspond.tools.htm
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.ChannelIdentity" title="correspond.ChannelIdentity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ChannelIdentity</span></code></a>(*, channel, native_id[, ...])</p></td>
 <td><p>Who a channel says sent something: its native id and what the platform attests about it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.ConversationRef" title="correspond.ConversationRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConversationRef</span></code></a>(*, channel[, id, kind, parent])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.ConversationRef" title="correspond.ConversationRef"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConversationRef</span></code></a>(*, channel[, id, kind, ...])</p></td>
 <td><p>Where a conversation lives: a channel and that channel's own id, encoded <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;id&gt;</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.Draft" title="correspond.Draft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Draft</span></code></a>(*, text[, title, reply_to, priority, ...])</p></td>
@@ -987,12 +989,14 @@ send a file on its own).</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="correspond.ConversationRef">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.</span></span><span class="sig-name descname"><span class="pre">ConversationRef</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/model.html#ConversationRef"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.ConversationRef" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.</span></span><span class="sig-name descname"><span class="pre">ConversationRef</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">audience</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'unknown'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/model.html#ConversationRef"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.ConversationRef" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Where a conversation lives: a channel and that channel’s own id, encoded <code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;id&gt;</span></code>.</p>
 <p>Two references are equal when channel and id are. <code class="docutils literal notranslate"><span class="pre">kind</span></code> (<code class="docutils literal notranslate"><span class="pre">issue</span></code>, <code class="docutils literal notranslate"><span class="pre">discussion</span></code>,
-<code class="docutils literal notranslate"><span class="pre">chat</span></code>, <code class="docutils literal notranslate"><span class="pre">address</span></code>, …) and <code class="docutils literal notranslate"><span class="pre">parent</span></code> describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.</p>
+<code class="docutils literal notranslate"><span class="pre">chat</span></code>, <code class="docutils literal notranslate"><span class="pre">address</span></code>, …), <code class="docutils literal notranslate"><span class="pre">audience</span></code> (<code class="docutils literal notranslate"><span class="pre">one</span></code>, <code class="docutils literal notranslate"><span class="pre">group</span></code> or <code class="docutils literal notranslate"><span class="pre">unknown</span></code>: how many people
+the conversation is between, as the platform’s own ids say) and <code class="docutils literal notranslate"><span class="pre">parent</span></code> describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">"telegram:-4001/7"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="s2">"telegram"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"-4001/7"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"topic"</span><span class="p">)</span>
 <span class="go">True</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="s2">"nonsense"</span><span class="p">)</span>
@@ -1788,32 +1792,38 @@ text (its name is not prose), so only the rules over attachments and a record ap
 <tr class="row-even"><td><p><a class="reference internal" href="correspond.channels.html#module-correspond.channels" title="correspond.channels"><code class="xref py py-obj docutils literal notranslate"><span class="pre">channels</span></code></a></p></td>
 <td><p>The built-in channel adapters, one module each.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.drafts.html#module-correspond.drafts" title="correspond.drafts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drafts</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.conversation_audience.html#module-correspond.conversation_audience" title="correspond.conversation_audience"><code class="xref py py-obj docutils literal notranslate"><span class="pre">conversation_audience</span></code></a></p></td>
+<td><p>How many people a conversation is between, read from the platform's own ids.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.drafts.html#module-correspond.drafts" title="correspond.drafts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drafts</span></code></a></p></td>
 <td><p>Outbound drafts: one record per message, from the draft to the send.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.errors.html#module-correspond.errors" title="correspond.errors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">errors</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.errors.html#module-correspond.errors" title="correspond.errors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">errors</span></code></a></p></td>
 <td><p>What correspond raises, and the vocabulary a failed write reports.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.idempotency.html#module-correspond.idempotency" title="correspond.idempotency"><code class="xref py py-obj docutils literal notranslate"><span class="pre">idempotency</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.idempotency.html#module-correspond.idempotency" title="correspond.idempotency"><code class="xref py py-obj docutils literal notranslate"><span class="pre">idempotency</span></code></a></p></td>
 <td><p>Idempotent sends: an <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code> keeps a message from going out twice.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.mcp.html#module-correspond.mcp" title="correspond.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.mcp.html#module-correspond.mcp" title="correspond.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.model.html#module-correspond.model" title="correspond.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.model.html#module-correspond.model" title="correspond.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
 <td><p>The data model every channel is described in.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.notify.html#module-correspond.notify" title="correspond.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.notify.html#module-correspond.notify" title="correspond.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a></p></td>
 <td><p>Make a draft's <code class="docutils literal notranslate"><span class="pre">notify</span></code> list a property of sending, not a rule a sender can forget.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ops</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ops</span></code></a></p></td>
 <td><p>The operations: small protocols an adapter implements a subset of, and the verbs that call them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.outbound.html#module-correspond.outbound" title="correspond.outbound"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outbound</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.outbound.html#module-correspond.outbound" title="correspond.outbound"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outbound</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check: what every write runs, with the conversation's audience, before anything leaves.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.policies.html#module-correspond.policies" title="correspond.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.policies.html#module-correspond.policies" title="correspond.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a></p></td>
 <td><p>Named audience policies: a caller's promise about who may read what it writes, enforced at send time.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.promises.html#module-correspond.promises" title="correspond.promises"><code class="xref py py-obj docutils literal notranslate"><span class="pre">promises</span></code></a></p></td>
+<td><p>What a sent message promised: short gists with a resolved date, never the text.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="correspond.registry.html#module-correspond.registry" title="correspond.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
 <td><p>Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.</p></td>

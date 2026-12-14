@@ -1,4 +1,4 @@
-> built 2026-12-13 21:48 UTC from e104c05 (main) · correspond 0.0.95. Details: build_info.json
+> built 2026-12-14 05:48 UTC from c15b016 (main) · correspond 0.0.96. Details: build_info.json
 
 # index.html.md
 
@@ -48,7 +48,7 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 
 **Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages (a dry run reads it, from the environment or the Keychain, to name only its host). With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
 
-**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell; once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text; `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and changes nothing. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
+**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell; once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and changes nothing. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
 
 **Replies to what you sent.** `correspond replies <ref> [--to <message id or rests_on>] [--code ADA-12] [--since T]` answers “who replied to what I sent”: the messages by other people in the sent message’s thread (`found_by: thread`), else those written after it that hold the code as a whole word (`found_by: code`, to confirm). Python: `correspond.replies(ref, to=..., code=...)`. GitHub issue comments carry no reply link, so there only the code finds them; a Slack channel’s thread is read when the sent message has replies.
 
@@ -94,6 +94,8 @@ ntfy does not support react
 ```
 
 ## Who can read it
+
+Every conversation reference says, without a call, whether it is `one`-to-one, a `group` or `unknown` (`audience` beside `kind` in a message’s `conversation`): Slack ids starting `D`, WhatsApp person and group JIDs, a Telegram chat id’s sign, a Signal person or group, a Discord channel’s type (looked up once, only for a direct channel). A thread has its parent’s. Email, GitHub and the other channels say `unknown`. A reader that treats a request in a direct message differently from one in a group reads this field; `correspond audience <ref>` below is the finer question of who can read it.
 
 ```text
 $ correspond audience github:example/app#12
@@ -3339,6 +3341,71 @@ run holds one copy of a store at most; it is removed when the run ends (#159).
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Connection`](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection)]
 
 
+# _autosummary/correspond.conversation_audience.html.md
+
+# correspond.conversation_audience
+
+How many people a conversation is between, read from the platform’s own ids.
+
+Every platform that has direct messages already says so in its ids, so the answer needs
+no lookup: Slack ids start with `D` for a direct message, WhatsApp ids end
+`@s.whatsapp.net` for a person and `@g.us` for a group, a Telegram group id is
+negative. Each function takes the id and returns `one`, `group` or `unknown`
+(`correspond.model.CONVERSATION_AUDIENCES`); an id it cannot place is `unknown`,
+never a guess. The adapters set the answer on the [`ConversationRef`](_autosummary/correspond.model.html.md#correspond.model.ConversationRef)
+they build, and it travels in `to_dict` so `read`, `sync` and the processing rules
+hand it on.
+
+```pycon
+>>> slack("D0123ABCD"), slack("C0123ABCD"), slack("general")
+('one', 'group', 'group')
+>>> whatsapp("15550000000@s.whatsapp.net"), whatsapp(WHATSAPP_GROUP_SUFFIXES[0]), whatsapp("x@newsletter")
+('one', 'group', 'unknown')
+>>> telegram("-100123"), telegram("42"), telegram("@some_channel")
+('group', 'one', 'unknown')
+```
+
+### Module Attributes
+
+| [`WHATSAPP_PERSON_SUFFIXES`](_autosummary/correspond.conversation_audience.html.md#correspond.conversation_audience.WHATSAPP_PERSON_SUFFIXES)   | a person's chat (`lid` is a person's privacy-preserving id).   |
+|-----------------------------------------------------------------------------|----------------------------------------------------------------|
+
+### Functions
+
+| [`slack`](_autosummary/correspond.conversation_audience.html.md#correspond.conversation_audience.slack)(id)      | `D…` is a direct message; any other channel id or a channel name is a channel (a private channel or multi-person DM included).   |
+|-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`telegram`](_autosummary/correspond.conversation_audience.html.md#correspond.conversation_audience.telegram)(chat) | A negative chat id is a group, supergroup or channel; a positive one is a person; an `@name` could be either.                    |
+| [`whatsapp`](_autosummary/correspond.conversation_audience.html.md#correspond.conversation_audience.whatsapp)(jid)  | A person's JID is `one`, a group's `group`; a broadcast list, a followed channel or a bare name is `unknown`.                    |
+
+### correspond.conversation_audience.WHATSAPP_PERSON_SUFFIXES *= ('@s.whatsapp.net', '@lid')*
+
+a person’s chat (`lid` is a person’s privacy-preserving id).
+
+* **Type:**
+  WhatsApp id suffixes
+
+### correspond.conversation_audience.slack(id)
+
+`D…` is a direct message; any other channel id or a channel name is a channel (a private channel or multi-person DM included).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.conversation_audience.telegram(chat)
+
+A negative chat id is a group, supergroup or channel; a positive one is a person; an `@name` could be either.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.conversation_audience.whatsapp(jid)
+
+A person’s JID is `one`, a group’s `group`; a broadcast list, a followed channel or a bare name is `unknown`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
 # _autosummary/correspond.drafts.html.md
 
 # correspond.drafts
@@ -3523,7 +3590,7 @@ that reaches Sent more than `DISCARD_AFTER` after the draft left Drafts is not f
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.send_draft(draft_id, , dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, now=None)
+### correspond.drafts.send_draft(draft_id, , dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, deidentify='configured', now=None)
 
 Send the record `draft_id`: every send-time check runs again, against the record.
 
@@ -3758,7 +3825,7 @@ the same verbs, through [`correspond.tools`](_autosummary/correspond.tools.html.
 | [`Authenticity`](_autosummary/correspond.html.md#correspond.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                            |
 | [`Capabilities`](_autosummary/correspond.html.md#correspond.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                              |
 | [`ChannelIdentity`](_autosummary/correspond.html.md#correspond.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                     |
-| [`ConversationRef`](_autosummary/correspond.html.md#correspond.ConversationRef)(\*, channel[, id, kind, parent])   | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
+| [`ConversationRef`](_autosummary/correspond.html.md#correspond.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
 | [`Draft`](_autosummary/correspond.html.md#correspond.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                              |
 | [`Editor`](_autosummary/correspond.html.md#correspond.Editor)(\*args, \*\*kwargs)                         | Replace the text of a message correspond's account wrote.                                                                                    |
 | [`Event`](_autosummary/correspond.html.md#correspond.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                               |
@@ -4039,15 +4106,17 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Settle a conversation (close an issue or a discussion), optionally saying why.
 
-### *class* correspond.ConversationRef(, channel, id='', kind='', parent=None)
+### *class* correspond.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Where a conversation lives: a channel and that channel’s own id, encoded `<channel>:<id>`.
 
 Two references are equal when channel and id are. `kind` (`issue`, `discussion`,
-`chat`, `address`, …) and `parent` describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.
+`chat`, `address`, …), `audience` (`one`, `group` or `unknown`: how many people
+the conversation is between, as the platform’s own ids say) and `parent` describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.
 
 ```pycon
 >>> ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")
@@ -4656,30 +4725,32 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 
 ### Modules
 
-| [`auth`](_autosummary/correspond.auth.html.md#module-correspond.auth)                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
-|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| [`authored`](_autosummary/correspond.authored.html.md#module-correspond.authored)           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
-| [`channel`](_autosummary/correspond.channel.html.md#module-correspond.channel)             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
-| [`channels`](_autosummary/correspond.channels.html.md#module-correspond.channels)           | The built-in channel adapters, one module each.                                                                                  |
-| [`drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts)               | Outbound drafts: one record per message, from the draft to the send.                                                             |
-| [`errors`](_autosummary/correspond.errors.html.md#module-correspond.errors)               | What correspond raises, and the vocabulary a failed write reports.                                                               |
-| [`idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
-| [`mcp`](_autosummary/correspond.mcp.html.md#module-correspond.mcp)                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
-| [`model`](_autosummary/correspond.model.html.md#module-correspond.model)                 | The data model every channel is described in.                                                                                    |
-| [`notify`](_autosummary/correspond.notify.html.md#module-correspond.notify)               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
-| [`ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
-| [`outbound`](_autosummary/correspond.outbound.html.md#module-correspond.outbound)           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
-| [`policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
-| [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
-| [`render`](_autosummary/correspond.render.html.md#module-correspond.render)               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
-| [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)             | Deciding what a message is about: a transparent rule chain.                                                                      |
-| [`rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
-| [`sendlog`](_autosummary/correspond.sendlog.html.md#module-correspond.sendlog)             | The record of every real send: what correspond already said, and where.                                                          |
-| [`settings`](_autosummary/correspond.settings.html.md#module-correspond.settings)           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
-| [`stores`](_autosummary/correspond.stores.html.md#module-correspond.stores)               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
-| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#module-correspond.subscriptions) | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
-| [`testing`](_autosummary/correspond.testing.html.md#module-correspond.testing)             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
-| [`tools`](_autosummary/correspond.tools.html.md#module-correspond.tools)                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |
+| [`auth`](_autosummary/correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
+|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`authored`](_autosummary/correspond.authored.html.md#module-correspond.authored)                           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
+| [`channel`](_autosummary/correspond.channel.html.md#module-correspond.channel)                             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
+| [`channels`](_autosummary/correspond.channels.html.md#module-correspond.channels)                           | The built-in channel adapters, one module each.                                                                                  |
+| [`conversation_audience`](_autosummary/correspond.conversation_audience.html.md#module-correspond.conversation_audience) | How many people a conversation is between, read from the platform's own ids.                                                     |
+| [`drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts)                               | Outbound drafts: one record per message, from the draft to the send.                                                             |
+| [`errors`](_autosummary/correspond.errors.html.md#module-correspond.errors)                               | What correspond raises, and the vocabulary a failed write reports.                                                               |
+| [`idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)                     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
+| [`mcp`](_autosummary/correspond.mcp.html.md#module-correspond.mcp)                                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
+| [`model`](_autosummary/correspond.model.html.md#module-correspond.model)                                 | The data model every channel is described in.                                                                                    |
+| [`notify`](_autosummary/correspond.notify.html.md#module-correspond.notify)                               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
+| [`ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)                                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
+| [`outbound`](_autosummary/correspond.outbound.html.md#module-correspond.outbound)                           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
+| [`policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)                           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
+| [`promises`](_autosummary/correspond.promises.html.md#module-correspond.promises)                           | What a sent message promised: short gists with a resolved date, never the text.                                                  |
+| [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)                           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
+| [`render`](_autosummary/correspond.render.html.md#module-correspond.render)                               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
+| [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)                             | Deciding what a message is about: a transparent rule chain.                                                                      |
+| [`rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)                           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
+| [`sendlog`](_autosummary/correspond.sendlog.html.md#module-correspond.sendlog)                             | The record of every real send: what correspond already said, and where.                                                          |
+| [`settings`](_autosummary/correspond.settings.html.md#module-correspond.settings)                           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
+| [`stores`](_autosummary/correspond.stores.html.md#module-correspond.stores)                               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
+| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#module-correspond.subscriptions)                 | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
+| [`testing`](_autosummary/correspond.testing.html.md#module-correspond.testing)                             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
+| [`tools`](_autosummary/correspond.tools.html.md#module-correspond.tools)                                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |
 
 
 # _autosummary/correspond.idempotency.html.md
@@ -4965,6 +5036,9 @@ True
 | [`DURABILITY`](_autosummary/correspond.model.html.md#correspond.model.DURABILITY)        | searchable, archived by third parties, copies delivered to readers (email notifications), an edit history anyone who reads can see.                          |
 | [`WIDENING`](_autosummary/correspond.model.html.md#correspond.model.WIDENING)          | How a readership can grow after a send.                                                                                                                      |
 | [`CLASS_WORDS`](_autosummary/correspond.model.html.md#correspond.model.CLASS_WORDS)       | Short phrases for reader classes, used by [`Audience.in_words()`](_autosummary/correspond.model.html.md#correspond.model.Audience.in_words); a class not listed here is shown as written. |
+| [`AUDIENCE_ONE`](_autosummary/correspond.model.html.md#correspond.model.AUDIENCE_ONE)      | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
+| [`AUDIENCE_GROUP`](_autosummary/correspond.model.html.md#correspond.model.AUDIENCE_GROUP)    | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
+| [`AUDIENCE_UNKNOWN`](_autosummary/correspond.model.html.md#correspond.model.AUDIENCE_UNKNOWN)  | exactly two people (`one`), more (`group`), or the channel cannot tell (`unknown`).                                                                          |
 | [`AUDIENCE_UNHASHED`](_autosummary/correspond.model.html.md#correspond.model.AUDIENCE_UNHASHED) | they differ between two computations of the same audience.                                                                                                   |
 
 ### Functions
@@ -4982,7 +5056,7 @@ True
 | [`Authenticity`](_autosummary/correspond.model.html.md#correspond.model.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                            |
 | [`Capabilities`](_autosummary/correspond.model.html.md#correspond.model.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                              |
 | [`ChannelIdentity`](_autosummary/correspond.model.html.md#correspond.model.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                     |
-| [`ConversationRef`](_autosummary/correspond.model.html.md#correspond.model.ConversationRef)(\*, channel[, id, kind, parent])   | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
+| [`ConversationRef`](_autosummary/correspond.model.html.md#correspond.model.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
 | [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                              |
 | [`Event`](_autosummary/correspond.model.html.md#correspond.model.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                               |
 | [`Grade`](_autosummary/correspond.model.html.md#correspond.model.Grade)(\*values)                                    | How sure the channel is about who sent a message: a vocabulary, not a ranking.                                                               |
@@ -4996,6 +5070,24 @@ True
 
 Whose name a write goes out under.
 
+### correspond.model.AUDIENCE_GROUP *= 'group'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
+
+### correspond.model.AUDIENCE_ONE *= 'one'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
+
 ### correspond.model.AUDIENCE_UNHASHED *= ('as_of', 'evidence')*
 
 they differ between two computations of
@@ -5003,6 +5095,15 @@ the same audience.
 
 * **Type:**
   The fields [`Audience.hash`](_autosummary/correspond.model.html.md#correspond.model.Audience.hash) leaves out
+
+### correspond.model.AUDIENCE_UNKNOWN *= 'unknown'*
+
+exactly two people (`one`), more (`group`), or the
+channel cannot tell (`unknown`). A reader that treats a request in a direct message
+as addressed to the operator, and one in a group as not, reads this.
+
+* **Type:**
+  Who a conversation is between
 
 ### *class* correspond.model.Account(, channel, id, acts_as='user')
 
@@ -5237,15 +5338,17 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.ConversationRef(, channel, id='', kind='', parent=None)
+### *class* correspond.model.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Where a conversation lives: a channel and that channel’s own id, encoded `<channel>:<id>`.
 
 Two references are equal when channel and id are. `kind` (`issue`, `discussion`,
-`chat`, `address`, …) and `parent` describe the conversation and are filled in by
-the channel’s adapter, so a freshly parsed reference equals its normalised form.
+`chat`, `address`, …), `audience` (`one`, `group` or `unknown`: how many people
+the conversation is between, as the platform’s own ids say) and `parent` describe the
+conversation and are filled in by the channel’s adapter, so a freshly parsed reference
+equals its normalised form. A thread has its parent’s audience.
 
 ```pycon
 >>> ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")
@@ -6287,6 +6390,105 @@ The [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused
 
 * **Return type:**
   [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/correspond.promises.html.md
+
+# correspond.promises
+
+What a sent message promised: short gists with a resolved date, never the text.
+
+A reader that keeps a ledger of what the operator owes (acquaint’s asks ledger) needs, per
+sent message, `promises: [{"gist", "complete_by", "basis"}]`: what was promised, in 25
+words or fewer, and the day it is due when the message said one. [`find()`](_autosummary/correspond.promises.html.md#correspond.promises.find) reads the text
+the way the outbound rulebook does (quoted replies, signatures, code and links removed) and
+finds first-person commitments in English and French (`I'll send the deck by Friday`,
+`je vous enverrai le devis demain`). A date phrase is resolved against the send time to
+`YYYY-MM-DD` with `basis: "inferred"`; a phrase it cannot resolve without guessing
+(`next week`, `next Friday`) leaves the promise without a date, never with a wrong one.
+
+```pycon
+>>> from datetime import datetime, timezone
+>>> sent = datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc)  # a Monday
+>>> find("Thanks! I'll send the deck by Friday.", now=sent)
+[{'gist': 'Send the deck', 'complete_by': '2026-12-18', 'basis': 'inferred'}]
+>>> find("I will call you tomorrow. See you.", now=sent)[0]["complete_by"]
+'2026-12-15'
+>>> find("I'll send it sometime", now=sent)
+[{'gist': 'Send it sometime', 'basis': 'inferred'}]
+>>> find("Could you send it? If I find it I'll forward it.", now=sent)
+[]
+```
+
+### Module Attributes
+
+| [`MAX_GIST_WORDS`](_autosummary/correspond.promises.html.md#correspond.promises.MAX_GIST_WORDS)     | A gist is at most this many words (the asks ledger's limit).                                                  |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`MAX_GIST_CHARS`](_autosummary/correspond.promises.html.md#correspond.promises.MAX_GIST_CHARS)     |                                                                                                               |
+| [`MAX_PROMISES`](_autosummary/correspond.promises.html.md#correspond.promises.MAX_PROMISES)       | A message that promises more than this many things keeps the first of them.                                   |
+| [`STRIPPED`](_autosummary/correspond.promises.html.md#correspond.promises.STRIPPED)           | quoted replies, signatures, code, links.                                                                      |
+| [`BASIS`](_autosummary/correspond.promises.html.md#correspond.promises.BASIS)              | it was read off the text, not stated as data.                                                                 |
+| [`MAX_AHEAD_DAYS`](_autosummary/correspond.promises.html.md#correspond.promises.MAX_AHEAD_DAYS)     | A date written without its year is read as the next one within this many days; farther is a date just passed. |
+| [`REJECT`](_autosummary/correspond.promises.html.md#correspond.promises.REJECT)             | What a resolver answers when the phrase it matched is not a date after all.                                   |
+| [`MAX_SENTENCE_CHARS`](_autosummary/correspond.promises.html.md#correspond.promises.MAX_SENTENCE_CHARS) | a promise comes early, and a hostile body must not cost more.                                                 |
+
+### Functions
+
+| [`find`](_autosummary/correspond.promises.html.md#correspond.promises.find)(text, \*, now[, tz])   | The promises `text` makes, in order: `[{"gist", "complete_by"?, "basis"}]`.   |
+|------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+
+### correspond.promises.BASIS *= 'inferred'*
+
+it was read off the text, not stated as data.
+
+* **Type:**
+  The only basis a date here ever has
+
+### correspond.promises.MAX_AHEAD_DAYS *= 183*
+
+A date written without its year is read as the next one within this many days; farther is a date just passed.
+
+### correspond.promises.MAX_GIST_CHARS *= 200*
+
+… and at most this many characters (the asks ledger’s limit).
+
+### correspond.promises.MAX_GIST_WORDS *= 25*
+
+A gist is at most this many words (the asks ledger’s limit).
+
+### correspond.promises.MAX_PROMISES *= 10*
+
+A message that promises more than this many things keeps the first of them.
+
+### correspond.promises.MAX_SENTENCE_CHARS *= 2000*
+
+a promise comes early, and a hostile body must not cost more.
+
+* **Type:**
+  A sentence is read to this length only
+
+### correspond.promises.REJECT *= <object object>*
+
+What a resolver answers when the phrase it matched is not a date after all.
+
+### correspond.promises.STRIPPED *= ('quoted', 'signature', 'code', 'urls')*
+
+quoted replies, signatures, code, links.
+
+* **Type:**
+  What is cut from the text before it is read
+
+### correspond.promises.find(text, , now, tz=None)
+
+The promises `text` makes, in order: `[{"gist", "complete_by"?, "basis"}]`.
+
+`now` is the send time: the day a phrase like `Friday` or `tomorrow` is resolved
+from, in `tz` (the sender’s zone) or else `now`’s own. A gist is the committed
+action without its date phrase, 25 words and 200 characters at most, never the
+sentence’s other words, an address or a handle. The same promise twice is one.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
 # _autosummary/correspond.registry.html.md
@@ -8217,7 +8419,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-13 21:48 UTC** from commit <a href="https://github.com/addaix/correspond/commit/e104c05759c60d0d672b5621c18798a28df3592f"><code>e104c05</code></a> on branch <code>main</code>, for **correspond 0.0.95** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 05:48 UTC** from commit <a href="https://github.com/addaix/correspond/commit/c15b016fd75c6f389da7222bb439eafe138b4f32"><code>c15b016</code></a> on branch <code>main</code>, for **correspond 0.0.96** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8226,7 +8428,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/e104c05759c60d0d672b5621c18798a28df3592f"><code>e104c05759c60d0d672b5621c18798a28df3592f</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/c15b016fd75c6f389da7222bb439eafe138b4f32"><code>c15b016fd75c6f389da7222bb439eafe138b4f32</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -8237,9 +8439,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49168126912">49168126912</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49221934666">49221934666</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e104c05759c60d0d672b5621c18798a28df3592f</code> (in the history of the built commit) |
+| Event commit | <code>c15b016fd75c6f389da7222bb439eafe138b4f32</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8264,13 +8466,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.95/">0.0.95</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.96/">0.0.96</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout e104c05759c60d0d672b5621c18798a28df3592f
+git checkout c15b016fd75c6f389da7222bb439eafe138b4f32
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

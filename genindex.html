@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=60a9f236"></script>
+    <script src="_static/documentation_options.js?v=5751785c"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -792,8 +792,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.model.html#correspond.model.Audience">(class in correspond.model)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.channels.apprise.html#correspond.channels.apprise.Apprise.audience">audience() (correspond.channels.apprise.Apprise method)</a>
 
       <ul>
@@ -834,11 +832,19 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.tools.html#correspond.tools.audience">(in module correspond.tools)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.policies.html#correspond.policies.audience_for">audience_for() (in module correspond.policies)</a>
+</li>
+      <li><a href="_autosummary/correspond.model.html#correspond.model.AUDIENCE_GROUP">AUDIENCE_GROUP (in module correspond.model)</a>
+</li>
+      <li><a href="_autosummary/correspond.model.html#correspond.model.AUDIENCE_ONE">AUDIENCE_ONE (in module correspond.model)</a>
 </li>
       <li><a href="_autosummary/correspond.policies.html#correspond.policies.AUDIENCE_POLICIES">AUDIENCE_POLICIES (in module correspond.policies)</a>
 </li>
       <li><a href="_autosummary/correspond.model.html#correspond.model.AUDIENCE_UNHASHED">AUDIENCE_UNHASHED (in module correspond.model)</a>
+</li>
+      <li><a href="_autosummary/correspond.model.html#correspond.model.AUDIENCE_UNKNOWN">AUDIENCE_UNKNOWN (in module correspond.model)</a>
 </li>
       <li><a href="_autosummary/correspond.html#correspond.AudienceReader">AudienceReader (class in correspond)</a>
 
@@ -877,6 +883,8 @@ window.runMermaid = runMermaid;</script>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.channels.discord.html#correspond.channels.discord.Discord.backend">backend (correspond.channels.discord.Discord property)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.BASIS">BASIS (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.outbound.html#correspond.outbound.BeforeSend">BeforeSend (in module correspond.outbound)</a>
 </li>
@@ -1105,8 +1113,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.channels.html#module-correspond.channels">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     correspond.channels.apprise
 
@@ -1114,6 +1120,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.channels.apprise.html#module-correspond.channels.apprise">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li>
     correspond.channels.discord
 
@@ -1234,6 +1242,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    correspond.conversation_audience
+
+      <ul>
+        <li><a href="_autosummary/correspond.conversation_audience.html#module-correspond.conversation_audience">module</a>
+</li>
+      </ul></li>
+      <li>
     correspond.drafts
 
       <ul>
@@ -1294,6 +1309,13 @@ window.runMermaid = runMermaid;</script>
 
       <ul>
         <li><a href="_autosummary/correspond.policies.html#module-correspond.policies">module</a>
+</li>
+      </ul></li>
+      <li>
+    correspond.promises
+
+      <ul>
+        <li><a href="_autosummary/correspond.promises.html#module-correspond.promises">module</a>
 </li>
       </ul></li>
       <li>
@@ -1514,8 +1536,12 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/correspond.testing.html#correspond.testing.FakeChannel">FakeChannel (class in correspond.testing)</a>
 </li>
-      <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.find">find() (in module correspond.subscriptions)</a>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.find">find() (in module correspond.promises)</a>
+
+      <ul>
+        <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.find">(in module correspond.subscriptions)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/correspond.rulebook.html#correspond.rulebook.Finding">Finding (class in correspond.rulebook)</a>
 </li>
       <li><a href="_autosummary/correspond.idempotency.html#correspond.idempotency.fingerprint">fingerprint() (in module correspond.idempotency)</a>
@@ -1796,7 +1822,17 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.idempotency.html#correspond.idempotency.matching_message">matching_message() (in module correspond.idempotency)</a>
 </li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_AHEAD_DAYS">MAX_AHEAD_DAYS (in module correspond.promises)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_GIST_CHARS">MAX_GIST_CHARS (in module correspond.promises)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_GIST_WORDS">MAX_GIST_WORDS (in module correspond.promises)</a>
+</li>
       <li><a href="_autosummary/correspond.idempotency.html#correspond.idempotency.MAX_KEY_LENGTH">MAX_KEY_LENGTH (in module correspond.idempotency)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_PROMISES">MAX_PROMISES (in module correspond.promises)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_SENTENCE_CHARS">MAX_SENTENCE_CHARS (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.slack.html#correspond.channels.slack.MAX_TEXT_CHARS">MAX_TEXT_CHARS (in module correspond.channels.slack)</a>
 </li>
@@ -1890,6 +1926,8 @@ window.runMermaid = runMermaid;</script>
 </li>
         <li><a href="_autosummary/correspond.channels.whatsapp_desktop.html#module-correspond.channels.whatsapp_desktop">correspond.channels.whatsapp_desktop</a>
 </li>
+        <li><a href="_autosummary/correspond.conversation_audience.html#module-correspond.conversation_audience">correspond.conversation_audience</a>
+</li>
         <li><a href="_autosummary/correspond.drafts.html#module-correspond.drafts">correspond.drafts</a>
 </li>
         <li><a href="_autosummary/correspond.errors.html#module-correspond.errors">correspond.errors</a>
@@ -1907,6 +1945,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.outbound.html#module-correspond.outbound">correspond.outbound</a>
 </li>
         <li><a href="_autosummary/correspond.policies.html#module-correspond.policies">correspond.policies</a>
+</li>
+        <li><a href="_autosummary/correspond.promises.html#module-correspond.promises">correspond.promises</a>
 </li>
         <li><a href="_autosummary/correspond.registry.html#module-correspond.registry">correspond.registry</a>
 </li>
@@ -2205,6 +2245,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.registry.html#correspond.registry.register_channel">(in module correspond.registry)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.REJECT">REJECT (in module correspond.promises)</a>
+</li>
       <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.remove_rule">remove_rule() (in module correspond.subscriptions)</a>
 
       <ul>
@@ -2403,14 +2445,14 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.channels.telegram.html#correspond.channels.telegram.serve_webhook">(in module correspond.channels.telegram)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.set_rule">set_rule() (in module correspond.subscriptions)</a>
 
       <ul>
         <li><a href="_autosummary/correspond.tools.html#correspond.tools.set_rule">(in module correspond.tools)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.channels.telegram.html#correspond.channels.telegram.Telegram.set_webhook">set_webhook() (correspond.channels.telegram.Telegram method)</a>
 
       <ul>
@@ -2451,6 +2493,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channels.slack.html#correspond.channels.slack.Slack">Slack (class in correspond.channels.slack)</a>
 </li>
+      <li><a href="_autosummary/correspond.conversation_audience.html#correspond.conversation_audience.slack">slack() (in module correspond.conversation_audience)</a>
+</li>
       <li><a href="_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.slug">slug() (in module correspond.channels.whatsapp_desktop)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.snapshot">snapshot() (in module correspond.channels.whatsapp_desktop)</a>
@@ -2472,6 +2516,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.STORE_KINDS">STORE_KINDS (in module correspond.subscriptions)</a>
 </li>
       <li><a href="_autosummary/correspond.auth.html#correspond.auth.store_secret">store_secret() (in module correspond.auth)</a>
+</li>
+      <li><a href="_autosummary/correspond.promises.html#correspond.promises.STRIPPED">STRIPPED (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.subscribe">subscribe() (in module correspond.subscriptions)</a>
 
@@ -2520,6 +2566,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/correspond.channels.webinbox.html#correspond.channels.webinbox.TokenBucket.take">take() (correspond.channels.webinbox.TokenBucket method)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.telegram.html#correspond.channels.telegram.Telegram">Telegram (class in correspond.channels.telegram)</a>
+</li>
+      <li><a href="_autosummary/correspond.conversation_audience.html#correspond.conversation_audience.telegram">telegram() (in module correspond.conversation_audience)</a>
 </li>
       <li><a href="_autosummary/correspond.idempotency.html#correspond.idempotency.text_hash">text_hash() (in module correspond.idempotency)</a>
 </li>
@@ -2741,9 +2789,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channels.webinbox.html#correspond.channels.webinbox.WebInbox">WebInbox (class in correspond.channels.webinbox)</a>
 </li>
+      <li><a href="_autosummary/correspond.channels.signal.html#correspond.channels.signal.websocket_frames">websocket_frames() (in module correspond.channels.signal)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="_autosummary/correspond.channels.signal.html#correspond.channels.signal.websocket_frames">websocket_frames() (in module correspond.channels.signal)</a>
+      <li><a href="_autosummary/correspond.conversation_audience.html#correspond.conversation_audience.whatsapp">whatsapp() (in module correspond.conversation_audience)</a>
+</li>
+      <li><a href="_autosummary/correspond.conversation_audience.html#correspond.conversation_audience.WHATSAPP_PERSON_SUFFIXES">WHATSAPP_PERSON_SUFFIXES (in module correspond.conversation_audience)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.WhatsAppDesktop">WhatsAppDesktop (class in correspond.channels.whatsapp_desktop)</a>
 </li>
