@@ -48,6 +48,7 @@ import hashlib
 import os
 import re
 import secrets
+import sys
 import stat
 import time
 from collections.abc import Iterable, Mapping, MutableMapping
@@ -608,15 +609,17 @@ def mark(
             from correspond.stores import sent_store
 
             log = sent_store()
-        if isinstance(sent, str):  # a copy is one draft's: a slipped paste must not make two claim it
-            mine = record.get("sent")
-            claimed = {
-                r.get("message_id") for k, r in records.items() if k != draft_id and isinstance(r, Mapping)
-            } | {
-                e.get("message_id") for k, e in log.items() if k != mine and isinstance(e, Mapping)
-            }
-            if message_id in claimed:
-                return _failure(f"{message_id} is already another draft's or log entry's sent copy", "validation")
+        # a copy is one draft's: a slipped paste must not make two claim it (its own log entries, retries included, do not count)
+        own_entries = REPLY_REFERENCE.format(id=draft_id)
+        claimed = {
+            r.get("message_id") for k, r in records.items() if k != draft_id and isinstance(r, Mapping)
+        } | {
+            e.get("message_id")
+            for k, e in log.items()
+            if k != record.get("sent") and isinstance(e, Mapping) and e.get("rests_on") != own_entries
+        }
+        if message_id in claimed:
+            return _failure(f"{message_id} is already another draft's or log entry's sent copy", "validation")
         # the earliest it could have gone: replies are read from there (the operator may mark it days later)
         went = (record.get("mailbox") or {}).get("last_in_drafts") or record.get("created_at") or current.isoformat()
         _promises_of(record, sent_at=parse_time(went) or current, deidentify=deidentify, local=False)
@@ -895,21 +898,25 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     with os.fdopen(fd, "w", encoding="ascii") as handle:
         handle.write(secrets.token_hex(HASH_KEY_BYTES))
     theirs = False  # ``aside`` holds a key another run made: it is that key's only name until it is in place
-    try:
-        if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
-            taken = path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}")
+    if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
+        taken = path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}")
+        try:
+            os.rename(path, taken)
+        except FileNotFoundError:
+            taken = None
+        if taken is not None:
             try:
-                os.rename(path, taken)
-            except FileNotFoundError:
-                pass
-            else:
                 if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
-                    aside.write_text(
-                        taken.read_text(encoding="ascii"), encoding="ascii"
-                    )  # theirs, not a new one: the link below puts it back
+                    aside.write_text(taken.read_text(encoding="ascii"), encoding="ascii")  # theirs, not a new one
                     theirs = True
-                # only now: if the copy above failed, ``taken`` is the key's one name and stays
                 taken.unlink(missing_ok=True)  # an empty leftover, or a key now held by ``aside``
+            except OSError as error:  # never routed to the no-hard-links fallback below: that would drop it
+                aside.unlink(missing_ok=True)
+                raise CorrespondError(
+                    f"another run's key could not be copied ({error}): it is kept at {taken}; "
+                    f"move it to {path} by hand"
+                ) from error
+    try:
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
@@ -931,7 +938,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 placed = False
             if placed or not theirs:
                 os.unlink(aside)  # the key's own name stays
-            else:
+            elif sys.exc_info()[0] is None:  # (an exception already on its way out is not masked)
                 raise CorrespondError(
                     f"another run's key could not be put back at {path}: it is kept at {aside}; "
                     "move it to that name by hand"
@@ -1196,7 +1203,7 @@ def _observe(
                 and mine["text"]
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
-                and dates(c)
+                and c["sent_at"] is not None  # the Date header has to agree: INTERNALDATE alone never decides "sent"
             ]
             # dated before it was last seen in Drafts by either clock: by hand, however the other says
             early = [c for c in full if any(d < high for d in dates(c)) if high is not None]

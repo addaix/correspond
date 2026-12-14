@@ -1139,7 +1139,64 @@ def test_a_key_another_run_made_is_kept_when_it_cannot_be_put_back(tmp_path, mon
         return real_open(p, flags, *a, **k)
 
     monkeypatch.setattr(os, "open", no_room)
-    with pytest.raises(drafts.CorrespondError, match="kept at"):
+    with pytest.raises(OSError, match="no space"):  # the real cause, not a masking message
         drafts.hash_key(data_dir=tmp_path)
     kept = [p for p in path.parent.iterdir() if p.read_text() == theirs]
     assert kept, "their key must still exist under some name"
+
+
+# ------------------------------------------------------------ the third review of #186
+
+
+def test_a_copy_dated_only_by_the_server_is_checked_by_hand_never_decided_sent(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox)
+    _sync(mailbox, now=LATER + timedelta(minutes=30))
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    raw = _mail("The export is fixed.", message_id="<rewritten@x.example.org>", in_reply_to=record.get("thread"))
+    mailbox["box"].put("[Gmail]/Sent Mail", re.sub(rb"(?m)^Date:.*\r?\n", b"", raw), stored=LATER + timedelta(minutes=60))
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1))["accounts"][0]
+    assert entry["sent"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_draft_mark_sent_on_a_retried_record_and_with_true_checks_the_same_claims(mailbox):
+    record = _made(mailbox)
+    own = mailbox["store"][record["id"]]["message_id"]
+    # two log entries of the draft's own (a send retried), both with its Message-ID: neither is another's
+    mailbox["log"]["k1"] = {"message_id": own, "rests_on": f"draft:{record['id']}", "state": "unconfirmed"}
+    mailbox["log"]["k2"] = {"message_id": own, "rests_on": f"draft:{record['id']}", "state": "unconfirmed"}
+    mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "sent": "k2"}
+    assert drafts.mark(record["id"], sent=own, store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+    other = _made(mailbox)
+    mailbox["store"][other["id"]] = {**mailbox["store"][other["id"]], "message_id": "<held@x.example.org>"}
+    mailbox["store"]["third"] = {**mailbox["store"][other["id"]], "id": "third", "message_id": "<held@x.example.org>"}
+    assert drafts.mark(other["id"], sent=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+
+
+def test_a_key_copy_that_fails_is_not_taken_for_a_filesystem_without_links(tmp_path, monkeypatch):
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    theirs = "cd" * drafts.HASH_KEY_BYTES
+    real_rename = os.rename
+
+    def theirs_lands(src, dst):
+        real_rename(src, dst)
+        if str(src) == str(path):
+            open(dst, "w").write(theirs)
+
+    monkeypatch.setattr(os, "rename", theirs_lands)
+    real_write = type(path).write_text
+
+    def disk_full(self, *a, **k):
+        if ".drafts-hmac." in self.name or self.name.startswith(".") and "empty" not in self.name:
+            raise OSError(28, "no space")
+        return real_write(self, *a, **k)
+
+    monkeypatch.setattr(type(path), "write_text", disk_full)
+    with pytest.raises(drafts.CorrespondError, match="kept at"):
+        drafts.hash_key(data_dir=tmp_path)
+    assert any(p.read_text() == theirs for p in path.parent.iterdir())
+    assert not path.exists() or path.read_bytes() != b""
