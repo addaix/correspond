@@ -447,6 +447,18 @@ def _other_html(message: EmailMessage, body_format: str) -> str | None:
     return None if part is None else _content(part)
 
 
+def _inline_images(message: EmailMessage) -> list[dict]:
+    """The image parts that carry a Content-ID, as ``{"cid", "size"}``: how Outlook and Gmail "attach" a pasted screenshot (``<img src="cid:…">`` in a ``multipart/related``), which ``iter_attachments`` does not list."""
+    found = []
+    for part in message.walk():
+        cid = str(part.get("Content-ID") or "").strip().strip("<>").strip()
+        if cid and part.get_content_maintype() == "image":
+            found.append(
+                {"cid": cid, "size": len(part.get_payload(decode=True) or b"")}
+            )
+    return found
+
+
 def _list_headers(message: EmailMessage) -> dict[str, str]:
     """The List-* headers present, unfolded and control-free; repeated ones are
     joined with ", "; absent or empty ones are left out."""
@@ -564,6 +576,7 @@ class Email:
                 "uid",
                 "references",
                 "html",
+                "inline_images",
                 "list_id",
                 "list_unsubscribe",
                 "list_post",
@@ -577,7 +590,7 @@ class Email:
                 "listen polls by UID; IMAP IDLE is not used",
                 "upload emails the file to the address as an attachment, its name as the subject (up to 18 MB, about 25 MB once encoded; a server may take less); a send carries the draft's attachments the same way",
                 "priority sets Importance and X-Priority, which mail clients may ignore",
-                "native html is the HTML part when plain text won as the body (an HTML body is in body only); list_id, list_unsubscribe and list_post are the List-* headers when present",
+                "native html is the HTML part when plain text won as the body (an HTML body is in body only); inline_images lists the image parts that carry a Content-ID, as {cid, size}, which the outbound rulebook reads for a pasted screenshot; list_id, list_unsubscribe and list_post are the List-* headers when present",
                 "audience: the address plus cc and bcc; a list-shaped address has members nobody can list",
                 "draft saves the message in the Drafts folder (IMAP APPEND, flagged \\Draft) with a Message-ID correspond chose; the send of that draft carries the same Message-ID (native message_id), so the sent copy can be found",
                 "drafts-sync reads Drafts and Sent back (read-only): a Message-ID in Sent, or one message in Sent matching thread, To and Cc, date and text, is sent; gone from Drafts with nothing in Sent is discarded, never sent; Sent is sent_folder, else the folder marked \\Sent, else Sent; adopt_drafts = true adopts drafts other tools saved",
@@ -886,6 +899,7 @@ class Email:
                 "uid": uid,
                 "references": references,
                 **({"html": html} if html is not None else {}),
+                **({"inline_images": inline} if (inline := _inline_images(parsed)) else {}),
                 **_list_headers(parsed),
             },
         )

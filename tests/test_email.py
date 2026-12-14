@@ -899,3 +899,15 @@ def test_an_upload_dry_run_sends_nothing_and_bad_input_is_refused(monkeypatch):
         )
         assert (result.ok, result.error_kind) == (False, "validation"), kwargs
     assert smtp.sent == []
+
+
+def test_an_inline_image_part_is_reported_with_its_content_id_and_size(monkeypatch):
+    raw = EmailMessage()
+    raw["From"], raw["To"], raw["Subject"] = "Ada <ada@example.org>", "me@example.org", "shot"
+    raw["Message-ID"], raw["Date"] = "<m9@example.org>", "Fri, 11 Sep 2026 09:00:00 +0000"
+    raw.set_content("See the screenshot.")
+    raw.add_alternative('<p>See the screenshot.</p><img src="cid:shot1@example.org">', subtype="html")
+    raw.get_payload()[1].add_related(b"\x89PNG" + b"x" * 500, "image", "png", cid="<shot1@example.org>")
+    message = _read_one(monkeypatch, raw.as_bytes())
+    assert message.native["inline_images"] == [{"cid": "shot1@example.org", "size": 504}]
+    assert "inline_images" not in _read_one(monkeypatch, _mail()).native
