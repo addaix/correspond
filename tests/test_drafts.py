@@ -660,3 +660,37 @@ def test_replaying_a_send_already_sent_does_not_relabel_its_log_entry(fake):
     again = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
     assert first.ok and again.ok and "idempotency" in again.plan and "idempotency_outcome" not in again.plan
     assert "settled_by" not in log[entry]
+
+
+# ------------------------------------------------------------------ the leftovers of #181 (#189)
+
+
+def test_a_plain_replay_of_a_key_a_read_back_settled_is_not_reported_as_a_read_back(fake):
+    store, sends, log = {}, {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].land_then_fail = "network"
+    drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    again = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    assert again.ok and again.plan["idempotency_outcome"] == "read_back"
+    # the same key asked once more through ops.send: a plain replay, not another read-back
+    from correspond import ops
+
+    (key,) = sends
+    replay = ops.send(
+        REF, "Hello Ada, the export is fixed.", registry=fake, idempotency_key=key, sends=sends, sent_log=log
+    )
+    assert replay.ok and "idempotency_outcome" not in replay.plan and "already sent" in replay.plan["idempotency"]
+
+
+def test_a_new_log_entry_made_by_a_settle_carries_the_attempts_key_and_is_pointed_at():
+    log, record = {}, {"id": "d1", "ref": "fake:example/demo", "state": "failed", "attempt": 2, "text_key": "k"}
+    drafts._settle_sent_log(record, {"message_id": "<a@example.org>"}, log, NOW, by="read_back")
+    (entry,) = log.values()
+    assert record["sent"] in log and entry["idempotency_key"] == "draft-d1-2" and entry["settled_by"] == "read_back"
+
+
+def test_a_server_that_names_no_uid_for_a_flagged_draft_is_not_found_and_says_why():
+    imap = FakeDrafts()
+    imap.gone = True
+    out = Email(imap=lambda: imap).discard_draft({"folder": "[Gmail]/Drafts", "uidvalidity": "7", "uid": "42"})
+    assert out["outcome"] == "not_found" and "\\Deleted" in out["reason"]

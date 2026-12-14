@@ -1215,9 +1215,10 @@ def _settle_sent_log(
         fingerprint=record.get("body_hash") or record.get("text_key") or "",
         at=parse_time(seen.get("sent_at")) or now,
         rests_on=REPLY_REFERENCE.format(id=record["id"]),
+        idempotency_key=_attempt_key(record),
     )
+    record["sent"] = made["key"]  # before the relabel: a failure there still leaves the record pointing at its entry
     sent_log[made["key"]] = {**sent_log[made["key"]], "settled_by": by}
-    record["sent"] = made["key"]
 
 
 def _apply(
