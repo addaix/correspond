@@ -993,3 +993,57 @@ def test_the_moved_finding_is_marked_not_found_by_its_wording():
     stale = rulebook.check("Hello Ada", when="send", record={"state": "stale", "stale_reason": "x"}, rulebook=book)
     assert [f.moved for f in stale.findings] == [False] and stale.error_kind == "rulebook"
     assert moved.to_dict()["findings"][0]["moved"] is True
+
+
+# ------------------------------------------------------------ the first review of #185
+
+#: Said of someone else's trouble: the sender did attach a file, so a missing one must block.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If they can't see the attached file, tell them to refresh.",
+        "Let me know if your colleagues can't see the attached file.",
+        "If anyone cannot see the attached report, ping me.",
+        "In case the team can't see the attached file, I'll resend.",
+        "Let me know if Bob can't see the attached file.",
+        "If your browser can't see the attached report, use another.",
+        "If u can't see the attached file, tell me.",
+        "Si votre équipe ne voit pas le devis ci-joint, prévenez-moi.",
+        "Si vous ne pouvez pas voir la pièce jointe, prévenez-moi.",
+    ],
+)
+def test_a_condition_on_anyone_elses_trouble_still_means_the_file_is_attached(text):
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
+
+
+SIGNED = "<p>See the attached report.</p>"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        SIGNED + '<p>Best regards,<br>Jane<br>ACME<br><img src="cid:logo@x" width="120"></p>',  # no signature marker
+        SIGNED + '<p>Cordialement,<br>Jane<br><img src="cid:logo@x"></p>',
+        SIGNED + '<p>--</p><p>Jane</p><img src="cid:logo@x">',
+        SIGNED + '<img src="cid:logo@x" width="120" height="40">',  # drawn small
+        SIGNED + '<img src="cid:logo@x" style="width:1px;height:1px">',
+    ],
+)
+def test_a_logo_after_a_sign_off_or_drawn_small_is_not_the_file_the_text_mentions(html):
+    assert rulebook.check(_inline(html, ("logo@x", 5_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_screenshot_pasted_at_its_own_size_before_the_sign_off_counts():
+    html = '<p>Thanks. See the attached screenshot.</p><img src="cid:s@x" width="624" height="300"><p>Best regards, Jane</p>'
+    assert not rulebook.check(_inline(html, ("s@x", 30_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_malformed_inline_size_is_no_image_and_never_an_error():
+    case = _inline(SEE_ATTACHED + CID_IMG, ("shot1@example.org", "abc"))
+    assert rulebook.check(case, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_record_stale_for_another_reason_is_not_moved_whatever_its_reason_says():
+    record = {"state": "stale", "stale_reason": f"2 {rulebook.MOVED_MATCH} wrote"}
+    verdict = rulebook.check("Hello Ada", when="send", record=record, rulebook=SHIPPED)
+    assert verdict.error_kind == "rulebook" and [f.moved for f in verdict.findings] == [False]

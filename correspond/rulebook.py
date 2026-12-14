@@ -117,6 +117,15 @@ MOVED_MATCH = "message(s) from others"
 class _Moved(str):
     """A match that says others wrote since the draft: the finding carrying one is marked ``moved``, whatever its wording."""
 
+#: An inline image drawn smaller than this (pixels, either side) is a logo, not a pasted screenshot.
+MIN_SCREENSHOT_PIXELS = 100
+#: How far back from an image a sign-off puts it in the signature.
+SIGN_OFF_WINDOW = 240
+#: The words that end a message before its signature.
+_SIGN_OFF = re.compile(
+    r"(?im)\b(?:(?:best|kind|warm|many|with|my)\s+)?(?:regards|wishes|cheers|sincerely|cordialement|bien\s+cordialement|amicalement|"
+    r"bien\s+à\s+vous|mit\s+freundlichen|saludos|cordiali\s+saluti|atentamente)\b|^\s*--\s*$"
+)
 #: An inline image part smaller than this is a tracking pixel, not a screenshot.
 MIN_INLINE_IMAGE_BYTES = 128
 #: How many matches a finding lists.
@@ -187,15 +196,23 @@ class _Subject:
 
 
 def _inline_images_of(native: Any) -> dict[str, int]:
-    """``{content id: size}`` from a message's ``native["inline_images"]``; anything malformed is no image."""
+    """``{content id: size}`` from a message's ``native["inline_images"]``; anything malformed is no image.
+
+    The list is the mail adapter's report of a message it read (and ``drafts-sync`` of one it
+    found in Drafts); a caller that hands :func:`check` its own dict vouches for it.
+    """
     found = native.get("inline_images") if isinstance(native, Mapping) else None
     if not isinstance(found, (list, tuple)):
         return {}
-    return {
-        _cid(str(item["cid"])): int(item.get("size") or 0)
-        for item in found
-        if isinstance(item, Mapping) and item.get("cid")
-    }
+    sizes: dict[str, int] = {}
+    for item in found:
+        if isinstance(item, Mapping) and item.get("cid"):
+            try:
+                size = int(item.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0  # malformed: an image of no size, which counts for nothing
+            sizes[_cid(str(item["cid"]))] = size
+    return sizes
 
 
 def _cid(reference: str) -> str:
@@ -505,7 +522,7 @@ def html_text(
                 elif (
                     tag == "img"
                     and values.get("src", "").lower().startswith("cid:")
-                    and not _is_pixel(values)
+                    and not _is_decoration(values, "".join(self.parts))
                 ):
                     links.append(values["src"])  # a part of this message (its size is checked)
             if tag in _HTML_VOID:
@@ -700,9 +717,9 @@ _CONDITION = re.compile(
     r"|\bs['’]\s*(?=ils?\b)(?!il[\s-]+(?:vous|te)[\s-]+pla[iî]t)"
 )
 #: The subject of a negation: "if you can't see" asks the reader, "even if I refresh I can't
-#: see" and "sorry if this is me, I can't see" say it of the sender.
+#: see" says it of the sender.
 _SUBJECT = re.compile(r"(?i)\b(you|vous|tu|I|we|je|j['’]|nous|they|it)(?:\b|(?<=['’]))")
-_ADDRESSEE = frozenset({"you", "vous", "tu"})
+_FIRST_PERSON = frozenset({"i", "we", "je", "j'", "j’", "nous"})
 _PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
 #: How much text before a phrase the negation check reads: a clause, never the whole message.
 _NEGATION_WINDOW = 300
@@ -720,7 +737,18 @@ def _is_pixel(values: Mapping[str, str]) -> bool:
         size = re.match(r"\s*(\d+)\s*(?:px)?\s*$", values.get(key, ""))
         if size and int(size.group(1)) <= 1:
             return True
-    return False
+    return bool(re.search(r"(?i)\b(?:width|height)\s*:\s*[01]\s*(?:px)?\s*(?:;|$)", values.get("style", "")))
+
+
+def _is_decoration(values: Mapping[str, str], before: str) -> bool:
+    """Whether an inline ``<img>`` is a logo or a pixel rather than a pasted screenshot: a pixel, one drawn small (a screenshot is pasted at its own size, 200 pixels wide or more), or one after a sign-off ("Best regards", "Cordialement", a ``--`` line), whatever marks the signature."""
+    if _is_pixel(values):
+        return True
+    for key in ("width", "height"):
+        size = re.match(r"\s*(\d+)\s*(?:px)?\s*$", values.get(key, ""))
+        if size and int(size.group(1)) < MIN_SCREENSHOT_PIXELS:
+            return True
+    return bool(_SIGN_OFF.search(before[-SIGN_OFF_WINDOW:]))
 
 
 def _shown_inline(subject: _Subject) -> bool:
@@ -753,10 +781,12 @@ _CLAUSE_END = re.compile(
 
 
 def _conditional(before: str) -> bool:
-    """Whether the clause so far puts the reader's own trouble behind a condition: "let me know if you can't see the attached" (said by someone who did attach it).
+    """Whether the clause so far puts someone else's trouble behind a condition: "let me know if you can't see the attached", "if your colleagues can't open the attached" (said by someone who did attach it).
 
-    A condition on the sender's own side ("unless I'm mistaken I don't see", "even if I
-    refresh I can't see") leaves the negation standing.
+    Only a condition on the sender's own side ("unless I'm mistaken I don't see", "even if
+    I refresh I can't see") leaves the negation standing: the nearest subject before the
+    negation is the sender. Any other subject, or none, is a condition on a reader (the
+    safe side: the file is taken as mentioned, and a missing one blocks).
     """
     conditions = list(_CONDITION.finditer(before))
     if not conditions:
@@ -764,7 +794,7 @@ def _conditional(before: str) -> bool:
     after = before[conditions[-1].end() :]
     negation = _NEGATION_ANYWHERE.search(after)
     subjects = _SUBJECT.findall(after[: negation.start()] if negation else after)
-    return bool(subjects) and subjects[-1].lower() in _ADDRESSEE
+    return not (subjects and subjects[-1].lower() in _FIRST_PERSON)
 
 
 def _negated(text: str, start: int, end: int) -> bool:
