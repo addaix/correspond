@@ -1282,7 +1282,7 @@ class Email:
                 if not re.search(rb"\bUID " + uid.encode() + rb"\b", answered):
                     return outcome(
                         "not_found",
-                        "no draft has that UID any more (edited or deleted in a mail client): check Drafts by hand",
+                        "no draft has that UID any more (edited or deleted in a mail client), or it was already flagged \\Deleted and the server said nothing: check Drafts by hand",
                     )
                 typ, _ = conn.uid("EXPUNGE", uid)
                 if typ != "OK":

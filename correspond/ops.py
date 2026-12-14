@@ -1534,7 +1534,8 @@ def _earlier_send(
     if record.get("state") == SENT:
         earlier = SendResult.from_dict(record.get("result") or {**base, "ok": True})
         plan = {
-            **earlier.plan,
+            # a replay is a plain replay: the read-back that settled the first one is not this one's
+            **{k: v for k, v in earlier.plan.items() if k != "idempotency_outcome"},
             "idempotency_key": key,
             "idempotency": (
                 f"already sent (attempted at {record.get('attempted_at')}): not sent again"
