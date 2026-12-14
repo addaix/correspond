@@ -5,7 +5,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from email.utils import format_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 
 import pytest
 
@@ -55,6 +55,9 @@ def _header(raw, name):
     return found.group(1).strip().decode() if found else None
 
 
+_DEFAULT = object()
+
+
 class FakeMailbox:
     """An IMAP server with folders (``[Gmail]/Drafts``, ``[Gmail]/Sent Mail``, ``INBOX``): APPEND, LIST, SEARCH (ALL, SINCE, HEADER, X-GM-RAW rfc822msgid:) and FETCH of a whole message or some headers.
 
@@ -69,11 +72,15 @@ class FakeMailbox:
         self.gmail, self.broken = gmail, set(broken)
         self.selected = None
         self.commands = []
+        self.stored = {}
 
     # what a mail client does
-    def put(self, folder, raw):
+    def put(self, folder, raw, *, stored=_DEFAULT):
+        """``stored``: when the server stored it (INTERNALDATE; the Date header's when not given; ``None`` for a server that says nothing)."""
         self.next_uid += 1
         self.folders[folder][self.next_uid] = raw
+        if stored is not _DEFAULT:
+            self.stored[(folder, self.next_uid)] = stored
         return self.next_uid
 
     def take(self, folder, message_id):
@@ -142,7 +149,14 @@ class FakeMailbox:
                     raw = b"".join(
                         f"{n}: {_header(raw, n)}\r\n".encode() for n in names if _header(raw, n)
                     ) + b"\r\n"
-                data += [(f"{uid} (UID {uid} BODY[] {{{len(raw)}}}".encode(), raw), b")"]
+                internal = ""
+                if "INTERNALDATE" in what:
+                    at = self.stored.get((self.selected, uid), _DEFAULT)
+                    if at is _DEFAULT:  # the server stored it when its Date says, unless it has none
+                        at = self._date_time(messages[uid])
+                    if at:
+                        internal = ' INTERNALDATE "' + at.astimezone(timezone.utc).strftime("%d-%b-%Y %H:%M:%S +0000") + '"'
+                data += [(f"{uid} (UID {uid}{internal} BODY[] {{{len(raw)}}}".encode(), raw), b")"]
             return "OK", data
         raise AssertionError(f"a read-back must not {command}")
 
@@ -150,10 +164,14 @@ class FakeMailbox:
         pass
 
     @staticmethod
-    def _date(raw):
-        from email.utils import parsedate_to_datetime
+    def _date_time(raw):
+        text = _header(raw, "Date")
+        return parsedate_to_datetime(text) if text else None
 
-        return parsedate_to_datetime(_header(raw, "Date")).date()
+    @classmethod
+    def _date(cls, raw):
+        found = cls._date_time(raw)
+        return found.date() if found else datetime.max.date()  # no Date: SINCE (the server's own date) keeps it
 
 
 class FakeSmtp:
@@ -763,6 +781,16 @@ def test_an_empty_key_file_left_by_a_run_that_died_is_made_again(tmp_path, monke
     assert len(key) == 32 and drafts.hash_key(data_dir=tmp_path) == key
 
 
+def test_a_leftover_empty_key_file_is_not_kept_for_ever(tmp_path, monkeypatch):
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    key = drafts.hash_key(data_dir=tmp_path)
+    assert sorted(p.name for p in path.parent.iterdir()) == [path.name]
+    assert drafts.hash_key(data_dir=tmp_path) == key
+
+
 def test_a_cursor_that_cannot_be_written_is_a_problem_not_a_lost_report(mailbox):
     class Unwritable(dict):
         def __setitem__(self, k, v):
@@ -880,7 +908,8 @@ def test_an_edited_send_dated_before_it_was_last_seen_in_drafts_is_never_discard
     _sync(mailbox, now=LATER + timedelta(minutes=30))  # still there: the phone has not synced
     mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed, edited on the phone.",
                                                   message_id="<phone@x.example.org>",
-                                                  date=LATER + timedelta(minutes=10)))  # fmt: skip
+                                                  date=LATER + timedelta(minutes=10)),
+                       stored=LATER + timedelta(minutes=40))  # fmt: skip  (the server stored it when the phone synced)
     mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
     _sync(mailbox, now=LATER + timedelta(hours=1))
     entry = _sync(mailbox, now=LATER + timedelta(hours=1) + drafts.DISCARD_AFTER)["accounts"][0]
@@ -933,3 +962,241 @@ def test_a_key_file_that_stays_empty_is_an_error_never_an_empty_key(tmp_path, mo
     monkeypatch.setattr(drafts.os, "open", raced)
     with pytest.raises(CorrespondError, match="could not be made"):
         drafts.hash_key(data_dir=tmp_path)
+
+
+# ------------------------------------------------------------------ the leftovers of #177 (#186)
+
+
+def test_other_text_stored_before_the_draft_was_last_seen_in_drafts_is_still_checked_by_hand(mailbox):
+    """INTERNALDATE only widens: a client may set it, and a client may save to Sent before it deletes the draft."""
+    record = _made(mailbox)
+    box = mailbox["box"]
+    box.put("[Gmail]/Sent Mail", _mail("Edited in the client.", message_id="<else@x.example.org>"),
+            stored=LATER - timedelta(minutes=20))  # fmt: skip
+    _sync(mailbox)  # a run finds the draft in Drafts
+    box.take("[Gmail]/Drafts", record["message_id"])
+    entry = _sync(mailbox, now=LATER + timedelta(hours=3) + drafts.DISCARD_AFTER)["accounts"][0]
+    assert entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_other_text_stored_after_the_draft_left_drafts_is_checked_by_hand(mailbox):
+    record = _made(mailbox)
+    box = mailbox["box"]
+    _sync(mailbox)
+    box.take("[Gmail]/Drafts", record["message_id"])
+    box.put("[Gmail]/Sent Mail", _mail("Edited in the client.", message_id="<other@x.example.org>"),
+            stored=LATER + timedelta(minutes=5))  # fmt: skip
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1))["accounts"][0]
+    assert entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_a_sender_clock_far_behind_cannot_hide_a_copy_the_server_stored_later(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Edited in the client.", message_id="<slow@mail.example.org>",
+                                                  date=NOW - timedelta(hours=9)),
+                       stored=LATER + timedelta(minutes=5))  # fmt: skip
+    entry = _discard(mailbox)["accounts"][0]
+    assert entry["discarded"] == [] and mailbox["store"][record["id"]]["state"] != "abandoned", entry
+
+
+def test_a_copy_with_no_date_at_all_is_checked_by_hand_never_taken_as_sent_or_discarded(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    raw = _mail("The export is fixed.", message_id="<nodate@mail.example.org>", in_reply_to=record.get("thread"))
+    # no Date header and a server that gives no INTERNALDATE: nothing says when it reached Sent
+    mailbox["box"].put("[Gmail]/Sent Mail", re.sub(rb"(?m)^Date:.*\r?\n", b"", raw), stored=None)
+    for hours in (1, 3):
+        entry = _sync(mailbox, now=LATER + timedelta(hours=hours))["accounts"][0]
+        assert entry["sent"] == [] and entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]], entry
+
+
+def test_draft_mark_sent_settles_a_record_left_to_check_by_hand_and_its_log_entry(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Edited in the client.", message_id="<other@x.example.org>"))
+    assert _sync(mailbox)["accounts"][0]["by_hand"]
+    marked = drafts.mark(record["id"], sent="<other@x.example.org>", store=mailbox["store"],
+                         sent_log=mailbox["log"], now=LATER + timedelta(hours=1))  # fmt: skip
+    kept = mailbox["store"][record["id"]]
+    assert marked["ok"] and kept["state"] == "sent" and kept["sent_via"] == "operator" and "text" not in kept
+    (entry,) = mailbox["log"].values()
+    assert entry["message_id"] == "<other@x.example.org>" and entry["rests_on"] == f"draft:{record['id']}"
+    assert all(not e["by_hand"] for e in _sync(mailbox, now=LATER + timedelta(hours=2))["accounts"])
+    assert drafts.mark(record["id"], sent=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+
+
+def test_draft_mark_sent_refuses_what_is_not_a_message_id_and_a_contradiction(mailbox):
+    record = _made(mailbox)
+    for bad in ("not an id", "<a b@c>", "<@x>"):
+        assert drafts.mark(record["id"], sent=bad, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+    both = drafts.mark(record["id"], sent=True, abandon=True, store=mailbox["store"], sent_log=mailbox["log"])
+    assert not both["ok"] and mailbox["store"][record["id"]]["state"] not in ("sent", "abandoned") and mailbox["log"] == {}
+
+
+def test_draft_mark_sent_is_dated_from_the_drafts_not_the_marking_and_keeps_the_promises(mailbox):
+    record = _made(mailbox)
+    stored = mailbox["store"][record["id"]]
+    mailbox["store"][record["id"]] = {**stored, "text": "I'll send the figures by Friday.", "state": "drafted"}
+    marked = drafts.mark(record["id"], sent="<other@x.example.org>", store=mailbox["store"], sent_log=mailbox["log"],
+                         deidentify=None, now=LATER + timedelta(days=3))  # fmt: skip
+    kept = mailbox["store"][record["id"]]
+    assert marked["ok"] and kept["promises"] and "text" not in kept
+    (entry,) = mailbox["log"].values()
+    assert drafts.parse_time(entry["at"]) < LATER + timedelta(days=1)
+
+
+def test_draft_mark_sent_corrects_a_discard_but_not_a_retry_or_a_missing_message_id(mailbox):
+    record = _made(mailbox)
+    stored = mailbox["store"][record["id"]]
+    assert drafts.mark(record["id"], sent="<x@y.example.org>", retry=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+    mailbox["store"][record["id"]] = {k: v for k, v in stored.items() if k != "message_id"}
+    assert drafts.mark(record["id"], sent=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+    mailbox["store"][record["id"]] = {**stored, "state": "abandoned", "discarded": True}
+    assert drafts.mark(record["id"], sent="<x@y.example.org>", store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+    assert mailbox["store"][record["id"]]["state"] == "sent"
+    mailbox["store"][record["id"]] = {**stored, "state": "abandoned"}
+    assert not drafts.mark(record["id"], sent="<x@y.example.org>", store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+
+
+def test_an_unknown_month_in_an_internaldate_is_no_date_not_a_crash():
+    from correspond.channels import mail
+
+    assert mail._internal_date(b'1 (UID 1 INTERNALDATE "01-Mai-2026 10:00:00 +0000"') is None
+
+
+def test_the_tool_marks_sent_with_a_flag_or_a_message_id(mailbox, monkeypatch, tmp_path):
+    monkeypatch.setenv("CORRESPOND_DATA_DIR", str(tmp_path))
+    from correspond.stores import draft_store
+
+    store = draft_store(data_dir=tmp_path)
+    store["d1"] = {"id": "d1", "ref": f"email:{TO}", "state": "drafted", "message_id": "<own@example.org>", "text": "Hi.", "history": []}
+    done = tools.draft_mark("d1", sent="true")
+    assert done["ok"] and store["d1"]["state"] == "sent" and store["d1"]["message_id"] == "<own@example.org>"
+
+
+def test_a_by_hand_draft_never_turns_a_retryable_sync_failure_into_exit_2():
+    report = {"accounts": [{"account": "email", "ok": True, "by_hand": [{"id": "d1", "reason": "x"}]}]}
+    shown = tools._drafts_report(report)
+    assert shown["attention"] and not shown["blocked"] and shown["needs_operator"]
+    failing = tools._drafts_report({"accounts": [{"account": "email", "ok": False, "error": "x", "retryable": False}]})
+    assert failing["blocked"] and not failing["attention"]
+
+
+def test_two_clocks_never_decide_what_one_would_send_to_a_person(mailbox):
+    """INTERNALDATE agreeing with the draft cannot turn a Date-says-early copy into 'sent'; far before it cannot hide a copy."""
+    record = _made(mailbox)
+    _sync(mailbox)
+    _sync(mailbox, now=LATER + timedelta(minutes=30))  # last seen in Drafts then
+    box = mailbox["box"]
+    box.take("[Gmail]/Drafts", record["message_id"])
+    # the same text, a rewritten Message-ID, dated before the draft was last seen by its Date, stored after by the server
+    box.put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<rewritten@x.example.org>", date=LATER + timedelta(minutes=5)),
+            stored=LATER + timedelta(minutes=40))  # fmt: skip
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1))["accounts"][0]
+    assert entry["sent"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_a_copy_whose_server_date_is_long_before_the_draft_but_whose_date_header_is_after_is_not_dropped(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Something else entirely.", message_id="<else@x.example.org>"),
+                       stored=NOW - timedelta(hours=30))  # fmt: skip
+    entry = _discard(mailbox)["accounts"][0]
+    assert entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_draft_mark_sent_refuses_a_message_id_another_record_holds(mailbox):
+    one = _made(mailbox)
+    other = {**mailbox["store"][one["id"]], "id": "other", "message_id": "<taken@x.example.org>"}
+    mailbox["store"]["other"] = other
+    out = drafts.mark(one["id"], sent="<taken@x.example.org>", store=mailbox["store"], sent_log=mailbox["log"])
+    assert out["error_kind"] == "validation" and mailbox["store"][one["id"]]["state"] != "sent"
+
+
+def test_a_key_another_run_made_is_kept_when_it_cannot_be_put_back(tmp_path, monkeypatch):
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")  # a run died while writing it
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    theirs = "ab" * drafts.HASH_KEY_BYTES
+    real_rename = os.rename
+
+    def another_run_wrote_it_meanwhile(src, dst):
+        real_rename(src, dst)
+        if str(src) == str(path):
+            open(dst, "w").write(theirs)  # their key lands in the file just taken aside
+
+    monkeypatch.setattr(os, "rename", another_run_wrote_it_meanwhile)
+    monkeypatch.setattr(os, "link", lambda *a, **k: (_ for _ in ()).throw(PermissionError("no links")))
+    real_open = os.open
+
+    def no_room(p, flags, *a, **k):
+        if str(p) == str(path) and flags & os.O_CREAT:
+            raise OSError(28, "no space")
+        return real_open(p, flags, *a, **k)
+
+    monkeypatch.setattr(os, "open", no_room)
+    with pytest.raises(OSError, match="no space"):  # the real cause, not a masking message
+        drafts.hash_key(data_dir=tmp_path)
+    kept = [p for p in path.parent.iterdir() if p.read_text() == theirs]
+    assert kept, "their key must still exist under some name"
+
+
+# ------------------------------------------------------------ the third review of #186
+
+
+def test_a_copy_dated_only_by_the_server_is_checked_by_hand_never_decided_sent(mailbox):
+    record = _made(mailbox)
+    _sync(mailbox)
+    _sync(mailbox, now=LATER + timedelta(minutes=30))
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    raw = _mail("The export is fixed.", message_id="<rewritten@x.example.org>", in_reply_to=record.get("thread"))
+    mailbox["box"].put("[Gmail]/Sent Mail", re.sub(rb"(?m)^Date:.*\r?\n", b"", raw), stored=LATER + timedelta(minutes=60))
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1))["accounts"][0]
+    assert entry["sent"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_draft_mark_sent_on_a_retried_record_and_with_true_checks_the_same_claims(mailbox):
+    record = _made(mailbox)
+    own = mailbox["store"][record["id"]]["message_id"]
+    # two log entries of the draft's own (a send retried), both with its Message-ID: neither is another's
+    mailbox["log"]["k1"] = {"message_id": own, "rests_on": f"draft:{record['id']}", "state": "unconfirmed"}
+    mailbox["log"]["k2"] = {"message_id": own, "rests_on": f"draft:{record['id']}", "state": "unconfirmed"}
+    mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "sent": "k2"}
+    assert drafts.mark(record["id"], sent=own, store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+    other = _made(mailbox)
+    mailbox["store"][other["id"]] = {**mailbox["store"][other["id"]], "message_id": "<held@x.example.org>"}
+    mailbox["store"]["third"] = {**mailbox["store"][other["id"]], "id": "third", "message_id": "<held@x.example.org>"}
+    assert drafts.mark(other["id"], sent=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+
+
+def test_a_key_copy_that_fails_is_not_taken_for_a_filesystem_without_links(tmp_path, monkeypatch):
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    theirs = "cd" * drafts.HASH_KEY_BYTES
+    real_rename = os.rename
+
+    def theirs_lands(src, dst):
+        real_rename(src, dst)
+        if str(src) == str(path):
+            open(dst, "w").write(theirs)
+
+    monkeypatch.setattr(os, "rename", theirs_lands)
+    real_write = type(path).write_text
+
+    def disk_full(self, *a, **k):
+        if ".drafts-hmac." in self.name or self.name.startswith(".") and "empty" not in self.name:
+            raise OSError(28, "no space")
+        return real_write(self, *a, **k)
+
+    monkeypatch.setattr(type(path), "write_text", disk_full)
+    with pytest.raises(drafts.CorrespondError, match="kept at"):
+        drafts.hash_key(data_dir=tmp_path)
+    assert any(p.read_text() == theirs for p in path.parent.iterdir())
+    assert not path.exists() or path.read_bytes() != b""

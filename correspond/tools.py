@@ -753,6 +753,14 @@ def check(
     }
 
 
+def _flag_or_text(text: str | None) -> bool | str:
+    """``--sent``'s value: nothing is off, ``true``/``yes``/``1`` is on, anything else is the text itself (a Message-ID)."""
+    text = (text or "").strip()
+    if not text or text.lower() in ("false", "no", "0"):
+        return False
+    return True if text.lower() in ("true", "yes", "1") else text
+
+
 def _pairs(text: str | None, what: str, *, last: bool = False) -> dict[str, str]:
     """``name=value`` items, one per line, or separated by ``;`` when there is one line.
 
@@ -865,8 +873,9 @@ def draft_mark(
     met: str | None = None,
     abandon: bool = False,
     retry: bool = False,
+    sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record, `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key). Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record, `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
@@ -879,6 +888,7 @@ def draft_mark(
         met=met_values,
         abandon=abandon,
         retry=retry,
+        sent=_flag_or_text(sent),
     )
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
@@ -910,8 +920,8 @@ def send_draft(
 
 
 def _drafts_report(report: dict) -> dict:
-    """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report."""
-    lines, failed, needs_operator = [], [], False
+    """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report, with ``blocked`` (a failure a retry will not fix) apart from ``attention`` (a draft only a person can settle)."""
+    lines, failed, blocked, attention = [], [], False, False
     counts = {
         k: 0
         for k in (
@@ -928,13 +938,13 @@ def _drafts_report(report: dict) -> dict:
         name = entry["account"]
         if not entry.get("ok") and entry.get("error"):
             failed.append(f"drafts in {name}")
-            needs_operator = needs_operator or not entry.get("retryable")
+            blocked = blocked or not entry.get("retryable")
             lines.append(
                 f"drafts: {name}: FAILED ({entry.get('error_kind')}{', retryable' if entry.get('retryable') else ''}): {entry['error']}"
             )
         elif not entry.get("ok"):
             failed.append(f"drafts in {name}")
-            needs_operator = True
+            blocked = True
         for key in counts:
             counts[key] += len(entry.get(key) or ())
             for draft_id in entry.get(key) or ():
@@ -953,20 +963,24 @@ def _drafts_report(report: dict) -> dict:
     if by_hand:  # every run, until someone looks: nothing settles it on its own
         counts["by_hand"] = by_hand
         parts.append(f"{by_hand} to CHECK BY HAND")
-        needs_operator = True
+        attention = True
     reported = sum(len(e.get("reported") or ()) for e in report.get("accounts") or ())
     if (
         reported
     ):  # every run, while a blocked adopted draft is in Drafts: it needs the operator
         counts["reported"] = reported
         parts.append(f"{reported} REPORTED by the rulebook")
-        needs_operator = True
+        attention = True
     summary = "drafts: " + (", ".join(parts) if parts else "nothing changed")
     return {
         "lines": lines,
         "summary": summary,
         "failed": failed,
-        "needs_operator": needs_operator,
+        #: a failure a retry will not fix, as for any other write
+        "blocked": blocked,
+        #: a draft only a person can settle (CHECK BY HAND, REPORTED): nothing failed
+        "attention": attention,
+        "needs_operator": blocked or attention,
         "counts": counts,
     }
 
@@ -986,7 +1000,9 @@ def drafts_sync(account: str | None = None) -> dict:
     return {
         "ok": report["ok"],
         "accounts": report["accounts"],
-        "needs_operator": shown["needs_operator"],
+        # a record only a person can settle is shown, and fails nothing; a failure retrying cannot fix does
+        "needs_operator": shown["blocked"] or (shown["attention"] and report["ok"]),
+        "attention": shown["attention"],
         "summary": shown["summary"],
         "text": "\n".join([*shown["lines"], shown["summary"]]),
     }
@@ -1346,7 +1362,7 @@ def sync(
         lines.append(f"rule {c.rule}: {'' if c.ok else 'FAILED: '}{c.note}")
     lines += [f"problem: {p}" for p in report.problems]
     lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
-    ok, needs_operator = report.ok, report.needs_operator
+    ok, needs_operator, attention = report.ok, report.needs_operator, False
     if not name:  # the whole sync reads the outbound drafts back too (#177)
         from correspond import drafts as _drafts
 
@@ -1363,9 +1379,10 @@ def sync(
         except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
             shown = {"lines": [f"drafts: FAILED: {type(error).__name__}: {error}"],
                      "summary": "drafts: did not run", "failed": ["drafts"],
-                     "needs_operator": True, "counts": {}}  # fmt: skip
+                     "needs_operator": True, "blocked": True, "attention": False, "counts": {}}  # fmt: skip
         lines += shown["lines"]
-        needs_operator = needs_operator or shown["needs_operator"]  # a REPORTED draft too
+        needs_operator = needs_operator or shown["blocked"]  # not a draft only a person can settle: that is `attention`, and must not turn a retryable failure into exit 2
+        attention = shown["attention"]
         if shown["failed"]:
             failed += shown["failed"]
             ok = False
@@ -1382,6 +1399,7 @@ def sync(
         "queued": queued,
         "failed": failed,
         "needs_operator": needs_operator,
+        "attention": attention,
         "summary": summary,
         "text": "\n".join([*lines, summary]),
     }
