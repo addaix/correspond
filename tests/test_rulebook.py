@@ -876,3 +876,217 @@ def test_a_from_line_after_an_empty_bordered_div_is_the_senders_own():
     cjk = ('<p>了解。</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
            "<p><b>差出人：</b> Ada</p></div><p>TODO: old</p>")  # fmt: skip
     assert rulebook.html_text(cjk, quoted=False).strip() == "了解。"
+
+
+# ------------------------------------------------------------- the leftovers of #179 (#185)
+
+SEE_ATTACHED = "<p>Please see the attached screenshot.</p>"
+CID_IMG = '<img src="cid:shot1@example.org">'
+
+
+def _inline(html, *parts):
+    return {"text": "", "html": html, "native": {"inline_images": [{"cid": c, "size": n} for c, n in parts]}}
+
+
+def test_a_pasted_screenshot_that_the_message_carries_counts_as_attached():
+    shown = _inline(SEE_ATTACHED + CID_IMG, ("shot1@example.org", 20_000))
+    assert not rulebook.check(shown, when="send", rulebook=SHIPPED).blocked
+    assert not rulebook.check(_inline(SEE_ATTACHED + '<img src="CID:%3Cshot1@example.org%3E">',
+                                      ("<Shot1@example.org>", 20_000)), when="send", rulebook=SHIPPED).blocked  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        _inline(SEE_ATTACHED + CID_IMG),  # a cid with no part behind it
+        _inline(SEE_ATTACHED + CID_IMG, ("other@example.org", 20_000)),  # another part
+        _inline(SEE_ATTACHED + CID_IMG, ("shot1@example.org", 43)),  # a one-pixel gif
+        _inline(SEE_ATTACHED + '<img src="cid:shot1@example.org" width="1" height="1">', ("shot1@example.org", 20_000)),
+        _inline(SEE_ATTACHED + '<div class="gmail_signature">' + CID_IMG + "</div>", ("shot1@example.org", 20_000)),
+        _inline(SEE_ATTACHED + '<div id="Signature">' + CID_IMG + "</div>", ("shot1@example.org", 20_000)),
+        _inline(SEE_ATTACHED + '<div class="gmail_quote">' + CID_IMG + "</div>", ("shot1@example.org", 20_000)),
+    ],
+)
+def test_a_logo_a_pixel_a_quoted_image_or_a_cid_with_no_part_is_not_the_file_mentioned(case):
+    assert rulebook.check(case, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_message_object_reports_its_inline_images_through_native():
+    class Message:
+        text, title, attachments, html = "", None, (), SEE_ATTACHED + CID_IMG
+        native = {"inline_images": [{"cid": "shot1@example.org", "size": 5000}]}
+
+    assert not rulebook.check(Message(), when="send", rulebook=SHIPPED).blocked
+    Message.native = {"inline_images": "garbage"}  # malformed: no image, never an error
+    assert rulebook.check(Message(), when="send", rulebook=SHIPPED).blocked
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Unless I'm mistaken I don't see the attached file.",
+        "Even if I refresh I can't see the attached file.",
+        "Sorry if this is me, I can't see the attached file.",
+    ],
+)
+def test_a_condition_on_the_senders_side_leaves_a_real_negation_standing(text):
+    assert not rulebook.check(text, when="send", rulebook=SHIPPED).findings
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Let me know if you can't see the attached file.",
+        "Tell me if you don't see the attached PDF.",
+        "Dites-moi si vous ne pouvez pas voir la pièce jointe.",
+        "Even if I send it twice, tell me if you can't see the attached file.",
+    ],
+)
+def test_a_condition_on_the_readers_trouble_still_means_the_file_is_attached(text):
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_self_closed_or_unclosed_bordered_div_is_open_as_a_browser_reads_it_and_pinned_so():
+    own = "<p>Dear [Name], TODO: fix</p>"
+    for box in ('<div style="border-top:solid 1px #ccc"/>', '<div style="border-top:solid 1px #ccc">'):
+        html = "<p>Hi,</p>" + box + "<p>From: the board, item 3.</p>" + own
+        assert "TODO: fix" not in rulebook.html_text(html, quoted=False), box  # what follows is inside the box
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "<p><b>From</b>: Ada</p>",  # the label and its colon in two text nodes
+        "<p>​From: Ada</p>",  # a zero-width space before the label
+        "<p>Fro​m: Ada</p>",
+        "<p><b>Kimden:</b> Ada</p>",
+        "<p><b>Από:</b> Ada</p>",
+        "<p><b>Lähettäjä:</b> Ada</p>",
+        "<p><b>Dari:</b> Ada</p>",
+        "<p><b>מאת:</b> Ada</p>",
+        "<p><b>من:</b> Ada</p>",
+        "<p><b>De la:</b> Ada</p>",
+    ],
+)
+def test_outlooks_reply_header_is_read_whatever_splits_or_names_its_label(header):
+    html = (
+        '<p>Thanks.</p><div style="border:none;border-top:solid #E1E1E1 1.0pt;padding:3.0pt 0cm 0cm 0cm">'
+        + header
+        + "</div><p>TODO: old</p>"
+    )
+    assert rulebook.html_text(html, quoted=False).strip() == "Thanks."
+
+
+def test_a_bordered_box_that_is_not_a_header_is_still_the_senders_own():
+    html = '<div style="border-top:solid 1px #c00"><p>Note: the board agreed</p></div><p>TODO: fix</p>'
+    assert "TODO: fix" in rulebook.html_text(html, quoted=False)
+    long = '<div style="border-top:solid 1px #c00"><p>' + "word " * 10 + "From: x</p></div><p>TODO: fix</p>"
+    assert "TODO: fix" in rulebook.html_text(long, quoted=False)
+
+
+def test_the_moved_finding_is_marked_not_found_by_its_wording():
+    book = SHIPPED
+    moved = rulebook.check("Hello Ada", when="send", record={"newer_messages": [{"id": "m9"}]}, rulebook=book)
+    assert [f.moved for f in moved.findings] == [True] and moved.error_kind == "conversation_moved"
+    stale = rulebook.check("Hello Ada", when="send", record={"state": "stale", "stale_reason": "x"}, rulebook=book)
+    assert [f.moved for f in stale.findings] == [False] and stale.error_kind == "rulebook"
+    assert moved.to_dict()["findings"][0]["moved"] is True
+
+
+# ------------------------------------------------------------ the first review of #185
+
+#: Said of someone else's trouble: the sender did attach a file, so a missing one must block.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If they can't see the attached file, tell them to refresh.",
+        "Let me know if your colleagues can't see the attached file.",
+        "If anyone cannot see the attached report, ping me.",
+        "In case the team can't see the attached file, I'll resend.",
+        "Let me know if Bob can't see the attached file.",
+        "If your browser can't see the attached report, use another.",
+        "If u can't see the attached file, tell me.",
+        "Si vous ne pouvez pas voir la pièce jointe, prévenez-moi.",
+    ],
+)
+def test_a_condition_on_anyone_elses_trouble_still_means_the_file_is_attached(text):
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
+
+
+SIGNED = "<p>See the attached report.</p>"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        SIGNED + '<p>Best regards,<br>Jane<br>ACME<br><img src="cid:logo@x" width="120"></p>',  # no signature marker
+        SIGNED + '<p>Cordialement,<br>Jane<br><img src="cid:logo@x"></p>',
+        SIGNED + '<p>--</p><p>Jane</p><img src="cid:logo@x">',
+        SIGNED + '<img src="cid:logo@x" width="120" height="40">',  # drawn small
+        SIGNED + '<img src="cid:logo@x" style="width:1px;height:1px">',
+    ],
+)
+def test_a_logo_after_a_sign_off_or_drawn_small_is_not_the_file_the_text_mentions(html):
+    assert rulebook.check(_inline(html, ("logo@x", 5_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_screenshot_pasted_at_its_own_size_before_the_sign_off_counts():
+    html = '<p>Thanks. See the attached screenshot.</p><img src="cid:s@x" width="624" height="300"><p>Best regards, Jane</p>'
+    assert not rulebook.check(_inline(html, ("s@x", 30_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_malformed_inline_size_is_no_image_and_never_an_error():
+    case = _inline(SEE_ATTACHED + CID_IMG, ("shot1@example.org", "abc"))
+    assert rulebook.check(case, when="send", rulebook=SHIPPED).blocked
+
+
+def test_a_record_stale_for_another_reason_is_not_moved_whatever_its_reason_says():
+    record = {"state": "stale", "stale_reason": f"2 {rulebook.MOVED_MATCH} wrote"}
+    verdict = rulebook.check("Hello Ada", when="send", record=record, rulebook=SHIPPED)
+    assert verdict.error_kind == "rulebook" and [f.moved for f in verdict.findings] == [False]
+
+
+# ------------------------------------------------------------ the second review of #185
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        SIGNED + '<p>Best,<br>Ada<br><img src="cid:logo@x"></p>',
+        SIGNED + "<p>Thanks,<br>Ada<br>" + "x" * 300 + '<br><img src="cid:logo@x"></p>',  # far from the sign-off, same signature block
+        SIGNED + '<p>Merci,</p><p>Ada</p><img src="cid:logo@x">',
+        SIGNED + '<p>Kind regards</p><p>Ada</p><img src="cid:logo@x" style="width:80px;height:30px">',
+        SIGNED + '<img src="cid:logo@x" width="60pt">',
+        SIGNED + '<img src="cid:logo@x" width="80.5">',
+        SIGNED + '<img src="cid:logo@x" width="600" height="120">',  # a banner
+        SIGNED + '<a href="https://example.org"><img src="cid:logo@x"></a>',
+        SIGNED + '<img src="cid:logo@x" style="display:none">',
+        SIGNED + '<img src="cid:logo@x" hidden>',
+        SIGNED + "<p>-----Original Message-----</p><p>From: Ada</p><img src=\"cid:logo@x\">",
+        SIGNED + '<div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Nuo:</b> Ada</p></div><img src="cid:logo@x">',
+        SIGNED + '<div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Fr­om:</b> Ada</p></div><img src="cid:logo@x">',
+    ],
+)
+def test_a_logo_a_banner_a_hidden_or_quoted_image_never_stands_for_the_file_mentioned(html):
+    assert rulebook.check(_inline(html, ("logo@x", 50_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_with_regards_in_a_sentence_is_no_sign_off_and_many_images_are_cheap():
+    html = '<p>With regards to the bug, please see the attached screenshot:</p><img src="cid:s@x" width="624" height="300">'
+    assert not rulebook.check(_inline(html, ("s@x", 30_000)), when="send", rulebook=SHIPPED).blocked
+    import time
+
+    many = SIGNED + '<p>Hello</p><img src="cid:a@x">' * 4000
+    started = time.perf_counter()
+    rulebook.check(_inline(many), when="send", rulebook=SHIPPED)
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If I don't see the attached file signed by Friday the deal is off.",
+    ],
+)
+def test_a_first_person_condition_that_goes_on_does_not_say_the_file_is_missing(text):
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked

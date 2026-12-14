@@ -65,6 +65,7 @@ from datetime import date, datetime, timezone
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from correspond.errors import CorrespondError
 
@@ -111,6 +112,27 @@ INHERIT = "inherit"
 MOVED_RULE = "conversation.moved"
 #: How that rule's match says others wrote (a record stale for another reason says otherwise).
 MOVED_MATCH = "message(s) from others"
+
+
+class _Moved(str):
+    """A match that says others wrote since the draft: the finding carrying one is marked ``moved``, whatever its wording."""
+
+#: An inline image drawn narrower or lower than this (pixels) is a logo or a banner, not a pasted screenshot.
+MIN_SCREENSHOT_WIDTH, MIN_SCREENSHOT_HEIGHT = 200, 150
+#: How many of the latest text pieces are joined to read it (an image costs no more than that).
+_TAIL_PARTS = 60
+#: How much of the text before an image is read for a sign-off.
+SIGN_OFF_WINDOW = 400
+#: A line that signs off ("Best regards, Jane", "Thanks,", "Merci !", "--"): a closing phrase that
+#: ends the line, or is followed by a comma or an exclamation and a short name, never by a
+#: sentence ("With regards to the bug, …" and "Thanks. See the attached." are not sign-offs).
+_SIGN_OFF = re.compile(
+    r"(?im)^\s*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"
+    r"cordialement|bien\s+cordialement|amicalement|merci|bonne\s+journée|bien\s+à\s+vous|mit\s+freundlichen\s+grüßen|"
+    r"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^\s*--\s*$"
+)
+#: An inline image part smaller than this is a tracking pixel, not a screenshot.
+MIN_INLINE_IMAGE_BYTES = 128
 #: How many matches a finding lists.
 MAX_MATCHES = 5
 #: The longest reason an override may give: a reason, not a letter.
@@ -174,13 +196,43 @@ class _Subject:
     attachments_known: bool = True
     #: The HTML the recipient will see, when there is one: the text rules then read it, as text, with quoted blocks removed where they strip ``quoted``.
     html: str | None = None
+    #: The inline image parts the message carries, by Content-ID, with their size in bytes (an email's ``native["inline_images"]``).
+    inline_images: Mapping[str, int] = field(default_factory=dict)
+
+
+def _inline_images_of(native: Any) -> dict[str, int]:
+    """``{content id: size}`` from a message's ``native["inline_images"]``; anything malformed is no image.
+
+    The list is the mail adapter's report of a message it read (and ``drafts-sync`` of one it
+    found in Drafts); a caller that hands :func:`check` its own dict vouches for it.
+    """
+    found = native.get("inline_images") if isinstance(native, Mapping) else None
+    if not isinstance(found, (list, tuple)):
+        return {}
+    sizes: dict[str, int] = {}
+    for item in found:
+        if isinstance(item, Mapping) and item.get("cid"):
+            try:
+                size = int(item.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0  # malformed: an image of no size, which counts for nothing
+            sizes[_cid(str(item["cid"]))] = size
+    return sizes
+
+
+def _cid(reference: str) -> str:
+    """A Content-ID as ``<img src="cid:…">`` names it: no scheme, no brackets, percent-decoding undone, case ignored."""
+    text = reference.strip()
+    if text[:4].casefold() == "cid:":
+        text = text[4:]
+    return unquote(text).strip().strip("<>").strip().casefold()
 
 
 def _subject(
     draft: Any, record: Mapping[str, Any] | None, now: datetime | None
 ) -> _Subject:
     """The view of ``draft`` the rules read; a mapping with ``attachments: None`` says its files are unknown."""
-    known, html = True, None
+    known, html, inline = True, None, {}
     if isinstance(draft, str):
         text, title, attachments = draft, None, ()
     elif isinstance(draft, Mapping):
@@ -190,6 +242,7 @@ def _subject(
             html, text = draft.get("body"), ""  # a read message as a dict: as its object
         if html is None and isinstance(draft.get("native"), Mapping):
             html = draft["native"].get("html")
+        inline = _inline_images_of(draft.get("native"))
         title = draft.get("title")
         # ``attachments: None`` says they are unknown (an edit of a message posted earlier)
         known = "attachments" not in draft or draft["attachments"] is not None
@@ -205,6 +258,7 @@ def _subject(
             html, text = getattr(draft, "body", None), ""
         if html is None and isinstance(getattr(draft, "native", None), Mapping):
             html = draft.native.get("html")  # its HTML part, when plain text won
+        inline = _inline_images_of(getattr(draft, "native", None))
     return _Subject(
         text=str(text),
         title=None if title is None else str(title),
@@ -213,6 +267,7 @@ def _subject(
         now=now or datetime.now(timezone.utc),
         attachments_known=known,
         html=_html_of(html),
+        inline_images=inline,
     )
 
 
@@ -335,9 +390,19 @@ _HTML_QUOTE_STARTS = frozenset(
 #: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
 #: starts with anything else is the sender's own.
 _OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
+#: "de\s+la" is Romanian's "De la:". Zero-width characters in front of or inside the label are
+#: ignored, and the label is read up to its first colon, whatever tags split it (``<b>From</b>:``).
 _OUTLOOK_FROM = re.compile(
-    r"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람)\s*[:：]"
+    r"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람"
+    r"|kimden|από|lähettäjä|dari|מאת|من|nuo|từ|saatja|šalje)\s*[:：]"
 )
+#: Outlook's plain divider before a quoted message, as text inside HTML.
+_HTML_ORIGINAL = re.compile(
+    r"(?i)^-{2,}\s*(?:Original Message|Message d'origine|Forwarded message|Message transféré)\s*-{2,}"
+)
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e"))
+#: How long a candidate header's text may run without a colon before it is not a header.
+_OUTLOOK_LABEL_MAX = 24
 #: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).
 _HTML_SIGNATURE_IDS = ("signature", "_mailautosig")
 _HTML_VOID = frozenset(
@@ -412,6 +477,8 @@ def html_text(
             self.links_at = 0
             self.divs = 0  # open divs, so the candidate ends where its own div does
             self.header_depth = 0
+            self.label = ""  # the text read so far in a candidate header
+            self.in_link = 0  # open <a> elements
 
         def dropped(self, tag: str, values: Mapping[str, str]) -> bool:
             if tag in _HTML_HIDDEN:
@@ -449,6 +516,7 @@ def html_text(
                 and _OUTLOOK_HEADER.search(values.get("style", ""))
             ):
                 self.header_at = len(self.parts)  # decided by its first text inside it
+                self.label = ""
                 self.links_at = len(links) if links is not None else 0
                 self.header_depth = self.divs + 1
             if tag in _HTML_BREAKS:
@@ -461,8 +529,20 @@ def html_text(
                     links.append(
                         values["src"]
                     )  # an image uploaded with the message (GitHub)
+                elif (
+                    tag == "img"
+                    and values.get("src", "").lower().startswith("cid:")
+                    and not _is_decoration(
+                        values,
+                        "".join(self.parts[-_TAIL_PARTS:])[-SIGN_OFF_WINDOW:],
+                        linked=bool(self.in_link),
+                    )
+                ):
+                    links.append(values["src"])  # a part of this message (its size is checked)
             if tag in _HTML_VOID:
                 return
+            if tag == "a":
+                self.in_link += 1
             if tag == "div":
                 self.divs += 1
             if dropped:
@@ -473,6 +553,8 @@ def html_text(
             self.handle_starttag(tag, attrs)
 
         def handle_endtag(self, tag):
+            if tag == "a" and self.in_link:
+                self.in_link -= 1
             if tag == "div" and self.divs:
                 if self.header_at is not None and self.divs == self.header_depth:
                     self.header_at = (
@@ -491,16 +573,23 @@ def html_text(
         def handle_data(self, data):
             if self.skipping or self.rest_quoted:
                 return
-            if self.header_at is not None and data.strip():
-                if _OUTLOOK_FROM.match(
-                    data.strip()
-                ):  # Outlook's header: the rest is quoted
-                    del self.parts[self.header_at :]
-                    if links is not None:
-                        del links[self.links_at :]
-                    self.rest_quoted = True
-                    return
-                self.header_at = None
+            if not quoted and _HTML_ORIGINAL.match(data.strip()):
+                self.rest_quoted = True  # all that follows is the earlier message
+                return
+            if self.header_at is not None:
+                self.label += data.translate(_ZERO_WIDTH)
+                label = self.label.strip()
+                if label:
+                    if _OUTLOOK_FROM.match(
+                        label
+                    ):  # Outlook's header: the rest is quoted
+                        del self.parts[self.header_at :]
+                        if links is not None:
+                            del links[self.links_at :]
+                        self.rest_quoted = True
+                        return
+                    if re.search(r"[:：]", label) or len(label) > _OUTLOOK_LABEL_MAX:
+                        self.header_at = None  # not a "From:" label: the sender's own box
             self.parts.append(data)
 
     parser = Text()
@@ -639,12 +728,17 @@ _NEGATED_BEFORE = re.compile(
     rf"(?i)(?:{_NEGATION}|\bnever)\s+{_PERCEPTION}\b{_DETERMINERS}\s*$"
 )
 _NEGATION_BEFORE = re.compile(rf"(?i){_NEGATION}\s*$")
+_NEGATION_ANYWHERE = re.compile(rf"(?i){_NEGATION}")
 #: A condition before the negation in the same clause: "let me know if you can't see the
 #: attached" is said by someone who did attach it.
 _CONDITION = re.compile(
     r"(?i)\b(?:if|in\s+case|whether|unless|should\s+you|si|au\s+cas\s+où)\b"
     r"|\bs['’]\s*(?=ils?\b)(?!il[\s-]+(?:vous|te)[\s-]+pla[iî]t)"
 )
+#: The subject of a negation: "if you can't see" asks the reader, "even if I refresh I can't
+#: see" says it of the sender.
+_SUBJECT = re.compile(r"(?i)\b(you|vous|tu|I|we|je|j['’]|nous|they|it)(?:\b|(?<=['’]))")
+_FIRST_PERSON = frozenset({"i", "we", "je", "j'", "j’", "nous"})
 _PERCEPTION_FIRST = re.compile(rf"(?i){_PERCEPTION}\b")
 #: How much text before a phrase the negation check reads: a clause, never the whole message.
 _NEGATION_WINDOW = 300
@@ -656,15 +750,63 @@ _LINKED_FILE = re.compile(
 )
 
 
+_LENGTH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(px|pt)?\s*$", re.I)
+
+
+def _pixels(values: Mapping[str, str], key: str) -> float | None:
+    """The width or height an ``<img>`` is drawn at, in pixels, from its attribute or its style (``80``, ``80px``, ``60pt``, ``80.5``); ``None`` when it says none, or in a unit it cannot compare (a percentage)."""
+    found = _LENGTH.match(values.get(key, ""))
+    if not found:
+        style = re.search(rf"(?i)(?:^|[;\s]){key}\s*:\s*([^;]+)", values.get("style", ""))
+        found = _LENGTH.match(style.group(1)) if style else None
+    if not found:
+        return None
+    size = float(found.group(1))
+    return size * 4 / 3 if (found.group(2) or "").lower() == "pt" else size
+
+
+def _is_decoration(values: Mapping[str, str], before: str, *, linked: bool) -> bool:
+    """Whether an inline ``<img>`` is a logo, a pixel or hidden rather than a pasted screenshot.
+
+    A pixel, one drawn small (a screenshot is pasted at its own size: at least
+    :data:`MIN_SCREENSHOT_WIDTH` wide and :data:`MIN_SCREENSHOT_HEIGHT` high), a hidden one,
+    one that is a link (a signature's logo or a banner), or one after a sign-off line
+    ("Best regards, Jane", "Cordialement,", a ``--`` line): whatever marks the signature.
+    """
+    width, height = _pixels(values, "width"), _pixels(values, "height")
+    if (width is not None and width < MIN_SCREENSHOT_WIDTH) or (
+        height is not None and height < MIN_SCREENSHOT_HEIGHT
+    ):
+        return True
+    style = values.get("style", "")
+    if "hidden" in values or re.search(
+        r"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)", style
+    ):
+        return True
+    return linked or bool(_SIGN_OFF.search(before))
+
+
 def _shown_inline(subject: _Subject) -> bool:
-    """Whether the text, or the HTML outside its quoted part and its signature, links an uploaded file or a document."""
+    """Whether the text, or the HTML outside its quoted part and its signature, shows an uploaded file, a document, or an image part of this message.
+
+    An ``<img src="cid:…">`` counts only when the message really carries that part
+    (``native["inline_images"]``) and it is larger than a pixel: a signature logo or a
+    tracking pixel names a ``cid:`` too, and is not the file the text mentions.
+    """
     if _INLINE_FILE.search(subject.text or ""):
         return True
     if not subject.html:
         return False
     links: list[str] = []
     html_text(subject.html, quoted=False, signature=False, links=links)
-    return any(_LINKED_FILE.search(link.strip()) for link in links)
+    return any(
+        _LINKED_FILE.search(link.strip())
+        or (
+            link.lower().startswith("cid:")
+            and subject.inline_images.get(_cid(link), 0) >= MIN_INLINE_IMAGE_BYTES
+        )
+        for link in links
+    )
 
 
 #: Words that end a clause as a full stop does: what comes after is said on its own.
@@ -673,11 +815,40 @@ _CLAUSE_END = re.compile(
 )
 
 
+#: How much of the text after a phrase is read to see whether its clause ends.
+_CLAUSE_LOOK = 60
+_CLAUSE_ENDS = re.compile(r"(?:\s+[^\s.!?,;:]+){0,3}\s*(?:[.!?,;:\n]|$)")
+
+
+def _conditional(before: str, after_phrase: str) -> bool:
+    """Whether the clause so far puts someone else's trouble behind a condition: "let me know if you can't see the attached", "if your colleagues can't open the attached" (said by someone who did attach it).
+
+    Only a condition on the sender's own side ("unless I'm mistaken I don't see", "even if
+    I refresh I can't see") leaves the negation standing: the nearest subject before the
+    negation is the sender. Any other subject, or none, is a condition on a reader (the
+    safe side: the file is taken as mentioned, and a missing one blocks).
+    """
+    conditions = list(_CONDITION.finditer(before))
+    if not conditions:
+        return False
+    after = before[conditions[-1].end() :]
+    negation = _NEGATION_ANYWHERE.search(after)
+    subjects = _SUBJECT.findall(after[: negation.start()] if negation else after)
+    # a sender's own condition stands only when the clause ends right after the phrase:
+    # "unless I'm mistaken I don't see the attached file." says the file is missing, but
+    # "if I don't see the attached signed by Friday the deal is off" asks for something
+    return not (
+        subjects
+        and subjects[-1].lower() in _FIRST_PERSON
+        and _CLAUSE_ENDS.match(after_phrase)
+    )
+
+
 def _negated(text: str, start: int, end: int) -> bool:
     """Whether the phrase ``text[start:end]`` follows a negated verb of seeing or receiving in the same clause: "I can't see the attached" mentions no file of the sender's own."""
     window = text[max(0, start - _NEGATION_WINDOW) : start]
     before = " ".join(_CLAUSE_END.split(window)[-1].split()[-8:])
-    if _CONDITION.search(before):
+    if _conditional(before, text[end : end + _CLAUSE_LOOK]):
         return False
     if _NEGATED_BEFORE.search(before):
         return True
@@ -722,7 +893,7 @@ def _staleness(spec, subject, rulebook) -> list[str]:
         raise RulebookError("the record's newer_messages must be a list")
     if newer:
         since = record.get("seen_through")
-        return [f"{len(newer)} {MOVED_MATCH}" + (f" after {since}" if since else "")]
+        return [_Moved(f"{len(newer)} {MOVED_MATCH}" + (f" after {since}" if since else ""))]
     if record.get("state") == "stale":
         return [f"the record is stale ({record.get('stale_reason') or 'marked stale'})"]
     return []
@@ -1344,6 +1515,8 @@ class Finding:
     matches: tuple[str, ...]
     override: str | None = None
     overridden: bool = False
+    #: Others wrote after the draft (the check found newer messages), as opposed to a record stale for another reason.
+    moved: bool = False
 
     def to_dict(self) -> dict:
         """JSON-ready."""
@@ -1378,11 +1551,7 @@ class Verdict:
         if not self.blocked:
             return None
         moved = [f for f in self.blocking if f.rule == MOVED_RULE]
-        if (
-            moved
-            and len(moved) == len(self.blocking)
-            and any(MOVED_MATCH in m for f in moved for m in f.matches)
-        ):  # others wrote, and nothing else is wrong with the text
+        if moved and len(moved) == len(self.blocking) and any(f.moved for f in moved):  # others wrote, and nothing else is wrong with the text
             return "conversation_moved"
         return "rulebook"
 
@@ -1531,6 +1700,7 @@ def check(
                     message=rule.describe(matches[0]),
                     matches=tuple(matches[:MAX_MATCHES]),
                     override=rule.override,
+                    moved=any(isinstance(m, _Moved) for m in matches),
                 )
             )
     applied, unapplied = [], []
