@@ -946,13 +946,11 @@ def test_a_condition_on_the_readers_trouble_still_means_the_file_is_attached(tex
     assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
 
 
-def test_a_self_closed_bordered_div_is_empty_and_an_unclosed_one_is_pinned():
+def test_a_self_closed_or_unclosed_bordered_div_is_open_as_a_browser_reads_it_and_pinned_so():
     own = "<p>Dear [Name], TODO: fix</p>"
-    closed = '<p>Hi,</p><div style="border-top:solid 1px #ccc"/><p>From: the board, item 3.</p>' + own
-    assert "TODO: fix" in rulebook.html_text(closed, quoted=False)
-    # unclosed: a browser puts what follows inside the box, so the candidate stays one (pinned, not a promise)
-    unclosed = '<p>Hi,</p><div style="border-top:solid 1px #ccc"><p>From: the board, item 3.</p>' + own
-    assert "TODO: fix" not in rulebook.html_text(unclosed, quoted=False)
+    for box in ('<div style="border-top:solid 1px #ccc"/>', '<div style="border-top:solid 1px #ccc">'):
+        html = "<p>Hi,</p>" + box + "<p>From: the board, item 3.</p>" + own
+        assert "TODO: fix" not in rulebook.html_text(html, quoted=False), box  # what follows is inside the box
 
 
 @pytest.mark.parametrize(
@@ -1046,3 +1044,49 @@ def test_a_record_stale_for_another_reason_is_not_moved_whatever_its_reason_says
     record = {"state": "stale", "stale_reason": f"2 {rulebook.MOVED_MATCH} wrote"}
     verdict = rulebook.check("Hello Ada", when="send", record=record, rulebook=SHIPPED)
     assert verdict.error_kind == "rulebook" and [f.moved for f in verdict.findings] == [False]
+
+
+# ------------------------------------------------------------ the second review of #185
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        SIGNED + '<p>Best,<br>Ada<br><img src="cid:logo@x"></p>',
+        SIGNED + "<p>Thanks,<br>Ada<br>" + "x" * 300 + '<br><img src="cid:logo@x"></p>',  # far from the sign-off, same signature block
+        SIGNED + '<p>Merci,</p><p>Ada</p><img src="cid:logo@x">',
+        SIGNED + '<p>Kind regards</p><p>Ada</p><img src="cid:logo@x" style="width:80px;height:30px">',
+        SIGNED + '<img src="cid:logo@x" width="60pt">',
+        SIGNED + '<img src="cid:logo@x" width="80.5">',
+        SIGNED + '<img src="cid:logo@x" width="600" height="120">',  # a banner
+        SIGNED + '<a href="https://example.org"><img src="cid:logo@x"></a>',
+        SIGNED + '<img src="cid:logo@x" style="display:none">',
+        SIGNED + '<img src="cid:logo@x" hidden>',
+        SIGNED + "<p>-----Original Message-----</p><p>From: Ada</p><img src=\"cid:logo@x\">",
+        SIGNED + '<div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Nuo:</b> Ada</p></div><img src="cid:logo@x">',
+        SIGNED + '<div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>Fr­om:</b> Ada</p></div><img src="cid:logo@x">',
+    ],
+)
+def test_a_logo_a_banner_a_hidden_or_quoted_image_never_stands_for_the_file_mentioned(html):
+    assert rulebook.check(_inline(html, ("logo@x", 50_000)), when="send", rulebook=SHIPPED).blocked
+
+
+def test_with_regards_in_a_sentence_is_no_sign_off_and_many_images_are_cheap():
+    html = '<p>With regards to the bug, please see the attached screenshot:</p><img src="cid:s@x" width="624" height="300">'
+    assert not rulebook.check(_inline(html, ("s@x", 30_000)), when="send", rulebook=SHIPPED).blocked
+    import time
+
+    many = SIGNED + '<p>Hello</p><img src="cid:a@x">' * 4000
+    started = time.perf_counter()
+    rulebook.check(_inline(many), when="send", rulebook=SHIPPED)
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "If I don't see the attached file signed by Friday the deal is off.",
+    ],
+)
+def test_a_first_person_condition_that_goes_on_does_not_say_the_file_is_missing(text):
+    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked

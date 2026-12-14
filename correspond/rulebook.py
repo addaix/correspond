@@ -117,14 +117,19 @@ MOVED_MATCH = "message(s) from others"
 class _Moved(str):
     """A match that says others wrote since the draft: the finding carrying one is marked ``moved``, whatever its wording."""
 
-#: An inline image drawn smaller than this (pixels, either side) is a logo, not a pasted screenshot.
-MIN_SCREENSHOT_PIXELS = 100
-#: How far back from an image a sign-off puts it in the signature.
-SIGN_OFF_WINDOW = 240
-#: The words that end a message before its signature.
+#: An inline image drawn narrower or lower than this (pixels) is a logo or a banner, not a pasted screenshot.
+MIN_SCREENSHOT_WIDTH, MIN_SCREENSHOT_HEIGHT = 200, 150
+#: How many of the latest text pieces are joined to read it (an image costs no more than that).
+_TAIL_PARTS = 60
+#: How much of the text before an image is read for a sign-off.
+SIGN_OFF_WINDOW = 400
+#: A line that signs off ("Best regards, Jane", "Thanks,", "Merci !", "--"): a closing phrase that
+#: ends the line, or is followed by a comma or an exclamation and a short name, never by a
+#: sentence ("With regards to the bug, …" and "Thanks. See the attached." are not sign-offs).
 _SIGN_OFF = re.compile(
-    r"(?im)\b(?:(?:best|kind|warm|many|with|my)\s+)?(?:regards|wishes|cheers|sincerely|cordialement|bien\s+cordialement|amicalement|"
-    r"bien\s+à\s+vous|mit\s+freundlichen|saludos|cordiali\s+saluti|atentamente)\b|^\s*--\s*$"
+    r"(?im)^\s*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"
+    r"cordialement|bien\s+cordialement|amicalement|merci|bonne\s+journée|bien\s+à\s+vous|mit\s+freundlichen\s+grüßen|"
+    r"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^\s*--\s*$"
 )
 #: An inline image part smaller than this is a tracking pixel, not a screenshot.
 MIN_INLINE_IMAGE_BYTES = 128
@@ -389,9 +394,13 @@ _OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
 #: ignored, and the label is read up to its first colon, whatever tags split it (``<b>From</b>:``).
 _OUTLOOK_FROM = re.compile(
     r"(?i)^(?:from|de|de\s+la|von|van|da|fra|från|od|от|від|feladó|差出人|发件人|寄件者|보낸\s*사람"
-    r"|kimden|από|lähettäjä|dari|מאת|من)\s*[:：]"
+    r"|kimden|από|lähettäjä|dari|מאת|من|nuo|từ|saatja|šalje)\s*[:：]"
 )
-_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"))
+#: Outlook's plain divider before a quoted message, as text inside HTML.
+_HTML_ORIGINAL = re.compile(
+    r"(?i)^-{2,}\s*(?:Original Message|Message d'origine|Forwarded message|Message transféré)\s*-{2,}"
+)
+_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e"))
 #: How long a candidate header's text may run without a colon before it is not a header.
 _OUTLOOK_LABEL_MAX = 24
 #: Signature elements by id (Outlook on the web's ``Signature``; Outlook desktop's ``_MailAutoSig``).
@@ -469,6 +478,7 @@ def html_text(
             self.divs = 0  # open divs, so the candidate ends where its own div does
             self.header_depth = 0
             self.label = ""  # the text read so far in a candidate header
+            self.in_link = 0  # open <a> elements
 
         def dropped(self, tag: str, values: Mapping[str, str]) -> bool:
             if tag in _HTML_HIDDEN:
@@ -522,11 +532,17 @@ def html_text(
                 elif (
                     tag == "img"
                     and values.get("src", "").lower().startswith("cid:")
-                    and not _is_decoration(values, "".join(self.parts))
+                    and not _is_decoration(
+                        values,
+                        "".join(self.parts[-_TAIL_PARTS:])[-SIGN_OFF_WINDOW:],
+                        linked=bool(self.in_link),
+                    )
                 ):
                     links.append(values["src"])  # a part of this message (its size is checked)
             if tag in _HTML_VOID:
                 return
+            if tag == "a":
+                self.in_link += 1
             if tag == "div":
                 self.divs += 1
             if dropped:
@@ -535,10 +551,10 @@ def html_text(
 
         def handle_startendtag(self, tag, attrs):
             self.handle_starttag(tag, attrs)
-            if tag == "div":  # <div .../> is empty (an unclosed one is not: a browser puts what follows inside)
-                self.handle_endtag(tag)
 
         def handle_endtag(self, tag):
+            if tag == "a" and self.in_link:
+                self.in_link -= 1
             if tag == "div" and self.divs:
                 if self.header_at is not None and self.divs == self.header_depth:
                     self.header_at = (
@@ -556,6 +572,9 @@ def html_text(
 
         def handle_data(self, data):
             if self.skipping or self.rest_quoted:
+                return
+            if not quoted and _HTML_ORIGINAL.match(data.strip()):
+                self.rest_quoted = True  # all that follows is the earlier message
                 return
             if self.header_at is not None:
                 self.label += data.translate(_ZERO_WIDTH)
@@ -731,24 +750,40 @@ _LINKED_FILE = re.compile(
 )
 
 
-def _is_pixel(values: Mapping[str, str]) -> bool:
-    """Whether an ``<img>`` says it is one pixel wide or high (a tracking pixel)."""
-    for key in ("width", "height"):
-        size = re.match(r"\s*(\d+)\s*(?:px)?\s*$", values.get(key, ""))
-        if size and int(size.group(1)) <= 1:
-            return True
-    return bool(re.search(r"(?i)\b(?:width|height)\s*:\s*[01]\s*(?:px)?\s*(?:;|$)", values.get("style", "")))
+_LENGTH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(px|pt)?\s*$", re.I)
 
 
-def _is_decoration(values: Mapping[str, str], before: str) -> bool:
-    """Whether an inline ``<img>`` is a logo or a pixel rather than a pasted screenshot: a pixel, one drawn small (a screenshot is pasted at its own size, 200 pixels wide or more), or one after a sign-off ("Best regards", "Cordialement", a ``--`` line), whatever marks the signature."""
-    if _is_pixel(values):
+def _pixels(values: Mapping[str, str], key: str) -> float | None:
+    """The width or height an ``<img>`` is drawn at, in pixels, from its attribute or its style (``80``, ``80px``, ``60pt``, ``80.5``); ``None`` when it says none, or in a unit it cannot compare (a percentage)."""
+    found = _LENGTH.match(values.get(key, ""))
+    if not found:
+        style = re.search(rf"(?i)(?:^|[;\s]){key}\s*:\s*([^;]+)", values.get("style", ""))
+        found = _LENGTH.match(style.group(1)) if style else None
+    if not found:
+        return None
+    size = float(found.group(1))
+    return size * 4 / 3 if (found.group(2) or "").lower() == "pt" else size
+
+
+def _is_decoration(values: Mapping[str, str], before: str, *, linked: bool) -> bool:
+    """Whether an inline ``<img>`` is a logo, a pixel or hidden rather than a pasted screenshot.
+
+    A pixel, one drawn small (a screenshot is pasted at its own size: at least
+    :data:`MIN_SCREENSHOT_WIDTH` wide and :data:`MIN_SCREENSHOT_HEIGHT` high), a hidden one,
+    one that is a link (a signature's logo or a banner), or one after a sign-off line
+    ("Best regards, Jane", "Cordialement,", a ``--`` line): whatever marks the signature.
+    """
+    width, height = _pixels(values, "width"), _pixels(values, "height")
+    if (width is not None and width < MIN_SCREENSHOT_WIDTH) or (
+        height is not None and height < MIN_SCREENSHOT_HEIGHT
+    ):
         return True
-    for key in ("width", "height"):
-        size = re.match(r"\s*(\d+)\s*(?:px)?\s*$", values.get(key, ""))
-        if size and int(size.group(1)) < MIN_SCREENSHOT_PIXELS:
-            return True
-    return bool(_SIGN_OFF.search(before[-SIGN_OFF_WINDOW:]))
+    style = values.get("style", "")
+    if "hidden" in values or re.search(
+        r"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)", style
+    ):
+        return True
+    return linked or bool(_SIGN_OFF.search(before))
 
 
 def _shown_inline(subject: _Subject) -> bool:
@@ -780,7 +815,12 @@ _CLAUSE_END = re.compile(
 )
 
 
-def _conditional(before: str) -> bool:
+#: How much of the text after a phrase is read to see whether its clause ends.
+_CLAUSE_LOOK = 60
+_CLAUSE_ENDS = re.compile(r"(?:\s+[^\s.!?,;:]+){0,3}\s*(?:[.!?,;:\n]|$)")
+
+
+def _conditional(before: str, after_phrase: str) -> bool:
     """Whether the clause so far puts someone else's trouble behind a condition: "let me know if you can't see the attached", "if your colleagues can't open the attached" (said by someone who did attach it).
 
     Only a condition on the sender's own side ("unless I'm mistaken I don't see", "even if
@@ -794,14 +834,21 @@ def _conditional(before: str) -> bool:
     after = before[conditions[-1].end() :]
     negation = _NEGATION_ANYWHERE.search(after)
     subjects = _SUBJECT.findall(after[: negation.start()] if negation else after)
-    return not (subjects and subjects[-1].lower() in _FIRST_PERSON)
+    # a sender's own condition stands only when the clause ends right after the phrase:
+    # "unless I'm mistaken I don't see the attached file." says the file is missing, but
+    # "if I don't see the attached signed by Friday the deal is off" asks for something
+    return not (
+        subjects
+        and subjects[-1].lower() in _FIRST_PERSON
+        and _CLAUSE_ENDS.match(after_phrase)
+    )
 
 
 def _negated(text: str, start: int, end: int) -> bool:
     """Whether the phrase ``text[start:end]`` follows a negated verb of seeing or receiving in the same clause: "I can't see the attached" mentions no file of the sender's own."""
     window = text[max(0, start - _NEGATION_WINDOW) : start]
     before = " ".join(_CLAUSE_END.split(window)[-1].split()[-8:])
-    if _conditional(before):
+    if _conditional(before, text[end : end + _CLAUSE_LOOK]):
         return False
     if _NEGATED_BEFORE.search(before):
         return True
