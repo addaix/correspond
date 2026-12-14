@@ -152,6 +152,13 @@ HELP = {
         "require_check": _REQUIRE_CHECK,
     },
     "upload": {"ref": _REF, "dry_run": _DRY_RUN, "require_check": _REQUIRE_CHECK},
+    "check": {
+        "ref": _REF,
+        "text": {"help": "the draft's text, or - to read it from stdin"},
+        "attached": {
+            "help": "comma-separated names of files already attached where this machine cannot read them (a mailbox draft's)"
+        },
+    },
     "webhook-info": {"channel": {"help": "a channel name, e.g. telegram"}},
     "set-webhook": {
         "channel": {"help": "a channel name, e.g. telegram"},
@@ -208,7 +215,7 @@ def main(argv=None):
         command: {param: dict(spec) for param, spec in params.items()}
         for command, params in HELP.items()
     }
-    for command in ("send", "edit", "authored"):
+    for command in ("send", "edit", "authored", "check"):
         config[command]["text"]["codec"] = lambda text: (
             sys.stdin.read() if text == "-" else text
         )
