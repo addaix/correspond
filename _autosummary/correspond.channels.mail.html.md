@@ -67,7 +67,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A mailbox over IMAP and SMTP.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads an email: its address plus the draft’s `cc` and `bcc`, asked of nothing but the config.
 
@@ -107,7 +107,7 @@ there, or unknown). Never raises: the message already went out.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 New messages since `cursor` (`<uidvalidity>:<uid>`); a first poll, or a changed UIDVALIDITY, looks back a day.
 
@@ -118,14 +118,14 @@ The draft as it will go out: `notify` addresses checked and put in Cc (out of Bc
 * **Return type:**
   [`Draft`](correspond.model.html.md#correspond.model.Draft)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 Messages in the reference’s folder (from its address or senders, if it names any), oldest first; never marked seen.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### read_drafts(, sent_ids=(), refresh=None, known=(), adopt=False, fallback=None, fallback_match=None)
+#### read_drafts(`*`, sent_ids=(), refresh=None, known=(), adopt=False, fallback=None, fallback_match=None)
 
 What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by [`correspond.drafts.reconcile()`](correspond.drafts.html.md#correspond.drafts.reconcile). Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
@@ -157,7 +157,7 @@ What the Drafts and Sent folders hold, as observations: which state each draft i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-#### save_draft(ref, draft, , dry_run=False)
+#### save_draft(ref, draft, `*`, dry_run=False)
 
 Save `draft` in the Drafts folder (IMAP `APPEND`, flagged `\Draft`), as it would be sent.
 
@@ -169,7 +169,7 @@ uses the same one, so the sent copy can be found. Nothing is sent.
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Send to `ref`’s address, with `In-Reply-To` and `References` when replying; `cc` in a header, `bcc` only on the envelope.
 
@@ -180,7 +180,7 @@ added to Cc (and so leaves Bcc, which would hide it); the plan lists it under
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### upload(ref, name, data, , media_type='application/octet-stream', dry_run=False)
+#### upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False)
 
 Email a file to `ref`’s address: a message with the file attached and its name as the subject.
 

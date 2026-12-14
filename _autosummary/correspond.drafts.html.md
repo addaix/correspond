@@ -75,7 +75,7 @@ The `origin` of a record [`reconcile()`](#correspond.drafts.reconcile) made for 
 
 The states a record may still be sent from.
 
-### correspond.drafts.draft(ref, text, , title=None, reply_to=None, cc=(), bcc=(), attachments=(), sources=None, send_by=None, expects_reply=False, preconditions=(), intent=None, stale_when=None, seen_through=None, dry_run=False, require_check=False, store=None, registry=None, rulebook=None, now=None)
+### correspond.drafts.draft(ref, text, `*`, title=None, reply_to=None, cc=(), bcc=(), attachments=(), sources=None, send_by=None, expects_reply=False, preconditions=(), intent=None, stale_when=None, seen_through=None, dry_run=False, require_check=False, store=None, registry=None, rulebook=None, now=None)
 
 Make the outbound record for a message, and its platform draft where the channel has one.
 
@@ -92,21 +92,21 @@ record, and its send then requires a real `before_send` check.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.drafts(, state=None, expects_reply=None, since=None, store=None)
+### correspond.drafts.drafts(`*`, state=None, expects_reply=None, since=None, store=None)
 
 The records, oldest first, without their text: in one `state`, only those that do (or do not) `expects_reply`, changed since a time.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.drafts.get(draft_id, , store=None)
+### correspond.drafts.get(draft_id, `*`, store=None)
 
 The record `draft_id` as listed (without its text); `CorrespondError` when there is none.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.hash_key(, data_dir=None)
+### correspond.drafts.hash_key(`*`, data_dir=None)
 
 The key of the keyed hashes the records keep, made once under the data root (mode 600).
 
@@ -125,7 +125,7 @@ A short name for a key, kept in each record it hashed: a record kept under anoth
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, deidentify='configured', now=None)
+### correspond.drafts.mark(draft_id, `*`, shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, deidentify='configured', now=None)
 
 Record what an agent or the operator established about a draft, and recompute its state.
 
@@ -145,7 +145,7 @@ sent (it was wrong); a sent or otherwise abandoned one changes no more.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.reconcile(account=None, , store=None, sent_log=None, registry=None, rulebook=None, deidentify='configured', key=None, data_dir=None, cursors=None, now=None)
+### correspond.drafts.reconcile(account=None, `*`, store=None, sent_log=None, registry=None, rulebook=None, deidentify='configured', key=None, data_dir=None, cursors=None, now=None)
 
 Bring the records up to date with what the mailbox shows: `correspond drafts-sync`.
 
@@ -186,7 +186,7 @@ that reaches Sent more than `DISCARD_AFTER` after the draft left Drafts is not f
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.send_draft(draft_id, , dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, deidentify='configured', now=None)
+### correspond.drafts.send_draft(draft_id, `*`, dry_run=False, store=None, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None, sent_log=None, sends=None, deidentify='configured', now=None)
 
 Send the record `draft_id`: every send-time check runs again, against the record.
 

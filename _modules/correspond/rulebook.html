@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=bf4bdb9e"></script>
+    <script src="../../_static/documentation_options.js?v=a02dbd69"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.99" />
+  <meta name="docsearch:version" content="0.0.100" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -725,7 +725,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  (``error_kind`` ``rulebook_unavailable``): a configured check that cannot run is never</span>
 <span class="sd">  skipped.</span>
 <span class="sd">- **A rule's check is one of a closed set of types**: ``regex``, ``keywords`` (whole words</span>
-<span class="sd">  or phrases from a named list, one list per locale), ``attachments`` (over the draft's</span>
+<span class="sd">  or phrases from a named list, one list per locale; ``…`` is up to four words, a trailing</span>
+<span class="sd">  `` .`` makes the phrase end its clause, ``{list}`` is each word of another list), ``attachments`` (over the draft's</span>
 <span class="sd">  files and the record's pinned ones), ``staleness`` (the record says the conversation</span>
 <span class="sd">  moved) and ``record`` (over the draft record's own fields). No ``module:attr`` predicate</span>
 <span class="sd">  and no model call: a hidden plugin point and a judge in the send path are both later steps.</span>
@@ -1377,21 +1378,38 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: What ``…`` stands for in a keyword phrase: up to four words, within one sentence.</span>
 <span class="n">_GAP</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:\s+[^\s.!?;]+){0,4}?"</span>
+<span class="c1">#: A phrase written with a trailing `` .`` must end its clause: what follows is a stop, a</span>
+<span class="c1">#: comma, a colon, a closing parenthesis, a line end or the end of the text, never ``?`` (a</span>
+<span class="c1">#: question asks for a file). "The report is attached." claims a file; "the listener is</span>
+<span class="c1">#: attached on mount" and "send it attached?" do not.</span>
+<span class="n">_CLAUSE_CLOSES</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?=[ \t]*(?:[.!;:,)]|\n|$))"</span>
+<span class="n">_ENDS_CLAUSE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\ \."</span>
+<span class="c1">#: ``{name}`` in a keyword phrase: every word of the keyword list ``name``, same locale.</span>
+<span class="n">_SLOT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{([\w-]+)\}"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_keyword_pattern</span><span class="p">(</span><span class="n">words</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, and ``…`` stands for up to four words of one sentence."""</span>
+<span class="w">    </span><span class="sd">"""One pattern for whole words or phrases, case-insensitive; a hyphen counts as part of a word, ``…`` stands for up to four words of one sentence, and a trailing `` .`` means the phrase ends its clause.</span>
+
+<span class="sd">    &gt;&gt;&gt; p = _keyword_pattern(["report attached ."])</span>
+<span class="sd">    &gt;&gt;&gt; [bool(p.search(t)) for t in ("Report attached.", "report attached", "report attached to #12", "report attached?")]</span>
+<span class="sd">    [True, True, False, False]</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">regex</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">escaped</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">word</span><span class="p">))</span>
+        <span class="n">closes</span> <span class="o">=</span> <span class="n">escaped</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">_ENDS_CLAUSE</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">closes</span><span class="p">:</span>
+            <span class="n">escaped</span> <span class="o">=</span> <span class="n">escaped</span><span class="p">[:</span> <span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">_ENDS_CLAUSE</span><span class="p">)]</span>
+        <span class="n">escaped</span> <span class="o">=</span> <span class="n">escaped</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\ …\ "</span><span class="p">,</span> <span class="n">_GAP</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\ "</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">escaped</span> <span class="o">+</span> <span class="p">(</span><span class="n">_CLAUSE_CLOSES</span> <span class="k">if</span> <span class="n">closes</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+
     <span class="n">alternatives</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-        <span class="p">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">()},</span>
-        <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span>
-        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">{</span><span class="n">regex</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">strip</span><span class="p">()},</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">alternatives</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?!x)x"</span><span class="p">)</span>
-    <span class="n">body</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-        <span class="n">a</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\ …\ "</span><span class="p">,</span> <span class="n">_GAP</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\ "</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">alternatives</span>
-    <span class="p">)</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?&lt;![\w-])(?:</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">)(?![\w-])"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?&lt;![\w-])(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">alternatives</span><span class="p">)</span><span class="si">}</span><span class="s2">)(?![\w-])"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_regex</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">subject</span><span class="p">,</span> <span class="n">rulebook</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1949,14 +1967,38 @@ window.runMermaid = runMermaid;</script>
         <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"_patterns"</span><span class="p">,</span> <span class="p">{})</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cache</span><span class="p">:</span>
             <span class="n">words</span> <span class="o">=</span> <span class="p">[</span>
-                <span class="n">word</span>
+                <span class="n">expanded</span>
                 <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">lists</span>
                 <span class="k">for</span> <span class="n">locale</span><span class="p">,</span> <span class="n">items</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">keywords</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="k">if</span> <span class="ow">not</span> <span class="n">locales</span> <span class="ow">or</span> <span class="n">locale</span> <span class="ow">in</span> <span class="n">locales</span>
                 <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">items</span>
+                <span class="k">for</span> <span class="n">expanded</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expand</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">locale</span><span class="p">)</span>
             <span class="p">]</span>
             <span class="n">cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_keyword_pattern</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">cache</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_expand</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">locale</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""``word`` with each ``{list}`` in it replaced by every word of that keyword list in the same locale: ``{document} attached .`` is ``report attached .``, ``CV attached .``…</span>
+
+<span class="sd">        One level only: a word of the named list that itself names a list is refused.</span>
+<span class="sd">        """</span>
+        <span class="n">slot</span> <span class="o">=</span> <span class="n">_SLOT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">slot</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[</span><span class="n">word</span><span class="p">]</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">slot</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">fillers</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">keywords</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">locale</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">fillers</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">RulebookError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">word</span><span class="si">!r}</span><span class="s2"> names the keyword list </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">, which has no </span><span class="si">{</span><span class="n">locale</span><span class="si">!r}</span><span class="s2"> words"</span>
+            <span class="p">)</span>
+        <span class="n">nested</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fillers</span> <span class="k">if</span> <span class="n">_SLOT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">f</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">nested</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">RulebookError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">nested</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> in the keyword list </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> names another list; "</span>
+                <span class="s2">"a list named in a phrase holds plain words"</span>
+            <span class="p">)</span>
+        <span class="n">head</span><span class="p">,</span> <span class="n">tail</span> <span class="o">=</span> <span class="n">word</span><span class="p">[:</span> <span class="n">slot</span><span class="o">.</span><span class="n">start</span><span class="p">()],</span> <span class="n">word</span><span class="p">[</span><span class="n">slot</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">done</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fillers</span> <span class="k">for</span> <span class="n">done</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_expand</span><span class="p">(</span><span class="n">head</span> <span class="o">+</span> <span class="n">f</span> <span class="o">+</span> <span class="n">tail</span><span class="p">,</span> <span class="n">locale</span><span class="p">)]</span>
 
 <div class="viewcode-block" id="Rulebook.verify">
 <a class="viewcode-back" href="../../_autosummary/correspond.rulebook.html#correspond.rulebook.Rulebook.verify">[docs]</a>

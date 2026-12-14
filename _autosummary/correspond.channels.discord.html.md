@@ -48,7 +48,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A Discord bot over REST: read a channel, poll it for new messages, post to it.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 A DM’s two participants (or a group DM’s members), listed; otherwise the server’s members who can view the channel, never listed.
 
@@ -73,20 +73,20 @@ A channel or thread id, or `<guild id>/#<channel name>` (looked up when first us
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Messages newer than `cursor` (a message id), oldest first; a first poll looks back a day.
 
 With `listen_via = "gateway"`, one gateway window instead (see the module docstring).
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The channel’s latest messages (`limit`, else 50), oldest first; with `since`, only those after it.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Post `draft.text` (the title, if any, prepended in bold) to the channel.
 

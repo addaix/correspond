@@ -67,7 +67,7 @@ The configured `before_send` check could not be loaded, so nothing is sent.
 
 Why the `before_send` check stopped a write. Nothing was sent; a retry of the same draft changes nothing.
 
-### *exception* correspond.errors.ChannelError(message, , kind, retryable=False, retry_after=None)
+### *exception* correspond.errors.ChannelError(message, `*`, kind, retryable=False, retry_after=None)
 
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError)
 
@@ -95,7 +95,7 @@ Bases: [`CorrespondError`](#correspond.errors.CorrespondError), [`ValueError`](h
 
 A conversation reference that does not parse, or that its channel rejects.
 
-### *exception* correspond.errors.MissingRequirement(channel, missing, , fix, kind='unavailable')
+### *exception* correspond.errors.MissingRequirement(channel, missing, `*`, fix, kind='unavailable')
 
 Bases: [`ChannelError`](#correspond.errors.ChannelError)
 
@@ -107,7 +107,7 @@ Bases: [`Stopped`](#correspond.errors.Stopped)
 
 Draft to operator: the write waits for the operator’s approval. Raised by a `before_send` check.
 
-### *exception* correspond.errors.NotSupported(operation, channel, , alternatives=())
+### *exception* correspond.errors.NotSupported(operation, channel, `*`, alternatives=())
 
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError)
 
@@ -142,7 +142,7 @@ A write the `before_send` check did not let leave: `error_kind` says how, `reaso
 Keyword `details` (an approval id, a draft hash) travel with the result, in the
 plan’s `before_send_details`.
 
-### *exception* correspond.errors.UnknownChannel(channel, , known=(), hint='')
+### *exception* correspond.errors.UnknownChannel(channel, `*`, known=(), hint='')
 
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError), [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError)
 

@@ -97,7 +97,7 @@ the same verbs, through [`correspond.tools`](correspond.tools.html.md#module-cor
 | [`Stopped`](#correspond.Stopped)(reason, \*\*details)                        | A write the `before_send` check did not let leave: `error_kind` says how, `reason` says why. |
 | [`UnknownChannel`](#correspond.UnknownChannel)(channel, \*[, known, hint])          | A channel name that no registered adapter answers to.                                        |
 
-### *class* correspond.Account(, channel, id, acts_as='user')
+### *class* correspond.Account(`*`, channel, id, acts_as='user')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -117,7 +117,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.Attachment(, ref, media_type='application/octet-stream', name=None, size=None, sha256=None, loader=None)
+### *class* correspond.Attachment(`*`, ref, media_type='application/octet-stream', name=None, size=None, sha256=None, loader=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -144,7 +144,7 @@ JSON-ready (without the loader).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.Audience(, ref, scope, readers=(), complete=False, classes=(), external=None, retractable=False, durability=(), widening=(), as_of=\_now(), evidence=(), defaulted=False)
+### *class* correspond.Audience(`*`, ref, scope, readers=(), complete=False, classes=(), external=None, retractable=False, durability=(), widening=(), as_of=\_now(), evidence=(), defaulted=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -217,7 +217,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Who can read a conversation, now and plausibly later, asked of the platform at the time of the call.
 
-### *class* correspond.Authenticity(, grade, evidence=dict())
+### *class* correspond.Authenticity(`*`, grade, evidence=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -242,7 +242,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.Capabilities(, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
+### *class* correspond.Capabilities(`*`, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -292,13 +292,13 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *exception* correspond.ChannelError(message, , kind, retryable=False, retry_after=None)
+### *exception* correspond.ChannelError(message, `*`, kind, retryable=False, retry_after=None)
 
 Bases: [`CorrespondError`](correspond.errors.html.md#correspond.errors.CorrespondError)
 
 A platform call that failed, classified so the caller can decide what to do.
 
-### *class* correspond.ChannelIdentity(, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
+### *class* correspond.ChannelIdentity(`*`, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -343,7 +343,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Settle a conversation (close an issue or a discussion), optionally saying why.
 
-### *class* correspond.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
+### *class* correspond.ConversationRef(`*`, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -395,7 +395,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 An expected failure, with a message meant for the person or agent that asked.
 
-### *class* correspond.Draft(, text, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=dict(), notify=(), attachments=())
+### *class* correspond.Draft(`*`, text, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=dict(), notify=(), attachments=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -449,7 +449,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Replace the text of a message correspond’s account wrote.
 
-### *class* correspond.Event(, kind, channel, delivery_id, cursor=None, message=None, payload=dict())
+### *class* correspond.Event(`*`, kind, channel, delivery_id, cursor=None, message=None, payload=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -516,7 +516,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Events since `cursor`, oldest first, each carrying the cursor to resume after it.
 
-### *class* correspond.Message(, id, conversation, author, authenticity, sent_at, text, body=None, body_format='plain', attachments=(), reply_to=None, thread_root=None, edited_at=None, url=None, native=dict(), raw=None)
+### *class* correspond.Message(`*`, id, conversation, author, authenticity, sent_at, text, body=None, body_format='plain', attachments=(), reply_to=None, thread_root=None, edited_at=None, url=None, native=dict(), raw=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -529,14 +529,14 @@ The inverse of [`to_dict()`](#correspond.Message.to_dict).
 * **Return type:**
   [`Message`](correspond.model.html.md#correspond.model.Message)
 
-#### to_dict(, include_raw=False)
+#### to_dict(`*`, include_raw=False)
 
 JSON-ready; `raw` (the untouched payload) only when asked for.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *exception* correspond.MissingRequirement(channel, missing, , fix, kind='unavailable')
+### *exception* correspond.MissingRequirement(channel, missing, `*`, fix, kind='unavailable')
 
 Bases: [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)
 
@@ -548,7 +548,7 @@ Bases: [`Stopped`](correspond.errors.html.md#correspond.errors.Stopped)
 
 Draft to operator: the write waits for the operator’s approval. Raised by a `before_send` check.
 
-### *exception* correspond.NotSupported(operation, channel, , alternatives=())
+### *exception* correspond.NotSupported(operation, channel, `*`, alternatives=())
 
 Bases: [`CorrespondError`](correspond.errors.html.md#correspond.errors.CorrespondError)
 
@@ -578,7 +578,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Unsettle a closed conversation.
 
-### *class* correspond.RouteDecision(, target, rule, reason)
+### *class* correspond.RouteDecision(`*`, target, rule, reason)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -603,13 +603,13 @@ The widest class of reader a conversation can reach.
 - `org`: an organisation or workspace (a private organisation repository).
 - `public`: anyone. What an unknown audience resolves to.
 
-### *class* correspond.SendResult(, ok, channel, conversation, operation='send', dry_run=False, message_id=None, url=None, account=None, plan=dict(), error=None, error_kind=None, retryable=False, retry_after=None)
+### *class* correspond.SendResult(`*`, ok, channel, conversation, operation='send', dry_run=False, message_id=None, url=None, account=None, plan=dict(), error=None, error_kind=None, retryable=False, retry_after=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What a write did, or would do (`dry_run`), or why it failed and whether a retry could help.
 
-#### *classmethod* failure(error, , channel, conversation, operation='send', dry_run=False, plan=None)
+#### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
 A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
 
@@ -645,7 +645,7 @@ Bases: [`StrEnum`](https://docs.python.org/3/library/enum.html#enum.StrEnum)
 
 How well a channel does something: `full`, `partial` (with limits in `notes`), or `none`.
 
-### *exception* correspond.UnknownChannel(channel, , known=(), hint='')
+### *exception* correspond.UnknownChannel(channel, `*`, known=(), hint='')
 
 Bases: [`CorrespondError`](correspond.errors.html.md#correspond.errors.CorrespondError), [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError)
 
@@ -675,7 +675,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Send a draft to a conversation.
 
-### correspond.audience(ref, draft=None, , registry=None)
+### correspond.audience(ref, draft=None, `*`, registry=None)
 
 Who can read a conversation, asked of its channel now. Never raises: unknown resolves to public.
 
@@ -687,7 +687,7 @@ right before sending.
 * **Return type:**
   [`Audience`](correspond.model.html.md#correspond.model.Audience)
 
-### correspond.capabilities(channel, , registry=None)
+### correspond.capabilities(channel, `*`, registry=None)
 
 What a channel can do, graded, with its limits.
 
@@ -701,7 +701,7 @@ The process registry: built on first use, then shared.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### correspond.check_binding(pattern, , registry=None)
+### correspond.check_binding(pattern, `*`, registry=None)
 
 What would make a binding never match, found when bindings are loaded instead of by messages quietly going unrouted.
 
@@ -735,35 +735,35 @@ What a channel needs and what is missing: the install command, binaries, platfor
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.close(ref, , reason=None, dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.close(ref, `*`, reason=None, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Close a conversation (an issue or a discussion), with an optional `reason` in the channel’s vocabulary; the `before_send` check sees the reason (or `close`) as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
+### correspond.edit(ref, message_id, text, `*`, dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
 
 Replace the text of a message correspond’s account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.send).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.get_channel(name, , registry=None)
+### correspond.get_channel(name, `*`, registry=None)
 
 The adapter registered under `name`; [`UnknownChannel`](correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### correspond.label(ref, labels, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.label(ref, labels, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.listen(ref, , cursors=None, limit=None, commit=True, registry=None)
+### correspond.listen(ref, `*`, cursors=None, limit=None, commit=True, registry=None)
 
 Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.
 
@@ -773,7 +773,7 @@ early `break`: deduplicate on `delivery_id`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Event`](correspond.model.html.md#correspond.model.Event)]
 
-### correspond.metadata_rule(target, , name=None, \*\*conditions)
+### correspond.metadata_rule(target, `*`, name=None, \*\*conditions)
 
 A rule sending messages to `target` when every `field=glob` condition holds.
 
@@ -787,42 +787,42 @@ A rule sending messages to `target` when every `field=glob` condition holds.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Message`](correspond.model.html.md#correspond.model.Message)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### correspond.parse_ref(ref, , registry=None)
+### correspond.parse_ref(ref, `*`, registry=None)
 
 A reference normalised by its channel’s adapter (kind and parent filled in, the id validated).
 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-### correspond.react(ref, message_id, reaction, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.react(ref, message_id, reaction, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Add a reaction to a message (the channel’s capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.read(ref, , since=None, limit=None, registry=None)
+### correspond.read(ref, `*`, since=None, limit=None, registry=None)
 
 The messages of a conversation, oldest first (`limit` keeps the most recent ones).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-### correspond.register_channel(adapter, , name=None, replace=False, registry=None)
+### correspond.register_channel(adapter, `*`, name=None, replace=False, registry=None)
 
 Add an adapter (tests, or a channel defined outside correspond). `replace` swaps out an existing one.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### correspond.reopen(ref, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.reopen(ref, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Reopen a closed conversation; the `before_send` check sees `reopen` as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+### correspond.replies(ref, `*`, to=None, code=None, since=None, sent_log=None, registry=None)
 
 The messages by other people that answer a message correspond sent, each marked how it was found.
 
@@ -850,14 +850,14 @@ replies do not carry the sent message’s id (GitHub issue comments) finds them 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.route(message, , bindings=None, threads=None, rules=(), classifier=None)
+### correspond.route(message, `*`, bindings=None, threads=None, rules=(), classifier=None)
 
 Run the chain (bindings, thread continuity, metadata rules, classifier) and return the first decision, or `None`.
 
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
+### correspond.send(ref, text, `*`, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -910,28 +910,28 @@ plain one is checked, then set, which covers one process.
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.sent(ref=None, , since=None, sent_log=None)
+### correspond.sent(ref=None, `*`, since=None, sent_log=None)
 
 What correspond sent, oldest first: the records of [`correspond.sendlog`](correspond.sendlog.html.md#module-correspond.sendlog), for one conversation and from `since` on.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.unlabel(ref, labels, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.unlabel(ref, labels, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.unregister_channel(name, , registry=None)
+### correspond.unregister_channel(name, `*`, registry=None)
 
 Remove a channel from the registry.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
+### correspond.upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
 
 Send a file to a conversation.
 
@@ -953,7 +953,7 @@ text (its name is not prose), so only the rules over attachments and a record ap
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.verify(channel, headers, body, , registry=None)
+### correspond.verify(channel, headers, body, `*`, registry=None)
 
 Grade an inbound delivery on `channel` from its headers and raw body.
 

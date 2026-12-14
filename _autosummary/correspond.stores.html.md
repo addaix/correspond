@@ -80,7 +80,7 @@ Hold the lock without taking a stamp: a reader lists the store here, so every ev
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-#### issue(now_ns, , floor=0)
+#### issue(now_ns, `*`, floor=0)
 
 Hold the lock and yield a stamp above `now_ns - 1`, `floor` and every stamp issued before.
 
@@ -107,7 +107,7 @@ half of one. A file that does not parse (written by something else) raises
 (['demo/m1'], {'text': 'hi'})
 ```
 
-### *class* correspond.stores.QuotedKeys(store, , suffix='')
+### *class* correspond.stores.QuotedKeys(store, `*`, suffix='')
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
@@ -164,21 +164,21 @@ The file name that holds `key`’s record.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.stores.arrival_stamps(kind, , data_dir=None)
+### correspond.stores.arrival_stamps(kind, `*`, data_dir=None)
 
 The arrival stamps of the `kind` store: `<data root>/locks/<kind>.stamp`.
 
 * **Return type:**
   [`ArrivalStamps`](#correspond.stores.ArrivalStamps)
 
-### correspond.stores.bytes_store(kind, , data_dir=None)
+### correspond.stores.bytes_store(kind, `*`, data_dir=None)
 
 Binary files under `<data root>/<kind>/`.
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]
 
-### correspond.stores.cursor_store(, data_dir=None, kind='cursors')
+### correspond.stores.cursor_store(`*`, data_dir=None, kind='cursors')
 
 Listen cursors, keyed by encoded conversation reference, under `<data root>/<kind>/`.
 
@@ -188,25 +188,25 @@ to manual `correspond listen` calls) keeps its own `kind`.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.stores.json_folder(kind, , data_dir=None)
+### correspond.stores.json_folder(kind, `*`, data_dir=None)
 
 Atomically written JSON records under `<data root>/<kind>/` (keys carry no suffix).
 
 * **Return type:**
   [`JsonFolder`](#correspond.stores.JsonFolder)
 
-### correspond.stores.json_store(kind, , data_dir=None)
+### correspond.stores.json_store(kind, `*`, data_dir=None)
 
 JSON files under `<data root>/<kind>/` (keys end in `.json`).
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### correspond.stores.kind_dir(kind, , data_dir=None)
+### correspond.stores.kind_dir(kind, `*`, data_dir=None)
 
 The folder for one kind of state under the data root.
 
-### correspond.stores.private_dir(kind, , data_dir=None)
+### correspond.stores.private_dir(kind, `*`, data_dir=None)
 
 The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.
 
@@ -219,21 +219,21 @@ nothing changes there.)
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### correspond.stores.send_store(, data_dir=None)
+### correspond.stores.send_store(`*`, data_dir=None)
 
 What each idempotency key of [`correspond.send()`](correspond.html.md#correspond.send) did, under `<data root>/sends/`.
 
 * **Return type:**
   [`SendStore`](#correspond.stores.SendStore)
 
-### correspond.stores.sent_store(, data_dir=None)
+### correspond.stores.sent_store(`*`, data_dir=None)
 
 The record of every real send ([`correspond.sendlog`](correspond.sendlog.html.md#module-correspond.sendlog)), under `<data root>/sent/`.
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### correspond.stores.text_store(kind, , data_dir=None)
+### correspond.stores.text_store(kind, `*`, data_dir=None)
 
 Text files under `<data root>/<kind>/`.
 

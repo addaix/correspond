@@ -70,7 +70,7 @@ on a write, at most once per `prune_every_ns`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Awaitable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Awaitable)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]]
 
-### correspond.channels.slack_events.prune_events(events, , now_ns, retention_ns=604800000000000)
+### correspond.channels.slack_events.prune_events(events, `*`, now_ns, retention_ns=604800000000000)
 
 Delete the stored events that arrived more than `retention_ns` before `now_ns`; return how many.
 
@@ -87,7 +87,7 @@ Only keys the receiver writes are considered: anything else in the store is left
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### correspond.channels.slack_events.serve_events(, host='127.0.0.1', port=8083, allow_remote=None, app=None, run=None)
+### correspond.channels.slack_events.serve_events(`*`, host='127.0.0.1', port=8083, allow_remote=None, app=None, run=None)
 
 Run the receiver (with uvicorn) on `host`, this machine unless `allow_remote`.
 

@@ -13,7 +13,8 @@ residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with noth
   (`error_kind` `rulebook_unavailable`): a configured check that cannot run is never
   skipped.
 - **A rule’s check is one of a closed set of types**: `regex`, `keywords` (whole words
-  or phrases from a named list, one list per locale), `attachments` (over the draft’s
+  or phrases from a named list, one list per locale; `…` is up to four words, a trailing
+  \`\` .\`\` makes the phrase end its clause, `{list}` is each word of another list), `attachments` (over the draft’s
   files and the record’s pinned ones), `staleness` (the record says the conversation
   moved) and `record` (over the draft record’s own fields). No `module:attr` predicate
   and no model call: a hidden plugin point and a judge in the send path are both later steps.
@@ -119,7 +120,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One rule: what it looks for (`check`), how sure it is (`severity`), when it runs, where, and how it is lifted.
 
-#### applies(, when, channel)
+#### applies(`*`, when, channel)
 
 Whether the rule runs at `when` on `channel` (an unknown channel meets every scope).
 
@@ -182,7 +183,7 @@ The rule with this id, or `None`.
 * **Return type:**
   [`Rule`](#correspond.rulebook.Rule) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### verify(, only=None)
+#### verify(`*`, only=None)
 
 Run every rule’s examples (or those of the rules `only` names); raise [`RulebookUnavailable`](#correspond.rulebook.RulebookUnavailable) for the first one its rule gets wrong.
 
@@ -264,7 +265,7 @@ when a draft is made, when a message is sent, or both.
 * **Type:**
   When a rule runs
 
-### correspond.rulebook.check(draft, , when, record=None, channel=None, rulebook=None, override=None, reason=None, now=None)
+### correspond.rulebook.check(draft, `*`, when, record=None, channel=None, rulebook=None, override=None, reason=None, now=None)
 
 Run every rule that applies `when` (`draft` or `send`) on `channel` against `draft` and its `record`.
 
@@ -287,7 +288,7 @@ reason over `MAX_REASON_CHARS`, a record the rules cannot read), and
 * **Return type:**
   [`Verdict`](#correspond.rulebook.Verdict)
 
-### correspond.rulebook.default_rulebook(, config=None)
+### correspond.rulebook.default_rulebook(`*`, config=None)
 
 The shipped rules plus the operator’s file ([`operator_path()`](#correspond.rulebook.operator_path)), reloaded when that file changes.
 
@@ -296,7 +297,7 @@ Raises [`RulebookUnavailable`](#correspond.rulebook.RulebookUnavailable) when th
 * **Return type:**
   [`Rulebook`](#correspond.rulebook.Rulebook)
 
-### correspond.rulebook.html_text(html, , quoted=True, signature=True, code=True, links=None)
+### correspond.rulebook.html_text(html, `*`, quoted=True, signature=True, code=True, links=None)
 
 The text of an HTML body as a reader sees it; with `quoted=False`, without the earlier messages a reply quotes.
 
@@ -321,7 +322,7 @@ often than the file the text mentions.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.rulebook.load(data, , base=None, source=None)
+### correspond.rulebook.load(data, `*`, base=None, source=None)
 
 A rulebook from a TOML file (its path) or an already parsed table, on top of `base`.
 
@@ -334,7 +335,7 @@ rule’s examples run before it is returned. [`loads()`](#correspond.rulebook.lo
 * **Return type:**
   [`Rulebook`](#correspond.rulebook.Rulebook)
 
-### correspond.rulebook.loads(text, , base=None, source='<text>')
+### correspond.rulebook.loads(text, `*`, base=None, source='<text>')
 
 A rulebook from TOML text, on top of `base` (see [`load()`](#correspond.rulebook.load)).
 

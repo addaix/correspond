@@ -56,7 +56,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 WhatsApp chats read from the Mac app’s local store; nothing is sent.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads a chat: a person’s chat is named; a group’s members, as the store lists them.
 
@@ -74,7 +74,7 @@ Read and poll what the app on this Mac holds; no writes.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Messages stored since `cursor`, and recent ones that were edited or deleted since; a first poll reads back a day.
 
@@ -87,7 +87,7 @@ the older cursor, is accepted; it reports no edits until the next poll has
 recorded the signatures. A cursor that cannot be read is logged and the poll
 reads back a day.
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The chat’s messages (every chat’s, for `*`), oldest first.
 

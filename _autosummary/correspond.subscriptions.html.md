@@ -100,13 +100,13 @@ sync reads them instead.
 * **Type:**
   Channels whose listen hands each message to one consumer only
 
-### *class* correspond.subscriptions.CommandResult(, rule, items, ok, retryable=True, note='')
+### *class* correspond.subscriptions.CommandResult(`*`, rule, items, ok, retryable=True, note='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What one rule’s command did with the items it was given.
 
-### *class* correspond.subscriptions.Rule(, name, instructions, context='\*', match='\*', command=None)
+### *class* correspond.subscriptions.Rule(`*`, name, instructions, context='\*', match='\*', command=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -123,13 +123,13 @@ Whether this rule takes `message` of `subscription`.
 
 The stores of the mall, and the data-root folder each lives in by default.
 
-### *class* correspond.subscriptions.Subscription(, name, ref, context='', since=None, added_at=None)
+### *class* correspond.subscriptions.Subscription(`*`, name, ref, context='', since=None, added_at=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A conversation followed under a name, in a context, from a time.
 
-### *class* correspond.subscriptions.SyncReport(, results=list(), commands=list(), problems=list())
+### *class* correspond.subscriptions.SyncReport(`*`, results=list(), commands=list(), problems=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -139,7 +139,7 @@ Every subscription’s result, every rule command’s result, and unreadable rec
 
 Whether something failed that retrying will not fix.
 
-### *class* correspond.subscriptions.SyncResult(, name, ref, ok=True, new=0, changed=0, deleted=0, seen=0, total=0, queued=0, method='', error=None, error_kind=None, retryable=False, notes=list())
+### *class* correspond.subscriptions.SyncResult(`*`, name, ref, ok=True, new=0, changed=0, deleted=0, seen=0, total=0, queued=0, method='', error=None, error_kind=None, retryable=False, notes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -157,14 +157,14 @@ A subscription name made from a reference.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.subscriptions.default_stores(, data_dir=None)
+### correspond.subscriptions.default_stores(`*`, data_dir=None)
 
 Atomically written JSON records under the data root, one folder per store (see [`STORE_KINDS`](#correspond.subscriptions.STORE_KINDS)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)]
 
-### correspond.subscriptions.done(rule, keys=None, , expected=None, stores=None)
+### correspond.subscriptions.done(rule, keys=None, `*`, expected=None, stores=None)
 
 Settle work items (`keys`, or every pending item of `rule`): they leave the queue. How many did.
 
@@ -174,7 +174,7 @@ again since (its message changed) stays pending.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### correspond.subscriptions.find(name_or_ref, , stores=None)
+### correspond.subscriptions.find(name_or_ref, `*`, stores=None)
 
 The subscription with this name, else the one following this reference.
 
@@ -195,28 +195,28 @@ The name of a message within a copy: its conversation and its id.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.subscriptions.pending(rule=None, , limit=None, stores=None)
+### correspond.subscriptions.pending(rule=None, `*`, limit=None, stores=None)
 
 The pending work items (of one rule, or all), oldest message first, each with its `key`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.subscriptions.remove_rule(name, , stores=None)
+### correspond.subscriptions.remove_rule(name, `*`, stores=None)
 
 Delete a processing rule (its pending work items stay).
 
 * **Return type:**
   [`Rule`](#correspond.subscriptions.Rule)
 
-### correspond.subscriptions.rules(, stores=None)
+### correspond.subscriptions.rules(`*`, stores=None)
 
 Every processing rule that can be read, by name.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Rule`](#correspond.subscriptions.Rule)]
 
-### correspond.subscriptions.search(query='', , name=None, since=None, limit=20, stores=None, deidentify='configured')
+### correspond.subscriptions.search(query='', `*`, name=None, since=None, limit=20, stores=None, deidentify='configured')
 
 Messages of the local copies whose text, title or author has every word of `query`; newest first.
 
@@ -236,21 +236,21 @@ The text a search looks in: the message, its title or subject, its author’s na
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.subscriptions.set_rule(name, instructions, , context='\*', match='\*', command=None, stores=None, registry=None)
+### correspond.subscriptions.set_rule(name, instructions, `*`, context='\*', match='\*', command=None, stores=None, registry=None)
 
 Add or replace a processing rule; a `match` that could never match is refused.
 
 * **Return type:**
   [`Rule`](#correspond.subscriptions.Rule)
 
-### correspond.subscriptions.status(, stores=None)
+### correspond.subscriptions.status(`*`, stores=None)
 
 Each subscription with its sync state: messages copied, last sync, newest message, last error.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.subscriptions.subscribe(ref, , name=None, context='', since=None, stores=None, registry=None)
+### correspond.subscriptions.subscribe(ref, `*`, name=None, context='', since=None, stores=None, registry=None)
 
 Follow `ref` (stored in its canonical form) under `name`.
 
@@ -263,7 +263,7 @@ chat is still followed; the name given stays the default subscription name.
 * **Return type:**
   [`Subscription`](#correspond.subscriptions.Subscription)
 
-### correspond.subscriptions.subscriptions(, stores=None)
+### correspond.subscriptions.subscriptions(`*`, stores=None)
 
 Every subscription that can be read, by name.
 
@@ -289,7 +289,7 @@ what a rule’s command receives never hold the original; rules match the origin
 * **Return type:**
   [`SyncReport`](#correspond.subscriptions.SyncReport)
 
-### correspond.subscriptions.thread(name, message_id, , conversation=None, include_deleted=False, stores=None)
+### correspond.subscriptions.thread(name, message_id, `*`, conversation=None, include_deleted=False, stores=None)
 
 A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.
 
@@ -308,14 +308,14 @@ has no such message, or more than one conversation has it.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.subscriptions.unsubscribe(name_or_ref, , keep_copy=True, stores=None)
+### correspond.subscriptions.unsubscribe(name_or_ref, `*`, keep_copy=True, stores=None)
 
 Stop following a subscription; its local copy stays unless `keep_copy` is false.
 
 * **Return type:**
   [`Subscription`](#correspond.subscriptions.Subscription)
 
-### correspond.subscriptions.window(name, around, , minutes=30, conversation=None, include_deleted=False, stores=None)
+### correspond.subscriptions.window(name, around, `*`, minutes=30, conversation=None, include_deleted=False, stores=None)
 
 The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).
 

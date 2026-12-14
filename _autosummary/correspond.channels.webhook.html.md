@@ -49,7 +49,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A JSON webhook behind an alias: send only.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Public and incomplete: a webhook reaches whatever its receiver does, and nothing here can tell what.
 
@@ -67,7 +67,7 @@ An alias: 1-64 of `a-z`, `0-9` and `-`, case folded; never a URL.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 POST the draft as JSON to the alias’s URL.
 

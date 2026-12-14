@@ -118,7 +118,7 @@ Whether this event’s sender may answer a permission prompt: allowlisted by nam
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### route(event, , pending=None)
+#### route(event, `*`, pending=None)
 
 The notification an event becomes (a channel message or a verdict), or `None` when it is dropped.
 

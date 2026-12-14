@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
+    <script src="../_static/documentation_options.js?v=a02dbd69"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.99" />
+  <meta name="docsearch:version" content="0.0.100" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -444,7 +444,8 @@ operator’s file is <code class="docutils literal notranslate"><span class="pre
 (<code class="docutils literal notranslate"><span class="pre">error_kind</span></code> <code class="docutils literal notranslate"><span class="pre">rulebook_unavailable</span></code>): a configured check that cannot run is never
 skipped.</p></li>
 <li><p><strong>A rule’s check is one of a closed set of types</strong>: <code class="docutils literal notranslate"><span class="pre">regex</span></code>, <code class="docutils literal notranslate"><span class="pre">keywords</span></code> (whole words
-or phrases from a named list, one list per locale), <code class="docutils literal notranslate"><span class="pre">attachments</span></code> (over the draft’s
+or phrases from a named list, one list per locale; <code class="docutils literal notranslate"><span class="pre">…</span></code> is up to four words, a trailing
+`` .`` makes the phrase end its clause, <code class="docutils literal notranslate"><span class="pre">{list}</span></code> is each word of another list), <code class="docutils literal notranslate"><span class="pre">attachments</span></code> (over the draft’s
 files and the record’s pinned ones), <code class="docutils literal notranslate"><span class="pre">staleness</span></code> (the record says the conversation
 moved) and <code class="docutils literal notranslate"><span class="pre">record</span></code> (over the draft record’s own fields). No <code class="docutils literal notranslate"><span class="pre">module:attr</span></code> predicate
 and no model call: a hidden plugin point and a judge in the send path are both later steps.</p></li>

@@ -46,7 +46,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A Signal account linked to a `signal-cli-rest-api` server.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads a conversation: a person’s is `named`; a group’s members are listed by the REST API.
 
@@ -68,21 +68,21 @@ Every message received or sent, as JSON, keyed `<conversation id>/<message id>.j
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 What the WebSocket delivered within `listen_wait_s`, then any safety-number changes.
 
 Signal hands each message to the receiver once, so the cursor (the last envelope
 timestamp) only marks progress; `delivery_id` is what dedupes.
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 What the log holds for a conversation, oldest first.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 `POST /v2/send` to a person or group, the title (if any) prepended; a reply quotes a logged message.
 
@@ -96,7 +96,7 @@ What stops Signal working from this configuration; the signal-cli age caveat is 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.channels.signal.websocket_frames(url, , timeout)
+### correspond.channels.signal.websocket_frames(url, `*`, timeout)
 
 Text frames of the WebSocket at `url` until it has been quiet for `timeout` seconds (the default `ws=`).
 

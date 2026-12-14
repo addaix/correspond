@@ -30,7 +30,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 WhatsApp chats read through the `wacli` command; nothing is sent.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads a chat, from its kind alone: a person’s chat is named, a group’s a group.
 
@@ -48,11 +48,11 @@ Read and poll what the linked device received; no writes.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 New, changed and deleted messages since `cursor` (a wacli checkpoint); a first poll reads back a day.
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The chat’s messages (every chat’s, for `*`) in wacli’s store, oldest first.
 

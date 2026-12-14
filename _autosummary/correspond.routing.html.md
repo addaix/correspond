@@ -59,7 +59,7 @@ Condition fields every message has, whatever its channel’s `native` fields.
 
 The order the chain runs in.
 
-### *class* correspond.routing.RouteDecision(, target, rule, reason)
+### *class* correspond.routing.RouteDecision(`*`, target, rule, reason)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -79,7 +79,7 @@ The reason `pattern` matches `message`, or `None`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.routing.check_binding(pattern, , registry=None)
+### correspond.routing.check_binding(pattern, `*`, registry=None)
 
 What would make a binding never match, found when bindings are loaded instead of by messages quietly going unrouted.
 
@@ -106,7 +106,7 @@ canonical form – a malformed ref is a different problem than a mis-cased one.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.routing.metadata_rule(target, , name=None, \*\*conditions)
+### correspond.routing.metadata_rule(target, `*`, name=None, \*\*conditions)
 
 A rule sending messages to `target` when every `field=glob` condition holds.
 
@@ -120,7 +120,7 @@ A rule sending messages to `target` when every `field=glob` condition holds.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Message`](correspond.model.html.md#correspond.model.Message)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### correspond.routing.route(message, , bindings=None, threads=None, rules=(), classifier=None)
+### correspond.routing.route(message, `*`, bindings=None, threads=None, rules=(), classifier=None)
 
 Run the chain (bindings, thread continuity, metadata rules, classifier) and return the first decision, or `None`.
 

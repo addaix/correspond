@@ -62,7 +62,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Google Forms over HTTP: send creates a form, read and listen return its responses.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads what is written: for a new form, whoever holds its responder link; for a form, its owner and editors (responses) and its responders.
 
@@ -84,21 +84,21 @@ Create a form, read and listen to its responses; nothing else.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Responses submitted after `cursor` (the last submission time seen); a first poll looks back a day.
 
 A response edited after it was delivered is submitted again, so it comes back with
 its `edited_at` set as `message.updated`.
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The form’s responses, oldest first; `since` is asked of Google.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Create a form with `draft.title`, `draft.text` as its description and `draft.native["questions"]`.
 

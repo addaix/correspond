@@ -30,7 +30,7 @@ python -m correspond.testing send fake:example/demo "hello" --dry-run
 | [`FakeChannel`](#correspond.testing.FakeChannel)([name, conversations])   | A channel held in memory: seeded conversations to read, and a record of sends (`sent`).   |
 |---------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 
-### *class* correspond.testing.FakeChannel(name='fake', , conversations=None)
+### *class* correspond.testing.FakeChannel(name='fake', `*`, conversations=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -54,14 +54,14 @@ The draft as it will post: the `notify` mentions the text lacks added. Pure.
 * **Return type:**
   [`Draft`](correspond.model.html.md#correspond.model.Draft)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The seeded (and sent) messages of a conversation.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Append to the conversation (or, with `dry_run`, say that it would).
 
@@ -79,7 +79,7 @@ A [`FakeChannel`](#correspond.testing.FakeChannel) seeded with one short convers
 * **Return type:**
   [`FakeChannel`](#correspond.testing.FakeChannel)
 
-### correspond.testing.demo_message(, conversation='fake:example/demo', text='The export drops the last row.', message_id='m1', handle='ada', grade=Grade.PLATFORM, labels=(), is_self=False, reply_to=None, sent_at=datetime.datetime(2026, 9, 11, 9, 0, tzinfo=datetime.timezone.utc))
+### correspond.testing.demo_message(`*`, conversation='fake:example/demo', text='The export drops the last row.', message_id='m1', handle='ada', grade=Grade.PLATFORM, labels=(), is_self=False, reply_to=None, sent_at=datetime.datetime(2026, 9, 11, 9, 0, tzinfo=datetime.timezone.utc))
 
 A fictional message, for examples and tests.
 

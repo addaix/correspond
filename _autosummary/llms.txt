@@ -2,24 +2,23 @@
 
 > A channel facade for AI agents: read, listen, write and identify the sender over GitHub, email, push notifications, Telegram and a web inbox.
 
-
 ## Pages in this subsection
 
 - [correspond](correspond.html.md): correspond: a channel facade for AI agents.
-- [correspond.auth](correspond.auth.html.md): &#96;correspond auth email&#96;: the one-time OAuth consent for an email account that logs in with XOAUTH2.
+- [correspond.auth](correspond.auth.html.md): correspond auth email: the one-time OAuth consent for an email account that logs in with XOAUTH2.
 - [correspond.authored](correspond.authored.html.md): What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks,...
 - [correspond.channel](correspond.channel.html.md): Serve listeners as a Claude Code channel: new messages pushed into a running session, replies throug...
 - [correspond.channels](correspond.channels.html.md): The built-in channel adapters, one module each.
 - [correspond.channels.apprise](correspond.channels.apprise.html.md): Apprise: send-only notifications to the long tail of services (about 155), each named by an alias.
 - [correspond.channels.discord](correspond.channels.discord.html.md): Discord: a bot reading and posting in channels over REST, through discorddol.
 - [correspond.channels.gdrive](correspond.channels.gdrive.html.md): Google Drive: a shared folder, read only, where files that a conversation announces arrive.
-- [correspond.channels.gforms](correspond.channels.gforms.html.md): Google Forms: &#96;send&#96; creates a form from a list of questions, &#96;read&#96; and &#96;listen&#96; return its respons...
-- [correspond.channels.github](correspond.channels.github.html.md): GitHub: issues, pull request conversations and discussions, through the &#96;gh&#96; CLI.
-- [correspond.channels.github_webhook](correspond.channels.github_webhook.html.md): GitHub webhook receiver: &#96;discussion_comment&#96; deliveries, so listen sees every discussion reply.
+- [correspond.channels.gforms](correspond.channels.gforms.html.md): Google Forms: send creates a form from a list of questions, read and listen return its responses.
+- [correspond.channels.github](correspond.channels.github.html.md): GitHub: issues, pull request conversations and discussions, through the gh CLI.
+- [correspond.channels.github_webhook](correspond.channels.github_webhook.html.md): GitHub webhook receiver: discussion_comment deliveries, so listen sees every discussion reply.
 - [correspond.channels.macos](correspond.channels.macos.html.md): macOS Notification Centre: a banner on this Mac (send only).
 - [correspond.channels.mail](correspond.channels.mail.html.md): Email: IMAP to read and listen, SMTP to send, with the standard library.
 - [correspond.channels.ntfy](correspond.channels.ntfy.html.md): ntfy: push notifications to a phone or a desktop through an ntfy server (send only).
-- [correspond.channels.signal](correspond.channels.signal.html.md): Signal through &#96;signal-cli-rest-api&#96; (JSON-RPC mode): listen, read what was logged, send.
+- [correspond.channels.signal](correspond.channels.signal.html.md): Signal through signal-cli-rest-api (JSON-RPC mode): listen, read what was logged, send.
 - [correspond.channels.slack](correspond.channels.slack.html.md): Slack: drafts in Slack’s own formatting; reading, polling and posting with a token; posting through ...
 - [correspond.channels.slack_events](correspond.channels.slack_events.html.md): Slack Events API receiver: Slack pushes a channel’s messages, edits and deletions, so listen need no...
 - [correspond.channels.telegram](correspond.channels.telegram.html.md): Telegram: a bot over the Bot API, with the standard library.
@@ -31,23 +30,23 @@
 - [correspond.conversation_audience](correspond.conversation_audience.html.md): How many people a conversation is between, read from the platform’s own ids.
 - [correspond.drafts](correspond.drafts.html.md): Outbound drafts: one record per message, from the draft to the send.
 - [correspond.errors](correspond.errors.html.md): What correspond raises, and the vocabulary a failed write reports.
-- [correspond.idempotency](correspond.idempotency.html.md): Idempotent sends: an &#96;idempotency_key&#96; keeps a message from going out twice.
+- [correspond.idempotency](correspond.idempotency.html.md): Idempotent sends: an idempotency_key keeps a message from going out twice.
 - [correspond.mcp](correspond.mcp.html.md): MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.
 - [correspond.model](correspond.model.html.md): The data model every channel is described in.
-- [correspond.notify](correspond.notify.html.md): Make a draft’s &#96;notify&#96; list a property of sending, not a rule a sender can forget.
+- [correspond.notify](correspond.notify.html.md): Make a draft’s notify list a property of sending, not a rule a sender can forget.
 - [correspond.ops](correspond.ops.html.md): The operations: small protocols an adapter implements a subset of, and the verbs that call them.
-- [correspond.outbound](correspond.outbound.html.md): The &#96;before_send&#96; check: what every write runs, with the conversation’s audience, before anything le...
+- [correspond.outbound](correspond.outbound.html.md): The before_send check: what every write runs, with the conversation’s audience, before anything leav...
 - [correspond.policies](correspond.policies.html.md): Named audience policies: a caller’s promise about who may read what it writes, enforced at send time...
 - [correspond.promises](correspond.promises.html.md): What a sent message promised: short gists with a resolved date, never the text.
 - [correspond.registry](correspond.registry.html.md): Which channels exist: the built-in channel table, the registry built from it, and what each channel ...
-- [correspond.render](correspond.render.html.md): Turning a tool’s result into terminal output: &#96;(stdout, stderr, exit code)&#96;.
+- [correspond.render](correspond.render.html.md): Turning a tool’s result into terminal output: (stdout, stderr, exit code).
 - [correspond.routing](correspond.routing.html.md): Deciding what a message is about: a transparent rule chain.
 - [correspond.rulebook](correspond.rulebook.html.md): The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a me...
 - [correspond.sendlog](correspond.sendlog.html.md): The record of every real send: what correspond already said, and where.
 - [correspond.settings](correspond.settings.html.md): Where correspond keeps state and reads configuration, and how it finds a secret.
 - [correspond.stores](correspond.stores.html.md): The state stores: listen cursors, the web inbox’s reports and blobs, the Telegram log.
-- [correspond.subscriptions](correspond.subscriptions.html.md): Subscriptions: the conversations you follow, kept as a local copy that &#96;sync&#96; brings up to date.
-- [correspond.testing](correspond.testing.html.md): An in-memory channel for tests and rehearsals, and &#96;python -m correspond.testing&#96;: the CLI with it r...
+- [correspond.subscriptions](correspond.subscriptions.html.md): Subscriptions: the conversations you follow, kept as a local copy that sync brings up to date.
+- [correspond.testing](correspond.testing.html.md): An in-memory channel for tests and rehearsals, and python -m correspond.testing: the CLI with it reg...
 - [correspond.tools](correspond.tools.html.md): The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts o...
 
 ## Optional

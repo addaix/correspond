@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=bf4bdb9e"></script>
+    <script src="../../../_static/documentation_options.js?v=a02dbd69"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.99" />
+  <meta name="docsearch:version" content="0.0.100" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1235,8 +1235,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">stamp</span> <span class="o">=</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">Internaldate2tuple</span><span class="p">(</span><span class="n">head</span><span class="p">)</span> <span class="k">if</span> <span class="sa">b</span><span class="s2">"INTERNALDATE"</span> <span class="ow">in</span> <span class="n">head</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="c1"># a local struct_time of the instant the server wrote</span>
-        <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">mktime</span><span class="p">(</span><span class="n">stamp</span><span class="p">),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">stamp</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># a month the parser does not know, a date out of range</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">mktime</span><span class="p">(</span><span class="n">stamp</span><span class="p">),</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">stamp</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span>
+        <span class="ne">KeyError</span><span class="p">,</span>
+        <span class="ne">OverflowError</span><span class="p">,</span>
+        <span class="ne">ValueError</span><span class="p">,</span>
+        <span class="ne">OSError</span><span class="p">,</span>
+    <span class="p">):</span>  <span class="c1"># a month the parser does not know, a date out of range</span>
         <span class="k">return</span> <span class="kc">None</span>
 
 
@@ -1562,8 +1569,14 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">match</span> <span class="o">=</span> <span class="n">_UID_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
                 <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
                     <span class="n">stored</span> <span class="o">=</span> <span class="n">_internal_date</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-                    <span class="k">if</span> <span class="n">stored</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="nb">bytes</span><span class="p">):</span>
-                        <span class="n">stored</span> <span class="o">=</span> <span class="n">_internal_date</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>  <span class="c1"># some servers write it after the body</span>
+                    <span class="k">if</span> <span class="p">(</span>
+                        <span class="n">stored</span> <span class="ow">is</span> <span class="kc">None</span>
+                        <span class="ow">and</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+                        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="nb">bytes</span><span class="p">)</span>
+                    <span class="p">):</span>
+                        <span class="n">stored</span> <span class="o">=</span> <span class="n">_internal_date</span><span class="p">(</span>
+                            <span class="n">data</span><span class="p">[</span><span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                        <span class="p">)</span>  <span class="c1"># some servers write it after the body</span>
                     <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">stored</span><span class="p">))</span>
         <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">triple</span><span class="p">:</span> <span class="n">triple</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="k">return</span> <span class="n">found</span>

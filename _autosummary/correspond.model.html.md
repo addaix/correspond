@@ -101,7 +101,7 @@ as addressed to the operator, and one in a group as not, reads this.
 * **Type:**
   Who a conversation is between
 
-### *class* correspond.model.Account(, channel, id, acts_as='user')
+### *class* correspond.model.Account(`*`, channel, id, acts_as='user')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -121,7 +121,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.Attachment(, ref, media_type='application/octet-stream', name=None, size=None, sha256=None, loader=None)
+### *class* correspond.model.Attachment(`*`, ref, media_type='application/octet-stream', name=None, size=None, sha256=None, loader=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -148,7 +148,7 @@ JSON-ready (without the loader).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.Audience(, ref, scope, readers=(), complete=False, classes=(), external=None, retractable=False, durability=(), widening=(), as_of=\_now(), evidence=(), defaulted=False)
+### *class* correspond.model.Audience(`*`, ref, scope, readers=(), complete=False, classes=(), external=None, retractable=False, durability=(), widening=(), as_of=\_now(), evidence=(), defaulted=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -215,7 +215,7 @@ The audience nobody could compute: public, incomplete, every durability and wide
 * **Return type:**
   [`Audience`](#correspond.model.Audience)
 
-### *class* correspond.model.Authenticity(, grade, evidence=dict())
+### *class* correspond.model.Authenticity(`*`, grade, evidence=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -245,7 +245,7 @@ JSON-ready.
 Short phrases for reader classes, used by [`Audience.in_words()`](#correspond.model.Audience.in_words); a class not listed
 here is shown as written.
 
-### *class* correspond.model.Capabilities(, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
+### *class* correspond.model.Capabilities(`*`, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -295,7 +295,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.ChannelIdentity(, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
+### *class* correspond.model.ChannelIdentity(`*`, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -334,7 +334,7 @@ JSON-ready.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* correspond.model.ConversationRef(, channel, id='', kind='', parent=None, audience='unknown')
+### *class* correspond.model.ConversationRef(`*`, channel, id='', kind='', parent=None, audience='unknown')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -388,7 +388,7 @@ readers (email notifications), an edit history anyone who reads can see.
 * **Type:**
   What a send leaves behind
 
-### *class* correspond.model.Draft(, text, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=dict(), notify=(), attachments=())
+### *class* correspond.model.Draft(`*`, text, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=dict(), notify=(), attachments=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -440,7 +440,7 @@ existed – it always had.
 
 What an [`Event`](#correspond.model.Event) reports.
 
-### *class* correspond.model.Event(, kind, channel, delivery_id, cursor=None, message=None, payload=dict())
+### *class* correspond.model.Event(`*`, kind, channel, delivery_id, cursor=None, message=None, payload=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -489,7 +489,7 @@ Bases: [`StrEnum`](https://docs.python.org/3/library/enum.html#enum.StrEnum)
 
 How far back `read` sees: all history, a 24-hour buffer, only what correspond has seen since it was linked or started listening, or nothing.
 
-### *class* correspond.model.Message(, id, conversation, author, authenticity, sent_at, text, body=None, body_format='plain', attachments=(), reply_to=None, thread_root=None, edited_at=None, url=None, native=dict(), raw=None)
+### *class* correspond.model.Message(`*`, id, conversation, author, authenticity, sent_at, text, body=None, body_format='plain', attachments=(), reply_to=None, thread_root=None, edited_at=None, url=None, native=dict(), raw=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -502,7 +502,7 @@ The inverse of [`to_dict()`](#correspond.model.Message.to_dict).
 * **Return type:**
   [`Message`](#correspond.model.Message)
 
-#### to_dict(, include_raw=False)
+#### to_dict(`*`, include_raw=False)
 
 JSON-ready; `raw` (the untouched payload) only when asked for.
 
@@ -529,13 +529,13 @@ The widest class of reader a conversation can reach.
 - `org`: an organisation or workspace (a private organisation repository).
 - `public`: anyone. What an unknown audience resolves to.
 
-### *class* correspond.model.SendResult(, ok, channel, conversation, operation='send', dry_run=False, message_id=None, url=None, account=None, plan=dict(), error=None, error_kind=None, retryable=False, retry_after=None)
+### *class* correspond.model.SendResult(`*`, ok, channel, conversation, operation='send', dry_run=False, message_id=None, url=None, account=None, plan=dict(), error=None, error_kind=None, retryable=False, retry_after=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What a write did, or would do (`dry_run`), or why it failed and whether a retry could help.
 
-#### *classmethod* failure(error, , channel, conversation, operation='send', dry_run=False, plan=None)
+#### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
 A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
 

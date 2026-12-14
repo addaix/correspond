@@ -33,7 +33,7 @@ Nothing here prints or logs a value; [`mask()`](#correspond.settings.mask) is fo
 | [`load_config`](#correspond.settings.load_config)([path])                          | The parsed config file, or `{}` when there is none.                                                                        |
 | [`mask`](#correspond.settings.mask)(value)                                  | Enough of a secret to recognise it, never enough to use it.                                                                |
 
-### correspond.settings.channel_config(channel, , config=None)
+### correspond.settings.channel_config(channel, `*`, config=None)
 
 The `[channel]` table of the config file, or an account’s `[accounts.<name>]` (`{}` when absent).
 
@@ -76,7 +76,7 @@ A generic password from the macOS Keychain, or `""` when absent, not on macOS, o
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.settings.keychain_service(channel, key, , config=None)
+### correspond.settings.keychain_service(channel, key, `*`, config=None)
 
 The macOS Keychain service a secret is looked up under.
 

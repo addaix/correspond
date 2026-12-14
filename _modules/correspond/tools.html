@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=bf4bdb9e"></script>
+    <script src="../../_static/documentation_options.js?v=a02dbd69"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.99" />
+  <meta name="docsearch:version" content="0.0.100" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2172,7 +2172,9 @@ window.runMermaid = runMermaid;</script>
                      <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"drafts: did not run"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"drafts"</span><span class="p">],</span>
                      <span class="s2">"needs_operator"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"blocked"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"attention"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{}}</span>  <span class="c1"># fmt: skip</span>
         <span class="n">lines</span> <span class="o">+=</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"lines"</span><span class="p">]</span>
-        <span class="n">needs_operator</span> <span class="o">=</span> <span class="n">needs_operator</span> <span class="ow">or</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"blocked"</span><span class="p">]</span>  <span class="c1"># not a draft only a person can settle: that is `attention`, and must not turn a retryable failure into exit 2</span>
+        <span class="n">needs_operator</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">needs_operator</span> <span class="ow">or</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"blocked"</span><span class="p">]</span>
+        <span class="p">)</span>  <span class="c1"># not a draft only a person can settle: that is `attention`, and must not turn a retryable failure into exit 2</span>
         <span class="n">attention</span> <span class="o">=</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"attention"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">]:</span>
             <span class="n">failed</span> <span class="o">+=</span> <span class="n">shown</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">]</span>

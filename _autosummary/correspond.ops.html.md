@@ -186,7 +186,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Send a draft to a conversation.
 
-### correspond.ops.audience(ref, draft=None, , registry=None)
+### correspond.ops.audience(ref, draft=None, `*`, registry=None)
 
 Who can read a conversation, asked of its channel now. Never raises: unknown resolves to public.
 
@@ -198,35 +198,35 @@ right before sending.
 * **Return type:**
   [`Audience`](correspond.model.html.md#correspond.model.Audience)
 
-### correspond.ops.capabilities(channel, , registry=None)
+### correspond.ops.capabilities(channel, `*`, registry=None)
 
 What a channel can do, graded, with its limits.
 
 * **Return type:**
   [`Capabilities`](correspond.model.html.md#correspond.model.Capabilities)
 
-### correspond.ops.close(ref, , reason=None, dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.close(ref, `*`, reason=None, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Close a conversation (an issue or a discussion), with an optional `reason` in the channel’s vocabulary; the `before_send` check sees the reason (or `close`) as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.delete_webhook(channel, , drop_pending_updates=False, dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.delete_webhook(channel, `*`, drop_pending_updates=False, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Stop webhook delivery for `channel`, so it can be polled again; the `before_send` check runs (`operation="delete_webhook"`).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.edit(ref, message_id, text, , dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
+### correspond.ops.edit(ref, message_id, text, `*`, dry_run=False, registry=None, before_send=None, require_check=False, rulebook=None, override=None, reason=None)
 
 Replace the text of a message correspond’s account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.ops.send).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.get_channel(name, , registry=None)
+### correspond.ops.get_channel(name, `*`, registry=None)
 
 The adapter registered under `name`; [`UnknownChannel`](correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.
 
@@ -240,14 +240,14 @@ The operations an adapter implements, in [`OPERATIONS`](correspond.model.html.md
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### correspond.ops.label(ref, labels, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.label(ref, labels, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.listen(ref, , cursors=None, limit=None, commit=True, registry=None)
+### correspond.ops.listen(ref, `*`, cursors=None, limit=None, commit=True, registry=None)
 
 Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.
 
@@ -257,35 +257,35 @@ early `break`: deduplicate on `delivery_id`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Event`](correspond.model.html.md#correspond.model.Event)]
 
-### correspond.ops.parse_ref(ref, , registry=None)
+### correspond.ops.parse_ref(ref, `*`, registry=None)
 
 A reference normalised by its channel’s adapter (kind and parent filled in, the id validated).
 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-### correspond.ops.react(ref, message_id, reaction, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.react(ref, message_id, reaction, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Add a reaction to a message (the channel’s capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.read(ref, , since=None, limit=None, registry=None)
+### correspond.ops.read(ref, `*`, since=None, limit=None, registry=None)
 
 The messages of a conversation, oldest first (`limit` keeps the most recent ones).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-### correspond.ops.reopen(ref, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.reopen(ref, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Reopen a closed conversation; the `before_send` check sees `reopen` as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.replies(ref, , to=None, code=None, since=None, sent_log=None, registry=None)
+### correspond.ops.replies(ref, `*`, to=None, code=None, since=None, sent_log=None, registry=None)
 
 The messages by other people that answer a message correspond sent, each marked how it was found.
 
@@ -313,7 +313,7 @@ replies do not carry the sent message’s id (GitHub issue comments) finds them 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.ops.send(ref, text, , title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
+### correspond.ops.send(ref, text, `*`, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -366,7 +366,7 @@ plain one is checked, then set, which covers one process.
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.set_webhook(channel, url, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.set_webhook(channel, url, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Have `channel`’s platform POST its updates to `url`: listening by polling stops until [`delete_webhook()`](#correspond.ops.delete_webhook).
 
@@ -377,14 +377,14 @@ on the dry run too.
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.unlabel(ref, labels, , dry_run=False, registry=None, before_send=None, require_check=False)
+### correspond.ops.unlabel(ref, labels, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 
 Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft’s text.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
+### correspond.ops.upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
 
 Send a file to a conversation.
 
@@ -406,21 +406,21 @@ text (its name is not prose), so only the rules over attachments and a record ap
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-### correspond.ops.verify(channel, headers, body, , registry=None)
+### correspond.ops.verify(channel, headers, body, `*`, registry=None)
 
 Grade an inbound delivery on `channel` from its headers and raw body.
 
 * **Return type:**
   [`Authenticity`](correspond.model.html.md#correspond.model.Authenticity)
 
-### correspond.ops.webhook_info(channel, , registry=None)
+### correspond.ops.webhook_info(channel, `*`, registry=None)
 
 Where `channel`’s platform delivers its updates now (an empty `url`: polling).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.ops.window(messages, , since=None, limit=None)
+### correspond.ops.window(messages, `*`, since=None, limit=None)
 
 Messages sent or edited at or after `since`, oldest first, keeping the last `limit`.
 

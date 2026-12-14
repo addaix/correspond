@@ -88,7 +88,7 @@ The handles in `names` that `text` does not mention yet, in order, each once.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
 
-### correspond.notify.with_mentions(text, names, , lead='cc')
+### correspond.notify.with_mentions(text, names, `*`, lead='cc')
 
 `text` with a closing `cc @a @b` line naming every handle it did not mention.
 

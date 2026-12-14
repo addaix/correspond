@@ -86,7 +86,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 GitHub through `gh`: read (conversations and the notifications inbox), listen, send, edit, react, verify webhook deliveries, and say who reads a conversation.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who can read a repository’s issues, pull requests and discussions, asked of GitHub now.
 
@@ -120,7 +120,7 @@ a transport failure raises; [`correspond.ops.audience()`](correspond.ops.html.md
 
 Issues, pull request conversations, discussions, and the notifications inbox (read only).
 
-#### close(ref, , reason=None, dry_run=False)
+#### close(ref, `*`, reason=None, dry_run=False)
 
 Close an issue or pull request (`PATCH .../issues/N`) or a discussion (GraphQL).
 
@@ -138,14 +138,14 @@ conversation is visible as such.
 
 What the webhook receiver stored (read when `delivery` is `webhook`).
 
-#### edit(ref, message_id, draft, , dry_run=False)
+#### edit(ref, message_id, draft, `*`, dry_run=False)
 
 Replace the body of an issue, a comment, a review comment, a discussion or a discussion comment.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### label(ref, labels, , dry_run=False)
+#### label(ref, labels, `*`, dry_run=False)
 
 Add labels to an issue or pull request (`POST .../labels`).
 
@@ -167,7 +167,7 @@ mentioned, so `landed` is filtered to the requested names, not the full list.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Issue, comment, review comment, review and discussion activity since `cursor`; a first poll looks back a day.
 
@@ -192,28 +192,28 @@ The draft as it will post: `notify` handles checked, the missing mentions added.
 * **Return type:**
   [`Draft`](correspond.model.html.md#correspond.model.Draft)
 
-#### react(ref, message_id, reaction, , dry_run=False)
+#### react(ref, message_id, reaction, `*`, dry_run=False)
 
 Add one of `REACTIONS` to an issue, a comment, a review comment, a discussion or a discussion comment.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for `notifications`, the inbox’s unread threads.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### reopen(ref, , dry_run=False)
+#### reopen(ref, `*`, dry_run=False)
 
 Reopen a closed issue, pull request or discussion; the plan reads the state back as for [`close()`](#correspond.channels.github.GitHub.close).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Comment on an issue, pull request or discussion; on a repository, open an issue (`title` required), or a discussion with native `category`.
 
@@ -227,7 +227,7 @@ under `mentions_added`.
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### unlabel(ref, labels, , dry_run=False)
+#### unlabel(ref, labels, `*`, dry_run=False)
 
 Remove labels from an issue or pull request.
 

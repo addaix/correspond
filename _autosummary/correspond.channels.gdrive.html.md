@@ -44,7 +44,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A Drive folder, read only: its files as messages, each carrying the file as an attachment.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who can read the folder: its sharing permissions, asked of Drive now.
 
@@ -73,7 +73,7 @@ A folder id, or a folder URL normalised to its id.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The folder’s files, oldest modification first, one message each; `since` is asked of Drive.
 

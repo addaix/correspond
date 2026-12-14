@@ -82,7 +82,7 @@ quoted replies, signatures, code, links.
 * **Type:**
   What is cut from the text before it is read
 
-### correspond.promises.find(text, , now, tz=None)
+### correspond.promises.find(text, `*`, now, tz=None)
 
 The promises `text` makes, in order: `[{"gist", "complete_by"?, "basis"}]`.
 

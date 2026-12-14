@@ -86,7 +86,7 @@ owner-only), one with any other collaborator or a pending invitation, and any ch
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.policies.refusal(name, ref, draft, , registry)
+### correspond.policies.refusal(name, ref, draft, `*`, registry)
 
 The [`Refused`](correspond.errors.html.md#correspond.errors.Refused) the policy `name` gives for `ref` now, or `None` when it allows the write.
 

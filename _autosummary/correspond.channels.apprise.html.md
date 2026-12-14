@@ -46,7 +46,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Apprise URLs and tags, behind aliases: send only.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Public and incomplete: Apprise reaches anything from one phone to a public channel, and nothing here can tell which.
 
@@ -69,7 +69,7 @@ Keychain item (`a-b` and `a_b` would share `..._A_B`).
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Notify every service behind the alias with `draft.text` (and its title).
 

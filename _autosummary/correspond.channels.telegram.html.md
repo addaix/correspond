@@ -64,7 +64,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A Telegram bot: listen, read the local log, send, edit, react.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads a chat, from `getChat`; a topic has its chat’s readers.
 
@@ -88,14 +88,14 @@ raises, so the audience resolves to public, defaulted.
 
 A bot’s view of Telegram.
 
-#### delete_webhook(, drop_pending_updates=False, dry_run=False)
+#### delete_webhook(`*`, drop_pending_updates=False, dry_run=False)
 
 Stop webhook delivery, so `getUpdates` works again; pending updates are kept unless `drop_pending_updates`.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### edit(ref, message_id, draft, , dry_run=False)
+#### edit(ref, message_id, draft, `*`, dry_run=False)
 
 `editMessageText` on one of the bot’s messages.
 
@@ -113,7 +113,7 @@ Every message this bot has received or sent, as JSON, keyed `<chat id>/<message 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Updates since `cursor`, every one logged before it is handed over.
 
@@ -128,28 +128,28 @@ The draft as it will post: `notify` usernames checked, the missing mentions adde
 * **Return type:**
   [`Draft`](correspond.model.html.md#correspond.model.Draft)
 
-#### react(ref, message_id, reaction, , dry_run=False)
+#### react(ref, message_id, reaction, `*`, dry_run=False)
 
 `setMessageReaction` with one emoji (a bot has one reaction per message).
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 What the log holds for a chat or topic, oldest first.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 `sendMessage`, the title (if any) prepended; `draft.notify` usernames the text does not @mention yet are mentioned on a closing `cc` line.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
 
-#### set_webhook(url, , dry_run=False)
+#### set_webhook(url, `*`, dry_run=False)
 
 Have Telegram POST this bot’s updates to `url` (HTTPS), with the configured `webhook_secret`.
 
@@ -164,7 +164,7 @@ webhook back with `getWebhookInfo`. A dry run calls nothing and reads no secret.
 
 What the webhook receiver stored, keyed by zero-padded update id (`listen` reads it when `delivery` is `webhook`).
 
-#### upload(ref, name, data, , media_type='application/octet-stream', dry_run=False, native=None)
+#### upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False, native=None)
 
 Send a file: `sendPhoto` for an inline image (`PHOTO_TYPES`, 10 MB), else `sendDocument` (50 MB).
 
@@ -217,7 +217,7 @@ data root (`telegram-webhook/`), which `listen` reads when `delivery` is
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.channels.telegram.serve_webhook(, host='127.0.0.1', port=8081, allow_remote=None, app=None, run=None)
+### correspond.channels.telegram.serve_webhook(`*`, host='127.0.0.1', port=8081, allow_remote=None, app=None, run=None)
 
 Run the receiver (with uvicorn) on `host`, this machine unless `allow_remote`.
 

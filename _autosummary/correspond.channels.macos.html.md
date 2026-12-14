@@ -23,7 +23,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Notification Centre on the Mac correspond runs on.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Only the operator: a banner on this Mac, which can be cleared.
 
@@ -41,7 +41,7 @@ Only `macos:`.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Show a banner with the draft’s title and text.
 

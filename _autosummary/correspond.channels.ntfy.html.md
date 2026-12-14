@@ -54,7 +54,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 An ntfy server: publish to a topic.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads a topic: anyone who knows its name, unless the config says the server denies anonymous reads.
 
@@ -65,7 +65,7 @@ gets a copy.
 * **Return type:**
   [`Audience`](correspond.model.html.md#correspond.model.Audience)
 
-#### cancel(ref, sequence_id, , dry_run=False)
+#### cancel(ref, sequence_id, `*`, dry_run=False)
 
 Ask the server to delete the message published with `sequence_id`.
 
@@ -92,7 +92,7 @@ A topic, or nothing for the default topic.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Publish `draft.text` (with its title and priority) to the topic.
 

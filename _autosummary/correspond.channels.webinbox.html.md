@@ -63,7 +63,7 @@ b'v1\nexample-site\n1757592000\nu-42\nAda\n'
 | [`TokenBucket`](#correspond.channels.webinbox.TokenBucket)(\*, rate_per_minute, burst[, clock]) | Per-key token buckets: `rate_per_minute` sustained, `burst` at once.                                                    |
 | [`WebInbox`](#correspond.channels.webinbox.WebInbox)(\*[, store, blobs])                     | Reports the collector stored, as a channel: read and listen per site.                                                   |
 
-### *class* correspond.channels.webinbox.Site(, name, origins=(), secret=None, allow_no_origin=False, max_age_s=86400)
+### *class* correspond.channels.webinbox.Site(`*`, name, origins=(), secret=None, allow_no_origin=False, max_age_s=86400)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -88,13 +88,13 @@ Per-key token buckets: `rate_per_minute` sustained, `burst` at once. In memory, 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* correspond.channels.webinbox.WebInbox(, store=None, blobs=None)
+### *class* correspond.channels.webinbox.WebInbox(`*`, store=None, blobs=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Reports the collector stored, as a channel: read and listen per site.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Only the operator: reports are stored where the collector runs, and nothing is sent back to a page.
 
@@ -116,11 +116,11 @@ A site name.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Reports stored after the one `cursor` names (a report id).
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The site’s reports, oldest first.
 
@@ -138,7 +138,7 @@ The collector configured from the environment and the `[webinbox]` config table 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Awaitable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Awaitable)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]]
 
-### correspond.channels.webinbox.identity_payload(site, user, issued_at, , name=None, email=None)
+### correspond.channels.webinbox.identity_payload(site, user, issued_at, `*`, name=None, email=None)
 
 The bytes a host application signs for its logged-in user: `v1`, site, issued-at, user, name, email, one per line.
 
@@ -162,7 +162,7 @@ What would stop the collector starting from this configuration; nothing when no 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.channels.webinbox.sign_identity(secret, site, user, , name=None, email=None, issued_at=None)
+### correspond.channels.webinbox.sign_identity(secret, site, user, `*`, name=None, email=None, issued_at=None)
 
 What a host application’s server gives its page for the logged-in user; the page sends it as `identity`.
 
@@ -181,7 +181,7 @@ The environment variable holding one site’s own secret.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.channels.webinbox.verify_identity(identity, , site, now)
+### correspond.channels.webinbox.verify_identity(identity, `*`, site, now)
 
 `bound` for a valid, fresh signature from the site’s host application; `forged` with the reason otherwise.
 

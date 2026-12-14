@@ -106,7 +106,7 @@ When `record`’s key was claimed.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.idempotency.claimed(key, conversation, , fingerprint, at)
+### correspond.idempotency.claimed(key, conversation, `*`, fingerprint, at)
 
 The record of `key` claimed at `at` for a real write to `conversation`.
 
@@ -120,7 +120,7 @@ What a key is bound to: the conversation and everything the draft says, as SHA-2
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.idempotency.matching_message(messages, draft, , since)
+### correspond.idempotency.matching_message(messages, draft, `*`, since)
 
 The latest of `messages` written by correspond’s own account with `draft`’s text, at or after `since` less [`READ_BACK_SKEW`](#correspond.idempotency.READ_BACK_SKEW).
 

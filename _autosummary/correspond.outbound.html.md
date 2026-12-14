@@ -106,7 +106,7 @@ The check that runs when neither the argument nor the config names one.
 
 The environment variable that makes every write in the process require a real check.
 
-### correspond.outbound.check(ref, draft, , operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, audience=None, registry=None)
+### correspond.outbound.check(ref, draft, `*`, operation='send', dry_run=False, message_id=None, before_send=None, require_check=False, audience=None, registry=None)
 
 Compute the audience, run the check, and return the plan lines with what stopped the write (`None`: it may go ahead).
 
@@ -143,7 +143,7 @@ The default check: every write goes ahead, and its plan and summary say who can 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.outbound.resolve(before_send=None, , config=None, require=False)
+### correspond.outbound.resolve(before_send=None, `*`, config=None, require=False)
 
 The check to run and the name it is reported by: the argument, else the config’s, else [`notice()`](#correspond.outbound.notice).
 

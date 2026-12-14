@@ -75,7 +75,7 @@ Slack: drafts in Slack’s own formatting; reading, polling and posting with a t
 
 The local archive, when this workspace opted in (`archive = true`, or a `store=` given); else `None`.
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 The channel’s members, never listed; a shared channel reaches other workspaces.
 
@@ -102,7 +102,7 @@ A channel’s id as Slack writes it, or its name, `#` optional, lower-cased; `/<
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### poll(ref, , cursor=None, limit=None)
+#### poll(ref, `*`, cursor=None, limit=None)
 
 Top-level messages newer than `cursor`, oldest first; a first poll looks back a day.
 
@@ -116,7 +116,7 @@ narrowed or widened still moves forward, and a plain `ts` (an older cursor) is
 read too. A poll stops after `MAX_REQUESTS_PER_POLL` requests, at `limit`
 events, or at a rate limit, keeping what it delivered: the next resumes there.
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The channel’s latest top-level messages (`limit`, else 50), oldest first; for a thread, its parent and replies.
 
@@ -127,7 +127,7 @@ themselves, so `seen_through` and the Claude Code channel treat it as theirs, no
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
-#### send(ref, draft, , dry_run=False)
+#### send(ref, draft, `*`, dry_run=False)
 
 Render `draft` as mrkdwn, then post it with the token (`chat.postMessage`), else through the channel’s webhook.
 

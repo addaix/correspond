@@ -71,7 +71,7 @@ store stays bounded in time even with no `delivery = webhook` listen to prune it
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.channels.github_webhook.serve_webhook(, host='127.0.0.1', port=8082, allow_remote=None, app=None, run=None)
+### correspond.channels.github_webhook.serve_webhook(`*`, host='127.0.0.1', port=8082, allow_remote=None, app=None, run=None)
 
 Run the receiver (with uvicorn) on `host`, this machine unless `allow_remote`.
 

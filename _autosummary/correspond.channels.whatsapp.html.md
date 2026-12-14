@@ -60,7 +60,7 @@ settles it; otherwise the reading that keeps the times in order wins), or set wi
 
 The data-root folder that holds the archives.
 
-### *class* correspond.channels.whatsapp.WhatsAppExport(, store=None, self_names=None)
+### *class* correspond.channels.whatsapp.WhatsAppExport(`*`, store=None, self_names=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -78,7 +78,7 @@ The archived rows of one chat, oldest first.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-#### audience(ref, , draft=None)
+#### audience(ref, `*`, draft=None)
 
 Who reads the chat, as far as the archive shows: everyone who wrote in it.
 
@@ -120,7 +120,7 @@ A chat name: lowercase letters, digits, `-`, `_`, `.`.
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
 
-#### read(ref, , since=None, limit=None)
+#### read(ref, `*`, since=None, limit=None)
 
 The archived messages, oldest first; `since` and `limit` as everywhere.
 
@@ -167,7 +167,7 @@ A stable id from the time, sender, text and media kind: the same message in two 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.channels.whatsapp.parse_export(text, , dayfirst=None, tz=None)
+### correspond.channels.whatsapp.parse_export(text, `*`, dayfirst=None, tz=None)
 
 The messages of an export’s text, in file order, as JSON-ready rows.
 
@@ -182,7 +182,7 @@ Text before the first dated line is ignored.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### correspond.channels.whatsapp.redact_credentials(rows, , lookback=5)
+### correspond.channels.whatsapp.redact_credentials(rows, `*`, lookback=5)
 
 The rows with credential-looking text replaced by `[redacted: credential]`, and `native.redacted` set.
 
