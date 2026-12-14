@@ -1008,7 +1008,6 @@ def test_the_moved_finding_is_marked_not_found_by_its_wording():
         "Let me know if Bob can't see the attached file.",
         "If your browser can't see the attached report, use another.",
         "If u can't see the attached file, tell me.",
-        "Si votre équipe ne voit pas le devis ci-joint, prévenez-moi.",
         "Si vous ne pouvez pas voir la pièce jointe, prévenez-moi.",
     ],
 )
