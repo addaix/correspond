@@ -96,11 +96,15 @@ The closed set of check types.
 
 The top-level key of the config file naming the operator’s rulebook file.
 
-### *class* correspond.rulebook.Finding(rule, version, severity, message, matches, override=None, overridden=False)
+### *class* correspond.rulebook.Finding(rule, version, severity, message, matches, override=None, overridden=False, moved=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One rule that fired: its id and version, severity, message, the matches, and whether an override lifted it.
+
+#### moved *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Others wrote after the draft (the check found newer messages), as opposed to a record stale for another reason.
 
 #### to_dict()
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5751785c"></script>
+    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.96" />
+  <meta name="docsearch:version" content="0.0.97" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -893,7 +893,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    clock is UTC; an injected ``now`` is read as given).</span>
 <span class="sd">    """</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">promises</span><span class="o">.</span><span class="n">find</span><span class="p">(</span>
-        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">sent_at</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">sent_at</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">if</span> <span class="n">local</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="n">now</span><span class="o">=</span><span class="n">sent_at</span><span class="p">,</span>
+        <span class="n">tz</span><span class="o">=</span><span class="n">sent_at</span><span class="o">.</span><span class="n">astimezone</span><span class="p">()</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">if</span> <span class="n">local</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">deidentify</span> <span class="o">==</span> <span class="s2">"configured"</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
@@ -907,7 +909,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">cleaned</span> <span class="o">=</span> <span class="n">deidentify</span><span class="p">([</span><span class="n">p</span><span class="p">[</span><span class="s2">"gist"</span><span class="p">]</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span><span class="p">],</span> <span class="n">learn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cleaned</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">cleaned</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="s2">"the de-identifier did not return one text per gist"</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                    <span class="s2">"the de-identifier did not return one text per gist"</span>
+                <span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the message is out; a gist in clear is not kept</span>
             <span class="n">record</span><span class="p">[</span><span class="s2">"promises"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="n">record</span><span class="p">[</span><span class="s2">"promises_error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
