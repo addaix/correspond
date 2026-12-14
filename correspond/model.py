@@ -41,6 +41,10 @@ from correspond.errors import (
 )
 
 __all__ = [
+    "AUDIENCE_GROUP",
+    "AUDIENCE_ONE",
+    "AUDIENCE_UNKNOWN",
+    "CONVERSATION_AUDIENCES",
     "ACTS_AS",
     "AUDIENCE_UNHASHED",
     "CLASS_WORDS",
@@ -284,13 +288,22 @@ class Account:
         )
 
 
+#: Who a conversation is between: exactly two people (``one``), more (``group``), or the
+#: channel cannot tell (``unknown``). A reader that treats a request in a direct message
+#: as addressed to the operator, and one in a group as not, reads this.
+AUDIENCE_ONE, AUDIENCE_GROUP, AUDIENCE_UNKNOWN = "one", "group", "unknown"
+CONVERSATION_AUDIENCES = (AUDIENCE_ONE, AUDIENCE_GROUP, AUDIENCE_UNKNOWN)
+
+
 @dataclass(frozen=True, kw_only=True)
 class ConversationRef:
     """Where a conversation lives: a channel and that channel's own id, encoded ``<channel>:<id>``.
 
     Two references are equal when channel and id are. ``kind`` (``issue``, ``discussion``,
-    ``chat``, ``address``, …) and ``parent`` describe the conversation and are filled in by
-    the channel's adapter, so a freshly parsed reference equals its normalised form.
+    ``chat``, ``address``, …), ``audience`` (``one``, ``group`` or ``unknown``: how many people
+    the conversation is between, as the platform's own ids say) and ``parent`` describe the
+    conversation and are filled in by the channel's adapter, so a freshly parsed reference
+    equals its normalised form. A thread has its parent's audience.
 
     >>> ConversationRef.parse("telegram:-4001/7") == ConversationRef(channel="telegram", id="-4001/7", kind="topic")
     True
@@ -304,8 +317,13 @@ class ConversationRef:
     id: str = ""
     kind: str = field(default="", compare=False)
     parent: ConversationRef | None = field(default=None, compare=False)
+    audience: str = field(default=AUDIENCE_UNKNOWN, compare=False)
 
     def __post_init__(self):
+        if self.audience not in CONVERSATION_AUDIENCES:
+            raise InvalidRef(
+                f"a conversation's audience is one of {', '.join(CONVERSATION_AUDIENCES)}, not {self.audience!r}"
+            )
         if not isinstance(self.channel, str) or not CHANNEL_NAME_RE.match(self.channel):
             raise InvalidRef(
                 f"channel name {self.channel!r} must be lowercase letters, digits, '-' or '_', starting with a letter"
@@ -346,6 +364,7 @@ class ConversationRef:
             "channel": self.channel,
             "id": self.id,
             "kind": self.kind,
+            "audience": self.audience,
             "parent": self.parent.to_dict() if self.parent else None,
         }
 
@@ -357,10 +376,12 @@ class ConversationRef:
         if "channel" not in data:
             return cls.parse(data["ref"])
         parent = data.get("parent")
+        audience = data.get("audience")  # stored data from a newer version: unknown, not a failure
         return cls(
             channel=data["channel"],
             id=data.get("id", ""),
             kind=data.get("kind", ""),
+            audience=audience if audience in CONVERSATION_AUDIENCES else AUDIENCE_UNKNOWN,
             parent=cls.from_dict(parent) if parent else None,
         )
 

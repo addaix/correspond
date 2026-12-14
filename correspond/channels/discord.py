@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import dataclasses
 import json
 import mimetypes
 import re
@@ -51,6 +52,9 @@ from correspond.channels._discord_gateway import gateway_window
 from correspond.channels._http import urllib_http
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
 from correspond.model import (
+    AUDIENCE_GROUP,
+    AUDIENCE_ONE,
+    AUDIENCE_UNKNOWN,
     Attachment,
     Audience,
     Authenticity,
@@ -217,6 +221,7 @@ class Discord:
         self.http = http
         self._backend = backend
         self._channel_records: dict[str, Mapping[str, Any]] = {}
+        self._direct_audiences: dict[str, str] = {}  # a direct channel's answer, kept even when the lookup failed
         self._guild_channels: dict[str, tuple[float, list[dict]]] = {}
 
     @property
@@ -415,7 +420,37 @@ class Discord:
             loader=load,
         )
 
+    def _audience_of(self, conversation: ConversationRef, data: Mapping[str, Any]) -> str:
+        """``group`` for a server channel (its jump link names the server), ``one`` or ``group`` for a direct channel by its type, else ``unknown``.
+
+        Only a link without a server (``/channels/@me/``) costs a lookup, once per channel.
+        """
+        if conversation.audience != AUDIENCE_UNKNOWN:
+            return conversation.audience
+        match = re.match(
+            r"^https://discord\.com/channels/([^/]+)/", str(data.get("jump_url") or "")
+        )
+        if not match:
+            return AUDIENCE_UNKNOWN
+        if match.group(1) != "@me":
+            return AUDIENCE_GROUP
+        if conversation.id not in self._direct_audiences:
+            try:
+                kind = str(
+                    self._channel_record(conversation).get("type") or ""
+                ).rsplit(".", 1)[-1]
+            except (ChannelError, AttributeError, TypeError):
+                kind = ""
+            self._direct_audiences[conversation.id] = {
+                "private": AUDIENCE_ONE,
+                "group": AUDIENCE_GROUP,
+            }.get(kind, AUDIENCE_UNKNOWN)
+        return self._direct_audiences[conversation.id]
+
     def _message(self, conversation: ConversationRef, data: Mapping[str, Any]) -> Message:
+        audience = self._audience_of(conversation, data)
+        if audience != conversation.audience:
+            conversation = dataclasses.replace(conversation, audience=audience)
         author = data.get("author") or {}
         role_ids = [str(r) for r in author.get("role_ids") or ()]
         own = self._own_id()

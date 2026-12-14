@@ -1561,3 +1561,7 @@ def check(
         unapplied=tuple(unapplied),
         rules=ran,
     )
+
+
+#: ``text`` without what ``strips`` names (``quoted``, ``signature``, ``code``, ``urls``), as a rule reads it: ``strip_text(text, ("quoted", "signature"))``.
+strip_text = _strip

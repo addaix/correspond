@@ -57,6 +57,7 @@ from correspond.channels._http import (
     urllib_http,
 )
 from correspond.errors import ChannelError, InvalidRef, NotSupported
+from correspond import conversation_audience
 from correspond.model import (
     Attachment,
     Account,
@@ -405,10 +406,21 @@ class Telegram:
             raise InvalidRef(
                 f"telegram references are telegram:, telegram:<chat id>, telegram:@name or telegram:<chat id>/<topic id>, not telegram:{id}"
             )
-        chat_ref = ConversationRef(channel=NAME, id=chat, kind="chat")
+        chat_ref = ConversationRef(
+            channel=NAME,
+            id=chat,
+            kind="chat",
+            audience=conversation_audience.telegram(chat),
+        )
         if not topic:
             return chat_ref
-        return ConversationRef(channel=NAME, id=id, kind="topic", parent=chat_ref)
+        return ConversationRef(
+            channel=NAME,
+            id=id,
+            kind="topic",
+            audience=chat_ref.audience,
+            parent=chat_ref,
+        )
 
     # ------------------------------------------------------------------ plumbing
 

@@ -65,6 +65,7 @@ from correspond.channels._slack_archive import ARCHIVE_KIND, SlackArchive
 from correspond.channels._slack_hosts import API_BASE, api_base, on_slack_host
 from correspond.channels._slack_socket import socket_window
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
+from correspond import conversation_audience
 from correspond.model import (
     Account,
     Attachment,
@@ -649,17 +650,27 @@ class Slack:
                 channel=self.name,
                 id=f"{parent.id}/{thread}",
                 kind="thread",
+                audience=parent.audience,
                 parent=parent,
             )
         if CHANNEL_ID_RE.match(text):
-            return ConversationRef(channel=self.name, id=text, kind="channel")
+            return self._channel_ref(text)
         name = text[1:] if text.startswith("#") else text
         name = name.lower()
         if not NAME_RE.match(name):
             raise InvalidRef(
                 f"slack references are slack:<channel name> (1-80 of a-z, 0-9, - and _) or slack:<channel id>, then /<thread ts> for one thread, never a webhook URL, not slack:{id}"
             )
-        return ConversationRef(channel=self.name, id=name, kind="channel")
+        return self._channel_ref(name)
+
+    def _channel_ref(self, id: str) -> ConversationRef:
+        """A channel's reference, with its audience read from the id (``D…`` is a direct message)."""
+        return ConversationRef(
+            channel=self.name,
+            id=id,
+            kind="channel",
+            audience=conversation_audience.slack(id),
+        )
 
     # ------------------------------------------------------------------ plumbing
 
@@ -1303,7 +1314,7 @@ class Slack:
             found = self._history(channel, token, oldest=oldest, limit=count)
         self._archive_messages(
             [
-                (ConversationRef(channel=self.name, id=channel, kind="channel"), d)
+                (self._channel_ref(channel), d)
                 for d in found
             ]
         )
@@ -1557,7 +1568,7 @@ class Slack:
             kept[(channel, ts)] = {**match, "thread_ts": thread or match.get("thread_ts")}
         ordered = sorted(kept.items(), key=lambda item: float(item[0][1]))
         return [
-            (ConversationRef(channel=self.name, id=c, kind="channel"), d)
+            (self._channel_ref(c), d)
             for (c, _), d in ordered
         ], end
 
@@ -1617,7 +1628,7 @@ class Slack:
                     if error.kind != "rate_limited" or attempt == RATE_WAIT_TRIES:
                         raise
                     self.sleep(min(wait, RATE_WAIT_MAX_S))
-            ref = ConversationRef(channel=self.name, id=channel, kind="channel")
+            ref = self._channel_ref(channel)
             seen = {str(m["ts"]) for m in history}
             found += [
                 (ref, m)

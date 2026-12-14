@@ -38,6 +38,8 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from correspond.channels._http import classify, urllib_http
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
 from correspond.model import (
+    AUDIENCE_GROUP,
+    AUDIENCE_ONE,
     Account,
     Audience,
     Authenticity,
@@ -194,9 +196,13 @@ class Signal:
         if id == "":
             return ConversationRef(channel=NAME, id="", kind="account")
         if PERSON_RE.match(id):
-            return ConversationRef(channel=NAME, id=id, kind="person")
+            return ConversationRef(
+                channel=NAME, id=id, kind="person", audience=AUDIENCE_ONE
+            )
         if GROUP_RE.match(id):
-            return ConversationRef(channel=NAME, id=id, kind="group")
+            return ConversationRef(
+                channel=NAME, id=id, kind="group", audience=AUDIENCE_GROUP
+            )
         raise InvalidRef(
             f"signal references are signal:, signal:+<number>, signal:<uuid> or signal:group.<id>, not signal:{id}"
         )

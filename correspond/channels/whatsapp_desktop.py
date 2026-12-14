@@ -55,7 +55,11 @@ from pathlib import Path
 from typing import Any
 
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement
+from correspond import conversation_audience
 from correspond.model import (
+    AUDIENCE_GROUP,
+    AUDIENCE_ONE,
+    AUDIENCE_UNKNOWN,
     Attachment,
     Audience,
     Authenticity,
@@ -101,6 +105,18 @@ JID_RE = re.compile(
 )
 #: ZWACHATSESSION.ZSESSIONTYPE: 0 a person, 1 a group, 2 status, 3 status, 5 a channel.
 GROUP_SESSION = 1
+#: What each of those sessions is between: a person's chat is one-to-one, a group is a group;
+#: status posts and followed channels are neither.
+_SESSION_AUDIENCE = {0: AUDIENCE_ONE, GROUP_SESSION: AUDIENCE_GROUP}
+
+
+def _chat_audience(session: int, jid: str | None) -> str:
+    """What a stored chat is between: its session type says a person or a group, unless its JID says it is a broadcast list or a followed channel."""
+    if jid and conversation_audience.whatsapp(jid) == AUDIENCE_UNKNOWN and "@" in jid:
+        return AUDIENCE_UNKNOWN
+    return _SESSION_AUDIENCE.get(session, AUDIENCE_UNKNOWN)
+
+
 #: The sessions ``*`` reads: people and groups (not status posts or followed channels).
 PERSON_AND_GROUP_SESSIONS = frozenset({0, GROUP_SESSION})
 #: ZWAMESSAGE.ZMESSAGETYPE values with a known meaning; any other is ``type-<n>``.
@@ -360,7 +376,12 @@ class WhatsAppDesktop:
             return ConversationRef(channel=self.name, id=ALL_CHATS, kind="account")
         if JID_RE.match(text):
             kind = "group" if text.endswith("@g.us") else "chat"
-            return ConversationRef(channel=self.name, id=text, kind=kind)
+            return ConversationRef(
+                channel=self.name,
+                id=text,
+                kind=kind,
+                audience=conversation_audience.whatsapp(text),
+            )
         return ConversationRef(channel=self.name, id=text, kind="chat")
 
     def resolve(self, ref: ConversationRef) -> ConversationRef:
@@ -382,6 +403,7 @@ class WhatsAppDesktop:
             channel=self.name,
             id=jid,
             kind="group" if jid.endswith("@g.us") else "chat",
+            audience=conversation_audience.whatsapp(jid),
         )
 
     @contextmanager
@@ -496,6 +518,8 @@ class WhatsAppDesktop:
             channel=self.name,
             id=chat_jid or str(session_pk),
             kind="group" if group else "chat",
+            # The store's own session type says whether a chat is a group.
+            audience=_chat_audience(session, chat_jid),
             parent=asked
             or _named(
                 chat_name,
