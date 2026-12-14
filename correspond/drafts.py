@@ -46,6 +46,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
+import re
 import secrets
 import stat
 import time
@@ -520,9 +521,11 @@ def mark(
     met: Mapping[str, bool] | None = None,
     abandon: bool = False,
     retry: bool = False,
+    sent: bool | str = False,
     store: MutableMapping[str, Any] | None = None,
     registry: Mapping[str, Any] | None = None,
     rulebook: Any = None,
+    sent_log: MutableMapping[str, Any] | None = None,
     now: datetime | None = None,
 ) -> dict:
     """Record what an agent or the operator established about a draft, and recompute its state.
@@ -531,7 +534,11 @@ def mark(
     precondition (its text, or its 1-based number) to whether it is met; ``abandon`` ends
     the record. ``retry`` reopens a ``failed`` record whose send may have gone out, once
     the operator has checked it did not: its next send gets a new idempotency key (the old
-    one stays bound to the attempt that may have gone out). A sent or abandoned record
+    one stays bound to the attempt that may have gone out). ``sent`` is the way out of a
+    record the mailbox could not settle ("CHECK BY HAND") when the operator found that it
+    went: ``True``, or the sent copy's ``Message-ID``. The record becomes ``sent`` (no
+    text kept) and its send-log entry is settled, so ``replies --to draft:<id>`` finds the
+    answers; ``abandon`` would have recorded the wrong state. A sent or abandoned record
     changes no more.
     """
     records = _store(store)
@@ -578,7 +585,29 @@ def mark(
             current,
             note="retry: the operator checked it did not go out",
         )
-    if abandon:
+    if sent and abandon:
+        return _failure("a draft is either sent or abandoned, not both", "validation")
+    if sent:
+        message_id = sent if isinstance(sent, str) else record.get("message_id")
+        if isinstance(sent, str) and not MESSAGE_ID_LIKE.match(sent):
+            return _failure(
+                f"{sent!r} is not a Message-ID (<id@host>): give the sent copy's, or none to keep the draft's own",
+                "validation",
+            )
+        log = sent_log
+        if log is None:
+            from correspond.stores import sent_store
+
+            log = sent_store()
+        record.pop("text", None)
+        record["message_id"] = message_id
+        record["sent_via"] = "operator"
+        record.pop("discarded", None)
+        _settle_sent_log(
+            record, {"message_id": message_id, "sent_at": current.isoformat()}, log, current, by="operator"
+        )
+        _set_state(record, SENT, current, note="marked sent by the operator")
+    elif abandon:
         _set_state(record, ABANDONED, current, note="abandoned")
     else:
         recomputed = _recheck(record, registry=registry, rulebook=rulebook, now=current)
@@ -780,6 +809,8 @@ DISCARDED_FOLLOWED = timedelta(days=30)
 #: How long a draft must stay gone from Drafts, with nothing in Sent, before it counts as discarded
 #: (a mail client's outbox may hold a sent message a while before its copy reaches Sent).
 DISCARD_AFTER = timedelta(hours=1)
+#: A Message-ID as a header writes it: ``<local@host>``, no spaces or brackets inside.
+MESSAGE_ID_LIKE = re.compile(r"^<[^\s<>@]+@[^\s<>@]+>$")
 #: The data-root file holding the key of the record's keyed hashes (who, what thread, what text).
 HASH_KEY_FILE = ("keys", "drafts-hmac")
 #: How long the key is, in bytes.
@@ -852,14 +883,13 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
             except FileNotFoundError:
                 pass
             else:
-                if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
-                    aside.write_text(
-                        taken.read_text(encoding="ascii"), encoding="ascii"
-                    )  # theirs, not a new one
-                    try:
-                        os.link(taken, path)
-                    except FileExistsError:
-                        pass
+                try:
+                    if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
+                        aside.write_text(
+                            taken.read_text(encoding="ascii"), encoding="ascii"
+                        )  # theirs, not a new one: the link below puts it back
+                finally:
+                    taken.unlink(missing_ok=True)  # an empty leftover, or a key now held by ``aside``
         os.link(aside, path)  # fails if another run linked its key first: that one wins
     except FileExistsError:
         pass
@@ -996,6 +1026,7 @@ def _candidate(copy: Mapping[str, Any], key: bytes) -> dict:
     return {
         "message_id": copy.get("message_id"),
         "sent_at": copy.get("sent_at"),
+        "stored_at": copy.get("stored_at"),
         "who": _who(key, [*copy.get("to", ()), *copy.get("cc", ())]),
         "each": set(_each(key, [*copy.get("to", ()), *copy.get("cc", ())])),
         "threads": {
@@ -1093,12 +1124,21 @@ def _observe(
                 continue
             floor, high = _floor(record, low=True), _floor(record, last_read)
 
-            def after(c: Mapping[str, Any], when: datetime | None) -> bool:
-                return when is None or (c["sent_at"] is not None and c["sent_at"] >= when)
+            def when(c: Mapping[str, Any]) -> datetime | None:
+                """When the copy reached Sent: the server's own INTERNALDATE, else the sender's Date header."""
+                return c.get("stored_at") or c["sent_at"]
+
+            def after(c: Mapping[str, Any], then: datetime | None) -> bool:
+                """Whether the copy is dated at or after ``then``. A copy with no date at all is taken as after: it may be it, so it goes to a person (never to ``full``, which needs a date)."""
+                return then is None or when(c) is None or when(c) >= then
 
             dated = [c for c in candidates if after(c, floor)]
             made = parse_time(record.get("created_at"))
             made = made - CLOCK_SKEW if made else None
+
+            def reached(c: Mapping[str, Any]) -> bool:
+                """Whether other text to its people counts as maybe-this-draft: once the server stored it after the draft was last seen in Drafts (it could not be this draft's send before; INTERNALDATE, no clock but the server's), else after it was made."""
+                return after(c, high if c.get("stored_at") else made)
             # the same text from the day of slack; other text to its people from when it was made: a copy's
             # Date is the sender's (an offline phone dates it when tapped), so one dated before the draft was
             # last seen in Drafts may still be it. By hand, never decided.
@@ -1108,7 +1148,7 @@ def _observe(
                 if (mine["text"] and c["text"] == mine["text"])
                 or (
                     c["each"] & mine["each"]
-                    and after(c, made)
+                    and reached(c)
                     and not (
                         mine["thread"]
                         and c["threads"]
@@ -1124,6 +1164,7 @@ def _observe(
                 and mine["text"]
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
+                and when(c) is not None
             ]
             early = [c for c in full if not after(c, high)]
             pending.append((record, near, full, early, floor))

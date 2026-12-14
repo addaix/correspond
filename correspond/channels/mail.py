@@ -513,6 +513,17 @@ def _header_addresses(raw: bytes, name: str) -> list[str]:
     return [address for _, address in _addresses(parsed, name)]
 
 
+def _internal_date(head: bytes) -> datetime | None:
+    """The ``INTERNALDATE`` in a FETCH response's first line: when the server stored the message, which a sender's clock cannot change (UTC), or ``None``."""
+    stamp = imaplib.Internaldate2tuple(head) if b"INTERNALDATE" in head else None
+    if not stamp:
+        return None
+    try:  # a local struct_time of the instant the server wrote
+        return datetime.fromtimestamp(time.mktime(stamp), tz=timezone.utc)
+    except (OverflowError, ValueError, OSError):
+        return None
+
+
 def _header_date(raw: bytes) -> datetime | None:
     text = _header(raw, "Date")
     try:
@@ -799,12 +810,19 @@ class Email:
             raise ChannelError(f"the IMAP search failed: {data!r}", kind="unavailable")
         return sorted(int(x) for x in ((data or [b""])[0] or b"").split())
 
-    @staticmethod
+    @classmethod
     def _fetch(
-        conn: Any, uids: list[int], what: str = "(UID BODY.PEEK[])"
+        cls, conn: Any, uids: list[int], what: str = "(UID BODY.PEEK[])"
     ) -> list[tuple[int, bytes]]:
         """``(uid, bytes)`` for each of ``uids`` the server returns: the whole message, or ``what`` names a part (never marked seen)."""
-        found: list[tuple[int, bytes]] = []
+        return [(uid, raw) for uid, raw, _ in cls._fetch_stored(conn, uids, what)]
+
+    @staticmethod
+    def _fetch_stored(
+        conn: Any, uids: list[int], what: str = "(UID BODY.PEEK[])"
+    ) -> list[tuple[int, bytes, datetime | None]]:
+        """``(uid, bytes, stored_at)``: as :meth:`_fetch`, with the time the server stored each message when ``what`` asked for ``INTERNALDATE`` (else ``None``)."""
+        found: list[tuple[int, bytes, datetime | None]] = []
         for start in range(0, len(uids), FETCH_BATCH):
             chunk = uids[start : start + FETCH_BATCH]
             typ, data = conn.uid("FETCH", ",".join(str(u) for u in chunk), what)
@@ -822,8 +840,8 @@ class Email:
                 ):
                     match = _UID_RE.search(data[index + 1])
                 if match:
-                    found.append((int(match.group(1)), item[1]))
-        found.sort(key=lambda pair: pair[0])
+                    found.append((int(match.group(1)), item[1], _internal_date(item[0])))
+        found.sort(key=lambda triple: triple[0])
         return found
 
     def _message(
@@ -1311,6 +1329,7 @@ class Email:
     ) -> dict:
         """What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by :func:`correspond.drafts.reconcile`. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
+        - Each ``candidates`` entry also carries ``stored_at``: when the server stored the copy (INTERNALDATE, which the sender's clock cannot move), ``None`` when it says nothing.
         - ``in_drafts``: every ``Message-ID`` in Drafts, with its UIDs, and the folder's
           ``drafts_uidvalidity``. A FETCH that returns fewer drafts than the SEARCH listed
           makes Drafts unreadable rather than some drafts gone.
@@ -1482,14 +1501,18 @@ class Email:
             ):  # what Sent holds since this floor, by the server
                 by_day[day] = not set(self._search(conn, ["SINCE", day])) <= compared
             seen["truncated_for"][message_id] = by_day.get(day, False)
-        heads = self._fetch(
-            conn, uids[-FALLBACK_SCAN:], "(UID BODY.PEEK[HEADER.FIELDS (TO CC DATE)])"
+        heads = self._fetch_stored(
+            conn,
+            uids[-FALLBACK_SCAN:],
+            "(UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (TO CC DATE)])",
         )
+        stored = {uid: at for uid, _, at in heads}
         kept = [
             uid
-            for uid, raw in heads
+            for uid, raw, at in heads
             if match([*_header_addresses(raw, "To"), *_header_addresses(raw, "Cc")])
-            and ((_header_date(raw) or since) >= since)
+            # the later of the two dates: a sender's clock far behind cannot hide a copy the server stored now
+            and (max((d for d in (_header_date(raw), at) if d), default=since) >= since)
         ]
         for uid, raw in self._fetch(conn, kept) if kept else ():
             parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
@@ -1497,6 +1520,8 @@ class Email:
                 {
                     "message_id": str(parsed.get("Message-ID") or "").strip() or None,
                     "sent_at": _header_date(raw),
+                    # when the server stored the copy (INTERNALDATE), which no sender's clock changes
+                    "stored_at": stored.get(uid),
                     "to": [a for _, a in _addresses(parsed, "To")],
                     "cc": [a for _, a in _addresses(parsed, "Cc")],
                     "in_reply_to": str(parsed.get("In-Reply-To") or "").strip() or None,
