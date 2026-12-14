@@ -389,7 +389,7 @@ def test_the_check_command_exits_non_zero_and_names_the_rules(isolated):
             "correspond.testing",
             "check",
             "fake:example/demo",
-            "Hi [name], I have attached the report",
+            "Hi [name], report attached",
             "--when",
             "draft",
         ],
@@ -400,6 +400,55 @@ def test_the_check_command_exits_non_zero_and_names_the_rules(isolated):
     assert found.returncode != 0
     out = found.stdout + found.stderr
     assert "placeholder.slot" in out and "attachment.mentioned-missing" in out
+
+
+KEYWORD_RULE = """
+[[rule]]
+id = "local.shipped"
+version = 1
+description = "Says it shipped."
+message = "{match!r}"
+check = { type = "keywords", lists = "shipped" }
+severity = "block"
+examples.fire = ["The parcel shipped.", "Box shipped"]
+examples.pass = ["The parcel shipped to Lyon.", "Has the box shipped?"]
+
+[keywords.shipped]
+en = ["{thing} shipped ."]
+
+[keywords.thing]
+en = ["parcel", "box"]
+"""
+
+
+def test_a_phrase_can_name_a_list_and_require_the_end_of_its_clause():
+    """#195: "{list}" is each word of another list, a trailing " ." ends the clause."""
+    book = rulebook.loads(KEYWORD_RULE)
+    assert book.get("local.shipped").id == "local.shipped"
+    assert rulebook.check("Box shipped, thanks", when="send", rulebook=book).findings
+    assert not rulebook.check("The crate shipped.", when="send", rulebook=book).findings
+
+
+@pytest.mark.parametrize(
+    "change, words",
+    [
+        (('en = ["parcel", "box"]', 'fr = ["colis"]'), "no 'en' words"),
+        (('en = ["parcel", "box"]', 'en = ["{shipped}"]'), "names another list"),
+    ],
+)
+def test_a_phrase_naming_a_missing_or_nested_list_does_not_load(change, words):
+    with pytest.raises(rulebook.RulebookError, match=words):
+        rulebook.loads(KEYWORD_RULE.replace(*change))
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Hi Ada, report attached", "The report is attached.", "CV attached", "CV en PJ"],
+)
+def test_the_short_forms_of_an_attachment_claim_fire(text):
+    """#195: the forms #175's acceptance line uses, which 0.0.100 let through."""
+    found = rulebook.check(text, when="draft")
+    assert "attachment.mentioned-missing" in {f.rule for f in found.findings}
 
 
 # ------------------------------------------------------------------- review round 1 of #175
