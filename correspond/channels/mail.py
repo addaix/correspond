@@ -518,8 +518,15 @@ def _internal_date(head: bytes) -> datetime | None:
     try:
         stamp = imaplib.Internaldate2tuple(head) if b"INTERNALDATE" in head else None
         # a local struct_time of the instant the server wrote
-        return datetime.fromtimestamp(time.mktime(stamp), tz=timezone.utc) if stamp else None
-    except (KeyError, OverflowError, ValueError, OSError):  # a month the parser does not know, a date out of range
+        return (
+            datetime.fromtimestamp(time.mktime(stamp), tz=timezone.utc) if stamp else None
+        )
+    except (
+        KeyError,
+        OverflowError,
+        ValueError,
+        OSError,
+    ):  # a month the parser does not know, a date out of range
         return None
 
 
@@ -840,8 +847,14 @@ class Email:
                     match = _UID_RE.search(data[index + 1])
                 if match:
                     stored = _internal_date(item[0])
-                    if stored is None and index + 1 < len(data) and isinstance(data[index + 1], bytes):
-                        stored = _internal_date(data[index + 1])  # some servers write it after the body
+                    if (
+                        stored is None
+                        and index + 1 < len(data)
+                        and isinstance(data[index + 1], bytes)
+                    ):
+                        stored = _internal_date(
+                            data[index + 1]
+                        )  # some servers write it after the body
                     found.append((int(match.group(1)), item[1], stored))
         found.sort(key=lambda triple: triple[0])
         return found

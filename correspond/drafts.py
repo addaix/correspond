@@ -598,7 +598,9 @@ def mark(
     if sent:
         message_id = sent if isinstance(sent, str) else record.get("message_id")
         if not message_id:
-            return _failure(f"{draft_id} has no Message-ID: give the sent copy's", "validation")
+            return _failure(
+                f"{draft_id} has no Message-ID: give the sent copy's", "validation"
+            )
         if isinstance(sent, str) and not MESSAGE_ID_LIKE.match(sent):
             return _failure(
                 f"{sent!r} is not a Message-ID (<id@host>): give the sent copy's, or none to keep the draft's own",
@@ -612,22 +614,44 @@ def mark(
         # a copy is one draft's: a slipped paste must not make two claim it (its own log entries, retries included, do not count)
         own_entries = REPLY_REFERENCE.format(id=draft_id)
         claimed = {
-            r.get("message_id") for k, r in records.items() if k != draft_id and isinstance(r, Mapping)
+            r.get("message_id")
+            for k, r in records.items()
+            if k != draft_id and isinstance(r, Mapping)
         } | {
             e.get("message_id")
             for k, e in log.items()
-            if k != record.get("sent") and isinstance(e, Mapping) and e.get("rests_on") != own_entries
+            if k != record.get("sent")
+            and isinstance(e, Mapping)
+            and e.get("rests_on") != own_entries
         }
         if message_id in claimed:
-            return _failure(f"{message_id} is already another draft's or log entry's sent copy", "validation")
+            return _failure(
+                f"{message_id} is already another draft's or log entry's sent copy",
+                "validation",
+            )
         # the earliest it could have gone: replies are read from there (the operator may mark it days later)
-        went = (record.get("mailbox") or {}).get("last_in_drafts") or record.get("created_at") or current.isoformat()
-        _promises_of(record, sent_at=parse_time(went) or current, deidentify=deidentify, local=False)
+        went = (
+            (record.get("mailbox") or {}).get("last_in_drafts")
+            or record.get("created_at")
+            or current.isoformat()
+        )
+        _promises_of(
+            record,
+            sent_at=parse_time(went) or current,
+            deidentify=deidentify,
+            local=False,
+        )
         record.pop("text", None)
         record["message_id"] = message_id
         record["sent_via"] = "operator"
         record.pop("discarded", None)
-        _settle_sent_log(record, {"message_id": message_id, "sent_at": went}, log, current, by="operator")
+        _settle_sent_log(
+            record,
+            {"message_id": message_id, "sent_at": went},
+            log,
+            current,
+            by="operator",
+        )
         _set_state(record, SENT, current, note="marked sent by the operator")
     elif abandon:
         _set_state(record, ABANDONED, current, note="abandoned")
@@ -907,9 +931,13 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         if taken is not None:
             try:
                 if taken.stat().st_size:  # another run's key, made since: put it back (if a third was quicker, it won)
-                    aside.write_text(taken.read_text(encoding="ascii"), encoding="ascii")  # theirs, not a new one
+                    aside.write_text(
+                        taken.read_text(encoding="ascii"), encoding="ascii"
+                    )  # theirs, not a new one
                     theirs = True
-                taken.unlink(missing_ok=True)  # an empty leftover, or a key now held by ``aside``
+                taken.unlink(
+                    missing_ok=True
+                )  # an empty leftover, or a key now held by ``aside``
             except OSError as error:  # never routed to the no-hard-links fallback below: that would drop it
                 aside.unlink(missing_ok=True)
                 raise CorrespondError(
@@ -938,7 +966,9 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 placed = False
             if placed or not theirs:
                 os.unlink(aside)  # the key's own name stays
-            elif sys.exc_info()[0] is None:  # (an exception already on its way out is not masked)
+            elif (
+                sys.exc_info()[0] is None
+            ):  # (an exception already on its way out is not masked)
                 raise CorrespondError(
                     f"another run's key could not be put back at {path}: it is kept at {aside}; "
                     "move it to that name by hand"
@@ -1125,7 +1155,9 @@ def _observe(
 
         if mid in (seen.get("in_sent") or {}) or mid in scanned:
             hit = (seen.get("in_sent") or {}).get(mid) or {
-                "sent_at": (scanned[mid]["sent_at"] or scanned[mid].get("stored_at")).isoformat()
+                "sent_at": (
+                    scanned[mid]["sent_at"] or scanned[mid].get("stored_at")
+                ).isoformat()
                 if scanned[mid].get("sent_at") or scanned[mid].get("stored_at")
                 else None
             }
@@ -1203,10 +1235,13 @@ def _observe(
                 and mine["text"]
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
-                and c["sent_at"] is not None  # the Date header has to agree: INTERNALDATE alone never decides "sent"
+                and c["sent_at"]
+                is not None  # the Date header has to agree: INTERNALDATE alone never decides "sent"
             ]
             # dated before it was last seen in Drafts by either clock: by hand, however the other says
-            early = [c for c in full if any(d < high for d in dates(c)) if high is not None]
+            early = [
+                c for c in full if any(d < high for d in dates(c)) if high is not None
+            ]
             pending.append((record, near, full, early, floor))
     taken: dict[
         str, int

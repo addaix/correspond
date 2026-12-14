@@ -1381,7 +1381,9 @@ def sync(
                      "summary": "drafts: did not run", "failed": ["drafts"],
                      "needs_operator": True, "blocked": True, "attention": False, "counts": {}}  # fmt: skip
         lines += shown["lines"]
-        needs_operator = needs_operator or shown["blocked"]  # not a draft only a person can settle: that is `attention`, and must not turn a retryable failure into exit 2
+        needs_operator = (
+            needs_operator or shown["blocked"]
+        )  # not a draft only a person can settle: that is `attention`, and must not turn a retryable failure into exit 2
         attention = shown["attention"]
         if shown["failed"]:
             failed += shown["failed"]
