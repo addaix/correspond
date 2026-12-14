@@ -98,12 +98,18 @@ def _iso(m, today):
         return None
 
 
-@_on(r"(?:the\s+)?(?P<d>\d{1,2})(?:st|nd|rd|th|er)?\s+(?:of\s+)?(?P<mon>" + _MONTH + r")\.?(?:\s+(?P<y>\d{4}))?")
+@_on(
+    r"(?:the\s+)?(?P<d>\d{1,2})(?:st|nd|rd|th|er)?\s+(?:of\s+)?(?P<mon>"
+    + _MONTH
+    + r")\.?(?:\s+(?P<y>\d{4}))?"
+)
 def _day_month(m, today):
     return _calendar(m, today)
 
 
-@_on(r"(?P<mon>" + _MONTH + r")\.?\s+(?P<d>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?P<y>\d{4}))?")
+@_on(
+    r"(?P<mon>" + _MONTH + r")\.?\s+(?P<d>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?P<y>\d{4}))?"
+)
 def _month_day(m, today):
     return _calendar(m, today)
 
@@ -124,12 +130,18 @@ def _calendar(m: re.Match, today: date) -> date | None:
     return REJECT  # a date already past is no due date
 
 
-@_on(r"next\s+(?:" + _DAY + r")|next week|next month|la semaine prochaine|le mois prochain|lundi prochain")
+@_on(
+    r"next\s+(?:"
+    + _DAY
+    + r")|next week|next month|la semaine prochaine|le mois prochain|lundi prochain"
+)
 def _vague(m, today):
     return None  # the day it means is a guess: no date
 
 
-@_on(r"(?:the\s+)?end of (?:the\s+)?(?:day|today)|eod|tonight|today|this evening|aujourd'hui|ce soir")
+@_on(
+    r"(?:the\s+)?end of (?:the\s+)?(?:day|today)|eod|tonight|today|this evening|aujourd'hui|ce soir"
+)
 def _today(m, today):
     return today
 
@@ -205,7 +217,9 @@ _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\w)@\w+")
 def _clean(gist: str) -> str:
     gist = _ADDRESS.sub(" ", gist.replace(_DOT, "."))
     gist = re.sub(r"\s+([,;:])", r"\1", " ".join(gist.split())).strip(" ,;:.!-–—")
-    gist = re.sub(r"(?i)(?:\s+(?:to|and|or|at|cc|with|for|à|et|ou|pour|avec))+$", "", gist)  # what an address left behind
+    gist = re.sub(
+        r"(?i)(?:\s+(?:to|and|or|at|cc|with|for|à|et|ou|pour|avec))+$", "", gist
+    )  # what an address left behind
     words = gist.split()
     cut = len(words) > MAX_GIST_WORDS
     gist = " ".join(words[:MAX_GIST_WORDS])
@@ -238,7 +252,7 @@ def _dated(sentence: str, today: date) -> tuple[str, date | None]:
     chosen = led if led else found
     if len(chosen) != 1:
         return sentence, None
-    (match, day), = chosen
+    ((match, day),) = chosen
     return sentence[: match.start()] + " " + sentence[match.end() :], (
         day if day is None or day >= today else None  # a day already past is no due date
     )
@@ -255,7 +269,9 @@ def find(text: str, *, now: datetime, tz: tzinfo | None = None) -> list[dict]:
     today = (now.astimezone(tz) if tz else now).date()
     found: list[dict] = []
     seen: set[tuple] = set()
-    stripped = _ABBREVIATION.sub(lambda m: m.group(1) + _DOT, strip_text(text or "", STRIPPED))
+    stripped = _ABBREVIATION.sub(
+        lambda m: m.group(1) + _DOT, strip_text(text or "", STRIPPED)
+    )
     for sentence in _SENTENCE_END.split(stripped):
         if "?" in sentence or _CONDITIONAL.match(sentence):
             continue
@@ -281,6 +297,10 @@ def find(text: str, *, now: datetime, tz: tzinfo | None = None) -> list[dict]:
             continue
         seen.add(key)
         found.append(
-            {"gist": gist, **({"complete_by": due.isoformat()} if due else {}), "basis": BASIS}
+            {
+                "gist": gist,
+                **({"complete_by": due.isoformat()} if due else {}),
+                "basis": BASIS,
+            }
         )
     return found[:MAX_PROMISES]

@@ -376,7 +376,9 @@ class ConversationRef:
         if "channel" not in data:
             return cls.parse(data["ref"])
         parent = data.get("parent")
-        audience = data.get("audience")  # stored data from a newer version: unknown, not a failure
+        audience = data.get(
+            "audience"
+        )  # stored data from a newer version: unknown, not a failure
         return cls(
             channel=data["channel"],
             id=data.get("id", ""),

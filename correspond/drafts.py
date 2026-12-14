@@ -179,7 +179,9 @@ def _promises_of(
     clock is UTC; an injected ``now`` is read as given).
     """
     found = promises.find(
-        record.get("text") or "", now=sent_at, tz=sent_at.astimezone().tzinfo if local else None
+        record.get("text") or "",
+        now=sent_at,
+        tz=sent_at.astimezone().tzinfo if local else None,
     )
     if found and deidentify == "configured":
         try:
@@ -193,7 +195,9 @@ def _promises_of(
         try:
             cleaned = deidentify([p["gist"] for p in found], learn=True)
             if not isinstance(cleaned, list) or len(cleaned) != len(found):
-                raise CorrespondError("the de-identifier did not return one text per gist")
+                raise CorrespondError(
+                    "the de-identifier did not return one text per gist"
+                )
         except Exception as error:  # noqa: BLE001 - the message is out; a gist in clear is not kept
             record["promises"] = []
             record["promises_error"] = f"{type(error).__name__}: {error}"

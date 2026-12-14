@@ -1312,12 +1312,7 @@ class Slack:
             found = self._replies(channel, thread, token, oldest=oldest, newest=count)
         else:
             found = self._history(channel, token, oldest=oldest, limit=count)
-        self._archive_messages(
-            [
-                (self._channel_ref(channel), d)
-                for d in found
-            ]
-        )
+        self._archive_messages([(self._channel_ref(channel), d) for d in found])
         messages = [
             self._message(ref, data, token)
             for data in found
@@ -1567,10 +1562,7 @@ class Slack:
             )[0]
             kept[(channel, ts)] = {**match, "thread_ts": thread or match.get("thread_ts")}
         ordered = sorted(kept.items(), key=lambda item: float(item[0][1]))
-        return [
-            (self._channel_ref(c), d)
-            for (c, _), d in ordered
-        ], end
+        return [(self._channel_ref(c), d) for (c, _), d in ordered], end
 
     def _walk_since(self, token: str, position: float) -> tuple[list, float]:
         conversations, cursor = [], None

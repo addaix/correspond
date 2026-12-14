@@ -221,7 +221,9 @@ class Discord:
         self.http = http
         self._backend = backend
         self._channel_records: dict[str, Mapping[str, Any]] = {}
-        self._direct_audiences: dict[str, str] = {}  # a direct channel's answer, kept even when the lookup failed
+        self._direct_audiences: dict[
+            str, str
+        ] = {}  # a direct channel's answer, kept even when the lookup failed
         self._guild_channels: dict[str, tuple[float, list[dict]]] = {}
 
     @property
@@ -436,9 +438,9 @@ class Discord:
             return AUDIENCE_GROUP
         if conversation.id not in self._direct_audiences:
             try:
-                kind = str(
-                    self._channel_record(conversation).get("type") or ""
-                ).rsplit(".", 1)[-1]
+                kind = str(self._channel_record(conversation).get("type") or "").rsplit(
+                    ".", 1
+                )[-1]
             except (ChannelError, AttributeError, TypeError):
                 kind = ""
             self._direct_audiences[conversation.id] = {
