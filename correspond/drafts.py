@@ -608,6 +608,15 @@ def mark(
             from correspond.stores import sent_store
 
             log = sent_store()
+        if isinstance(sent, str):  # a copy is one draft's: a slipped paste must not make two claim it
+            mine = record.get("sent")
+            claimed = {
+                r.get("message_id") for k, r in records.items() if k != draft_id and isinstance(r, Mapping)
+            } | {
+                e.get("message_id") for k, e in log.items() if k != mine and isinstance(e, Mapping)
+            }
+            if message_id in claimed:
+                return _failure(f"{message_id} is already another draft's or log entry's sent copy", "validation")
         # the earliest it could have gone: replies are read from there (the operator may mark it days later)
         went = (record.get("mailbox") or {}).get("last_in_drafts") or record.get("created_at") or current.isoformat()
         _promises_of(record, sent_at=parse_time(went) or current, deidentify=deidentify, local=False)
@@ -885,6 +894,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     fd = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as handle:
         handle.write(secrets.token_hex(HASH_KEY_BYTES))
+    theirs = False  # ``aside`` holds a key another run made: it is that key's only name until it is in place
     try:
         if empty:  # one run only takes the empty file aside; the others then find a key or link theirs
             taken = path.with_name(f".{path.name}.empty.{secrets.token_hex(4)}")
@@ -897,6 +907,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                     aside.write_text(
                         taken.read_text(encoding="ascii"), encoding="ascii"
                     )  # theirs, not a new one: the link below puts it back
+                    theirs = True
                 # only now: if the copy above failed, ``taken`` is the key's one name and stays
                 taken.unlink(missing_ok=True)  # an empty leftover, or a key now held by ``aside``
         os.link(aside, path)  # fails if another run linked its key first: that one wins
@@ -914,7 +925,17 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
                 handle.write(aside.read_text(encoding="ascii"))
     finally:
         if aside.exists():
-            os.unlink(aside)  # the key's own name stays
+            try:
+                placed = path.read_bytes() == aside.read_bytes()
+            except OSError:
+                placed = False
+            if placed or not theirs:
+                os.unlink(aside)  # the key's own name stays
+            else:
+                raise CorrespondError(
+                    f"another run's key could not be put back at {path}: it is kept at {aside}; "
+                    "move it to that name by hand"
+                )
     key = read()
     if not key:  # never hash with no key: those hashes could be reversed
         raise CorrespondError(
@@ -1097,8 +1118,8 @@ def _observe(
 
         if mid in (seen.get("in_sent") or {}) or mid in scanned:
             hit = (seen.get("in_sent") or {}).get(mid) or {
-                "sent_at": scanned[mid]["sent_at"].isoformat()
-                if scanned[mid].get("sent_at")
+                "sent_at": (scanned[mid]["sent_at"] or scanned[mid].get("stored_at")).isoformat()
+                if scanned[mid].get("sent_at") or scanned[mid].get("stored_at")
                 else None
             }
             found[rid] = {
@@ -1134,13 +1155,13 @@ def _observe(
                 continue
             floor, high = _floor(record, low=True), _floor(record, last_read)
 
-            def when(c: Mapping[str, Any]) -> datetime | None:
-                """When the copy reached Sent: the server's own INTERNALDATE, else the sender's Date header."""
-                return c.get("stored_at") or c["sent_at"]
+            def dates(c: Mapping[str, Any]) -> list[datetime]:
+                """The two times a copy carries: the sender's Date header and the server's INTERNALDATE. Neither is trusted alone (a clock, a client's APPEND, a migration move them)."""
+                return [d for d in (c["sent_at"], c.get("stored_at")) if d is not None]
 
             def after(c: Mapping[str, Any], then: datetime | None) -> bool:
-                """Whether the copy is dated at or after ``then``. A copy with no date at all is taken as after: it may be it, so it goes to a person (never to ``full``, which needs a date)."""
-                return then is None or when(c) is None or when(c) >= then
+                """Whether the copy may be dated at or after ``then``: either date is, or it has none (it may be it, so it goes to a person; never to ``full``, which needs a date). A second date only widens what a person looks at."""
+                return then is None or not dates(c) or any(d >= then for d in dates(c))
 
             dated = [c for c in candidates if after(c, floor)]
             made = parse_time(record.get("created_at"))
@@ -1148,8 +1169,7 @@ def _observe(
 
             def reached(c: Mapping[str, Any]) -> bool:
                 """Whether other text to its people counts as maybe-this-draft: either date (the sender's, or the server's INTERNALDATE) is from when the draft was made on, or there is none. INTERNALDATE only widens what a person looks at: a client may set it (APPEND, a migration), so it never narrows what the Date header says."""
-                dates = [d for d in (c.get("stored_at"), c["sent_at"]) if d is not None]
-                return made is None or not dates or any(d >= made for d in dates)
+                return after(c, made)
 
             # the same text from the day of slack; other text to its people from when it was made: a copy's
             # Date is the sender's (an offline phone dates it when tapped), so one dated before the draft was
@@ -1176,9 +1196,10 @@ def _observe(
                 and mine["text"]
                 and c["text"] == mine["text"]
                 and c["files"] == mine["files"]
-                and when(c) is not None
+                and dates(c)
             ]
-            early = [c for c in full if not after(c, high)]
+            # dated before it was last seen in Drafts by either clock: by hand, however the other says
+            early = [c for c in full if any(d < high for d in dates(c)) if high is not None]
             pending.append((record, near, full, early, floor))
     taken: dict[
         str, int
@@ -1215,7 +1236,9 @@ def _observe(
                 "state": "sent",
                 "by": "fallback",
                 "message_id": copy["message_id"],
-                "sent_at": copy["sent_at"].isoformat() if copy["sent_at"] else None,
+                "sent_at": (copy["sent_at"] or copy.get("stored_at")).isoformat()
+                if copy["sent_at"] or copy.get("stored_at")
+                else None,
                 "reason": f"one message in {sent_folder!r} on its thread, to its recipients, after it was drafted, has its text and files (its Message-ID was rewritten)",
             }
         elif full:

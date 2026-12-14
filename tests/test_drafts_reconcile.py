@@ -1082,3 +1082,64 @@ def test_a_by_hand_draft_never_turns_a_retryable_sync_failure_into_exit_2():
     assert shown["attention"] and not shown["blocked"] and shown["needs_operator"]
     failing = tools._drafts_report({"accounts": [{"account": "email", "ok": False, "error": "x", "retryable": False}]})
     assert failing["blocked"] and not failing["attention"]
+
+
+def test_two_clocks_never_decide_what_one_would_send_to_a_person(mailbox):
+    """INTERNALDATE agreeing with the draft cannot turn a Date-says-early copy into 'sent'; far before it cannot hide a copy."""
+    record = _made(mailbox)
+    _sync(mailbox)
+    _sync(mailbox, now=LATER + timedelta(minutes=30))  # last seen in Drafts then
+    box = mailbox["box"]
+    box.take("[Gmail]/Drafts", record["message_id"])
+    # the same text, a rewritten Message-ID, dated before the draft was last seen by its Date, stored after by the server
+    box.put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<rewritten@x.example.org>", date=LATER + timedelta(minutes=5)),
+            stored=LATER + timedelta(minutes=40))  # fmt: skip
+    entry = _sync(mailbox, now=LATER + timedelta(hours=1))["accounts"][0]
+    assert entry["sent"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_a_copy_whose_server_date_is_long_before_the_draft_but_whose_date_header_is_after_is_not_dropped(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("Something else entirely.", message_id="<else@x.example.org>"),
+                       stored=NOW - timedelta(hours=30))  # fmt: skip
+    entry = _discard(mailbox)["accounts"][0]
+    assert entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_draft_mark_sent_refuses_a_message_id_another_record_holds(mailbox):
+    one = _made(mailbox)
+    other = {**mailbox["store"][one["id"]], "id": "other", "message_id": "<taken@x.example.org>"}
+    mailbox["store"]["other"] = other
+    out = drafts.mark(one["id"], sent="<taken@x.example.org>", store=mailbox["store"], sent_log=mailbox["log"])
+    assert out["error_kind"] == "validation" and mailbox["store"][one["id"]]["state"] != "sent"
+
+
+def test_a_key_another_run_made_is_kept_when_it_cannot_be_put_back(tmp_path, monkeypatch):
+    path = tmp_path.joinpath(*drafts.HASH_KEY_FILE)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")  # a run died while writing it
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_TRIES", 1)
+    monkeypatch.setattr(drafts, "_EMPTY_KEY_WAIT", 0)
+    theirs = "ab" * drafts.HASH_KEY_BYTES
+    real_rename = os.rename
+
+    def another_run_wrote_it_meanwhile(src, dst):
+        real_rename(src, dst)
+        if str(src) == str(path):
+            open(dst, "w").write(theirs)  # their key lands in the file just taken aside
+
+    monkeypatch.setattr(os, "rename", another_run_wrote_it_meanwhile)
+    monkeypatch.setattr(os, "link", lambda *a, **k: (_ for _ in ()).throw(PermissionError("no links")))
+    real_open = os.open
+
+    def no_room(p, flags, *a, **k):
+        if str(p) == str(path) and flags & os.O_CREAT:
+            raise OSError(28, "no space")
+        return real_open(p, flags, *a, **k)
+
+    monkeypatch.setattr(os, "open", no_room)
+    with pytest.raises(drafts.CorrespondError, match="kept at"):
+        drafts.hash_key(data_dir=tmp_path)
+    kept = [p for p in path.parent.iterdir() if p.read_text() == theirs]
+    assert kept, "their key must still exist under some name"
