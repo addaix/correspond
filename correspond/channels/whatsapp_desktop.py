@@ -55,7 +55,10 @@ from pathlib import Path
 from typing import Any
 
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement
+from correspond import conversation_audience
 from correspond.model import (
+    AUDIENCE_GROUP,
+    AUDIENCE_ONE,
     Attachment,
     Audience,
     Authenticity,
@@ -360,7 +363,12 @@ class WhatsAppDesktop:
             return ConversationRef(channel=self.name, id=ALL_CHATS, kind="account")
         if JID_RE.match(text):
             kind = "group" if text.endswith("@g.us") else "chat"
-            return ConversationRef(channel=self.name, id=text, kind=kind)
+            return ConversationRef(
+                channel=self.name,
+                id=text,
+                kind=kind,
+                audience=conversation_audience.whatsapp(text),
+            )
         return ConversationRef(channel=self.name, id=text, kind="chat")
 
     def resolve(self, ref: ConversationRef) -> ConversationRef:
@@ -382,6 +390,7 @@ class WhatsAppDesktop:
             channel=self.name,
             id=jid,
             kind="group" if jid.endswith("@g.us") else "chat",
+            audience=conversation_audience.whatsapp(jid),
         )
 
     @contextmanager
@@ -496,6 +505,8 @@ class WhatsAppDesktop:
             channel=self.name,
             id=chat_jid or str(session_pk),
             kind="group" if group else "chat",
+            # The store's own session type says whether a chat is a group.
+            audience=AUDIENCE_GROUP if group else AUDIENCE_ONE,
             parent=asked
             or _named(
                 chat_name,

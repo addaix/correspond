@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement
+from correspond import conversation_audience
 from correspond.model import (
     Attachment,
     Audience,
@@ -134,7 +135,12 @@ class WhatsAppLinked:
                 f"a WhatsApp chat through wacli is {self.name}:* (every chat) or {self.name}:<jid>, such as {self.name}:15550000000@s.whatsapp.net or {self.name}:<id>@g.us",
             )
         kind = "group" if text.endswith("@g.us") else "chat"
-        return ConversationRef(channel=self.name, id=text, kind=kind)
+        return ConversationRef(
+            channel=self.name,
+            id=text,
+            kind=kind,
+            audience=conversation_audience.whatsapp(text),
+        )
 
     def audience(self, ref: ConversationRef, *, draft: Any = None) -> Audience:
         """Who reads a chat, from its kind alone: a person's chat is named, a group's a group."""
@@ -253,7 +259,12 @@ class WhatsAppLinked:
     def _message(self, row: dict) -> Message:
         chat = str(row.get("ChatJID") or "")
         kind = "group" if chat.endswith("@g.us") else "chat"
-        conversation = ConversationRef(channel=self.name, id=chat, kind=kind)
+        conversation = ConversationRef(
+            channel=self.name,
+            id=chat,
+            kind=kind,
+            audience=conversation_audience.whatsapp(chat),
+        )
         media = row.get("MediaType") or None
         text = row.get("Text") or row.get("DisplayText") or row.get("MediaCaption") or ""
         return Message(

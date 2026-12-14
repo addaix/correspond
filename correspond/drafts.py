@@ -53,6 +53,7 @@ from collections.abc import Iterable, Mapping, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any
 
+from correspond import promises
 from correspond.errors import ChannelError, CorrespondError
 from correspond.model import Attachment, ConversationRef, Draft, SendResult, parse_time
 
@@ -661,6 +662,8 @@ def send_draft(
     if dry_run:
         return result
     if result.ok:
+        # what the message promised, as gists with dates: read before the text is dropped
+        record["promises"] = promises.find(record.get("text") or "", now=current)
         record.pop("text", None)
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
