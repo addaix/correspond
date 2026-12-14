@@ -453,9 +453,7 @@ def _inline_images(message: EmailMessage) -> list[dict]:
     for part in message.walk():
         cid = str(part.get("Content-ID") or "").strip().strip("<>").strip()
         if cid and part.get_content_maintype() == "image":
-            found.append(
-                {"cid": cid, "size": len(part.get_payload(decode=True) or b"")}
-            )
+            found.append({"cid": cid, "size": len(part.get_payload(decode=True) or b"")})
     return found
 
 
@@ -899,7 +897,11 @@ class Email:
                 "uid": uid,
                 "references": references,
                 **({"html": html} if html is not None else {}),
-                **({"inline_images": inline} if (inline := _inline_images(parsed)) else {}),
+                **(
+                    {"inline_images": inline}
+                    if (inline := _inline_images(parsed))
+                    else {}
+                ),
                 **_list_headers(parsed),
             },
         )

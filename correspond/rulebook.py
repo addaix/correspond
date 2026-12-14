@@ -117,6 +117,7 @@ MOVED_MATCH = "message(s) from others"
 class _Moved(str):
     """A match that says others wrote since the draft: the finding carrying one is marked ``moved``, whatever its wording."""
 
+
 #: An inline image drawn narrower or lower than this (pixels) is a logo or a banner, not a pasted screenshot.
 MIN_SCREENSHOT_WIDTH, MIN_SCREENSHOT_HEIGHT = 200, 150
 #: How many of the latest text pieces are joined to read it (an image costs no more than that).
@@ -538,7 +539,9 @@ def html_text(
                         linked=bool(self.in_link),
                     )
                 ):
-                    links.append(values["src"])  # a part of this message (its size is checked)
+                    links.append(
+                        values["src"]
+                    )  # a part of this message (its size is checked)
             if tag in _HTML_VOID:
                 return
             if tag == "a":
@@ -580,9 +583,7 @@ def html_text(
                 self.label += data.translate(_ZERO_WIDTH)
                 label = self.label.strip()
                 if label:
-                    if _OUTLOOK_FROM.match(
-                        label
-                    ):  # Outlook's header: the rest is quoted
+                    if _OUTLOOK_FROM.match(label):  # Outlook's header: the rest is quoted
                         del self.parts[self.header_at :]
                         if links is not None:
                             del links[self.links_at :]
@@ -780,7 +781,8 @@ def _is_decoration(values: Mapping[str, str], before: str, *, linked: bool) -> b
         return True
     style = values.get("style", "")
     if "hidden" in values or re.search(
-        r"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)", style
+        r"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)",
+        style,
     ):
         return True
     return linked or bool(_SIGN_OFF.search(before))
@@ -893,7 +895,9 @@ def _staleness(spec, subject, rulebook) -> list[str]:
         raise RulebookError("the record's newer_messages must be a list")
     if newer:
         since = record.get("seen_through")
-        return [_Moved(f"{len(newer)} {MOVED_MATCH}" + (f" after {since}" if since else ""))]
+        return [
+            _Moved(f"{len(newer)} {MOVED_MATCH}" + (f" after {since}" if since else ""))
+        ]
     if record.get("state") == "stale":
         return [f"the record is stale ({record.get('stale_reason') or 'marked stale'})"]
     return []
@@ -1551,7 +1555,9 @@ class Verdict:
         if not self.blocked:
             return None
         moved = [f for f in self.blocking if f.rule == MOVED_RULE]
-        if moved and len(moved) == len(self.blocking) and any(f.moved for f in moved):  # others wrote, and nothing else is wrong with the text
+        if (
+            moved and len(moved) == len(self.blocking) and any(f.moved for f in moved)
+        ):  # others wrote, and nothing else is wrong with the text
             return "conversation_moved"
         return "rulebook"
 
