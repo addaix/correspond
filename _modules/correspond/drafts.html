@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
+    <script src="../../_static/documentation_options.js?v=1b335f87"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.97" />
+  <meta name="docsearch:version" content="0.0.98" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1950,9 +1950,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">fingerprint</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text_key"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
         <span class="n">at</span><span class="o">=</span><span class="n">parse_time</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_at"</span><span class="p">))</span> <span class="ow">or</span> <span class="n">now</span><span class="p">,</span>
         <span class="n">rests_on</span><span class="o">=</span><span class="n">REPLY_REFERENCE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span>
+        <span class="n">idempotency_key</span><span class="o">=</span><span class="n">_attempt_key</span><span class="p">(</span><span class="n">record</span><span class="p">),</span>
     <span class="p">)</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span>  <span class="c1"># before the relabel: a failure there still leaves the record pointing at its entry</span>
     <span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">sent_log</span><span class="p">[</span><span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]],</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="n">by</span><span class="p">}</span>
-    <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">made</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_apply</span><span class="p">(</span>

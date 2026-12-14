@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
+    <script src="../../_static/documentation_options.js?v=1b335f87"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.97" />
+  <meta name="docsearch:version" content="0.0.98" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2341,7 +2341,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">SENT</span><span class="p">:</span>
         <span class="n">earlier</span> <span class="o">=</span> <span class="n">SendResult</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{</span><span class="o">**</span><span class="n">base</span><span class="p">,</span> <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="o">**</span><span class="n">earlier</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span>
+            <span class="c1"># a replay is a plain replay: the read-back that settled the first one is not this one's</span>
+            <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">earlier</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"idempotency_outcome"</span><span class="p">},</span>
             <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span>
             <span class="s2">"idempotency"</span><span class="p">:</span> <span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"already sent (attempted at </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'attempted_at'</span><span class="p">)</span><span class="si">}</span><span class="s2">): not sent again"</span>

@@ -1,4 +1,4 @@
-> built 2026-12-14 05:51 UTC from a33489b (main) · correspond 0.0.97. Details: build_info.json
+> built 2026-12-14 05:56 UTC from f064e06 (main) · correspond 0.0.98. Details: build_info.json
 
 # index.html.md
 
@@ -8423,7 +8423,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-14 05:51 UTC** from commit <a href="https://github.com/addaix/correspond/commit/a33489b624074c0457b236f4bd4c57e2a6b21fe0"><code>a33489b</code></a> on branch <code>main</code>, for **correspond 0.0.97** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 05:56 UTC** from commit <a href="https://github.com/addaix/correspond/commit/f064e06d447700afa17e1934dc856c490972dade"><code>f064e06</code></a> on branch <code>main</code>, for **correspond 0.0.98** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8432,7 +8432,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/a33489b624074c0457b236f4bd4c57e2a6b21fe0"><code>a33489b624074c0457b236f4bd4c57e2a6b21fe0</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/f064e06d447700afa17e1934dc856c490972dade"><code>f064e06d447700afa17e1934dc856c490972dade</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -8443,9 +8443,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49222278572">49222278572</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49222887059">49222887059</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a33489b624074c0457b236f4bd4c57e2a6b21fe0</code> (in the history of the built commit) |
+| Event commit | <code>f064e06d447700afa17e1934dc856c490972dade</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8470,13 +8470,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.97/">0.0.97</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.98/">0.0.98</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout a33489b624074c0457b236f4bd4c57e2a6b21fe0
+git checkout f064e06d447700afa17e1934dc856c490972dade
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

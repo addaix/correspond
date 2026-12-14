@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
+    <script src="../../_static/documentation_options.js?v=1b335f87"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.97" />
+  <meta name="docsearch:version" content="0.0.98" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -830,6 +830,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">_Moved</span><span class="p">(</span><span class="nb">str</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A match that says others wrote since the draft: the finding carrying one is marked ``moved``, whatever its wording."""</span>
+
 
 <span class="c1">#: An inline image drawn narrower or lower than this (pixels) is a logo or a banner, not a pasted screenshot.</span>
 <span class="n">MIN_SCREENSHOT_WIDTH</span><span class="p">,</span> <span class="n">MIN_SCREENSHOT_HEIGHT</span> <span class="o">=</span> <span class="mi">200</span><span class="p">,</span> <span class="mi">150</span>
@@ -1260,7 +1261,9 @@ window.runMermaid = runMermaid;</script>
                         <span class="n">linked</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_link</span><span class="p">),</span>
                     <span class="p">)</span>
                 <span class="p">):</span>
-                    <span class="n">links</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s2">"src"</span><span class="p">])</span>  <span class="c1"># a part of this message (its size is checked)</span>
+                    <span class="n">links</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                        <span class="n">values</span><span class="p">[</span><span class="s2">"src"</span><span class="p">]</span>
+                    <span class="p">)</span>  <span class="c1"># a part of this message (its size is checked)</span>
             <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_VOID</span><span class="p">:</span>
                 <span class="k">return</span>
             <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"a"</span><span class="p">:</span>
@@ -1302,9 +1305,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">+=</span> <span class="n">data</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">_ZERO_WIDTH</span><span class="p">)</span>
                 <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">label</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">_OUTLOOK_FROM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span>
-                        <span class="n">label</span>
-                    <span class="p">):</span>  <span class="c1"># Outlook's header: the rest is quoted</span>
+                    <span class="k">if</span> <span class="n">_OUTLOOK_FROM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>  <span class="c1"># Outlook's header: the rest is quoted</span>
                         <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="p">:]</span>
                         <span class="k">if</span> <span class="n">links</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                             <span class="k">del</span> <span class="n">links</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">links_at</span> <span class="p">:]</span>
@@ -1503,7 +1504,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="n">style</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
     <span class="k">if</span> <span class="s2">"hidden"</span> <span class="ow">in</span> <span class="n">values</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
-        <span class="sa">r</span><span class="s2">"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)"</span><span class="p">,</span> <span class="n">style</span>
+        <span class="sa">r</span><span class="s2">"(?i)display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)"</span><span class="p">,</span>
+        <span class="n">style</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="kc">True</span>
     <span class="k">return</span> <span class="n">linked</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_SIGN_OFF</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">))</span>
@@ -1616,7 +1618,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="n">RulebookError</span><span class="p">(</span><span class="s2">"the record's newer_messages must be a list"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">newer</span><span class="p">:</span>
         <span class="n">since</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seen_through"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">_Moved</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">newer</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">MOVED_MATCH</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" after </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="s2">""</span><span class="p">))]</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">_Moved</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">newer</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">MOVED_MATCH</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" after </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="p">]</span>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"stale"</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"the record is stale (</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'stale_reason'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'marked stale'</span><span class="si">}</span><span class="s2">)"</span><span class="p">]</span>
     <span class="k">return</span> <span class="p">[]</span>
@@ -2324,7 +2328,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocked</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">moved</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">blocking</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">rule</span> <span class="o">==</span> <span class="n">MOVED_RULE</span><span class="p">]</span>
-        <span class="k">if</span> <span class="n">moved</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">moved</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">blocking</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">moved</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">moved</span><span class="p">):</span>  <span class="c1"># others wrote, and nothing else is wrong with the text</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">moved</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">moved</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">blocking</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">moved</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">moved</span><span class="p">)</span>
+        <span class="p">):</span>  <span class="c1"># others wrote, and nothing else is wrong with the text</span>
             <span class="k">return</span> <span class="s2">"conversation_moved"</span>
         <span class="k">return</span> <span class="s2">"rulebook"</span>
 
