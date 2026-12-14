@@ -125,7 +125,7 @@ A short name for a key, kept in each record it hashed: a record kept under anoth
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, store=None, registry=None, rulebook=None, now=None)
+### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, deidentify='configured', now=None)
 
 Record what an agent or the operator established about a draft, and recompute its state.
 
@@ -133,8 +133,14 @@ Record what an agent or the operator established about a draft, and recompute it
 precondition (its text, or its 1-based number) to whether it is met; `abandon` ends
 the record. `retry` reopens a `failed` record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
-one stays bound to the attempt that may have gone out). A sent or abandoned record
-changes no more.
+one stays bound to the attempt that may have gone out). `sent` is the way out of a
+record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
+went: the sent copy’s `Message-ID` (`True` keeps the draft’s own, which a copy the
+mailbox could not match does not carry: give the copy’s). The record becomes `sent`
+(no text kept, its promises read first) and its send-log entry is settled, dated from
+when the draft last sat in Drafts so `replies --to draft:<id>` finds the answers;
+`abandon` would have recorded the wrong state. A record found discarded can be marked
+sent (it was wrong); a sent or otherwise abandoned one changes no more.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -1,4 +1,4 @@
-> built 2026-12-14 05:56 UTC from f064e06 (main) · correspond 0.0.98. Details: build_info.json
+> built 2026-12-14 06:10 UTC from efdd08b (main) · correspond 0.0.99. Details: build_info.json
 
 # index.html.md
 
@@ -48,7 +48,7 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 
 **Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages (a dry run reads it, from the environment or the Keychain, to name only its host). With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
 
-**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell; once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and changes nothing. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
+**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry] [--sent <Message-ID>]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell; once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and changes nothing (the server’s own storage time, INTERNALDATE, only widens what a person is asked to check, next to the sender’s `Date`: neither decides alone, and a copy with no date at all is left to be checked by hand; and `draft-mark <id> --sent <Message-ID>` is how the operator settles it once they have: the record becomes `sent`, its log entry settled). A record only a person can settle is reported as `attention` by `sync` (shown, never failing the run; only a problem retrying cannot fix is `blocked`), and by `drafts-sync` as `needs_operator` with exit 0. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
 
 **Replies to what you sent.** `correspond replies <ref> [--to <message id or rests_on>] [--code ADA-12] [--since T]` answers “who replied to what I sent”: the messages by other people in the sent message’s thread (`found_by: thread`), else those written after it that hold the code as a whole word (`found_by: code`, to confirm). Python: `correspond.replies(ref, to=..., code=...)`. GitHub issue comments carry no reply link, so there only the code finds them; a Slack channel’s thread is read when the sent message has replies.
 
@@ -1780,6 +1780,7 @@ Messages in the reference’s folder (from its address or senders, if it names a
 
 What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by [`correspond.drafts.reconcile()`](_autosummary/correspond.drafts.html.md#correspond.drafts.reconcile). Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
+- Each `candidates` entry also carries `stored_at`: when the server stored the copy (INTERNALDATE, which the sender’s clock cannot move), `None` when it says nothing.
 - `in_drafts`: every `Message-ID` in Drafts, with its UIDs, and the folder’s
   `drafts_uidvalidity`. A FETCH that returns fewer drafts than the SEARCH listed
   makes Drafts unreadable rather than some drafts gone.
@@ -3535,7 +3536,7 @@ A short name for a key, kept in each record it hashed: a record kept under anoth
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, store=None, registry=None, rulebook=None, now=None)
+### correspond.drafts.mark(draft_id, , shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, deidentify='configured', now=None)
 
 Record what an agent or the operator established about a draft, and recompute its state.
 
@@ -3543,8 +3544,14 @@ Record what an agent or the operator established about a draft, and recompute it
 precondition (its text, or its 1-based number) to whether it is met; `abandon` ends
 the record. `retry` reopens a `failed` record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
-one stays bound to the attempt that may have gone out). A sent or abandoned record
-changes no more.
+one stays bound to the attempt that may have gone out). `sent` is the way out of a
+record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
+went: the sent copy’s `Message-ID` (`True` keeps the draft’s own, which a copy the
+mailbox could not match does not carry: give the copy’s). The record becomes `sent`
+(no text kept, its promises read first) and its send-log entry is settled, dated from
+when the draft last sat in Drafts so `replies --to draft:<id>` finds the answers;
+`abandon` would have recorded the wrong state. A record found discarded can be marked
+sent (it was wrong); a sent or otherwise abandoned one changes no more.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -8423,7 +8430,7 @@ The messages sent within `minutes` (a whole number, default 30) either side of t
 
 # About this build
 
-This documentation was built on **2026-12-14 05:56 UTC** from commit <a href="https://github.com/addaix/correspond/commit/f064e06d447700afa17e1934dc856c490972dade"><code>f064e06</code></a> on branch <code>main</code>, for **correspond 0.0.98** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 06:10 UTC** from commit <a href="https://github.com/addaix/correspond/commit/efdd08b5fa5635c9d2f7c94a1cd4615fa7781fdf"><code>efdd08b</code></a> on branch <code>main</code>, for **correspond 0.0.99** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8432,7 +8439,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/correspond/commit/f064e06d447700afa17e1934dc856c490972dade"><code>f064e06d447700afa17e1934dc856c490972dade</code></a> |
+| Commit              | <a href="https://github.com/addaix/correspond/commit/efdd08b5fa5635c9d2f7c94a1cd4615fa7781fdf"><code>efdd08b5fa5635c9d2f7c94a1cd4615fa7781fdf</code></a> |
 | Branch              | <code>main</code>                                                                                                                                        |
 | Tags at this commit | none                                                                                                                                                     |
 | Working tree        | clean                                                                                                                                                    |
@@ -8443,9 +8450,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/correspond</code>                                                             |
-| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49222887059">49222887059</a>    |
+| Run          | <a href="https://github.com/addaix/correspond/actions/runs/49224732447">49224732447</a>    |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f064e06d447700afa17e1934dc856c490972dade</code> (in the history of the built commit) |
+| Event commit | <code>efdd08b5fa5635c9d2f7c94a1cd4615fa7781fdf</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8470,13 +8477,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.98/">0.0.98</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.99/">0.0.99</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout f064e06d447700afa17e1934dc856c490972dade
+git checkout efdd08b5fa5635c9d2f7c94a1cd4615fa7781fdf
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

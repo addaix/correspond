@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1b335f87"></script>
+    <script src="../_static/documentation_options.js?v=bf4bdb9e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.98" />
+  <meta name="docsearch:version" content="0.0.99" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -597,6 +597,7 @@ there, or unknown). Never raises: the message already went out.</p>
 <span class="sig-name descname"><span class="pre">read_drafts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_ids</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refresh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">known</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">adopt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback_match</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#Email.read_drafts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.Email.read_drafts" title="Link to this definition">#</a></dt>
 <dd><p>What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by <a class="reference internal" href="correspond.drafts.html#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.drafts.reconcile()</span></code></a>. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.</p>
 <ul class="simple">
+<li><p>Each <code class="docutils literal notranslate"><span class="pre">candidates</span></code> entry also carries <code class="docutils literal notranslate"><span class="pre">stored_at</span></code>: when the server stored the copy (INTERNALDATE, which the sender’s clock cannot move), <code class="docutils literal notranslate"><span class="pre">None</span></code> when it says nothing.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">in_drafts</span></code>: every <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> in Drafts, with its UIDs, and the folder’s
 <code class="docutils literal notranslate"><span class="pre">drafts_uidvalidity</span></code>. A FETCH that returns fewer drafts than the SEARCH listed
 makes Drafts unreadable rather than some drafts gone.</p></li>

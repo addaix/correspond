@@ -129,6 +129,7 @@ Messages in the reference’s folder (from its address or senders, if it names a
 
 What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by [`correspond.drafts.reconcile()`](correspond.drafts.html.md#correspond.drafts.reconcile). Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
+- Each `candidates` entry also carries `stored_at`: when the server stored the copy (INTERNALDATE, which the sender’s clock cannot move), `None` when it says nothing.
 - `in_drafts`: every `Message-ID` in Drafts, with its UIDs, and the folder’s
   `drafts_uidvalidity`. A FETCH that returns fewer drafts than the SEARCH listed
   makes Drafts unreadable rather than some drafts gone.
