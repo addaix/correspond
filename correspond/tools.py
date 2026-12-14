@@ -1000,7 +1000,8 @@ def drafts_sync(account: str | None = None) -> dict:
     return {
         "ok": report["ok"],
         "accounts": report["accounts"],
-        "needs_operator": shown["needs_operator"],
+        # a record only a person can settle is shown, and fails nothing; a failure retrying cannot fix does
+        "needs_operator": shown["blocked"] or (shown["attention"] and report["ok"]),
         "attention": shown["attention"],
         "summary": shown["summary"],
         "text": "\n".join([*shown["lines"], shown["summary"]]),

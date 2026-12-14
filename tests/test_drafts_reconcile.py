@@ -967,17 +967,16 @@ def test_a_key_file_that_stays_empty_is_an_error_never_an_empty_key(tmp_path, mo
 # ------------------------------------------------------------------ the leftovers of #177 (#186)
 
 
-def test_other_text_stored_before_the_draft_was_last_seen_in_drafts_is_not_its_copy(mailbox):
-    """INTERNALDATE: a message the server stored while the draft still sat in Drafts cannot be the draft's send."""
+def test_other_text_stored_before_the_draft_was_last_seen_in_drafts_is_still_checked_by_hand(mailbox):
+    """INTERNALDATE only widens: a client may set it, and a client may save to Sent before it deletes the draft."""
     record = _made(mailbox)
     box = mailbox["box"]
-    box.put("[Gmail]/Sent Mail", _mail("Lunch on Friday?", message_id="<else@x.example.org>"),
-            stored=LATER - timedelta(minutes=30))  # fmt: skip
-    _sync(mailbox)  # a run finds the draft in Drafts: from here on, it can only be sent later
+    box.put("[Gmail]/Sent Mail", _mail("Edited in the client.", message_id="<else@x.example.org>"),
+            stored=LATER - timedelta(minutes=20))  # fmt: skip
+    _sync(mailbox)  # a run finds the draft in Drafts
     box.take("[Gmail]/Drafts", record["message_id"])
-    _sync(mailbox, now=LATER + timedelta(hours=3))
     entry = _sync(mailbox, now=LATER + timedelta(hours=3) + drafts.DISCARD_AFTER)["accounts"][0]
-    assert entry["discarded"] == [record["id"]]
+    assert entry["discarded"] == [] and [i["id"] for i in entry["by_hand"]] == [record["id"]]
 
 
 def test_other_text_stored_after_the_draft_left_drafts_is_checked_by_hand(mailbox):
@@ -1034,6 +1033,37 @@ def test_draft_mark_sent_refuses_what_is_not_a_message_id_and_a_contradiction(ma
         assert drafts.mark(record["id"], sent=bad, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
     both = drafts.mark(record["id"], sent=True, abandon=True, store=mailbox["store"], sent_log=mailbox["log"])
     assert not both["ok"] and mailbox["store"][record["id"]]["state"] not in ("sent", "abandoned") and mailbox["log"] == {}
+
+
+def test_draft_mark_sent_is_dated_from_the_drafts_not_the_marking_and_keeps_the_promises(mailbox):
+    record = _made(mailbox)
+    stored = mailbox["store"][record["id"]]
+    mailbox["store"][record["id"]] = {**stored, "text": "I'll send the figures by Friday.", "state": "drafted"}
+    marked = drafts.mark(record["id"], sent="<other@x.example.org>", store=mailbox["store"], sent_log=mailbox["log"],
+                         deidentify=None, now=LATER + timedelta(days=3))  # fmt: skip
+    kept = mailbox["store"][record["id"]]
+    assert marked["ok"] and kept["promises"] and "text" not in kept
+    (entry,) = mailbox["log"].values()
+    assert drafts.parse_time(entry["at"]) < LATER + timedelta(days=1)
+
+
+def test_draft_mark_sent_corrects_a_discard_but_not_a_retry_or_a_missing_message_id(mailbox):
+    record = _made(mailbox)
+    stored = mailbox["store"][record["id"]]
+    assert drafts.mark(record["id"], sent="<x@y.example.org>", retry=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+    mailbox["store"][record["id"]] = {k: v for k, v in stored.items() if k != "message_id"}
+    assert drafts.mark(record["id"], sent=True, store=mailbox["store"], sent_log=mailbox["log"])["error_kind"] == "validation"
+    mailbox["store"][record["id"]] = {**stored, "state": "abandoned", "discarded": True}
+    assert drafts.mark(record["id"], sent="<x@y.example.org>", store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+    assert mailbox["store"][record["id"]]["state"] == "sent"
+    mailbox["store"][record["id"]] = {**stored, "state": "abandoned"}
+    assert not drafts.mark(record["id"], sent="<x@y.example.org>", store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+
+
+def test_an_unknown_month_in_an_internaldate_is_no_date_not_a_crash():
+    from correspond.channels import mail
+
+    assert mail._internal_date(b'1 (UID 1 INTERNALDATE "01-Mai-2026 10:00:00 +0000"') is None
 
 
 def test_the_tool_marks_sent_with_a_flag_or_a_message_id(mailbox, monkeypatch, tmp_path):
