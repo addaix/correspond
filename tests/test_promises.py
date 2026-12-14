@@ -31,7 +31,7 @@ def _one(text, now=MONDAY):
         ("I'll send it by the end of the month.", "Send it", "2026-12-31"),
         ("By Friday I'll send the deck.", "Send the deck", "2026-12-18"),
         ("I'm going to review the draft before Thursday", "Review the draft", "2026-12-17"),
-        ("Je vous enverrai le devis demain.", "Enverrai le devis", "2026-12-15"),
+        ("Je vous enverrai le devis demain.", "Vous enverrai le devis", "2026-12-15"),
         ("Nous confirmerons d'ici vendredi.", "Confirmerons", "2026-12-18"),
     ],
 )
@@ -141,7 +141,7 @@ def test_not_every_will_is_a_promise(text):
 
 def test_a_gist_never_holds_an_address_or_a_handle_and_is_cut_to_two_hundred_characters():
     found = _one("I'll send the report to ada@example.org and @ada by Friday.")
-    assert found["gist"] == "Send the report to and" and "@" not in str(found)
+    assert found["gist"] == "Send the report" and "@" not in str(found)
     gist = _one("I'll " + " ".join(["extraordinarily"] * 24))["gist"]
     assert len(gist) <= promises.MAX_GIST_CHARS and gist.endswith("…")
 
@@ -195,3 +195,76 @@ def test_a_draft_sent_from_the_mail_client_keeps_its_promises_dated_from_the_sen
     )  # fmt: skip
     assert what == "sent" and "text" not in record
     assert record["promises"] == [{"gist": "Send the numbers", "complete_by": "2026-12-11", "basis": "inferred"}]
+
+
+# ------------------------------------------------------------ the second review of #191
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Nous allons recevoir les documents lundi.",
+        "Je vais partir en vacances demain.",
+        "Je mangerai demain.",
+        "I'll pass, thanks.",
+        "I'll take that as a no.",
+        "lol I'll die if this works",
+        "I'll call you when I land.",
+        "I'll may send it.",
+    ],
+)
+def test_a_future_tense_that_commits_no_one_is_not_a_promise(text):
+    assert promises.find(text, now=MONDAY) == []
+
+
+@pytest.mark.parametrize(
+    "text, gist, due",
+    [
+        ("Je t'appellerai samedi.", "T'appellerai", "2026-12-19"),
+        ("Nous livrerons le 15 janvier.", "Livrerons", "2027-01-15"),
+        ("Je lui dirai demain.", "Lui dirai", "2026-12-15"),
+        ("Je vais vous envoyer le devis lundi.", "Vous envoyer le devis", "2026-12-21"),
+    ],
+)
+def test_a_french_gist_keeps_the_object_the_promise_is_made_to(text, gist, due):
+    assert _one(text) == {"gist": gist, "complete_by": due, "basis": "inferred"}
+
+
+@pytest.mark.parametrize(
+    "text, due",
+    [
+        ("I'll send it by Dec 1.", None),  # a date just passed is not next year's
+        ("I'll send it by Dec 20.", "2026-12-20"),
+        ("I'll ship v2 on 2026-01-15.", None),  # already past
+        ("I'll send it by Jan 2.", "2027-01-02"),
+        ("I'll send it by Feb 29.", None),  # no such day in 2027
+    ],
+)
+def test_a_past_or_impossible_date_is_never_a_due_date(text, due):
+    assert _one(text).get("complete_by") == due
+
+
+def test_a_hostile_body_costs_a_bounded_time():
+    import time
+
+    started = time.perf_counter()
+    promises.find("I'll send it " + "5 Jan " * 32_000, now=MONDAY)
+    assert time.perf_counter() - started < 5
+
+
+def test_an_injected_deidentifier_reaches_the_gists_of_a_draft_sent_from_the_mail_client_and_by_send_draft():
+    registry, store, draft_id = _sent_record()
+    seen = []
+
+    def deidentify(texts, *, learn=True):
+        seen.append(texts)
+        return [t.replace("Jane Doe", "Alex Q") for t in texts]
+
+    result = drafts.send_draft(draft_id, store=store, registry=registry, sent_log={}, sends={},
+                               now=MONDAY, deidentify=deidentify)  # fmt: skip
+    assert result.ok and store[draft_id]["promises"][0]["gist"] == "Send the numbers to Alex Q" and seen
+    registry, store, draft_id = _sent_record()
+    drafts._apply(store[draft_id], {"state": "sent", "by": "message-id", "sent_at": "2026-12-09T09:00:00+00:00",
+                                    "message_id": "<x@example.org>"}, refreshed=None, sent_log={}, registry=registry,
+                  rulebook=None, key=b"k", now=MONDAY, deidentify=deidentify)  # fmt: skip
+    assert "Jane" not in str(store[draft_id]["promises"]) and "Alex Q" in str(store[draft_id]["promises"])

@@ -628,6 +628,7 @@ def send_draft(
     reason: str | None = None,
     sent_log: MutableMapping[str, Any] | None = None,
     sends: MutableMapping[str, Any] | None = None,
+    deidentify: Any = "configured",
     now: datetime | None = None,
 ) -> SendResult:
     """Send the record ``draft_id``: every send-time check runs again, against the record.
@@ -699,7 +700,7 @@ def send_draft(
         return result
     if result.ok:
         # what the message promised, as gists with dates: read before the text is dropped
-        _promises_of(record, sent_at=current, local=now is None)
+        _promises_of(record, sent_at=current, deidentify=deidentify, local=now is None)
         record.pop("text", None)
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
@@ -1226,6 +1227,7 @@ def _apply(
     key: bytes,
     now: datetime,
     last_read: datetime | None = None,
+    deidentify: Any = "configured",
 ) -> str:
     """Move ``record`` to what the mailbox shows; returns what happened (``sent``, ``discarded``, ``gone``, ``reopened``, ``rechecked``, ``unknown`` or ``unchanged``). When it leaves Drafts, ``last_read`` (the last run that found it there) is frozen into its ``mailbox`` field as ``last_in_drafts``: a sent copy is never dated before it."""
     state = seen.get("state")
@@ -1254,7 +1256,12 @@ def _apply(
             return "gone"
     if state == "sent":
         # dated from the copy's own Date: a sync may run days after the send
-        _promises_of(record, sent_at=parse_time(seen.get("sent_at")) or now, local=False)
+        _promises_of(
+            record,
+            sent_at=parse_time(seen.get("sent_at")) or now,
+            deidentify=deidentify,
+            local=False,
+        )
         record.pop("text", None)
         record["message_id"] = seen.get("message_id") or record.get("message_id")
         record["sent_via"] = "mailbox"
@@ -1592,6 +1599,7 @@ def reconcile(
                 key=key,
                 now=current,
                 last_read=last_read,
+                deidentify=deidentify,
             )
             if what != "unchanged":
                 entry[what].append(record["id"])

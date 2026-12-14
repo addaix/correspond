@@ -62,6 +62,8 @@ _LEAD = r"(?:(?P<lead>by|before|until|till|due|no later than|at the latest|avant
 
 #: Month names that are also words: a date only when written with a capital.
 _AMBIGUOUS_MONTHS = frozenset({"may", "mar"})
+#: A date written without its year is read as the next one within this many days; farther is a date just passed.
+MAX_AHEAD_DAYS = 183
 #: What a resolver answers when the phrase it matched is not a date after all.
 REJECT = object()
 
@@ -116,9 +118,10 @@ def _calendar(m: re.Match, today: date) -> date | None:
             found = date(year, month, day)
         except ValueError:
             continue
-        if found >= today or m["y"]:
-            return found
-    return None
+        if found >= today:
+            # a date without a year that is nearly a year away is a date just passed ("by Dec 1" on Dec 14)
+            return found if m["y"] or (found - today).days <= MAX_AHEAD_DAYS else REJECT
+    return REJECT  # a date already past is no due date
 
 
 @_on(r"next\s+(?:" + _DAY + r")|next week|next month|la semaine prochaine|le mois prochain|lundi prochain")
@@ -159,24 +162,36 @@ def _weekday(m, today):
 #: "I'll send", "we will confirm", "I'm going to call", "I promise to reply".
 _ENGLISH = re.compile(
     r"\b(?:I|we)(?:'ll|’ll|\s+will|\s+shall|\s*(?:am|'m|’m|are|'re|’re)\s+going\s+to|\s+promise\s+to|\s+commit\s+to)\s+"
-    r"(?!(?:probably|maybe|perhaps|possibly|hopefully|not|never|no longer|be|see|miss|love|think|hear|need|have to|might)\b)"
+    r"(?!(?:probably|maybe|perhaps|possibly|hopefully|not|never|no longer|be|see|miss|love|think|hear|need|have to|might|may|can|could|would|should|must|pass|take that|die)\b)"
     r"(?P<what>[^\n]+)",
     re.I,
 )
-#: "je vous enverrai", "nous confirmerons": a future-tense verb straight after the pronoun.
+#: Verbs that commit the speaker to do something for someone (by stem): a future tense of
+#: anything else ("je mangerai demain") is not a promise.
+_FRENCH_COMMITS = (
+    r"(?:envoy|enverr|confirm|appel|rappel|transm|fourn|livr|répond|repond|revi|fer|prépar|prepar|vérif|verif|inform|"
+    r"partag|finalis|sign|pay|rembours|valid|relanc|contact|écri|ecri|apport|ajout|corrig|termin|donn|dir|mettr|rend|"
+    r"renv|planif|organis|réserv|reserv|command|régl|regl|expéd|exped|joind|transfér|transfer)"
+)
+#: "je vous enverrai", "nous confirmerons": a future-tense verb of commitment after the pronoun
+#: (and the object pronouns, kept in the gist: "t'appellerai").
 _FRENCH = re.compile(
-    r"\b(?:je|j'|nous)\s*(?:(?:vous|te|lui|leur|t'|m'|l'|le|la|les)\s*)*"
-    r"(?!(?:ser|aur|pourr|verr|ir|saur|devr|voudr|ne)(?:ai|ons)\b|environs\b)"
-    r"(?P<what>\w+(?:rai|rons)\b[^\n]*)",
+    r"\b(?:je|j'|nous)\s*"
+    rf"(?P<what>(?:(?:vous|te|lui|leur|t'|m'|l'|le|la|les)\s*)*(?={_FRENCH_COMMITS})\w+(?:rai|rons)\b[^\n]*)",
     re.I,
 )
 #: The near future, "je vais envoyer", "nous allons confirmer".
 _FRENCH_NEAR = re.compile(
-    r"\b(?:je\s+vais|nous\s+allons)\s+(?!(?:être|etre|avoir)\b)(?P<what>\w+(?:er|ir|re)\b[^\n]*)",
+    r"\b(?:je\s+vais|nous\s+allons)\s+"
+    rf"(?P<what>(?:(?:vous|te|lui|leur)\s+)?(?={_FRENCH_COMMITS})\w+(?:er|ir|re)\b[^\n]*)",
     re.I,
 )
 #: A sentence that starts conditional is not a promise (its condition may never hold).
 _CONDITIONAL = re.compile(r"^\W*(?:if|unless|in case|should|si|sauf)\b", re.I)
+#: A condition anywhere in the sentence makes a promise's timing or existence conditional.
+_CONDITION_WORDS = r"\b(?:if|unless|when|once|as soon as|whenever|si|quand|sauf|dès que|des que|lorsque)\b"
+#: A sentence is read to this length only: a promise comes early, and a hostile body must not cost more.
+MAX_SENTENCE_CHARS = 2000
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+|\n+")
 #: A full stop after these ends no sentence ("by Dec. 20", "call Mr. Smith").
 _ABBREVIATION = re.compile(
@@ -190,6 +205,7 @@ _ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\w)@\w+")
 def _clean(gist: str) -> str:
     gist = _ADDRESS.sub(" ", gist.replace(_DOT, "."))
     gist = re.sub(r"\s+([,;:])", r"\1", " ".join(gist.split())).strip(" ,;:.!-–—")
+    gist = re.sub(r"(?i)(?:\s+(?:to|and|or|at|cc|with|for|à|et|ou|pour|avec))+$", "", gist)  # what an address left behind
     words = gist.split()
     cut = len(words) > MAX_GIST_WORDS
     gist = " ".join(words[:MAX_GIST_WORDS])
@@ -223,7 +239,9 @@ def _dated(sentence: str, today: date) -> tuple[str, date | None]:
     if len(chosen) != 1:
         return sentence, None
     (match, day), = chosen
-    return sentence[: match.start()] + " " + sentence[match.end() :], day
+    return sentence[: match.start()] + " " + sentence[match.end() :], (
+        day if day is None or day >= today else None  # a day already past is no due date
+    )
 
 
 def find(text: str, *, now: datetime, tz: tzinfo | None = None) -> list[dict]:
@@ -241,7 +259,7 @@ def find(text: str, *, now: datetime, tz: tzinfo | None = None) -> list[dict]:
     for sentence in _SENTENCE_END.split(stripped):
         if "?" in sentence or _CONDITIONAL.match(sentence):
             continue
-        sentence = sentence.replace(_DOT, ".")
+        sentence = sentence.replace(_DOT, ".")[:MAX_SENTENCE_CHARS]
         match = (
             _ENGLISH.search(sentence)
             or _FRENCH.search(sentence)
@@ -250,8 +268,8 @@ def find(text: str, *, now: datetime, tz: tzinfo | None = None) -> list[dict]:
         if not match:
             continue
         before = sentence[: match.start()]
-        if re.search(r"\b(?:if|unless|when|once|si|quand|sauf)\b", before, re.I):
-            continue  # "If I find it, I'll forward it": conditional
+        if re.search(_CONDITION_WORDS, before + " " + match["what"], re.I):
+            continue  # "If I find it, I'll forward it", "I'll call you when I land": conditional
         rest, due = _dated(match["what"], today)
         if due is None:  # the date may open the sentence: "By Friday I'll send it"
             _, due = _dated(before, today)
