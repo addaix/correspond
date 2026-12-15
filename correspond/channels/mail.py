@@ -14,6 +14,11 @@ References:
   so is an address with one of those. A folder may be named as written (``Énergie``) or as
   the server lists it in modified UTF-7 (``&AMk-nergie``); both are one reference. On a
   command line, quote a reference with ``?`` or ``&``: ``correspond read 'email:?folder=News'``.
+- A folder may also be named by its role (RFC 6154 special use), which the server says
+  whatever the account's language: ``?folder=\\Junk`` is the spam folder (Gmail's
+  ``[Gmail]/Spam``, ``[Gmail]/Pourriel``...), and ``\\Sent``, ``\\Drafts``, ``\\Trash``,
+  ``\\Archive``, ``\\All`` and ``\\Flagged`` the others. A server that marks no folder with
+  the role answers ``not_found``; ``native["folder"]`` names the folder that was read.
 - ``?gmail=<search>`` adds Gmail's own search syntax (``X-GM-RAW``) on a server that
   advertises ``X-GM-EXT-1``, and is refused elsewhere:
   ``email:?gmail=category:promotions+newer_than:7d``. As in Gmail's own addresses, ``+``
@@ -110,6 +115,16 @@ _MUTF7_RUN_RE = re.compile(r"&([A-Za-z0-9+,]*)-")
 _ADDRESS_SAFE = "!#$*+-/=^_`{|}~.@"
 #: Characters a folder name keeps unescaped in a canonical reference.
 _FOLDER_SAFE = "/[]._-+:@!$()*,;="
+#: The folder roles a reference may name instead of a folder (RFC 6154 special use), as written there.
+FOLDER_ROLES = (
+    "\\All",
+    "\\Archive",
+    "\\Drafts",
+    "\\Flagged",
+    "\\Junk",
+    "\\Sent",
+    "\\Trash",
+)
 #: Characters a Gmail search keeps unescaped in a canonical reference; a space is written ``+``.
 _GMAIL_SAFE = ':/[]._-@!$()*,;"<>{}|~^'
 #: Words that, as a part of an address's local part (``dev-team@``), mark it as a possible mailing list.
@@ -237,6 +252,21 @@ class _Scope:
         )
 
 
+def _role(name: str, id: str = "") -> str:
+    r"""A folder role as RFC 6154 writes it (``\Junk``), whatever its case; :class:`InvalidRef` for any other.
+
+    >>> _role("\\junk")
+    '\\Junk'
+    """
+    for role in FOLDER_ROLES:
+        if role.lower() == name.lower():
+            return role
+    raise InvalidRef(
+        f"{name} is not a folder role; the roles are {', '.join(FOLDER_ROLES)}"
+        + (f" (in email:{id})" if id else "")
+    )
+
+
 def _scope(id: str) -> _Scope:
     """Parse an email reference's id; :class:`InvalidRef` says what is wrong.
 
@@ -277,6 +307,8 @@ def _scope(id: str) -> _Scope:
         folder = _folder_name(folder)
     if folder is not None and folder.upper() == "INBOX":
         folder = "INBOX"  # the one case-insensitive name (RFC 3501)
+    if folder is not None and folder.startswith("\\"):
+        folder = _role(folder, id)
     senders: tuple[str, ...] = ()
     if "from" in fields:
         if address:
@@ -602,7 +634,7 @@ class Email:
                 "list_post",
             ),
             notes=(
-                "read and listen look at one folder: the reference's ?folder= (a Gmail label is a folder), else the configured one (INBOX by default); your own sent mail is in another",
+                "read and listen look at one folder: the reference's ?folder= (a Gmail label is a folder; a role such as \\Junk names the folder the server marks with it, so spam is ?folder=\\Junk in any language), else the configured one (INBOX by default); your own sent mail is in another",
                 "?from= on email: keeps the messages from any of several addresses or domains (@example.org, not its subdomains): one IMAP SEARCH per sender, then an exact check of the From addresses (any of them counts), since IMAP matches FROM as a substring of the header; email:<address> gets the same exact check, so a list's rewritten From (ada via group@) is not hers",
                 "a reference with ? or & must be quoted on a command line",
                 "?gmail=<search> adds Gmail's search syntax (X-GM-RAW) on a server advertising X-GM-EXT-1 (one CAPABILITY call to check), NotSupported elsewhere; + is a space, as in Gmail's addresses; it narrows ?folder= and ?from=, and the exact From check still applies",
@@ -994,6 +1026,7 @@ class Email:
         wanted = limit or DEFAULT_READ_LIMIT
         kept: list[Message] = []
         with self._imap() as conn:
+            folder = self._resolve(conn, folder)
             self._select(conn, folder)
             uids = self._search_scope(conn, scope, criteria)
             # Newest first, a batch at a time, until enough pass the exact sender check:
@@ -1018,6 +1051,7 @@ class Email:
         folder, user, trusted = self._context(scope)
         seen_validity, _, seen_uid = (cursor or "").partition(":")
         with self._imap() as conn:
+            folder = self._resolve(conn, folder)
             validity, uidnext = self._select(conn, folder)
             resume = bool(cursor) and seen_validity == validity and seen_uid.isdigit()
             if resume:
@@ -1242,8 +1276,22 @@ class Email:
         """The folder the server marks ``\\Drafts`` (RFC 6154), else ``Drafts``."""
         return Email._special_folder(conn, "\\drafts", "Drafts")
 
+    @classmethod
+    def _resolve(cls, conn: Any, folder: str) -> str:
+        """``folder`` itself, or for a role (``\\Junk``) the folder the server marks with it."""
+        if not folder.startswith("\\"):
+            return folder
+        role = _role(folder)
+        found = cls._special_folder(conn, role.lower(), None)
+        if found is None:
+            raise ChannelError(
+                f"this server marks no folder as {role} (RFC 6154): name the folder instead (?folder=<name>)",
+                kind="not_found",
+            )
+        return found
+
     @staticmethod
-    def _special_folder(conn: Any, use: str, default: str) -> str:
+    def _special_folder(conn: Any, use: str, default: str | None) -> str | None:
         """The folder the server marks with the special use ``use`` (RFC 6154, lower case: ``\\sent``), else ``default``."""
         typ, listing = conn.list()
         if typ != "OK":
