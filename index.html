@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=33adb31a"></script>
+    <script src="_static/documentation_options.js?v=97d53703"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.102" />
+  <meta name="docsearch:version" content="0.0.103" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -604,7 +604,7 @@ correspond<span class="w"> </span><span class="k">done</span><span class="w"> </
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="n">before_send</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"liaise.vet:before_send"</span>
 </pre></div>
 </div>
-<p>It is imported when a write first needs it. Leave it out and the default (<code class="docutils literal notranslate"><span class="pre">correspond.outbound:notice</span></code>) only shows the audience. A <code class="docutils literal notranslate"><span class="pre">before_send</span></code> key inside a table is refused rather than ignored. A Python caller can pass <code class="docutils literal notranslate"><span class="pre">before_send=</span></code> to the write functions instead; the command line and the MCP tools cannot.</p>
+<p>It is imported when a write first needs it, in correspond’s own Python: when correspond is installed as a tool (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">tool</span> <span class="pre">install</span> <span class="pre">correspond</span></code>), whatever the check imports goes in with it (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">tool</span> <span class="pre">install</span> <span class="pre">correspond</span> <span class="pre">--with</span> <span class="pre">pyyaml</span></code>), or every write stops with <code class="docutils literal notranslate"><span class="pre">before_send_failed</span></code>. Leave it out and the default (<code class="docutils literal notranslate"><span class="pre">correspond.outbound:notice</span></code>) only shows the audience. A <code class="docutils literal notranslate"><span class="pre">before_send</span></code> key inside a table is refused rather than ignored. A Python caller can pass <code class="docutils literal notranslate"><span class="pre">before_send=</span></code> to the write functions instead; the command line and the MCP tools cannot.</p>
 </li>
 <li><p><strong>Requiring a check.</strong> An unattended caller that promises every write was checked (a connector, a scheduled job) should not depend on a config line being present. <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">send</span> <span class="pre">…</span> <span class="pre">--require-check</span></code>, <code class="docutils literal notranslate"><span class="pre">require_check=True</span></code> on the Python write functions, or <code class="docutils literal notranslate"><span class="pre">CORRESPOND_REQUIRE_CHECK=1</span></code> in the environment makes a write whose check would be the default <code class="docutils literal notranslate"><span class="pre">notice</span></code> (left out, or named explicitly) stop with <code class="docutils literal notranslate"><span class="pre">before_send_unavailable</span></code> instead of going ahead. Any value of the variable other than empty, <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">no</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code> turns it on, and an argument cannot turn off what the environment turned on. The MCP tools do not offer the argument: set the variable in the server’s environment. <code class="docutils literal notranslate"><span class="pre">notice</span></code> under another name (a partial, a bound <code class="docutils literal notranslate"><span class="pre">__call__</span></code>, a <code class="docutils literal notranslate"><span class="pre">functools.wraps</span></code> wrapper) counts as <code class="docutils literal notranslate"><span class="pre">notice</span></code>, and the plan names it <code class="docutils literal notranslate"><span class="pre">correspond.outbound:notice</span></code>; a function of your own that checks nothing still counts as a check, since whoever writes the config chooses it. A send replayed by its <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code> posts nothing and runs no check: the earlier result says which check it went out under. <code class="docutils literal notranslate"><span class="pre">correspond-channel</span> <span class="pre">--relay-to</span></code> refuses to start when the variable is on and no real check is configured, since every relayed prompt would be stopped.</p></li>
 <li><p><strong>State</strong> (cursors, the Telegram log, web inbox reports, stored Slack events) lives under <code class="docutils literal notranslate"><span class="pre">~/.local/share/correspond/</span></code> (or <code class="docutils literal notranslate"><span class="pre">$CORRESPOND_DATA_DIR</span></code>), one folder per kind, never in a repository. Each folder is the owner’s only (mode <code class="docutils literal notranslate"><span class="pre">0o700</span></code>): a new one is created so, and one an older version created with a wider mode is tightened the first time it is used (a folder you do not own is left alone, with a warning).</p></li>
@@ -726,7 +726,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-15 12:25 UTC from <a href="https://github.com/addaix/correspond/commit/e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a">e9d7248</a> (main) · correspond 0.0.102 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-15 12:30 UTC from <a href="https://github.com/addaix/correspond/commit/11785daaf01b712f66b9a20e5da71b842085eec5">11785da</a> (main) · correspond 0.0.103 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

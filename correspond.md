@@ -1,4 +1,4 @@
-> built 2026-12-15 12:25 UTC from e9d7248 (main) · correspond 0.0.102. Details: build_info.json
+> built 2026-12-15 12:30 UTC from 11785da (main) · correspond 0.0.103. Details: build_info.json
 
 # index.html.md
 
@@ -179,7 +179,7 @@ A subscription follows a reference under a name and a context. `sync` brings eac
   before_send = "liaise.vet:before_send"
   ```
 
-  It is imported when a write first needs it. Leave it out and the default (`correspond.outbound:notice`) only shows the audience. A `before_send` key inside a table is refused rather than ignored. A Python caller can pass `before_send=` to the write functions instead; the command line and the MCP tools cannot.
+  It is imported when a write first needs it, in correspond’s own Python: when correspond is installed as a tool (`uv tool install correspond`), whatever the check imports goes in with it (`uv tool install correspond --with pyyaml`), or every write stops with `before_send_failed`. Leave it out and the default (`correspond.outbound:notice`) only shows the audience. A `before_send` key inside a table is refused rather than ignored. A Python caller can pass `before_send=` to the write functions instead; the command line and the MCP tools cannot.
 - **Requiring a check.** An unattended caller that promises every write was checked (a connector, a scheduled job) should not depend on a config line being present. `correspond send … --require-check`, `require_check=True` on the Python write functions, or `CORRESPOND_REQUIRE_CHECK=1` in the environment makes a write whose check would be the default `notice` (left out, or named explicitly) stop with `before_send_unavailable` instead of going ahead. Any value of the variable other than empty, `0`, `false`, `no` or `off` turns it on, and an argument cannot turn off what the environment turned on. The MCP tools do not offer the argument: set the variable in the server’s environment. `notice` under another name (a partial, a bound `__call__`, a `functools.wraps` wrapper) counts as `notice`, and the plan names it `correspond.outbound:notice`; a function of your own that checks nothing still counts as a check, since whoever writes the config chooses it. A send replayed by its `idempotency_key` posts nothing and runs no check: the earlier result says which check it went out under. `correspond-channel --relay-to` refuses to start when the variable is on and no real check is configured, since every relayed prompt would be stopped.
 - **State** (cursors, the Telegram log, web inbox reports, stored Slack events) lives under `~/.local/share/correspond/` (or `$CORRESPOND_DATA_DIR`), one folder per kind, never in a repository. Each folder is the owner’s only (mode `0o700`): a new one is created so, and one an older version created with a wider mode is tightened the first time it is used (a folder you do not own is left alone, with a warning).
 
@@ -8483,7 +8483,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-15 12:25 UTC** from commit e9d7248 on branch main, for **correspond 0.0.102** (from pyproject.toml).
+This documentation was built on **2026-12-15 12:30 UTC** from commit 11785da on branch main, for **correspond 0.0.103** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8492,7 +8492,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a |
+| Commit              | 11785daaf01b712f66b9a20e5da71b842085eec5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -8503,9 +8503,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 49539020643                                                                   |
+| Run          | 49539902948                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a (in the history of the built commit) |
+| Event commit | 11785daaf01b712f66b9a20e5da71b842085eec5 (in the history of the built commit) |
 
 ## Tools
 
@@ -8530,13 +8530,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.102, the same as the documented version.
+Latest release: 0.0.103, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a
+git checkout 11785daaf01b712f66b9a20e5da71b842085eec5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

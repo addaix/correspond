@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-15 12:25 UTC** from commit <a href="https://github.com/addaix/correspond/commit/e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a"><code>e9d7248</code></a> on branch <code>main</code>, for **correspond 0.0.102** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-15 12:30 UTC** from commit <a href="https://github.com/addaix/correspond/commit/11785daaf01b712f66b9a20e5da71b842085eec5"><code>11785da</code></a> on branch <code>main</code>, for **correspond 0.0.103** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/correspond/commit/e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a"><code>e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a</code></a> |
+| Commit | <a href="https://github.com/addaix/correspond/commit/11785daaf01b712f66b9a20e5da71b842085eec5"><code>11785daaf01b712f66b9a20e5da71b842085eec5</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/correspond</code> |
-| Run | <a href="https://github.com/addaix/correspond/actions/runs/49539020643">49539020643</a> |
+| Run | <a href="https://github.com/addaix/correspond/actions/runs/49539902948">49539902948</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a</code> (in the history of the built commit) |
+| Event commit | <code>11785daaf01b712f66b9a20e5da71b842085eec5</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/correspond/0.0.102/">0.0.102</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/correspond/0.0.103/">0.0.103</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout e9d7248f0a6aff89bb8758f9d79bbc5938b2ad8a
+git checkout 11785daaf01b712f66b9a20e5da71b842085eec5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
