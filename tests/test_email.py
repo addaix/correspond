@@ -11,7 +11,7 @@ import pytest
 
 import correspond
 from correspond.channels.mail import Email, authenticity
-from correspond.errors import ChannelError, MissingRequirement
+from correspond.errors import ChannelError, InvalidRef, MissingRequirement
 
 PNG = b"\x89PNG\r\n\x1a\nexample"
 
@@ -535,6 +535,61 @@ def topics(monkeypatch):
             },
         }
     )
+
+
+class FakeSpecialUse(FakeFolders):
+    """A server that lists its folders with their roles (RFC 6154), as Gmail does in any language."""
+
+    def __init__(self, folders, roles, **kwargs):
+        super().__init__(folders, **kwargs)
+        self.roles = roles
+
+    def list(self):
+        return "OK", [
+            f'(\\HasNoChildren{" " + self.roles[name] if name in self.roles else ""}) "/" "{name}"'.encode()
+            for name in self.folders
+        ]
+
+
+def test_a_folder_named_by_its_role_reads_the_folder_the_server_marks(monkeypatch):
+    """Spam is ``[Gmail]/Spam`` in English and ``[Gmail]/Pourriel`` in French: ``\Junk`` finds either."""
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    server = FakeSpecialUse(
+        {
+            "INBOX": {1: _news(1, "ada@example.org", "Fri, 11", folder="inbox")},
+            "[Gmail]/Pourriel": {
+                4: _news(4, "buyer@example.net", "Mon, 14", folder="spam")
+            },
+        },
+        {"[Gmail]/Pourriel": "\\Junk"},
+    )
+    registry = {"email": Email(imap=lambda: server)}
+    for ref in ("email:?folder=\\Junk", "email:?folder=%5Cjunk"):
+        found = correspond.read(ref, registry=registry)
+        assert [m.id for m in found] == ["<spam-4@example.org>"]
+        assert found[0].native["folder"] == "[Gmail]/Pourriel"
+    assert Email().parse_ref("?folder=\\junk").encoded == "email:?folder=%5CJunk"
+    events = [
+        e
+        for e in Email(imap=lambda: server).poll(Email().parse_ref("?folder=\\Junk"))
+        if e.message
+    ]
+    assert [e.message.id for e in events] == [
+        "<spam-4@example.org>"
+    ] and "[Gmail]/Pourriel" in events[0].delivery_id
+
+
+def test_a_role_the_server_does_not_mark_is_not_found_and_an_unknown_role_is_refused(
+    monkeypatch,
+):
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "me@example.org")
+    server = FakeSpecialUse({"INBOX": {}}, {})
+    registry = {"email": Email(imap=lambda: server)}
+    with pytest.raises(ChannelError, match="marks no folder as \\\\Junk") as err:
+        correspond.read("email:?folder=\\Junk", registry=registry)
+    assert err.value.kind == "not_found"
+    with pytest.raises(InvalidRef, match="not a folder role"):
+        Email().parse_ref("?folder=\\Spam")
 
 
 def test_two_reads_in_one_process_read_two_folders_with_since(topics):
