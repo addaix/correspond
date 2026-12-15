@@ -541,6 +541,11 @@ def _header_date(raw: bytes) -> datetime | None:
     return when
 
 
+def _account(user: str | None) -> Account | None:
+    """The account a write would use, for a dry run's result: the configured user, or None when none is set yet."""
+    return Account(channel=NAME, id=user, acts_as="user") if user else None
+
+
 class Email:
     """A mailbox over IMAP and SMTP."""
 
@@ -1196,7 +1201,7 @@ class Email:
         if dry_run:
             return SendResult(
                 ok=True, channel=NAME, conversation=ref.encoded, operation="draft",
-                dry_run=True, plan=plan,
+                dry_run=True, account=_account(user), plan=plan,
             )  # fmt: skip
         with self._imap() as conn:
             setting = value(NAME, "drafts_folder")
@@ -1602,6 +1607,7 @@ class Email:
                 conversation=ref.encoded,
                 operation=operation,
                 dry_run=True,
+                account=_account(user),
                 plan=plan,
             )
         bcc = plan.pop("_bcc")

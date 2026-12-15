@@ -321,6 +321,34 @@ def test_sends_are_validated_and_dry_runs_connect_to_nothing(monkeypatch):
     )
 
 
+def test_a_dry_run_names_the_account_it_would_send_from(monkeypatch):
+    """A caller checking the sending account before a real send reads it from the rehearsal."""
+
+    def refuse():
+        raise AssertionError("a dry run must not connect")
+
+    registry = {"email": Email(smtp=refuse, imap=refuse)}
+    monkeypatch.setenv("CORRESPOND_EMAIL_USER", "sender@example.org")
+    planned = correspond.send(
+        "email:ada@example.org", "hi", dry_run=True, registry=registry
+    )
+    assert planned.ok and planned.account is not None
+    assert (planned.account.channel, planned.account.id) == (
+        "email",
+        "sender@example.org",
+    )
+    ref = correspond.ConversationRef.parse("email:ada@example.org")
+    drafted = registry["email"].save_draft(ref, correspond.Draft(text="hi"), dry_run=True)
+    assert drafted.account is not None and drafted.account.id == "sender@example.org"
+    monkeypatch.delenv("CORRESPOND_EMAIL_USER")
+    assert (
+        correspond.send(
+            "email:ada@example.org", "hi", dry_run=True, registry=registry
+        ).account
+        is None
+    )
+
+
 @pytest.mark.parametrize(
     "error, kind, retryable",
     [
@@ -903,11 +931,19 @@ def test_an_upload_dry_run_sends_nothing_and_bad_input_is_refused(monkeypatch):
 
 def test_an_inline_image_part_is_reported_with_its_content_id_and_size(monkeypatch):
     raw = EmailMessage()
-    raw["From"], raw["To"], raw["Subject"] = "Ada <ada@example.org>", "me@example.org", "shot"
+    raw["From"], raw["To"], raw["Subject"] = (
+        "Ada <ada@example.org>",
+        "me@example.org",
+        "shot",
+    )
     raw["Message-ID"], raw["Date"] = "<m9@example.org>", "Fri, 11 Sep 2026 09:00:00 +0000"
     raw.set_content("See the screenshot.")
-    raw.add_alternative('<p>See the screenshot.</p><img src="cid:shot1@example.org">', subtype="html")
-    raw.get_payload()[1].add_related(b"\x89PNG" + b"x" * 500, "image", "png", cid="<shot1@example.org>")
+    raw.add_alternative(
+        '<p>See the screenshot.</p><img src="cid:shot1@example.org">', subtype="html"
+    )
+    raw.get_payload()[1].add_related(
+        b"\x89PNG" + b"x" * 500, "image", "png", cid="<shot1@example.org>"
+    )
     message = _read_one(monkeypatch, raw.as_bytes())
     assert message.native["inline_images"] == [{"cid": "shot1@example.org", "size": 504}]
     assert "inline_images" not in _read_one(monkeypatch, _mail()).native
