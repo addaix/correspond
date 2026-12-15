@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=04553970"></script>
+    <script src="../../../_static/documentation_options.js?v=33adb31a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.101" />
+  <meta name="docsearch:version" content="0.0.102" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1258,6 +1258,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">when</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_account</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The account a write would use, for a dry run's result: the configured user, or None when none is set yet."""</span>
+    <span class="k">return</span> <span class="n">Account</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">user</span><span class="p">,</span> <span class="n">acts_as</span><span class="o">=</span><span class="s2">"user"</span><span class="p">)</span> <span class="k">if</span> <span class="n">user</span> <span class="k">else</span> <span class="kc">None</span>
+
+
 <div class="viewcode-block" id="Email">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Email</span><span class="p">:</span>
@@ -1938,7 +1943,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">SendResult</span><span class="p">(</span>
                 <span class="n">ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">operation</span><span class="o">=</span><span class="s2">"draft"</span><span class="p">,</span>
-                <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
+                <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">account</span><span class="o">=</span><span class="n">_account</span><span class="p">(</span><span class="n">user</span><span class="p">),</span> <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
             <span class="p">)</span>  <span class="c1"># fmt: skip</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_imap</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
             <span class="n">setting</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"drafts_folder"</span><span class="p">)</span>
@@ -2351,6 +2356,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">conversation</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
                 <span class="n">operation</span><span class="o">=</span><span class="n">operation</span><span class="p">,</span>
                 <span class="n">dry_run</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">account</span><span class="o">=</span><span class="n">_account</span><span class="p">(</span><span class="n">user</span><span class="p">),</span>
                 <span class="n">plan</span><span class="o">=</span><span class="n">plan</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">bcc</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"_bcc"</span><span class="p">)</span>
