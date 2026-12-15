@@ -16,6 +16,11 @@ Email: IMAP to read and listen, SMTP to send, with the standard library.
   so is an address with one of those. A folder may be named as written (`Énergie`) or as
   the server lists it in modified UTF-7 (`&AMk-nergie`); both are one reference. On a
   command line, quote a reference with `?` or `&`: `correspond read 'email:?folder=News'`.
+- A folder may also be named by its role (RFC 6154 special use), which the server says
+  whatever the account’s language: `?folder=\Junk` is the spam folder (Gmail’s
+  `[Gmail]/Spam`, `[Gmail]/Pourriel`…), and `\Sent`, `\Drafts`, `\Trash`,
+  `\Archive`, `\All` and `\Flagged` the others. A server that marks no folder with
+  the role answers `not_found`; `native["folder"]` names the folder that was read.
 - `?gmail=<search>` adds Gmail’s own search syntax (`X-GM-RAW`) on a server that
   advertises `X-GM-EXT-1`, and is refused elsewhere:
   `email:?gmail=category:promotions+newer_than:7d`. As in Gmail’s own addresses, `+`

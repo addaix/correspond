@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=97d53703"></script>
+    <script src="../_static/documentation_options.js?v=5c5ca7ce"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.103" />
+  <meta name="docsearch:version" content="0.0.104" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -450,6 +450,11 @@ where it has a space, <code class="docutils literal notranslate"><span class="pr
 so is an address with one of those. A folder may be named as written (<code class="docutils literal notranslate"><span class="pre">Énergie</span></code>) or as
 the server lists it in modified UTF-7 (<code class="docutils literal notranslate"><span class="pre">&amp;AMk-nergie</span></code>); both are one reference. On a
 command line, quote a reference with <code class="docutils literal notranslate"><span class="pre">?</span></code> or <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>: <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">read</span> <span class="pre">'email:?folder=News'</span></code>.</p></li>
+<li><p>A folder may also be named by its role (RFC 6154 special use), which the server says
+whatever the account’s language: <code class="docutils literal notranslate"><span class="pre">?folder=\Junk</span></code> is the spam folder (Gmail’s
+<code class="docutils literal notranslate"><span class="pre">[Gmail]/Spam</span></code>, <code class="docutils literal notranslate"><span class="pre">[Gmail]/Pourriel</span></code>…), and <code class="docutils literal notranslate"><span class="pre">\Sent</span></code>, <code class="docutils literal notranslate"><span class="pre">\Drafts</span></code>, <code class="docutils literal notranslate"><span class="pre">\Trash</span></code>,
+<code class="docutils literal notranslate"><span class="pre">\Archive</span></code>, <code class="docutils literal notranslate"><span class="pre">\All</span></code> and <code class="docutils literal notranslate"><span class="pre">\Flagged</span></code> the others. A server that marks no folder with
+the role answers <code class="docutils literal notranslate"><span class="pre">not_found</span></code>; <code class="docutils literal notranslate"><span class="pre">native[&quot;folder&quot;]</span></code> names the folder that was read.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">?gmail=&lt;search&gt;</span></code> adds Gmail’s own search syntax (<code class="docutils literal notranslate"><span class="pre">X-GM-RAW</span></code>) on a server that
 advertises <code class="docutils literal notranslate"><span class="pre">X-GM-EXT-1</span></code>, and is refused elsewhere:
 <code class="docutils literal notranslate"><span class="pre">email:?gmail=category:promotions+newer_than:7d</span></code>. As in Gmail’s own addresses, <code class="docutils literal notranslate"><span class="pre">+</span></code>
