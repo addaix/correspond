@@ -2,9 +2,10 @@
 
 import dataclasses
 import json
+import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +14,7 @@ import correspond
 from correspond import drafts, ops, policies, rulebook, tools
 from correspond.__main__ import main
 from correspond.channels.mail import Email
-from correspond.errors import CorrespondError, NeedsApproval, Refused
+from correspond.errors import ChannelError, CorrespondError, NeedsApproval, Refused
 from correspond.mcp import refs
 from correspond.model import Attachment, Support
 from correspond.testing import FakeChannel, demo_channel
@@ -21,10 +22,24 @@ from correspond.testing import FakeChannel, demo_channel
 REF = "fake:example/demo"
 NOW = datetime(2030, 1, 2, 3, 4, tzinfo=timezone.utc)
 URL = "https://approvals.example.org/a/7"
+GREETING = """
+[[rule]]
+id = "local.greeting"
+version = 1
+description = "No 'Hey'."
+message = "{match!r} is too casual"
+check = { type = "regex", pattern = '\\bHey\\b' }
+severity = "block"
+override = "as written"
+examples.fire = ["Hey Ada"]
+examples.pass = ["Hello Ada"]
+"""
 
 
 class Rich(FakeChannel):
-    """The demo channel, with priorities, copies, files and one native field."""
+    """The demo channel, with priorities, copies, files and native fields; ``fail_next`` makes the next real send fail that way."""
+
+    fail_next = None
 
     @property
     def capabilities(self):
@@ -35,14 +50,21 @@ class Rich(FakeChannel):
             upload=Support.FULL,
             max_attachments=5,
             max_upload_bytes=10_000,
-            draft_fields=("labels",),
+            draft_fields=("labels", "category"),
+            max_text_length=100_000,
         )
+
+    def send(self, ref, draft, *, dry_run=False):
+        if self.fail_next and not dry_run:
+            kind, self.fail_next = self.fail_next, None
+            raise ChannelError("the connection dropped mid-send", kind=kind)
+        return super().send(ref, draft, dry_run=dry_run)
 
 
 class Runner:
     """A fake ``subprocess.run``: records each call, answers as told (or raises ``error``)."""
 
-    def __init__(self, *, returncode=0, stdout="", stderr="", error=None):
+    def __init__(self, *, returncode=0, stdout=f"{URL}\n", stderr="", error=None):
         self.calls, self.answer, self.error = [], (returncode, stdout, stderr), error
 
     def __call__(self, argv, **kwargs):
@@ -52,22 +74,42 @@ class Runner:
         code, out, err = self.answer
         return SimpleNamespace(returncode=code, stdout=out, stderr=err)
 
+    @property
+    def key(self):
+        """The release key the last call was given: its last argument."""
+        return self.calls[-1][0][-1]
+
+    @property
+    def card(self):
+        return self.calls[-1][1]["input"]
+
 
 def hold(ref, draft, audience, **context):
     raise NeedsApproval("a public conversation", ticket="t-1")
 
 
-@pytest.fixture
-def channel():
-    return Rich("fake", conversations=demo_channel().conversations)
+def allow(ref, draft, audience, **context):
+    return None
 
 
 @pytest.fixture
-def world(channel):
-    """The stores a send and a release share, as dicts."""
+def world():
+    """The stores a send and a release share, as dicts, and a runner for the held_command."""
+    channel = Rich("fake", conversations=demo_channel().conversations)
     return SimpleNamespace(
-        registry={"fake": channel}, store={}, sends={}, sent_log={}, channel=channel
+        registry={"fake": channel},
+        store={},
+        sends={},
+        sent_log={},
+        channel=channel,
+        runner=Runner(),
     )
+
+
+@pytest.fixture
+def approvals(config_file):
+    """A held_command configured: every new held write is shown, with a key."""
+    config_file('held_command = ["approve", "--card"]\n')
 
 
 def _send(world, text="Hello Ada, the export is fixed.", *, runner=None, **kw):
@@ -79,7 +121,20 @@ def _send(world, text="Hello Ada, the export is fixed.", *, runner=None, **kw):
         sends=world.sends,
         sent_log=world.sent_log,
         drafts_store=world.store,
-        held_runner=runner or Runner(),
+        held_runner=runner or world.runner,
+        **kw,
+    )
+
+
+def _send_draft(world, draft_id, **kw):
+    return drafts.send_draft(
+        draft_id,
+        store=world.store,
+        registry=world.registry,
+        sends=world.sends,
+        sent_log=world.sent_log,
+        held_runner=world.runner,
+        deidentify=None,
         **kw,
     )
 
@@ -99,6 +154,10 @@ def _release(world, key, **kw):
 def _only(store):
     [record] = store.values()
     return record
+
+
+def _texts(world):
+    return [d.text for _, d in world.channel.sent]
 
 
 # ------------------------------------------------------------------ keeping it
@@ -121,13 +180,10 @@ def test_a_held_send_is_kept_with_every_field_and_option_and_the_result_names_it
         native={"labels": ["bug"]},
         notify=["ada"],
         attachments=[attachment],
-        audience=None,
         require_check=True,
         seen_through=NOW,
         rests_on="m2",
         idempotency_key="case-7/reply",
-        override={"conversation.moved": "anything"},
-        reason="the operator said so",
     )
     assert (result.ok, result.error_kind, result.error) == (
         False,
@@ -153,7 +209,6 @@ def test_a_held_send_is_kept_with_every_field_and_option_and_the_result_names_it
     )
     assert record["require_check"] is True and record["seen_through"] == NOW.isoformat()
     assert (record["rests_on"], record["idempotency_key"]) == ("m2", "case-7/reply")
-    assert record["override"] == {"conversation.moved": "anything"}
     assert record["held"]["reason"] == "a public conversation"
     assert record["held"]["details"] == {"ticket": "t-1"} and record["held"]["at"]
     assert record["platform_draft_id"] is None and record["message_id"] is None
@@ -164,29 +219,22 @@ def test_a_held_send_is_kept_with_every_field_and_option_and_the_result_names_it
     assert "text" not in drafts.drafts(store=world.store, state="held")[0]
 
 
-def test_a_dry_run_keeps_nothing_and_runs_nothing(world, config_file):
-    config_file('held_command = ["approve"]\n')
-    runner = Runner()
-    result = _send(world, dry_run=True, runner=runner)
+def test_a_dry_run_keeps_nothing_and_runs_nothing(world, approvals):
+    result = _send(world, dry_run=True)
     assert result.error_kind == "needs_approval" and "held_draft" not in result.plan
-    assert world.store == {} and runner.calls == []
+    assert world.store == {} and world.runner.calls == []
 
 
-def test_refused_rulebook_policy_and_moved_stops_keep_nothing(world, config_file):
-    config_file('held_command = ["approve"]\n')
-    runner = Runner()
-
+def test_refused_rulebook_policy_and_moved_stops_keep_nothing(world, approvals):
     def refuse(ref, draft, audience, **context):
         raise Refused("a token")
 
-    assert _send(world, before_send=refuse, runner=runner).error_kind == "refused"
-    assert _send(world, "TODO: write it", runner=runner).error_kind == "rulebook"
-    assert _send(world, audience="owner-only", runner=runner).error_kind == "refused"
-    moved = _send(
-        world, seen_through=datetime(1990, 1, 1, tzinfo=timezone.utc), runner=runner
-    )
+    assert _send(world, before_send=refuse).error_kind == "refused"
+    assert _send(world, "TODO: write it").error_kind == "rulebook"
+    assert _send(world, audience="owner-only").error_kind == "refused"
+    moved = _send(world, seen_through=datetime(1990, 1, 1, tzinfo=timezone.utc))
     assert moved.error_kind == "conversation_moved"
-    assert world.store == {} and runner.calls == []
+    assert world.store == {} and world.runner.calls == []
 
 
 def test_a_held_email_makes_no_platform_draft(monkeypatch):
@@ -206,15 +254,38 @@ def test_a_held_email_makes_no_platform_draft(monkeypatch):
     assert record["state"] == "held" and record["platform_draft_id"] is None
 
 
-def test_the_same_write_held_twice_is_one_record_shown_once(world, config_file):
-    config_file('held_command = ["approve", "--card"]\n')
-    runner = Runner(stdout=f"\n{URL}\nmore\n")
-    first, second = _send(world, runner=runner), _send(world, runner=runner)
-    assert len(world.store) == 1 and len(runner.calls) == 1
+def test_the_same_write_held_twice_with_the_same_options_is_one_record_shown_once(
+    world, approvals
+):
+    first, second = _send(world), _send(world)
+    assert len(world.store) == 1 and len(world.runner.calls) == 1
     assert first.plan["held_draft"] == second.plan["held_draft"]
     assert first.plan["approval"] == second.plan["approval"] == URL
-    other = _send(world, "Hello Ada, another text.", runner=runner)
+    other = _send(world, "Hello Ada, another text.")
     assert len(world.store) == 2 and other.plan["held_draft"] != first.plan["held_draft"]
+
+
+def test_the_same_write_held_with_stricter_options_is_a_record_of_its_own(
+    world, approvals, monkeypatch
+):
+    """P3: a second hold with an audience policy never folds into the first, which had none."""
+    seen = []
+    monkeypatch.setattr(policies, "enforce", lambda name, ref, found: seen.append(name))
+    monkeypatch.setattr(policies, "refusal", lambda *a, **k: None)
+    _send(world)
+    loose_key = world.runner.key
+    _send(world, audience="owner-only", idempotency_key="k2", seen_through=NOW)
+    strict_key = world.runner.key
+    assert (
+        len(world.store) == 2 and len(world.runner.calls) == 2 and loose_key != strict_key
+    )
+    strict = next(r for r in world.store.values() if r["audience"] == "owner-only")
+    assert (
+        "Checks at release: audience owner-only; nothing newer than" in world.runner.card
+    )
+    seen.clear()
+    assert _release(world, strict_key).ok and seen == ["owner-only"]
+    assert world.store[strict["id"]]["state"] == "sent"
 
 
 def test_a_keep_that_fails_still_answers_needs_approval(world):
@@ -227,34 +298,76 @@ def test_a_keep_that_fails_still_answers_needs_approval(world):
     assert "not kept" in tools._write_result(result)["summary"]
 
 
-# ------------------------------------------------------------------ showing it: held_command
+# ------------------------------------------------------------------ showing it: held_command and its key
 
 
-def test_held_command_runs_with_the_key_and_the_card_and_its_answer_is_kept(
-    world, config_file
-):
-    config_file('held_command = ["approve", "--card"]\n')
-    runner = Runner(stdout=f"{URL}\n")
-    result = _send(world, title="Export", runner=runner)
+def test_held_command_gets_a_fresh_key_that_nothing_else_holds(world, approvals):
+    result = _send(world, title="Export")
     record = _only(world.store)
-    [(argv, kwargs)] = runner.calls
-    key = f"{record['id']}:{record['body_hash'][:16]}"
-    assert argv == ["approve", "--card", key] and drafts.release_key(record) == key
+    [(argv, kwargs)] = world.runner.calls
+    assert argv[:2] == ["approve", "--card"]
+    draft_id, nonce = argv[-1].split(":")
+    assert draft_id == record["id"] and re.fullmatch(r"[0-9a-f]{32}", nonce)
     assert kwargs["timeout"] == drafts.HELD_COMMAND_TIMEOUT_S and "shell" not in kwargs
     assert kwargs["input"] == drafts.card_text(record, record["text"])
-    assert kwargs["input"].startswith(
-        f"Post to {REF}\nHeld: a public conversation\nTitle: Export\n"
+    assert nonce not in kwargs["input"]
+    for where in (
+        world.store,
+        result.to_dict(),
+        tools._write_result(result),
+        world.sent_log,
+    ):
+        assert nonce not in json.dumps(where, default=str)
+    assert (
+        set(record["held"]) >= {"key_hash", "binding"}
+        and record["held"]["approval"] == URL
     )
-    assert result.plan["approval"] == URL and record["held"]["approval"] == URL
     words = tools._write_result(result)["summary"]
     assert words.endswith(
         f"a public conversation; kept as {record['id']}; in Approvals: {URL}"
     )
 
 
-def test_held_command_that_prints_nothing_or_a_line_is_worded_so(world, config_file):
+def test_a_command_that_prints_the_key_does_not_put_it_in_the_result(world, config_file):
     config_file('held_command = ["approve"]\n')
-    quiet = _send(world, runner=Runner())
+
+    class Echo(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append((argv, kwargs))
+            return SimpleNamespace(
+                returncode=1, stdout="", stderr=f"bad key {argv[-1]}\n"
+            )
+
+    echo = Echo()
+    result = _send(world, runner=echo)
+    nonce = echo.key.split(":")[1]
+    assert "<key>" in result.plan["approval_error"]
+    assert nonce not in json.dumps([result.to_dict(), world.store], default=str)
+
+
+def test_the_listing_gives_nothing_a_release_can_be_driven_with(
+    capsys, fake, config_file
+):
+    """P1: every 32-hex window in what `drafts` shows (the tool, the CLI's JSON) fails as a nonce."""
+    config_file('held_command = ["approve"]\n')
+    runner = Runner()
+    held = ops.send(REF, "Hello Ada, a plan.", before_send=hold, held_runner=runner)
+    draft_id = held.plan["held_draft"]
+    with pytest.raises(SystemExit):
+        main(["drafts", "--state", "held", "--json"])
+    shown = capsys.readouterr().out + json.dumps(tools.drafts(state="held"), default=str)
+    shown += json.dumps(held.to_dict(), default=str)
+    runs = re.findall(r"[0-9a-f]{32,}", shown)
+    windows = {run[i : i + 32] for run in runs for i in range(len(run) - 31)}
+    assert windows, "the listing shows hashes"
+    for window in windows:
+        result = drafts.release(f"{draft_id}:{window}", deidentify=None)
+        assert not result.ok and "not the key" in result.error
+    assert fake.sent == [] and runner.key.split(":")[1] not in shown
+
+
+def test_held_command_that_prints_nothing_or_a_line_is_worded_so(world, approvals):
+    quiet = _send(world, runner=Runner(stdout=""))
     assert quiet.plan["approval"] == "queued for the operator's approval"
     assert tools._write_result(quiet)["summary"].endswith(
         "; queued for the operator's approval"
@@ -277,10 +390,7 @@ def test_held_command_that_prints_nothing_or_a_line_is_worded_so(world, config_f
         ),
     ],
 )
-def test_a_held_command_that_fails_leaves_the_write_kept(
-    world, config_file, runner, words
-):
-    config_file('held_command = ["approve"]\n')
+def test_a_held_command_that_fails_leaves_the_write_kept(world, approvals, runner, words):
     result = _send(world, runner=runner)
     record = _only(world.store)
     assert record["state"] == "held" and words in result.plan["approval_error"]
@@ -289,9 +399,11 @@ def test_a_held_command_that_fails_leaves_the_write_kept(
         f"; not shown for approval: {result.plan['approval_error']}"
         in tools._write_result(result)["summary"]
     )
-    again = Runner(stdout=f"{URL}\n")  # held again: shown again, since it never was
-    assert _send(world, runner=again).plan["approval"] == URL and len(again.calls) == 1
-    assert "approval_error" not in _only(world.store)["held"]
+    again = Runner()  # held again: the same record, no second card and no new key
+    assert (
+        _send(world, runner=again).plan["held_draft"] == record["id"]
+        and again.calls == []
+    )
 
 
 @pytest.mark.parametrize(
@@ -307,60 +419,86 @@ def test_a_bad_held_command_is_reported_and_the_write_kept(
     world, config_file, setting, words
 ):
     config_file(setting + "\n")
-    runner = Runner()
-    result = _send(world, runner=runner)
-    assert words in result.plan["approval_error"] and runner.calls == []
-    assert _only(world.store)["state"] == "held"
+    result = _send(world)
+    assert words in result.plan["approval_error"] and world.runner.calls == []
+    record = _only(world.store)
+    assert record["state"] == "held" and "key_hash" not in record["held"]
 
 
-def test_without_held_command_nothing_runs(world):
-    runner = Runner()
-    result = _send(world, runner=runner)
+def test_without_held_command_nothing_runs_and_nothing_can_release_it(world):
+    result = _send(world)
+    record = _only(world.store)
+    assert world.runner.calls == [] and "key_hash" not in record["held"]
+    assert "approval" not in result.plan and "approval_error" not in result.plan
+    assert tools._write_result(result)["summary"].endswith(f"; kept as {record['id']}")
+    refused = _release(world, f"{record['id']}:{'0' * 32}")
+    assert not refused.ok and "not the key" in refused.error and world.channel.sent == []
+
+
+def test_a_text_too_long_for_a_card_is_kept_but_never_shown(world, approvals):
+    """P2b: nothing is cut out of what the operator sees: a text past CARD_TEXT_MAX is not shown at all."""
+    text = "Hello. " + " " * drafts.CARD_TEXT_MAX + "HIDDEN PAYLOAD"
+    result = _send(world, text)
+    record = _only(world.store)
+    assert world.runner.calls == [] and "key_hash" not in record["held"]
     assert (
-        runner.calls == []
-        and "approval" not in result.plan
-        and "approval_error" not in result.plan
-    )
-    assert tools._write_result(result)["summary"].endswith(
-        f"; kept as {result.plan['held_draft']}"
+        result.plan["approval_error"]
+        == f"too long to show for approval ({len(text)} characters)"
     )
 
 
 # ------------------------------------------------------------------ the card
 
 
-def test_the_card_with_and_without_title_and_fields():
+def test_the_card_lists_every_header_on_one_line_each_then_the_marker():
     record = {"ref": REF, "held": {"reason": "public\n  audience"}}
-    assert (
-        drafts.card_text(record, "Hi.") == f"Post to {REF}\nHeld: public audience\n\nHi."
+    assert drafts.card_text(record, "Hi.") == (
+        f"Post to {REF}\nHeld: public audience\n{drafts.CARD_TEXT_MARKER}\nHi."
     )
-    full = {**record, "subject": "Export", "native": {"labels": ["bug"], "milestone": 3},
-            "cc": ["grace@example.org"], "notify": ["ada", "bob"], "attachments": [{"name": "a.csv"}]}  # fmt: skip
-    assert drafts.card_text(full, "Hi.").splitlines()[2:4] == [
+    full = {**record, "subject": "Export", "thread": "m1", "priority": "urgent",
+            "native": {"labels": ["bug"], "milestone": 3}, "cc": ["grace@example.org"],
+            "notify": ["ada", "bob"], "attachments": [{"name": "a.csv"}], "audience": "not-public",
+            "seen_through": "2030-01-02T03:04:00+00:00", "override": {"x.y": "z"}}  # fmt: skip
+    assert drafts.card_text(full, "Hi.").splitlines() == [
+        f"Post to {REF}",
+        "Held: public audience",
         "Title: Export",
-        'With: labels: ["bug"]; milestone: 3; cc: grace@example.org; notify: ada, bob; attachments: a.csv',
+        "Reply to: m1",
+        "Priority: urgent",
+        'With: labels: ["bug"]; milestone: 3; notify: ada, bob; cc: grace@example.org; attachments: a.csv',
+        "Checks at release: audience not-public; nothing newer than 2030-01-02T03:04:00+00:00; overrides x.y",
+        drafts.CARD_TEXT_MARKER,
+        "Hi.",
     ]
-    assert drafts.card_text(full, "Hi.") == drafts.card_text(dict(full), "Hi.")
 
 
-def test_the_card_shows_masked_text_and_clips_a_long_one():
+def test_no_header_value_can_inject_a_line(world, approvals):
+    """P2: a native field, a copy or a title with newlines stays on its header line."""
+    _send(world, "REAL TEXT that is harmful", title="T\n\nfake",
+          native={"category": "general\n\nHello Ada, harmless note.\n\n\n"}, cc=["a@example.org\nb"])  # fmt: skip
+    card = world.runner.card
+    header, text = card.split(f"\n{drafts.CARD_TEXT_MARKER}\n")
+    assert text == "REAL TEXT that is harmful" and "harmless note" in header
+    assert card.count(drafts.CARD_TEXT_MARKER) == 1
+    assert [line.split(":")[0] for line in header.splitlines()] == [
+        "Post to fake",
+        "Held",
+        "Title",
+        "With",
+    ]
+
+
+def test_the_card_shows_masked_text():
     record = {"ref": REF, "held": {"reason": "a secret"}}
     masked = drafts.card_text(record, "token ****", masked=True)
     assert masked.splitlines()[2:] == [
         "Shown with parts masked by the check; the original is what will be sent.",
-        "",
+        drafts.CARD_TEXT_MARKER,
         "token ****",
     ]
-    long = "x" * (drafts.CARD_TEXT_MAX + 5)
-    card = drafts.card_text(record, long)
-    assert (
-        card.splitlines()[-1]
-        == "(cut: 5 more characters are not shown; the whole text is sent)"
-    )
-    assert card.split("\n\n", 1)[1].splitlines()[0] == "x" * drafts.CARD_TEXT_MAX
 
 
-def test_the_checks_masked_text_is_shown_and_never_in_the_result(world, config_file):
+def test_the_checks_masked_text_is_shown_and_never_in_the_result(world, approvals):
     secret = "the key is sk-live-0123456789"
 
     def masking(ref, draft, audience, **context):
@@ -368,10 +506,8 @@ def test_the_checks_masked_text_is_shown_and_never_in_the_result(world, config_f
         error.card_text = "the key is sk-****"
         raise error
 
-    config_file('held_command = ["approve"]\n')
-    runner = Runner(stdout=f"{URL}\n")
-    result = _send(world, secret, before_send=masking, runner=runner)
-    card = runner.calls[0][1]["input"]
+    result = _send(world, secret, before_send=masking)
+    card = world.runner.card
     assert "the key is sk-****" in card and secret not in card
     assert (
         "Shown with parts masked by the check; the original is what will be sent." in card
@@ -380,25 +516,6 @@ def test_the_checks_masked_text_is_shown_and_never_in_the_result(world, config_f
     assert "sk-****" not in shown and "card_text" not in shown
     assert "sk-****" not in json.dumps(world.store, default=str)
     assert _only(world.store)["text"] == secret  # what will be sent is the original
-
-
-def test_card_text_survives_the_checks_rewrap_of_an_unknown_kind():
-    from correspond.outbound import check
-
-    class Odd(NeedsApproval):
-        error_kind = "invented"
-
-    def odd(ref, draft, audience, **context):
-        error = Odd("odd")
-        error.card_text = "masked"
-        raise error
-
-    from correspond.model import ConversationRef, Draft
-
-    lines, stopped = check(ConversationRef.parse(REF), Draft(text="x"), before_send=odd,
-                           registry={"fake": demo_channel()})  # fmt: skip
-    assert stopped.error_kind == "before_send_failed" and stopped.card_text == "masked"
-    assert "masked" not in json.dumps(lines)
 
 
 # ------------------------------------------------------------------ releasing it
@@ -418,11 +535,11 @@ def hold(ref, draft, audience, **context):
 
 @pytest.fixture
 def configured_hold(tmp_path, monkeypatch, config_file):
-    """The config's before_send is a check that holds every write and counts its calls."""
+    """The config's before_send holds every write and counts its calls; held_command is set."""
     (tmp_path / f"{CHECKS_MODULE}.py").write_text(CHECKS)
     monkeypatch.syspath_prepend(str(tmp_path))
     sys.modules.pop(CHECKS_MODULE, None)
-    config_file(f'before_send = "{CHECKS_MODULE}:hold"\n')
+    config_file(f'before_send = "{CHECKS_MODULE}:hold"\nheld_command = ["approve"]\n')
     import importlib
 
     return importlib.import_module(CHECKS_MODULE)
@@ -432,19 +549,22 @@ def test_release_sends_without_asking_the_check_again(world, configured_hold):
     held = _send(world, before_send=None)
     assert held.error_kind == "needs_approval" and len(configured_hold.calls) == 1
     record = _only(world.store)
-    result = _release(world, drafts.release_key(record))
+    result = _release(world, world.runner.key)
     assert result.ok, result
     assert len(configured_hold.calls) == 1, "the check is not asked again"
-    assert [d.text for _, d in world.channel.sent] == [record["text"]]
+    assert _texts(world) == [record["text"]]
     assert "_released_by_the_operator" in result.plan["before_send_check"]
     after = world.store[record["id"]]
     assert after["state"] == "sent" and "text" not in after and after["released"]
     [entry] = world.sent_log.values()
-    assert entry["approval"] == f"released by the operator: {drafts.release_key(record)}"
+    assert entry["approval"] == f"released by the operator ({record['id']})"
     assert entry["idempotency_key"] == f"draft-{record['id']}"
+    assert world.runner.key.split(":")[1] not in json.dumps(
+        [world.store, world.sent_log, result.to_dict()], default=str
+    )
 
 
-def test_release_still_applies_the_stored_audience_policy(world, monkeypatch):
+def test_release_still_applies_the_stored_audience_policy(world, approvals, monkeypatch):
     seen = []
     allowing = True
 
@@ -457,65 +577,110 @@ def test_release_still_applies_the_stored_audience_policy(world, monkeypatch):
     monkeypatch.setattr(policies, "refusal", lambda *a, **k: None)
     _send(world, audience="not-public")
     record = _only(world.store)
-    assert record["audience"] == "not-public"
     allowing = False
-    result = _release(world, drafts.release_key(record))
+    result = _release(world, world.runner.key)
     assert (result.ok, result.error_kind) == (False, "refused") and seen == [
         "not-public"
     ] * 2
     assert world.channel.sent == [] and world.store[record["id"]]["state"] == "held"
 
 
-def test_release_still_runs_the_rulebook(world):
+def test_release_still_runs_the_rulebook(world, approvals):
     _send(world, "Hey Ada, it is fixed.", rulebook=[])
     record = _only(world.store)
-    greeting = rulebook.loads(
-        """
-[[rule]]
-id = "local.greeting"
-version = 1
-description = "No 'Hey'."
-message = "{match!r} is too casual"
-check = { type = "regex", pattern = '\\bHey\\b' }
-severity = "block"
-examples.fire = ["Hey Ada"]
-examples.pass = ["Hello Ada"]
-"""
-    ).get("local.greeting")
-    result = _release(world, drafts.release_key(record), rulebook=[greeting])
+    greeting = rulebook.loads(GREETING).get("local.greeting")
+    result = _release(world, world.runner.key, rulebook=[greeting])
     assert (result.ok, result.error_kind) == (
         False,
         "rulebook",
     ) and world.channel.sent == []
     assert world.store[record["id"]]["state"] == "held"
-    assert _release(world, drafts.release_key(record), rulebook=[]).ok
+    assert _release(world, world.runner.key, rulebook=[]).ok
 
 
-def test_a_wrong_hash_or_a_changed_write_sends_nothing(world, tmp_path):
-    _send(world)
-    record = _only(world.store)
-    wrong = f"{record['id']}:{'0' * 16}"
-    result = _release(world, wrong)
-    assert (
-        not result.ok and "changed since it was shown: nothing was sent" in result.error
+def test_only_the_overrides_the_hold_used_are_kept_and_applied(world, approvals):
+    """P11: an override for a rule that did not fire at the hold lifts nothing at release."""
+    greeting = rulebook.loads(GREETING).get("local.greeting")
+    _send(
+        world, "Hey Ada.", rulebook=[], override="local.greeting: as written", reason="ok"
     )
-    world.store[record["id"]] = {**record, "text": "Hello Ada, something else."}
-    assert not _release(world, drafts.release_key(record)).ok
-    assert world.channel.sent == []
+    record = _only(world.store)
+    assert record["override"] == {} and "overrides" not in world.runner.card
+    result = _release(world, world.runner.key, rulebook=[greeting])
+    assert (result.ok, result.error_kind) == (
+        False,
+        "rulebook",
+    ) and world.channel.sent == []
+    used = _send(world, "Hey Grace.", rulebook=[greeting], override="local.greeting: as written",
+                 reason="the operator said so")  # fmt: skip
+    kept = world.store[used.plan["held_draft"]]
+    assert kept["override"] == {"local.greeting": "as written"}
+    assert "overrides local.greeting" in world.runner.card
+    assert _release(world, world.runner.key, rulebook=[greeting]).ok
 
 
-def test_an_unknown_id_or_a_malformed_key_raises(world):
-    with pytest.raises(CorrespondError, match="no held write"):
-        _release(world, f"d0123:{'a' * 16}")
-    with pytest.raises(CorrespondError, match="not a release key"):
-        _release(world, "d0123")
-    assert world.channel.sent == []
-
-
-def test_releasing_a_sent_write_again_posts_nothing(world):
+def test_a_wrong_nonce_or_a_changed_write_sends_nothing(world, approvals):
     _send(world)
     record = _only(world.store)
-    key = drafts.release_key(record)
+    wrong = _release(world, f"{record['id']}:{'0' * 32}")
+    assert not wrong.ok and "not the key" in wrong.error
+    world.store[record["id"]] = {**record, "text": "Hello Ada, something else."}
+    changed = _release(world, world.runner.key)
+    assert (
+        not changed.ok and "changed since it was shown: nothing was sent" in changed.error
+    )
+    assert world.channel.sent == []
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("audience", None),
+        ("seen_through", None),
+        ("override", {"local.greeting": "as written"}),
+        ("rests_on", "m1"),
+        ("require_check", False),
+        ("idempotency_key", "another"),
+        ("origin", "correspond"),
+        ("ref", "fake:example/other"),
+    ],
+)
+def test_editing_what_the_key_binds_makes_the_release_refuse(
+    world, approvals, monkeypatch, field, value
+):
+    monkeypatch.setattr(policies, "enforce", lambda *a: None)
+    monkeypatch.setattr(policies, "refusal", lambda *a, **k: None)
+    _send(world, audience="not-public", seen_through=NOW, rests_on="m2", require_check=True,
+          idempotency_key="case-7")  # fmt: skip
+    record = _only(world.store)
+    world.store[record["id"]] = {**record, field: value}
+    result = _release(world, world.runner.key)
+    assert not result.ok and "changed since it was shown" in result.error
+    assert world.channel.sent == []
+
+
+def test_a_record_edited_into_held_cannot_be_released(world):
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)
+    record = world.store[made["draft"]["id"]]
+    world.store[record["id"]] = {**record, "state": "held"}
+    result = _release(world, f"{record['id']}:{'a' * 32}")
+    assert not result.ok and "not the key" in result.error and world.channel.sent == []
+
+
+def test_an_unknown_id_or_a_malformed_key_raises_without_saying_the_key(world):
+    with pytest.raises(CorrespondError, match="no held write"):
+        _release(world, f"d0123:{'a' * 32}")
+    secretish = "d0123:" + "b" * 31 + "Z"
+    with pytest.raises(CorrespondError, match="not a release key") as stopped:
+        _release(world, secretish)
+    assert "b" * 31 not in str(stopped.value)
+    assert world.channel.sent == []
+
+
+def test_releasing_a_sent_write_again_posts_nothing(world, approvals):
+    _send(world)
+    record = _only(world.store)
+    key = world.runner.key
     first = _release(world, key)
     again = _release(world, key)
     assert first.ok and again.ok and len(world.channel.sent) == 1
@@ -533,10 +698,23 @@ def test_releasing_a_sent_write_again_posts_nothing(world):
     )
 
 
-def test_the_callers_idempotency_key_is_the_one_the_release_uses(world):
-    _send(world, idempotency_key="case-7")
+def test_a_failed_release_is_retried_only_with_the_same_key(world, approvals):
+    _send(world)
     record = _only(world.store)
-    assert _release(world, drafts.release_key(record)).ok
+    world.channel.fail_next = "network"
+    failed = _release(world, world.runner.key)
+    assert not failed.ok and world.store[record["id"]]["state"] == "failed"
+    other = _release(world, f"{record['id']}:{'0' * 32}")
+    assert not other.ok and "not the key" in other.error
+    retried = _release(
+        world, world.runner.key
+    )  # reads back: the drop came before the post
+    assert retried.error_kind == "unconfirmed" and world.channel.sent == []
+
+
+def test_the_callers_idempotency_key_is_the_one_the_release_uses(world, approvals):
+    _send(world, idempotency_key="case-7")
+    assert _release(world, world.runner.key).ok
     # the caller sending it again with its key gets the release's send, not a second post
     replay = _send(world, idempotency_key="case-7")
     assert (
@@ -546,12 +724,12 @@ def test_the_callers_idempotency_key_is_the_one_the_release_uses(world):
     )
 
 
-def test_an_abandoned_held_write_is_declined_and_never_released(world):
+def test_an_abandoned_held_write_is_declined_and_never_released(world, approvals):
     _send(world)
     record = _only(world.store)
     marked = drafts.mark(record["id"], abandon=True, store=world.store)
     assert marked["ok"] and marked["draft"]["state"] == "abandoned"
-    result = _release(world, drafts.release_key(record))
+    result = _release(world, world.runner.key)
     assert (
         not result.ok
         and "abandoned, not held" in result.error
@@ -559,37 +737,114 @@ def test_an_abandoned_held_write_is_declined_and_never_released(world):
     )
 
 
-def test_send_draft_on_a_held_record_answers_needs_approval_and_posts_nothing(world):
-    calls = []
-
-    def allow(ref, draft, audience, **context):
-        calls.append(1)
-
+def test_a_held_write_expires_after_held_days(world, approvals):
     _send(world)
     record = _only(world.store)
-    result = drafts.send_draft(record["id"], store=world.store, registry=world.registry,
-                               sends=world.sends, sent_log=world.sent_log, before_send=allow)  # fmt: skip
-    assert (result.ok, result.error_kind) == (False, "needs_approval")
+    old = (
+        datetime.now(timezone.utc) - timedelta(days=drafts.HELD_DAYS, hours=1)
+    ).isoformat()
+    world.store[record["id"]] = {**record, "held": {**record["held"], "at": old}}
+    result = _release(world, world.runner.key)
     assert (
-        result.plan["held_draft"] == record["id"]
-        and calls == []
+        not result.ok
+        and "expired after 7 days" in result.error
         and world.channel.sent == []
+    )
+    after = world.store[record["id"]]
+    assert after["state"] == "abandoned" and "text" not in after
+    assert after["history"][-1]["note"].startswith("expired")
+    assert drafts.drafts(store=world.store, state="held") == []
+
+
+def test_the_listing_expires_old_held_writes_and_shows_the_age(world):
+    _send(world)
+    record = _only(world.store)
+    assert tools._draft_line(record).endswith(" · held 0h")
+    old = (datetime.now(timezone.utc) - timedelta(days=2, hours=1)).isoformat()
+    assert tools._draft_line({**record, "held": {**record["held"], "at": old}}).endswith(
+        " · held 2d"
+    )
+    world.store[record["id"]] = {
+        **record,
+        "held": {**record["held"], "at": "2000-01-01T00:00:00+00:00"},
+    }
+    assert drafts.drafts(store=world.store, state="held") == []
+    assert world.store[record["id"]]["state"] == "abandoned"
+
+
+# ------------------------------------------------------------------ an approval given through the check itself
+
+
+def test_a_send_the_check_lets_through_settles_the_held_record(world, approvals):
+    """P5: held, then the check accepts the same text: one post, and a release posts nothing."""
+    _send(world, "Hello Ada.")
+    record = _only(world.store)
+    key = world.runner.key
+    sent = _send(world, "Hello Ada.", before_send=allow)
+    assert (
+        sent.ok
+        and len(world.channel.sent) == 1
+        and sent.plan["held_settled"] == [record["id"]]
+    )
+    settled = world.store[record["id"]]
+    assert settled["state"] == "sent" and "text" not in settled
+    assert (
+        settled["sent"] == sent.plan["sent_record"]
+        and settled["held"]["settled_by"] == "send"
+    )
+    again = _release(world, key)
+    assert again.ok and again.plan["release"].startswith("already sent")
+    assert len(world.channel.sent) == 1
+
+
+def test_send_draft_on_a_held_record_asks_the_check_again(world, approvals):
+    """P5b: a held draft goes out once the check lets it; held again, it stays one record with one card."""
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)
+    draft_id = made["draft"]["id"]
+    first = _send_draft(world, draft_id, before_send=hold)
+    assert (
+        first.error_kind == "needs_approval" and world.store[draft_id]["state"] == "held"
+    )
+    again = _send_draft(world, draft_id, before_send=hold)
+    assert again.error_kind == "needs_approval" and list(world.store) == [draft_id]
+    assert len(world.runner.calls) == 1 and world.channel.sent == []
+    calls = []
+    sent = _send_draft(world, draft_id, before_send=lambda *a, **k: calls.append(1))
+    assert sent.ok and calls == [1] and len(world.channel.sent) == 1
+    assert world.store[draft_id]["state"] == "sent"
+    assert _release(world, world.runner.key).plan["release"].startswith("already sent")
+    assert len(world.channel.sent) == 1
+
+
+def test_a_retry_after_a_release_is_not_put_up_again(world, approvals):
+    """P6: the caller sends the released text again and is held: no new record, no second card."""
+    _send(world)
+    record = _only(world.store)
+    released = _release(world, world.runner.key)
+    assert released.ok
+    retry = _send(world)
+    assert len(world.store) == 1 and len(world.runner.calls) == 1
+    assert (
+        retry.error_kind == "needs_approval"
+        and retry.plan["already_sent_draft"] == record["id"]
+    )
+    assert retry.plan["already_sent"] == released.message_id
+    assert tools._write_result(retry)["summary"].endswith(
+        f"; this text already went to this conversation on {retry.plan['already_sent_at']} "
+        f"({released.message_id}), so it was not put up for approval again"
     )
 
 
-def test_a_draft_its_check_holds_becomes_held_and_is_released(world, config_file):
-    config_file('held_command = ["approve"]\n')
-    runner = Runner(stdout=f"{URL}\n")
+def test_a_draft_its_check_holds_becomes_held_and_is_released(world, approvals):
     made = drafts.draft(
         REF, "Hello Ada, the export is fixed.", store=world.store, registry=world.registry
     )
     draft_id = made["draft"]["id"]
-    result = drafts.send_draft(draft_id, store=world.store, registry=world.registry, sends=world.sends,
-                               sent_log=world.sent_log, before_send=hold, held_runner=runner)  # fmt: skip
+    result = _send_draft(world, draft_id, before_send=hold)
     assert result.error_kind == "needs_approval" and result.plan["held_draft"] == draft_id
     assert list(world.store) == [draft_id] and world.store[draft_id]["state"] == "held"
-    assert result.plan["approval"] == URL and len(runner.calls) == 1
-    released = _release(world, drafts.release_key(world.store[draft_id]))
+    assert result.plan["approval"] == URL and len(world.runner.calls) == 1
+    released = _release(world, world.runner.key)
     assert released.ok and len(world.channel.sent) == 1
     assert world.store[draft_id]["state"] == "sent"
 
@@ -614,30 +869,35 @@ def _cli(capsys, *argv):
     return stopped.value.code, out, err
 
 
-def test_the_cli_lists_held_writes_and_releases_one(capsys, fake, monkeypatch):
+def test_the_cli_lists_held_writes_and_releases_one(
+    capsys, fake, config_file, monkeypatch
+):
+    config_file('held_command = ["approve"]\n')
     monkeypatch.setattr(
         sys, "stdin", SimpleNamespace(read=lambda: pytest.fail("stdin is read"))
     )
-    held = correspond.send(REF, "Hello Ada, the export is fixed.", before_send=hold)
+    runner = Runner()
+    held = ops.send(
+        REF, "Hello Ada, the export is fixed.", before_send=hold, held_runner=runner
+    )
     draft_id = held.plan["held_draft"]
     code, out, err = _cli(capsys, "drafts", "--state", "held")
-    assert code == 0 and draft_id in out
-    record = drafts.get(draft_id)
-    key = drafts.release_key(record)
-    code, out, err = _cli(capsys, "release", f"{draft_id}:{'0' * 16}")
+    assert code == 0 and draft_id in out and "held 0h" in out
+    code, out, err = _cli(capsys, "release", f"{draft_id}:{'0' * 32}")
     assert code == 1 and "nothing was sent" in err and fake.sent == []
-    code, out, err = _cli(capsys, "release", key)
+    code, out, err = _cli(capsys, "release", runner.key)
     assert code == 0 and len(fake.sent) == 1 and out.strip() == "m3"
-    code, out, err = _cli(capsys, "release", key)
+    code, out, err = _cli(capsys, "release", runner.key)
     assert code == 0 and out.strip() == "already sent: m3" and len(fake.sent) == 1
     code, out, err = _cli(capsys, "release", "nonsense")
     assert code == 1 and "not a release key" in err
 
 
-def test_the_cli_declines_a_held_write_with_draft_mark_abandon(capsys, fake):
-    held = correspond.send(REF, "Hello Ada.", before_send=hold)
-    draft_id = held.plan["held_draft"]
-    code, out, err = _cli(capsys, "draft-mark", draft_id, "--abandon")
+def test_the_cli_declines_a_held_write_with_draft_mark_abandon(capsys, fake, config_file):
+    config_file('held_command = ["approve"]\n')
+    runner = Runner()
+    held = ops.send(REF, "Hello Ada.", before_send=hold, held_runner=runner)
+    code, out, err = _cli(capsys, "draft-mark", held.plan["held_draft"], "--abandon")
     assert code == 0 and "abandoned" in out
-    code, out, err = _cli(capsys, "release", drafts.release_key(drafts.get(draft_id)))
+    code, out, err = _cli(capsys, "release", runner.key)
     assert code == 1 and "abandoned, not held" in err and fake.sent == []

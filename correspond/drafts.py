@@ -17,21 +17,27 @@ tailored attachment (one with a ``source``, the command that rendered it) has be
 :mod:`correspond.sendlog` (``sent``), so the send is never stored twice. ``stale`` comes from
 ``stale_when``: a date, or ``conversation_moved`` (others wrote after the draft was made).
 ``held`` is a write the operator's ``before_send`` check held for approval
-(:class:`~correspond.errors.NeedsApproval`): an open state that only :func:`release` sends
-(``send_draft`` answers ``needs_approval`` again and posts nothing), and ``draft-mark --abandon``
-declines.
+(:class:`~correspond.errors.NeedsApproval`): an open state, sent by :func:`release` or once the
+check lets it go, ended by ``draft-mark --abandon`` or by expiring.
 
 **Held writes.** A real :func:`correspond.ops.send` that the check holds is kept here as a
 record (:func:`_keep_held`), so it can go later exactly as it was: its text, title, reply,
 priority, copies, native fields, ``notify``, pinned files, and the send options that apply
 again (``audience``, ``require_check``, ``seen_through``, ``rests_on``, the caller's
-``idempotency_key``). No platform draft is made for it. A draft whose own ``send_draft`` is held
-becomes ``held`` in place. The same write held again (same conversation, same ``body_hash``)
-reuses the open record. When the config names a ``held_command`` (an argv list), it runs
-with ``<id>:<first 16 hex of body_hash>`` added and :func:`card_text` on stdin, to show the
-write on the operator's approval surface; :func:`release` (``correspond release KEY``, the
-operator's command, never an agent tool) sends it. Only ``send`` is kept: an edit, a
-reaction, an upload or a close the check holds is not.
+``idempotency_key``, the rulebook overrides its verdict used). No platform draft is made for
+it. A draft whose own ``send_draft`` is held becomes ``held`` in place. The same write held
+again with the same options reuses the open record (other options: a record of its own);
+one that already went to the conversation within :data:`HELD_RESEND_DAYS` is not kept
+again. When the config names a ``held_command`` (an argv list), it runs with a fresh key
+``<id>:<nonce>`` as its last argument and :func:`card_text` on stdin, to show the write on
+the operator's approval surface; the key is a secret between correspond and that surface
+(the record keeps only its hash), and :func:`release` (``correspond release KEY``, the
+operator's command, never an agent tool) sends the write with it. An approval given
+through the check itself also works: ``send_draft`` asks the check again, and any send of
+the same text to the same conversation that goes out settles the held record ``sent``. A
+held write nobody released expires after :data:`HELD_DAYS` (``abandoned``): declining
+needs no call, and ``draft-mark --abandon`` ends one at once. Only ``send`` is kept: an
+edit, a reaction, an upload or a close the check holds is not.
 
 **Fields:** ``id``, ``ref``, ``account``, ``platform_draft_id``, ``message_id``, ``thread``,
 ``recipients`` (``<channel>:<handle>``), ``subject``, ``body_hash`` (the payload hash of
@@ -43,9 +49,10 @@ made elsewhere), ``preconditions``
 follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with the rule
 versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only). A held write
 adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``rests_on``,
-``override`` and ``override_reason`` (a rulebook finding the caller lifted stays lifted) and
-``held`` (``{reason, details, by, at}``, the check's answer, plus ``approval`` or
-``approval_error`` from the ``held_command``); a released one adds ``released``.
+``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those) and
+``held`` (``{reason, details, by, at}``, the check's answer; ``key_hash`` and ``binding``
+when it was shown; ``approval`` or ``approval_error`` from the ``held_command``;
+``settled_by`` once it went); a released one adds ``released``.
 
 The text of a draft is kept under the data root until it is sent, then only its hash: a
 draft is words no conversation holds yet. The store is a ``dol`` mapping under the data root
@@ -66,6 +73,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -91,6 +99,8 @@ __all__ = [
     "HELD",
     "HELD_COMMAND_KEY",
     "HELD_COMMAND_TIMEOUT_S",
+    "HELD_DAYS",
+    "HELD_RESEND_DAYS",
     "OPEN_STATES",
     "SENT",
     "card_text",
@@ -103,7 +113,6 @@ __all__ = [
     "key_id",
     "reconcile",
     "release",
-    "release_key",
     "send_draft",
 ]
 
@@ -115,18 +124,24 @@ SENT, ABANDONED, HELD = "sent", "abandoned", "held"
 HELD_COMMAND_KEY = "held_command"
 #: How long the ``held_command`` may take, in seconds, before it counts as failed.
 HELD_COMMAND_TIMEOUT_S = 20
-#: How much of a held write's text the card shows; the whole text is what is sent.
-CARD_TEXT_MAX = 20000
+#: The longest text a card shows: a longer held write is kept but never put up for approval.
+CARD_TEXT_MAX = 40000
 #: How long a line of the ``held_command``'s answer is kept.
 MAX_APPROVAL_CHARS = 300
-#: How many hex characters of ``body_hash`` a release key carries.
-RELEASE_HASH_CHARS = 16
-#: What a release key looks like: ``<draft id>:<hex>`` (ids are ``d`` and hex, so ``:`` separates).
+#: How many random bytes a release key's nonce has (it is written as twice as many hex characters).
+NONCE_BYTES = 16
+#: What a release key looks like: ``<draft id>:<nonce, 32 hex>`` (ids hold no ``:``).
 RELEASE_KEY = re.compile(
-    r"^([A-Za-z0-9][A-Za-z0-9_.-]{0,100}):([0-9a-f]{%d})$" % RELEASE_HASH_CHARS
+    r"^([A-Za-z0-9][A-Za-z0-9_.-]{0,100}):([0-9a-f]{%d})$" % (2 * NONCE_BYTES)
 )
-#: The ``approval`` a released write's send-log entry carries, before its key.
+#: The ``approval`` a released write's send-log entry carries (with the record's id, never its key).
 RELEASED_BY = "released by the operator"
+#: How long a held write waits for the operator before it expires (abandoned, its text dropped).
+HELD_DAYS = 7
+#: How long a text that went to a conversation is not put up for approval again when it is held again.
+HELD_RESEND_DAYS = 7
+#: The line of a card between its header and the text.
+CARD_TEXT_MARKER = "--- text (as it will be sent) ---"
 #: ``stale_when`` naming a conversation that others wrote in after the draft was made.
 CONVERSATION_MOVED = "conversation_moved"
 #: How the replies to a sent draft are found: ``replies --to draft:<id>``.
@@ -570,12 +585,17 @@ def drafts(
     expects_reply: bool | None = None,
     since: str | datetime | None = None,
     store: Mapping[str, Any] | None = None,
+    now: datetime | None = None,
 ) -> list[dict]:
-    """The records, oldest first, without their text: in one ``state``, only those that do (or do not) ``expects_reply``, changed since a time."""
+    """The records, oldest first, without their text: in one ``state``, only those that do (or do not) ``expects_reply``, changed since a time.
+
+    ``held`` records older than :data:`HELD_DAYS` expire first (``abandoned``, text dropped).
+    """
     if state is not None and state not in DRAFT_STATES:
         raise ValueError(f"state is one of {', '.join(DRAFT_STATES)}, not {state!r}")
     floor = parse_time(since) if since else None
     records = _store(store)  # type: ignore[arg-type]
+    _expire_held(records, _now(now))  # type: ignore[arg-type]
     found = []
     for key in sorted(records):
         record = records[key]
@@ -829,9 +849,10 @@ def send_draft(
     retry never posts twice), and ``rests_on="draft:<id>"``, so ``replies --to draft:<id>``
     finds the answers. Once sent, the record names the send's log entry and keeps no text.
 
-    A ``held`` record is not sent here: the answer is ``needs_approval`` again, and nothing
-    runs that could post (only :func:`release` sends it). A draft whose check holds it
-    becomes ``held`` (and is shown for approval where a ``held_command`` is configured;
+    A ``held`` record asks the check again: an approval given through the check itself
+    (it now lets the write go) sends it and the record becomes ``sent``; a check that holds
+    it again leaves it ``held``, shown no second time. A draft whose check holds it becomes
+    ``held`` (and is shown for approval where a ``held_command`` is configured;
     ``held_runner`` runs it).
     """
     records = _store(store)
@@ -843,15 +864,6 @@ def send_draft(
             record,
             f"{draft_id} was adopted from the mailbox's Drafts: correspond does not hold its text, so send it from the mail client (`drafts-sync` then marks it sent)",
             dry_run=dry_run,
-        )
-    if record.get("state") == HELD:
-        held = record.get("held") or {}
-        return _not_sent(
-            record,
-            held.get("reason") or "held for the operator's approval",
-            kind="needs_approval",
-            dry_run=dry_run,
-            plan=_held_plan(record),
         )
     if record.get("state") not in OPEN_STATES:
         return _not_sent(
@@ -945,6 +957,12 @@ def _send(
         record.pop("text", None)
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
+        if record.get("held"):  # a held write that went: a retry of it is not shown again
+            record["url"] = result.url
+            record["held"] = {
+                **record["held"],
+                "settled_by": "release" if approval else "send",
+            }
         _set_state(record, SENT, current, note=sent_note)
         if (
             result.plan.get("idempotency_outcome") == "read_back"
@@ -1013,7 +1031,7 @@ def _send(
 
 
 def _one_line(text: Any, limit: int = MAX_APPROVAL_CHARS) -> str:
-    """``text`` as one printable line, clipped: what is kept of a reason or a command's answer.
+    """``text`` as one printable line, clipped: what is kept of a reason or a command's answer, and every value on a card's header.
 
     >>> _one_line("  held:\\n  a public\\x07 channel ")
     'held: a public channel'
@@ -1023,63 +1041,78 @@ def _one_line(text: Any, limit: int = MAX_APPROVAL_CHARS) -> str:
     return line if len(line) <= limit else line[: limit - 1] + "…"
 
 
-def release_key(record: Mapping[str, Any]) -> str:
-    """The key an approval surface hands back to release ``record``: ``<id>:<first 16 hex of body_hash>``.
+def _value(value: Any) -> str:
+    """A value on a card's header, on one line: a string as :func:`_one_line`, anything else as compact JSON.
 
-    >>> release_key({"id": "d0a1b2c3d4e5f", "body_hash": "ab" * 32})
-    'd0a1b2c3d4e5f:abababababababab'
+    >>> _value("a\\n\\nb"), _value({"x": ["a\\nb"]})
+    ('a b', '{"x":["a\\\\nb"]}')
     """
-    return f"{record['id']}:{str(record.get('body_hash') or '')[:RELEASE_HASH_CHARS]}"
+    if isinstance(value, str):
+        return _one_line(value, CARD_TEXT_MAX)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> str:
-    """What the operator's approval surface shows of a held write: where it goes, why it waits, and its text.
+    """What the operator's approval surface shows of a held write: where it goes, why it waits, what is checked again, and its text.
 
-    Deterministic. ``text`` is the text as it will be sent, or, with ``masked``, the version
-    the check asked to show instead (secrets masked); either is clipped at
-    :data:`CARD_TEXT_MAX` characters, with a line saying the whole text is sent.
+    Deterministic. Every header value is on one line (strings collapsed, structures as
+    compact JSON), so no value can add a line; the text follows the line
+    :data:`CARD_TEXT_MARKER`, whole. ``text`` is the text as it will be sent or, with
+    ``masked``, the version the check asked to show instead (secrets masked).
 
     >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\\naudience"},
-    ...                  "notify": ["ada"], "attachments": [{"name": "a.csv"}]}, "Hello."))
+    ...                  "notify": ["ada"], "attachments": [{"name": "a.csv"}], "audience": "not-public"}, "Hello."))
     Post to fake:example/demo
     Held: public audience
     Title: Export
     With: notify: ada; attachments: a.csv
-    <BLANKLINE>
+    Checks at release: audience not-public
+    --- text (as it will be sent) ---
     Hello.
     """
     held = record.get("held") or {}
     lines = [
-        f"Post to {record['ref']}",
-        f"Held: {_one_line(held.get('reason'), CARD_TEXT_MAX)}",
+        f"Post to {_value(record['ref'])}",
+        f"Held: {_value(held.get('reason') or '')}",
     ]
-    if record.get("subject"):
-        lines.append(f"Title: {_one_line(record['subject'], CARD_TEXT_MAX)}")
+    for label, name in (
+        ("Title", "subject"),
+        ("Reply to", "thread"),
+        ("Priority", "priority"),
+    ):
+        if record.get(name):
+            lines.append(f"{label}: {_value(record[name])}")
     with_ = [
-        f"{k}: {v if isinstance(v, str) else json.dumps(v, sort_keys=True, default=str)}"
+        f"{_value(k)}: {_value(v)}"
         for k, v in sorted((record.get("native") or {}).items())
     ]
-    for name in ("cc", "bcc", "notify"):
+    for name in ("notify", "cc", "bcc"):
         if record.get(name):
-            with_.append(f"{name}: {', '.join(record[name])}")
+            with_.append(f"{name}: {', '.join(_value(v) for v in record[name])}")
     names = [
-        a.get("name") or a.get("path") or "?" for a in record.get("attachments") or ()
+        _value(a.get("name") or a.get("path") or "?")
+        for a in record.get("attachments") or ()
     ]
     if names:
         with_.append(f"attachments: {', '.join(names)}")
     if with_:
         lines.append(f"With: {'; '.join(with_)}")
+    checks = []
+    if record.get("audience"):
+        checks.append(f"audience {_value(record['audience'])}")
+    if record.get("seen_through"):
+        checks.append(f"nothing newer than {_value(record['seen_through'])}")
+    if record.get("override"):
+        checks.append(
+            f"overrides {', '.join(_value(k) for k in sorted(record['override']))}"
+        )
+    if checks:
+        lines.append(f"Checks at release: {'; '.join(checks)}")
     if masked:
         lines.append(
             "Shown with parts masked by the check; the original is what will be sent."
         )
-    shown = text[:CARD_TEXT_MAX]
-    lines += ["", shown]
-    if len(text) > CARD_TEXT_MAX:
-        lines.append(
-            f"(cut: {len(text) - CARD_TEXT_MAX} more characters are not shown; the whole text is sent)"
-        )
-    return "\n".join(lines)
+    return "\n".join([*lines, CARD_TEXT_MARKER, text])
 
 
 def held_command(*, config: Mapping[str, Any] | None = None) -> list[str] | None:
@@ -1137,7 +1170,7 @@ def _described(value: Any) -> str:
 def _show_for_approval(
     command: list[str], key: str, card: str, *, run: Callable[..., Any]
 ) -> dict:
-    """Run ``command + [key]`` with ``card`` on stdin (no shell): ``{"approval": line}`` or ``{"approval_error": line}``; never raises."""
+    """Run ``command + [key]`` with ``card`` on stdin (no shell): ``{"approval": line}`` or ``{"approval_error": line}``; never raises, and never says the key."""
     try:
         done = run(
             [*command, key],
@@ -1154,18 +1187,22 @@ def _show_for_approval(
             "approval_error": f"held_command did not finish within {HELD_COMMAND_TIMEOUT_S} s"
         }
     except Exception as error:  # noqa: BLE001 - not found, not executable, or anything: the write stays kept
-        return {
-            "approval_error": _one_line(
-                f"held_command could not run: {type(error).__name__}: {error}"
-            )
-        }
-    out = [line for line in str(done.stdout or "").splitlines() if line.strip()]
+        return {"approval_error": f"held_command could not run: {type(error).__name__}"}
+
+    def said(stream: Any) -> list[str]:
+        return [
+            line.replace(key, "<key>").replace(key.split(":", 1)[1], "<key>")
+            for line in str(stream or "").splitlines()
+            if line.strip()
+        ]
+
+    out = said(done.stdout)
     if done.returncode != 0:
-        said = [line for line in str(done.stderr or "").splitlines() if line.strip()]
+        err = said(done.stderr)
         return {
             "approval_error": _one_line(
                 f"held_command exited with status {done.returncode}"
-                + (f": {(said or out)[0]}" if said or out else "")
+                + (f": {(err or out)[0]}" if err or out else "")
             )
         }
     return {
@@ -1183,6 +1220,16 @@ def _pin_held(record: dict, the_draft: Draft) -> None:
         if not pin.get("sha256"):
             data = attachment.content()
             pin["sha256"], pin["size"] = hashlib.sha256(data).hexdigest(), len(data)
+
+
+def _used_overrides(override: Any, plan: Mapping[str, Any]) -> dict[str, str]:
+    """The overrides the rulebook's verdict applied (``{rule id: phrase}``): only those go with a held write."""
+    from correspond.rulebook import parse_overrides
+
+    applied = {o.get("rule") for o in plan.get("rulebook_overrides") or ()}
+    if not applied or override is None:
+        return {}
+    return {k: v for k, v in parse_overrides(override).items() if k in applied}
 
 
 def _held_record(
@@ -1208,6 +1255,7 @@ def _held_record(
     record = _new_record(ref, the_draft, now=now)
     _pin_held(record, the_draft)
     seen = options.get("seen_through")
+    used = _used_overrides(options.get("override"), plan)
     record.update(
         seen_through=parse_time(seen).isoformat() if seen is not None else None,
         require_check=bool(options.get("require_check")),
@@ -1218,8 +1266,8 @@ def _held_record(
         audience=options.get("audience"),
         idempotency_key=options.get("idempotency_key"),
         rests_on=options.get("rests_on"),
-        override=_plain_override(options.get("override")),
-        override_reason=options.get("reason"),
+        override=used,
+        override_reason=options.get("reason") if used else None,
         held=held,
     )
     if "rulebook" in plan:
@@ -1234,29 +1282,97 @@ def _held_record(
     return record
 
 
-def _plain_override(override: Any) -> Any:
-    """A send's ``override`` as the record keeps it (a mapping, a list of strings, a string, or ``None``)."""
-    if override is None or isinstance(override, str):
-        return override
-    if isinstance(override, Mapping):
-        return {str(k): str(v) for k, v in override.items()}
-    return [str(o) for o in override]
+def _bound(record: Mapping[str, Any], body_hash: str | None) -> dict:
+    """Everything that decides what a held write sends and how it is checked again: what its key binds, and what two holds must share to be one record."""
+    return {
+        "body_hash": body_hash,
+        "ref": record.get("ref"),
+        "audience": record.get("audience"),
+        "seen_through": record.get("seen_through"),
+        "override": record.get("override") or {},
+        "override_reason": record.get("override_reason"),
+        "rests_on": record.get("rests_on"),
+        "require_check": bool(record.get("require_check")),
+        "idempotency_key": record.get("idempotency_key"),
+        "attempt": int(record.get("attempt") or 0),
+        "id": record.get("id"),
+        "origin": record.get("origin"),
+        "send_by": record.get("send_by"),
+        "stale_when": record.get("stale_when"),
+        "preconditions": record.get("preconditions") or [],
+    }
 
 
-def _open_held(
-    records: Mapping[str, Any], conversation: str, body_hash: str
-) -> dict | None:
-    """The open ``held`` record of this write (same conversation, same ``body_hash``), if any."""
+def _binding(nonce: str, bound: Mapping[str, Any]) -> str:
+    """HMAC-SHA-256 of :func:`_bound`, keyed with the release key's nonce: a record changed since it was shown no longer matches."""
+    canonical = json.dumps(bound, sort_keys=True, separators=(",", ":"), default=str)
+    return hmac.new(
+        nonce.encode("ascii"), canonical.encode("utf-8"), "sha256"
+    ).hexdigest()
+
+
+def _key_hash(nonce: str) -> str:
+    return hashlib.sha256(nonce.encode("ascii")).hexdigest()
+
+
+def _held_age(record: Mapping[str, Any], now: datetime) -> timedelta | None:
+    since = parse_time((record.get("held") or {}).get("at") or record.get("created_at"))
+    return now - since if since else None
+
+
+def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
+    """Abandon every ``held`` record older than :data:`HELD_DAYS` (its text dropped, history ``expired``): an unanswered or declined approval ends here. The ids expired."""
+    expired = []
+    for key in list(records):
+        record = records[key]
+        if not isinstance(record, Mapping) or record.get("state") != HELD:
+            continue
+        age = _held_age(record, now)
+        if age is None or age <= timedelta(days=HELD_DAYS):
+            continue
+        record = dict(record)
+        record.pop("text", None)
+        _set_state(
+            record, ABANDONED, now, note=f"expired: held for more than {HELD_DAYS} days"
+        )
+        records[key] = record
+        expired.append(key)
+    return expired
+
+
+def _same_write(
+    records: Mapping[str, Any], conversation: str, body_hash: str, states: Iterable[str]
+) -> Iterable[dict]:
     for key in sorted(records):
         found = records[key]
         if (
             isinstance(found, Mapping)
-            and found.get("state") == HELD
+            and found.get("state") in states
             and found.get("ref") == conversation
             and found.get("body_hash") == body_hash
         ):
-            return dict(found)
+            yield dict(found)
+
+
+def _recently_sent(
+    records: Mapping[str, Any], conversation: str, body_hash: str, now: datetime
+) -> dict | None:
+    """A held write with this text, to this conversation, that went out (released, or sent once the check let it) within :data:`HELD_RESEND_DAYS`."""
+    for found in _same_write(records, conversation, body_hash, (SENT,)):
+        settled = (found.get("held") or {}).get("settled_by")
+        at = parse_time(found.get("state_at"))
+        if settled and at and now - at <= timedelta(days=HELD_RESEND_DAYS):
+            return found
     return None
+
+
+def _where(record: Mapping[str, Any]) -> str:
+    return str(
+        record.get("url")
+        or record.get("message_id")
+        or record.get("sent")
+        or record["id"]
+    )
 
 
 def _keep_held(
@@ -1278,16 +1394,26 @@ def _keep_held(
 
     Called by :func:`correspond.ops.send` on a real send stopped with ``needs_approval``.
     ``record`` is the draft's own record when the send is a :func:`send_draft`: it becomes
-    ``held`` in place. Otherwise a new ``held`` record is made, or the open one of the same
-    write is reused. Then, unless the record already has an ``approval``, the configured
-    ``held_command`` runs (``run`` replaces :func:`subprocess.run`) with
-    :func:`release_key` and :func:`card_text` (the check's ``card_text`` attribute, when it
-    gives one, is shown in place of the text). Never raises: a record that cannot be kept
-    answers ``held_draft_error``, a command that fails ``approval_error``.
+    ``held`` in place (one already ``held`` stays so, shown no second time). Otherwise:
+
+    - the same text, held again for a conversation it went to (released, or sent when the
+      check let it) within :data:`HELD_RESEND_DAYS`, is not kept nor shown again
+      (``already_sent``);
+    - the open ``held`` record of the same write, with the same options (:func:`_bound`), is
+      reused, shown no second time; a hold with other options is a record of its own;
+    - else a new record is made.
+
+    A new record is shown when the config names a ``held_command`` and its text is at most
+    :data:`CARD_TEXT_MAX` characters: a fresh key (``<id>:<nonce>``) is the command's last
+    argument and nowhere else; the record keeps only the nonce's hash and the binding
+    (:func:`_binding`). ``run`` replaces :func:`subprocess.run`. Held records older than
+    :data:`HELD_DAYS` expire first. Never raises: a record that cannot be kept answers
+    ``held_draft_error``, a command that fails ``approval_error``.
     """
     try:
         current = _now(now)
         records = _store(store)
+        _expire_held(records, current)
         held = {
             "reason": _one_line(stopped.reason),
             "details": dict(plan.get("before_send_details") or {}),
@@ -1296,6 +1422,10 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
+            if kept.get("state") == HELD:  # held before: no second card, no new key
+                _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
+                records[kept["id"]] = kept
+                return _held_plan(kept)
             kept["held"] = held
             _set_state(kept, HELD, current, note=f"held: {held['reason']}")
         else:
@@ -1308,36 +1438,58 @@ def _keep_held(
                 plan=plan,
                 now=current,
             )
-            again = _open_held(records, kept["ref"], kept["body_hash"])
-            if again is not None:  # the same write held before: one record
-                kept = again
-                _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
-            else:
-                while kept["id"] in records:  # never overwrite another record
-                    kept["id"] = "d" + secrets.token_hex(6)
+            went = _recently_sent(records, kept["ref"], kept["body_hash"], current)
+            if went is not None:
+                return {
+                    "already_sent": _where(went),
+                    "already_sent_at": str(went.get("state_at") or "")[:10],
+                    "already_sent_draft": went["id"],
+                }
+
+            def options(found: Mapping[str, Any]) -> dict:
+                return {
+                    k: v
+                    for k, v in _bound(found, found["body_hash"]).items()
+                    if k != "id"
+                }
+
+            mine = options(kept)
+            for again in _same_write(records, kept["ref"], kept["body_hash"], (HELD,)):
+                if options(again) == mine:  # the same write, the same options
+                    _set_state(again, HELD, current, note=f"held again: {held['reason']}")
+                    records[again["id"]] = again
+                    return _held_plan(again)
+            while kept["id"] in records:  # never overwrite another record
+                kept["id"] = "d" + secrets.token_hex(6)
         records[kept["id"]] = kept
     except Exception as error:  # noqa: BLE001 - the write is held either way; keeping it is extra
         return {"held_draft_error": _one_line(f"{type(error).__name__}: {error}")}
-    lines = _held_plan(kept)
-    if lines.get("approval"):  # shown before: never shown twice
-        return lines
     try:
         command = held_command(config=config)
     except Exception as error:  # noqa: BLE001 - a bad setting is reported, never raised
         shown = {"approval_error": _one_line(str(error))}
     else:
         if command is None:
-            return lines
+            return _held_plan(kept)
         masked = getattr(stopped, "card_text", None)
-        card = card_text(
-            kept,
-            masked if isinstance(masked, str) else shown_text,
-            masked=isinstance(masked, str),
-        )
-        shown = _show_for_approval(command, release_key(kept), card, run=run)
-    kept_held = dict(kept.get("held") or {})
-    kept_held.pop("approval_error", None)
-    kept["held"] = {**kept_held, **shown}
+        masked = masked if isinstance(masked, str) else None
+        longest = max(len(kept.get("text") or ""), len(masked or shown_text))
+        if longest > CARD_TEXT_MAX:
+            shown = {
+                "approval_error": f"too long to show for approval ({longest} characters)"
+            }
+        else:
+            nonce = secrets.token_hex(NONCE_BYTES)
+            kept["held"] = {
+                **kept["held"],
+                "key_hash": _key_hash(nonce),
+                "binding": _binding(nonce, _bound(kept, kept["body_hash"])),
+            }
+            records[kept["id"]] = kept  # the key works only once its hash is stored
+            card = card_text(kept, masked or shown_text, masked=masked is not None)
+            shown = _show_for_approval(command, f"{kept['id']}:{nonce}", card, run=run)
+            del nonce
+    kept["held"] = {**kept["held"], **shown}
     try:
         records[kept["id"]] = kept
     except Exception as error:  # noqa: BLE001 - what the surface answered is still reported
@@ -1348,6 +1500,68 @@ def _keep_held(
     return {"held_draft": kept["id"], **shown}
 
 
+def _settle_held(
+    ref: ConversationRef,
+    the_draft: Draft,
+    result: SendResult,
+    *,
+    exclude: str | None = None,
+    store: MutableMapping[str, Any] | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Settle as ``sent`` every open ``held`` record of a write that just went out by another send (the check let it through, or a caller sent it again): its text dropped, pointing at that send. The ids settled."""
+    if store is None:
+        from correspond.stores import kind_dir
+
+        if not kind_dir("drafts").is_dir():  # no record was ever kept: nothing to settle
+            return []
+    records = _store(store)
+    current = _now(now)
+    waiting = [
+        k
+        for k in records
+        if k != exclude
+        and isinstance(records[k], Mapping)
+        and records[k].get("state") == HELD
+        and records[k].get("ref") == ref.encoded
+    ]
+    if not waiting:  # the common case: nothing held here, and no file read again
+        return []
+    body_hash = _sent_hash(ref, the_draft)
+    settled = []
+    for found in _same_write(records, ref.encoded, body_hash, (HELD,)):
+        if found["id"] == exclude:
+            continue
+        found.pop("text", None)
+        found["sent"] = result.plan.get("sent_record")
+        found["message_id"] = result.message_id
+        found["url"] = result.url
+        found["held"] = {**(found.get("held") or {}), "settled_by": "send"}
+        _set_state(found, SENT, current, note="sent by a send the check let through")
+        records[found["id"]] = found
+        settled.append(found["id"])
+    return settled
+
+
+def _sent_hash(ref: ConversationRef, the_draft: Draft) -> str:
+    """The ``body_hash`` a held record of ``the_draft`` would have: its files' hashes and sizes filled in as a record pins them."""
+    from correspond.idempotency import fingerprint
+
+    def pinned(a: Attachment) -> Attachment:
+        if a.sha256 is not None and a.size is not None:
+            return a
+        data = a.content()
+        return dataclasses.replace(
+            a, sha256=hashlib.sha256(data).hexdigest(), size=len(data)
+        )
+
+    if the_draft.attachments:
+        the_draft = dataclasses.replace(
+            the_draft, attachments=tuple(map(pinned, the_draft.attachments))
+        )
+    return fingerprint(ref.encoded, the_draft)
+
+
 def _released_by_the_operator(
     ref: ConversationRef, draft: Draft, audience: Any, **context: Any
 ) -> None:
@@ -1356,10 +1570,11 @@ def _released_by_the_operator(
 
 
 def _parse_release_key(key: str) -> tuple[str, str]:
+    """``(draft id, nonce)``; an error that never repeats what it was given (it may be a key)."""
     match = RELEASE_KEY.match(str(key or "").strip())
     if not match:
         raise CorrespondError(
-            f"{key!r} is not a release key (<draft id>:<{RELEASE_HASH_CHARS} hex characters>): nothing was sent"
+            f"that is not a release key (<draft id>:<{2 * NONCE_BYTES} hex characters>): nothing was sent"
         )
     return match.group(1), match.group(2)
 
@@ -1368,17 +1583,18 @@ def _already_sent(
     record: Mapping[str, Any], sent_log: Mapping[str, Any] | None
 ) -> SendResult:
     """The answer to releasing a record that went out already: its message, never a second post."""
-    url = None
-    try:
-        log = sent_log
-        if log is None:
-            from correspond.stores import sent_store
+    url = record.get("url")
+    if not url:
+        try:
+            log = sent_log
+            if log is None:
+                from correspond.stores import sent_store
 
-            log = sent_store()
-        entry = log.get(record.get("sent")) if record.get("sent") else None
-        url = entry.get("url") if isinstance(entry, Mapping) else None
-    except Exception:  # noqa: BLE001 - the id is enough to say what went
-        url = None
+                log = sent_store()
+            entry = log.get(record.get("sent")) if record.get("sent") else None
+            url = entry.get("url") if isinstance(entry, Mapping) else None
+        except Exception:  # noqa: BLE001 - the id is enough to say what went
+            url = None
     return SendResult(
         ok=True,
         channel=ConversationRef.parse(record["ref"]).channel,
@@ -1400,14 +1616,23 @@ def release(
     deidentify: Any = "configured",
     now: datetime | None = None,
 ) -> SendResult:
-    """Send the held write ``key`` names (``<id>:<first 16 hex of body_hash>``), which the operator approved.
+    """Send the held write ``key`` names (``<id>:<nonce>``), which the operator approved.
 
     The operator's act, never an agent's: the command line has it (``correspond release
-    KEY``, run by the approval surface the operator configured), no MCP tool does. The record
-    must be ``held`` (or ``failed`` after a release whose send may have gone out), and its
-    ``body_hash``, computed again from its text and its files as they are now, must start
-    with the key's hash; otherwise nothing is sent. An unknown id or a key that does not
-    parse raises :class:`CorrespondError`.
+    KEY``, run by the approval surface the operator configured), no MCP tool does. The key
+    is a secret between correspond and the approval surface: whoever holds it can send the
+    write. It was the last argument of the ``held_command`` and is nowhere else: the record
+    keeps the SHA-256 of its nonce (``held.key_hash``) and an HMAC, keyed with the nonce,
+    of everything that decides what is sent and how it is checked again (``held.binding``,
+    :func:`_bound`). So a listing, a plan or a log line never gives it, and a record
+    without a ``held_command`` cannot be released here (it still goes out when the check
+    lets it, :func:`send_draft`).
+
+    Refused, nothing sent: a key that does not parse or names no record (raise
+    :class:`CorrespondError`); a nonce whose hash is not the record's; a record not ``held``
+    (``failed`` only after a release of its own, its send possibly out; an expired one,
+    after :data:`HELD_DAYS`); a record changed since it was shown (its binding, computed
+    again from its text and files as they are now, differs).
 
     The send is :func:`send_draft`'s, with one difference: the ``before_send`` check is not
     asked again, since its answer was the hold and the release is the reply. The bypass is
@@ -1415,41 +1640,50 @@ def release(
     which the plan names) to :func:`correspond.ops.send`; no option of ``send``,
     ``send-draft`` or any tool lets a caller skip the check. Everything else runs again:
     the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-    an ``override`` the held send carried is applied again), the record's ``audience``
-    policy, ``seen_through``. The send-log entry's ``approval``
-    is ``released by the operator: <key>``.
+    the overrides the held send's verdict used, and only those), the record's ``audience``
+    policy, ``seen_through``. The send-log entry's ``approval`` is ``released by the
+    operator (<id>)``.
 
     Idempotent: the send carries the record's idempotency key (the caller's, else
-    ``draft-<id>``). A record already ``sent`` answers its message and posts nothing; a
-    release that posted and then crashed before the record changed is answered, the second
-    time, from the key's settled send (or by reading the conversation back), never posted
-    again. A stop by another check leaves the record ``held``.
+    ``draft-<id>``). A record already ``sent`` (by a release, or by a send the check let
+    through) answers its message and posts nothing; a release that posted and then
+    crashed before the record changed is answered, the second time, from the key's settled
+    send (or by reading the conversation back), never posted again. A stop by another
+    check leaves the record ``held``.
     """
     from correspond import ops
     from correspond.idempotency import fingerprint
 
-    draft_id, prefix = _parse_release_key(key)
+    draft_id, nonce = _parse_release_key(key)
     records = _store(store)
+    current = _now(now)
+    _expire_held(records, current)
     if draft_id not in records:
         raise CorrespondError(f"no held write {draft_id!r}: nothing was sent")
     record = dict(records[draft_id])
+    key_hash = (record.get("held") or {}).get("key_hash")
+    if not key_hash or not hmac.compare_digest(_key_hash(nonce), str(key_hash)):
+        return _not_sent(record, "not the key of a held write: nothing was sent")
     state = record.get("state")
     if state == SENT:
-        if not str(record.get("body_hash") or "").startswith(prefix):
-            return _not_sent(
-                record, "the held write changed since it was shown: nothing was sent"
-            )
         return _already_sent(record, sent_log)
+    if state == ABANDONED and "expired" in str(
+        (record.get("history") or [{}])[-1].get("note")
+    ):
+        return _not_sent(
+            record,
+            f"{draft_id} expired after {HELD_DAYS} days unreleased: nothing was sent",
+        )
     if not (state == HELD or (state == "failed" and record.get("released"))):
         return _not_sent(record, f"{draft_id} is {state}, not held: nothing was sent")
     adapter, parsed = ops._adapter_for(record["ref"], "send", registry)
     now_hash = fingerprint(parsed.encoded, _as_sent(record, adapter))
-    if now_hash != record.get("body_hash") or not now_hash.startswith(prefix):
+    expected = str((record.get("held") or {}).get("binding") or "")
+    if not hmac.compare_digest(_binding(nonce, _bound(record, now_hash)), expected):
         return _not_sent(
             record, "the held write changed since it was shown: nothing was sent"
         )
-    current = _now(now)
-    record["released"] = {"at": current.isoformat(), "key": f"{draft_id}:{prefix}"}
+    record["released"] = {"at": current.isoformat()}
     records[draft_id] = record  # the release is on the record before anything is posted
     return _send(
         records,
@@ -1459,14 +1693,14 @@ def release(
         before_send=_released_by_the_operator,
         require_check=False,
         rulebook=rulebook,
-        override=record.get("override"),
+        override=record.get("override") or None,
         reason=record.get("override_reason"),
         sent_log=sent_log,
         sends=sends,
         deidentify=deidentify,
         held_runner=subprocess.run,
         now=now,
-        approval=f"{RELEASED_BY}: {draft_id}:{prefix}",
+        approval=f"{RELEASED_BY} ({draft_id})",
         sent_note=RELEASED_BY,
     )
 

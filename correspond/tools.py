@@ -21,7 +21,7 @@ import os
 import stat
 from urllib.parse import urlsplit
 from collections.abc import Callable, Mapping
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from correspond import authored as _authored
@@ -453,6 +453,11 @@ def _held_words(plan: Mapping[str, Any]) -> str:
     """
     if plan.get("held_draft_error"):
         return f"; not kept: {plan['held_draft_error']}"
+    if plan.get("already_sent"):
+        return (
+            f"; this text already went to this conversation on {plan.get('already_sent_at')} "
+            f"({plan['already_sent']}), so it was not put up for approval again"
+        )
     if not plan.get("held_draft"):
         return ""
     words = f"; kept as {plan['held_draft']}"
@@ -826,8 +831,20 @@ def _pairs(text: str | None, what: str, *, last: bool = False) -> dict[str, str]
     return found
 
 
+def _held_for(record: dict) -> str:
+    """How long a held write has waited, for its line: `` · held 2d`` (``3h`` under a day)."""
+    from correspond.drafts import _held_age
+
+    age = _held_age(record, datetime.now(timezone.utc))
+    if record.get("state") != "held" or age is None:
+        return ""
+    hours = int(age.total_seconds() // 3600)
+    return f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+
+
 def _draft_line(record: dict) -> str:
     flags = " · expects a reply" if record.get("expects_reply") else ""
+    flags += _held_for(record)
     return (
         f"{record['id']} {record.get('state') or '?':<9} {record['ref']}"
         f"{' · ' + record['subject'] if record.get('subject') else ''}"
@@ -891,7 +908,7 @@ def draft(
 def drafts(
     *, state: str | None = None, expects_reply: bool = False, since: str | None = None
 ) -> dict:
-    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only."""
+    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only, except that a held write older than 7 days expires (abandoned, its text dropped)."""
     from correspond import drafts as _drafts
     from correspond.model import parse_since
 
@@ -950,7 +967,7 @@ def send_draft(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft is not sent here: the answer is `needs_approval` again, until the operator releases it. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
     from correspond import drafts as _drafts
 
     return _write_result(
@@ -1653,7 +1670,7 @@ def replies(ref: str, *, to: str = "", code: str = "", since: str = "") -> dict:
 
 
 def release(key: str) -> dict:
-    """Send a held write the operator approved. Run by the approval surface the operator configured, not by the agent whose write was held. KEY is `<draft id>:<16 hex characters of its body hash>`, as the surface received it; a write that changed since it was shown is not sent. The before_send check is not asked again (its answer was the hold); the outbound rulebook, the write's audience policy and its seen_through run again. Prints the sent message's link or id; releasing a write already sent prints it again and posts nothing. Reads nothing from stdin."""
+    """Send a held write the operator approved. Run by the approval surface the operator configured, not by the agent whose write was held. KEY is `<draft id>:<32 hex characters>`, the last argument the surface's held_command received: a secret between correspond and that surface, which no listing shows. A write that changed since it was shown, an expired one (after 7 days) and a key that is not the record's are not sent. The before_send check is not asked again (its answer was the hold); the outbound rulebook, the write's audience policy and its seen_through run again. Prints the sent message's link or id; releasing a write already sent prints it again and posts nothing. Reads nothing from stdin."""
     from correspond import drafts as _drafts
 
     try:

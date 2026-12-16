@@ -1309,7 +1309,9 @@ def send(
     :func:`subprocess.run`) to show the write for approval: ``approval`` or
     ``approval_error`` in the plan. A dry run keeps nothing and runs nothing; a write
     refused, stopped by the rulebook, by a policy or because the conversation moved is not
-    kept. ``result.error`` stays the check's reason. Only ``send`` keeps what is held.
+    kept. ``result.error`` stays the check's reason. Only ``send`` keeps what is held. A
+    send that goes out settles any ``held`` record of the same text to the same conversation
+    as ``sent`` (``held_settled`` in the plan), so a later release posts nothing.
     """
     cc, bcc, notify, attachments = (
         tuple(cc),
@@ -1489,9 +1491,35 @@ def send(
     ):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
-        record = sends.get(key)
-        if record and record.get("state") == SENT and "idempotency" not in result.plan:
-            sends[key] = settled(record, SENT, result.to_dict())  # with the check's lines
+        claim = sends.get(key)
+        if claim and claim.get("state") == SENT and "idempotency" not in result.plan:
+            sends[key] = settled(claim, SENT, result.to_dict())  # with the check's lines
+    if (
+        not dry_run and result.ok
+    ):  # a held record of this very write is settled: never posted twice
+        from correspond import drafts
+
+        try:
+            gone = drafts._settle_held(
+                ref,
+                draft,
+                result,
+                exclude=(record or {}).get("id"),
+                store=drafts_store,
+            )
+        except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
+            gone = []
+            result = dataclasses.replace(
+                result,
+                plan={
+                    **result.plan,
+                    "held_settle_error": f"{type(error).__name__}: {error}",
+                },
+            )
+        if gone:
+            result = dataclasses.replace(
+                result, plan={**result.plan, "held_settled": gone}
+            )
     return result
 
 
