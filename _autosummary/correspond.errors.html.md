@@ -65,7 +65,9 @@ The configured `before_send` check could not be loaded, so nothing is sent.
 
 ### correspond.errors.CHECK_KINDS *= ('refused', 'needs_approval', 'before_send_unavailable', 'before_send_failed')*
 
-Why the `before_send` check stopped a write. Nothing was sent; a retry of the same draft changes nothing.
+Why the `before_send` check stopped a write. Nothing was sent; a retry of the same draft changes nothing,
+with one exception: a `refused` whose result is `retryable` is an audience policy whose lookup failed
+for a temporary reason (see [`correspond.policies`](correspond.policies.html.md#module-correspond.policies)), and the same draft may go through later.
 
 ### *exception* correspond.errors.ChannelError(message, `*`, kind, retryable=False, retry_after=None)
 

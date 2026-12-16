@@ -9,6 +9,11 @@ correspond.policies
    .. autosummary::
    
       CACHE_TTL_S
+      LOOKUP_ATTEMPTS
+      LOOKUP_BACKOFF_S
+      LOOKUP_MAX_WAIT_S
+      LOOKUP_DEADLINE_S
+      REASON_MAX_CHARS
       AUDIENCE_POLICIES
    
    .. rubric:: Functions
@@ -21,4 +26,16 @@ correspond.policies
       not_public
       owner_only
       refusal
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      LookupFailed
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      RefusedForNow
    

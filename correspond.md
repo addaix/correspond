@@ -1,4 +1,4 @@
-> built 2026-12-15 13:09 UTC from 196e86a (main) · correspond 0.0.104. Details: build_info.json
+> built 2026-12-16 09:16 UTC from a956b44 (main) · correspond 0.0.105. Details: build_info.json
 
 # index.html.md
 
@@ -4685,7 +4685,9 @@ The configured `before_send` check could not be loaded, so nothing is sent.
 
 ### correspond.errors.CHECK_KINDS *= ('refused', 'needs_approval', 'before_send_unavailable', 'before_send_failed')*
 
-Why the `before_send` check stopped a write. Nothing was sent; a retry of the same draft changes nothing.
+Why the `before_send` check stopped a write. Nothing was sent; a retry of the same draft changes nothing,
+with one exception: a `refused` whose result is `retryable` is an audience policy whose lookup failed
+for a temporary reason (see [`correspond.policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)), and the same draft may go through later.
 
 ### *exception* correspond.errors.ChannelError(message, `*`, kind, retryable=False, retry_after=None)
 
@@ -6323,7 +6325,11 @@ repository, shared or not, an organisation’s), and refuses a public one. The p
 from the conversation’s [`Audience`](_autosummary/correspond.model.html.md#correspond.model.Audience), computed when the write is
 made (and reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds), so a repository that was shared or made
 public after a list was written is caught, and a lookup that fails resolves to public,
-which no policy lets through (fail closed).
+which no policy lets through (fail closed). A failure the channel marks as temporary (a
+network error, a server error, a short rate limit) is tried up to [`LOOKUP_ATTEMPTS`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_ATTEMPTS)
+times in all, within [`LOOKUP_DEADLINE_S`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_DEADLINE_S), before it counts as failed. The refusal then
+says why the lookup failed and that trying again may work, and its details carry
+`lookup="temporary"`, which makes the write’s result `retryable`.
 
 The promise is the caller’s own and covers the writes that take `audience` (`send`), not
 `edit` or `label`. A policy is a function `(ref, audience) -> reason | None`: `None` allows the write, a
@@ -6336,19 +6342,34 @@ string refuses it. [`AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.m
 
 ### Module Attributes
 
-| [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S)       | How long a looked-up audience is reused for a policy check (a dry run then the real send).   |
-|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| [`AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES) | Policy name to its check.                                                                    |
+| [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S)       | How long a looked-up audience is reused for a policy check (a dry run then the real send).           |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`LOOKUP_ATTEMPTS`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_ATTEMPTS)   | How many times in all a policy's audience lookup is tried when it fails for a temporary reason.      |
+| [`LOOKUP_BACKOFF_S`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_BACKOFF_S)  | `n` times this.                                                                                      |
+| [`LOOKUP_MAX_WAIT_S`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_MAX_WAIT_S) | The longest wait, in seconds, a lookup makes before trying again; a longer one is not waited for.    |
+| [`LOOKUP_DEADLINE_S`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_DEADLINE_S) | No new try starts when the lookup, with the wait before that try, would have taken longer than this. |
+| [`REASON_MAX_CHARS`](_autosummary/correspond.policies.html.md#correspond.policies.REASON_MAX_CHARS)  | How much of one evidence line a refusal quotes.                                                      |
+| [`AUDIENCE_POLICIES`](_autosummary/correspond.policies.html.md#correspond.policies.AUDIENCE_POLICIES) | Policy name to its check.                                                                            |
 
 ### Functions
 
-| [`audience_for`](_autosummary/correspond.policies.html.md#correspond.policies.audience_for)(ref, draft, \*, registry[, now])   | The conversation's audience, reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds; one that could not be looked up is never kept.        |
-|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`clear_cache`](_autosummary/correspond.policies.html.md#correspond.policies.clear_cache)()                                   | Forget every cached audience (tests, or a caller that just changed a repository).                                                                                   |
-| [`enforce`](_autosummary/correspond.policies.html.md#correspond.policies.enforce)(name, ref, found)                       | Raise [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) unless `found` satisfies the policy `name` (an unknown name refuses, too). |
-| [`not_public`](_autosummary/correspond.policies.html.md#correspond.policies.not_public)(ref, found)                          | Allow any audience that is known not to be public, on any channel.                                                                                                  |
-| [`owner_only`](_autosummary/correspond.policies.html.md#correspond.policies.owner_only)(ref, found)                          | Allow only a private GitHub repository whose complete collaborator list is the owner alone.                                                                         |
-| [`refusal`](_autosummary/correspond.policies.html.md#correspond.policies.refusal)(name, ref, draft, \*, registry)         | The [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) the policy `name` gives for `ref` now, or `None` when it allows the write.   |
+| [`audience_for`](_autosummary/correspond.policies.html.md#correspond.policies.audience_for)(ref, draft, \*, registry[, now, ...])   | The conversation's audience, reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds; one that could not be looked up is never kept.        |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`clear_cache`](_autosummary/correspond.policies.html.md#correspond.policies.clear_cache)()                                        | Forget every cached audience (tests, or a caller that just changed a repository).                                                                                   |
+| [`enforce`](_autosummary/correspond.policies.html.md#correspond.policies.enforce)(name, ref, found)                            | Raise [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) unless `found` satisfies the policy `name` (an unknown name refuses, too). |
+| [`not_public`](_autosummary/correspond.policies.html.md#correspond.policies.not_public)(ref, found)                               | Allow any audience that is known not to be public, on any channel.                                                                                                  |
+| [`owner_only`](_autosummary/correspond.policies.html.md#correspond.policies.owner_only)(ref, found)                               | Allow only a private GitHub repository whose complete collaborator list is the owner alone.                                                                         |
+| [`refusal`](_autosummary/correspond.policies.html.md#correspond.policies.refusal)(name, ref, draft, \*, registry)              | The [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused) the policy `name` gives for `ref` now, or `None` when it allows the write.   |
+
+### Classes
+
+| [`LookupFailed`](_autosummary/correspond.policies.html.md#correspond.policies.LookupFailed)   | A policy's reason that is the failed lookup itself, not a verdict on the conversation.   |
+|-----------------------------------------------------------------|------------------------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`RefusedForNow`](_autosummary/correspond.policies.html.md#correspond.policies.RefusedForNow)(reason, \*\*details)   | An audience policy's refusal because the lookup failed for a temporary reason: the same draft may pass later.   |
+|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
 
 ### correspond.policies.AUDIENCE_POLICIES *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[ConversationRef](_autosummary/correspond.model.html.md#correspond.model.ConversationRef), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)]]* *= {'not-public': <function not_public>, 'owner-only': <function owner_only>}*
 
@@ -6358,9 +6379,54 @@ Policy name to its check.
 
 How long a looked-up audience is reused for a policy check (a dry run then the real send).
 
-### correspond.policies.audience_for(ref, draft, \*, registry, now=<built-in function monotonic>)
+### correspond.policies.LOOKUP_ATTEMPTS *= 3*
+
+How many times in all a policy’s audience lookup is tried when it fails for a temporary reason.
+
+### correspond.policies.LOOKUP_BACKOFF_S *= 0.5*
+
+`n` times this.
+
+* **Type:**
+  Seconds waited before try `n + 1` when the channel names no wait
+
+### correspond.policies.LOOKUP_DEADLINE_S *= 20.0*
+
+No new try starts when the lookup, with the wait before that try, would have taken longer than this.
+
+### correspond.policies.LOOKUP_MAX_WAIT_S *= 5.0*
+
+The longest wait, in seconds, a lookup makes before trying again; a longer one is not waited for.
+
+### *class* correspond.policies.LookupFailed
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+A policy’s reason that is the failed lookup itself, not a verdict on the conversation.
+
+Only such a reason can be temporary: [`enforce()`](_autosummary/correspond.policies.html.md#correspond.policies.enforce) marks the refusal as worth
+retrying when a policy returns one for an audience whose lookup failed for a temporary
+reason, and never for a reason a retry cannot change.
+
+### correspond.policies.REASON_MAX_CHARS *= 300*
+
+How much of one evidence line a refusal quotes.
+
+### *exception* correspond.policies.RefusedForNow(reason, \*\*details)
+
+Bases: [`Refused`](_autosummary/correspond.errors.html.md#correspond.errors.Refused)
+
+An audience policy’s refusal because the lookup failed for a temporary reason: the same draft may pass later.
+
+### correspond.policies.audience_for(ref, draft, \*, registry, now=<built-in function monotonic>, attempts=3, sleep=<built-in function sleep>, clock=<built-in function monotonic>)
 
 The conversation’s audience, reused for [`CACHE_TTL_S`](_autosummary/correspond.policies.html.md#correspond.policies.CACHE_TTL_S) seconds; one that could not be looked up is never kept.
+
+A lookup that fails for a temporary reason is tried again, at most `attempts` times
+in all (see `_retry_wait()`) and never starting a try past
+[`LOOKUP_DEADLINE_S`](_autosummary/correspond.policies.html.md#correspond.policies.LOOKUP_DEADLINE_S); when it still fails the audience stays unknown (public,
+defaulted) and its evidence says the failure was temporary. Each try asks the channel
+for the whole audience again. `now` dates the cache; `clock` measures the deadline.
 
 ### correspond.policies.clear_cache()
 
@@ -8351,7 +8417,7 @@ Search the local copies (nothing is contacted): messages whose text, title or au
 
 ### correspond.tools.send(ref, text, `*`, title=None, reply_to=None, priority=None, cc=None, bcc=None, native=None, notify=None, attach=None, include_hidden=False, idempotency_key=None, dry_run=False, require_check=False, audience=None, seen_through=None, approval=None, rests_on=None, override=None, reason=None)
 
-Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` (exit status 4) means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, “attached” with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`, both logged. Then the operator’s before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
+Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel’s `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file’s real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` (exit status 4) means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, “attached” with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`, both logged. Then the operator’s before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. The one `refused` that is not final is marked `retryable`: an `audience` policy whose lookup failed for a temporary reason, where the same draft, unchanged, may be sent again later. `audience` names a policy the conversation’s readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation’s repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan’s `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -8488,16 +8554,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-15 13:09 UTC** from commit 196e86a on branch main, for **correspond 0.0.104** (from pyproject.toml).
+This documentation was built on **2026-12-16 09:16 UTC** from commit a956b44 on branch main, for **correspond 0.0.105** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.105) is behind the latest release on PyPI (0.0.106): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 196e86acf998019ea446f90f75802c1cd2a1fbfb |
+| Commit              | a956b44a97f1d507675486dfe1a2a39265a32ac8 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -8508,9 +8576,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 49547019049                                                                   |
+| Run          | 49761669076                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 196e86acf998019ea446f90f75802c1cd2a1fbfb (in the history of the built commit) |
+| Event commit | a956b44a97f1d507675486dfe1a2a39265a32ac8 (in the history of the built commit) |
 
 ## Tools
 
@@ -8535,13 +8603,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.104, the same as the documented version.
+Latest release: 0.0.106, newer than the documented version (0.0.105).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 196e86acf998019ea446f90f75802c1cd2a1fbfb
+git checkout a956b44a97f1d507675486dfe1a2a39265a32ac8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

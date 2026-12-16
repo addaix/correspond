@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5c5ca7ce"></script>
+    <script src="../_static/documentation_options.js?v=f82423d7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.104" />
+  <meta name="docsearch:version" content="0.0.105" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -537,7 +537,9 @@ verbs report it as a <code class="docutils literal notranslate"><span class="pre
 <dl class="py data">
 <dt class="sig sig-object py" id="correspond.errors.CHECK_KINDS">
 <span class="sig-prename descclassname"><span class="pre">correspond.errors.</span></span><span class="sig-name descname"><span class="pre">CHECK_KINDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('refused',</span> <span class="pre">'needs_approval',</span> <span class="pre">'before_send_unavailable',</span> <span class="pre">'before_send_failed')</span></span><a class="headerlink" href="#correspond.errors.CHECK_KINDS" title="Link to this definition">#</a></dt>
-<dd><p>Why the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check stopped a write. Nothing was sent; a retry of the same draft changes nothing.</p>
+<dd><p>Why the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check stopped a write. Nothing was sent; a retry of the same draft changes nothing,
+with one exception: a <code class="docutils literal notranslate"><span class="pre">refused</span></code> whose result is <code class="docutils literal notranslate"><span class="pre">retryable</span></code> is an audience policy whose lookup failed
+for a temporary reason (see <a class="reference internal" href="correspond.policies.html#module-correspond.policies" title="correspond.policies"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.policies</span></code></a>), and the same draft may go through later.</p>
 </dd></dl>
 
 <dl class="py exception">
