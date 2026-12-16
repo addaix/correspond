@@ -106,6 +106,22 @@ def test_listening_channel_uses_its_own_cursor_and_reads_once_first(stores):
     assert state["cursor"] == "3" and state["count"] == 3 and state["backfilled"]
 
 
+def test_a_reference_the_channel_only_reads_is_synced_by_read(stores):
+    """A channel that listens may still only read some references (GitHub's notifications inbox)."""
+    from correspond.errors import NotSupported
+
+    channel = ListeningFake(
+        conversations=demo_channel().conversations,
+        fail=NotSupported("anything but read on fake:example/demo", "fake"),
+    )
+    registry = {"fake": channel}
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    (first,) = _sync(stores, registry)
+    assert (first.ok, first.method, first.new) == (True, "read", 2)
+    assert [(r.new, r.changed) for r in _sync(stores, registry)] == [(0, 0)]
+    assert "cursor" not in stores["state"]["demo"]
+
+
 def test_a_retryable_first_read_failure_fails_the_sync_and_is_tried_again(stores):
     channel = ListeningFake(
         conversations=demo_channel().conversations,
@@ -599,9 +615,9 @@ def _threaded(stores):
             ),
             **fields,
         )
-        stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, message.id)}"] = (
-            message.to_dict()
-        )
+        stores["copies"][
+            f"demo/{subs.message_key(message.conversation.encoded, message.id)}"
+        ] = message.to_dict()
 
     put("fake:example/demo", "t1", 100)
     put("fake:example/demo", "t2", 101, reply_to="t1")
@@ -615,7 +631,9 @@ def _threaded(stores):
 def test_a_thread_is_read_from_the_copy_by_root_and_reply_chain(stores):
     _threaded(stores)
     for start in ("t1", "t2", "t3", "t4"):
-        found = subs.thread("demo", start, conversation="fake:example/demo", stores=stores)
+        found = subs.thread(
+            "demo", start, conversation="fake:example/demo", stores=stores
+        )
         assert [m["id"] for m in found] == ["t1", "t2", "t3", "t4"], start
     assert [m["id"] for m in subs.thread("demo", "lone", stores=stores)] == ["lone"]
     assert found[0]["subscription"] == "demo"
@@ -638,7 +656,9 @@ def test_a_reply_whose_parent_was_never_copied_still_groups_by_that_parent(store
             demo_message(message_id=mid, sent_at=_EPOCH + timedelta(minutes=200 + i)),
             reply_to="gone",
         )
-        stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, mid)}"] = message.to_dict()
+        stores["copies"][
+            f"demo/{subs.message_key(message.conversation.encoded, mid)}"
+        ] = message.to_dict()
     assert [m["id"] for m in subs.thread("demo", "r1", stores=stores)] == ["r1", "r2"]
 
 
@@ -647,11 +667,17 @@ def test_a_window_is_the_copied_messages_around_a_time(stores):
 
     _threaded(stores)
     around = (_EPOCH + timedelta(minutes=102)).isoformat()
-    in_demo = subs.window("demo", around, minutes=1, conversation="fake:example/demo", stores=stores)
+    in_demo = subs.window(
+        "demo", around, minutes=1, conversation="fake:example/demo", stores=stores
+    )
     assert [m["id"] for m in in_demo] == ["t2", "t3", "t4"]
-    assert [m["id"] for m in subs.window("demo", around, minutes=0, stores=stores)] == ["t3"]
+    assert [m["id"] for m in subs.window("demo", around, minutes=0, stores=stores)] == [
+        "t3"
+    ]
     assert len(subs.window("demo", around, minutes=1, stores=stores)) == 3
-    assert subs.window("demo", (_EPOCH + timedelta(days=9)).isoformat(), stores=stores) == []
+    assert (
+        subs.window("demo", (_EPOCH + timedelta(days=9)).isoformat(), stores=stores) == []
+    )
     with pytest.raises(CorrespondError):
         subs.window("demo", "not a time", stores=stores)
     with pytest.raises(CorrespondError):
@@ -690,7 +716,9 @@ def _put(stores, conversation, message_id, minutes, *, kind=None, native=None, *
         record["conversation"] = {**record["conversation"], "kind": kind}
     if native:
         record["native"] = {**record.get("native", {}), **native}
-    stores["copies"][f"demo/{subs.message_key(message.conversation.encoded, message_id)}"] = record
+    stores["copies"][
+        f"demo/{subs.message_key(message.conversation.encoded, message_id)}"
+    ] = record
 
 
 def _demo_stores(stores):
@@ -715,7 +743,11 @@ def test_a_cycle_of_replies_is_one_thread_from_either_end(stores):
     _put(stores, "fake:example/demo", "b", 301, reply_to="a")
     _put(stores, "fake:example/demo", "c", 302, reply_to="b")
     for start in ("a", "b", "c"):
-        assert [m["id"] for m in subs.thread("demo", start, stores=stores)] == ["a", "b", "c"]
+        assert [m["id"] for m in subs.thread("demo", start, stores=stores)] == [
+            "a",
+            "b",
+            "c",
+        ]
 
 
 def test_a_reply_chain_that_reaches_a_thread_root_joins_it(stores):
@@ -734,12 +766,21 @@ def test_deleted_messages_are_left_out_unless_asked_for(stores):
     _put(stores, "fake:example/demo", "x2", 301, reply_to="x1", native={"deleted": True})
     around = (_EPOCH + timedelta(minutes=300)).isoformat()
     assert [m["id"] for m in subs.thread("demo", "x1", stores=stores)] == ["x1"]
-    assert [m["id"] for m in subs.thread("demo", "x1", include_deleted=True, stores=stores)] == ["x1", "x2"]
-    assert [m["id"] for m in subs.window("demo", around, minutes=5, stores=stores)] == ["x1"]
-    assert len(subs.window("demo", around, minutes=5, include_deleted=True, stores=stores)) == 2
+    assert [
+        m["id"] for m in subs.thread("demo", "x1", include_deleted=True, stores=stores)
+    ] == ["x1", "x2"]
+    assert [m["id"] for m in subs.window("demo", around, minutes=5, stores=stores)] == [
+        "x1"
+    ]
+    assert (
+        len(subs.window("demo", around, minutes=5, include_deleted=True, stores=stores))
+        == 2
+    )
 
 
-def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_huge_reach(stores):
+def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_huge_reach(
+    stores,
+):
     from correspond.testing import _EPOCH
 
     _demo_stores(stores)
@@ -750,7 +791,9 @@ def test_a_window_takes_a_naive_datetime_and_survives_a_corrupt_record_and_a_hug
         "sent_at": "yesterday-ish",
     }
     naive = (_EPOCH + timedelta(minutes=300)).replace(tzinfo=None)
-    assert [m["id"] for m in subs.window("demo", naive, minutes=1, stores=stores)] == ["ok"]
+    assert [m["id"] for m in subs.window("demo", naive, minutes=1, stores=stores)] == [
+        "ok"
+    ]
     with pytest.raises(CorrespondError):
         subs.window("demo", naive, minutes=1e12, stores=stores)
     result = tools.window("demo", naive.isoformat(), minutes=10**9)
@@ -778,7 +821,9 @@ def test_deleted_marks_a_stored_copy_and_revoked_never_stores_one(stores):
     (result,) = _sync(stores, registry)
     assert result.deleted == 1 and result.new == 0
     first = stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'm1')}"]
-    assert first["text"] == "The export drops the last row." and first["native"]["deleted"]
+    assert (
+        first["text"] == "The export drops the last row." and first["native"]["deleted"]
+    )
     assert f"demo/{subs.message_key('fake:example/demo', 'm9')}" not in stores["copies"]
 
 
@@ -819,7 +864,11 @@ def test_a_message_and_its_deletion_in_one_read_keep_the_words_marked_deleted(
     thread.extend([gone, created] if deleted_first else [created, gone])
     (result,) = _sync(stores, registry)
     copy = stores["copies"][f"demo/{subs.message_key('fake:example/demo', 'm7')}"]
-    assert (copy["text"], copy["native"].get("deleted"), result.deleted) == ("the words", True, 1)
+    assert (copy["text"], copy["native"].get("deleted"), result.deleted) == (
+        "the words",
+        True,
+        1,
+    )
 
 
 def test_a_reread_keeps_its_edit_time_when_the_copy_is_deidentified(stores):
@@ -850,7 +899,9 @@ def _assert_settled(stores, registry, deid, key):
     assert deid.batches == [] and stores["copies"][key] == copy
 
 
-def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified_copy(stores):
+def test_a_reread_that_changes_only_native_keeps_the_edit_time_of_a_deidentified_copy(
+    stores,
+):
     channel = RereadAll("fake", conversations=demo_channel().conversations)
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
@@ -917,7 +968,10 @@ def test_a_restored_copy_stored_with_the_old_wrong_digest_heals_after_one_sync(s
     # a copy restored by a version before #178: a label moved, its digest one no re-read matches
     thread[0] = dataclasses.replace(thread[0], edited_at=None, native={"labels": ["new"]})
     _sync(stores, registry, deidentify=deid)
-    stores["copies"][key] = {**stores["copies"][key], "digest": "made-by-an-older-version"}
+    stores["copies"][key] = {
+        **stores["copies"][key],
+        "digest": "made-by-an-older-version",
+    }
     (result,) = _sync(stores, registry, deidentify=deid)
     healed = stores["copies"][key]
     assert (result.changed, result.queued) == (0, 0)
@@ -925,15 +979,21 @@ def test_a_restored_copy_stored_with_the_old_wrong_digest_heals_after_one_sync(s
     _assert_settled(stores, registry, deid, key)
 
 
-def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_time(stores):
+def test_the_first_reread_after_deidentification_is_switched_on_keeps_the_edit_time(
+    stores,
+):
     channel = RereadAll("fake", conversations=demo_channel().conversations)
     registry = {"fake": channel}
     subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
     thread = channel.conversations["example/demo"]
     edited = thread[0].sent_at + timedelta(hours=1)
     # words the de-identifier leaves alone, so the copy's content is the same before and after
-    thread[0] = dataclasses.replace(thread[0], text="nothing private here", edited_at=edited)
-    _sync(stores, registry)  # no de-identifier: the stored digest was made with the empty tag
+    thread[0] = dataclasses.replace(
+        thread[0], text="nothing private here", edited_at=edited
+    )
+    _sync(
+        stores, registry
+    )  # no de-identifier: the stored digest was made with the empty tag
     key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
     kept = stores["copies"][key]["edited_at"]
     assert kept

@@ -179,6 +179,15 @@ MAX_PAGES = 20
 #: The reference id of the account's notifications inbox: ``github:notifications``. A
 #: repository reference always has a ``/``, so the two never collide.
 INBOX = "notifications"
+#: The inbox with the threads already read too (``GET /notifications?all=true``): what a
+#: watcher needs when another client (the phone, the web page) marks threads read.
+INBOX_ALL = "notifications?all"
+_INBOXES = (INBOX, INBOX_ALL)
+_INBOX_SPELLINGS = {
+    INBOX: INBOX,
+    INBOX_ALL: INBOX_ALL,
+    "notifications?all=true": INBOX_ALL,
+}
 #: ``GET /notifications`` serves at most 50 threads a page.
 NOTIFICATIONS_PAGE_SIZE = 50
 #: The web host a thread's links fall back to when its repository carries no ``html_url``.
@@ -1003,8 +1012,9 @@ class GitHub:
 
     def parse_ref(self, id: str) -> ConversationRef:
         """``owner/repo`` or ``owner/repo#N``, lower-cased (GitHub names are case-insensitive); ``notifications`` is the inbox."""
-        if (id or "").lower() == INBOX:
-            return ConversationRef(channel=NAME, id=INBOX, kind="inbox")
+        inbox = _INBOX_SPELLINGS.get((id or "").strip().lower())
+        if inbox is not None:
+            return ConversationRef(channel=NAME, id=inbox, kind="inbox")
         match = REF_RE.match(id or "")
         if not match:
             raise InvalidRef(
@@ -1029,8 +1039,8 @@ class GitHub:
     def _parts(
         ref: ConversationRef, *, allow_state: bool = False
     ) -> tuple[str, str, int | None]:
-        if ref.id == INBOX:
-            raise NotSupported(f"anything but read on github:{INBOX}", NAME)
+        if ref.id in _INBOXES:
+            raise NotSupported(f"anything but read on github:{ref.id}", NAME)
         if "?" in ref.id and not allow_state:
             raise ChannelError(
                 f"github:{ref.id} selects which issues a read lists; listen, send and the other writes "
@@ -1193,9 +1203,11 @@ class GitHub:
         since: datetime | None = None,
         limit: int | None = None,
     ) -> list[Message]:
-        """An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for ``notifications``, the inbox's unread threads."""
-        if ref.id == INBOX:
-            return self._read_notifications(since, limit)
+        """An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for ``notifications``, the inbox's unread threads (``notifications?all``: read ones too)."""
+        if ref.id in _INBOXES:
+            return self._read_notifications(
+                since, limit, include_read=ref.id == INBOX_ALL
+            )
         owner, repo, number = self._parts(ref, allow_state=True)
         self._whoami()
         if number is None:
@@ -1399,15 +1411,18 @@ class GitHub:
         )
 
     def _read_notifications(
-        self, since: datetime | None, limit: int | None
+        self, since: datetime | None, limit: int | None, *, include_read: bool = False
     ) -> list[Message]:
-        """The inbox's unread threads, every page of them (``GET /notifications``), oldest first.
+        """The inbox's unread threads (with ``include_read``, every thread), every page of them (``GET /notifications``), oldest first.
 
         ``since`` is GitHub's own (threads updated after it). Reading marks nothing read.
         GitHub serves the newest first, so ``limit`` stops paging once that many are read.
         More than ``MAX_PAGES`` pages keeps the first ones and logs a warning.
         """
-        path = INBOX if since is None else f"{INBOX}?since={format_time(since)}"
+        query = (["all=true"] if include_read else []) + (
+            [] if since is None else [f"since={format_time(since)}"]
+        )
+        path = INBOX + ("?" + "&".join(query) if query else "")
         threads, truncated, _ = self._collect(
             path,
             page_size=NOTIFICATIONS_PAGE_SIZE,
