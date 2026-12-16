@@ -981,10 +981,20 @@ def test_an_operators_own_draft_held_too_long_goes_back_to_drafted(world, approv
 
 @pytest.mark.parametrize(
     "how",
-    ["upper", "prefix", "fragment", "query", "space", "long", "not-a-link", "control"],
+    [
+        "upper",
+        "prefix",
+        "segments",
+        "fragment",
+        "query",
+        "space",
+        "long",
+        "not-a-link",
+        "control",
+    ],
 )
 def test_only_a_clean_link_is_kept_as_the_approval(world, config_file, how):
-    """N2: anything but a clean link without a run of the nonce is replaced by the queued wording."""
+    """N2, T5: a link keeps its scheme, host and path only; anything else, or a run of the nonce there, reads queued."""
     config_file('held_command = ["approve"]\n')
 
     class Echo(Runner):
@@ -994,6 +1004,8 @@ def test_only_a_clean_link_is_kept_as_the_approval(world, config_file, how):
             out = {
                 "upper": f"https://a.example/?k={nonce.upper()}",
                 "prefix": f"https://a.example/{nonce[:20]}",
+                "segments": "https://a.example/"
+                + "/".join(nonce[i : i + 7] for i in range(0, 32, 7)),
                 "fragment": f"https://a.example/{nonce[5:13]}x",
                 "query": f"https://a.example/?id={draft_id}&k={nonce[-8:].upper()}",
                 "space": "https://a.example/1 ok",
@@ -1006,7 +1018,10 @@ def test_only_a_clean_link_is_kept_as_the_approval(world, config_file, how):
     echo = Echo()
     result = _send(world, runner=echo)
     nonce = echo.key.split(":")[1]
-    assert result.plan["approval"] == "queued for the operator's approval"
+    host_only = how in ("upper", "query")  # the query is dropped, the rest is clean
+    assert result.plan["approval"] == (
+        "https://a.example/" if host_only else "queued for the operator's approval"
+    )
     kept = json.dumps([world.store, tools._write_result(result)], default=str).lower()
     assert not any(
         nonce[i : i + 8] in kept for i in range(len(nonce) - 7)
@@ -1067,5 +1082,54 @@ def test_a_masked_card_masks_its_title_and_with_lines_too(world, approvals):
     assert hidden not in card
     assert f"Title: {drafts.MASKED_HEADER}" in card.splitlines()
     assert f"With: {drafts.MASKED_HEADER}" in card.splitlines()
+    replying = drafts.card_text({"ref": REF, "thread": hidden, "held": {}}, "x", masked=True)
+    assert hidden not in replying
+    assert f"Reply to: {drafts.MASKED_HEADER}" in replying.splitlines()
     untitled = drafts.card_text({"ref": REF, "held": {}}, "x", masked=True)
     assert "Title:" not in untitled and "With:" not in untitled
+
+
+# ------------------------------------------------------------------ review round three
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        None,
+        subprocess.TimeoutExpired("approve", 20),
+    ],
+)
+def test_a_card_withdrawn_after_a_failure_answers_so_and_never_releases(
+    world, approvals, error
+):
+    """T1, T2: the surface may have shown the card before failing; its key answers withdrawn."""
+    failing = Runner(returncode=1, stdout="", stderr="db write warning", error=error)
+    _send(world, runner=failing)
+    record = _only(world.store)
+    old = failing.key
+    assert record["held"]["revoked"] and "key_hash" not in record["held"]
+    refused = _release(world, old)
+    assert not refused.ok and world.channel.sent == []
+    assert refused.error.startswith(
+        "this card was withdrawn because the approval command failed after showing it: "
+        "nothing was sent"
+    ) and f"approve the newer card for {record['id']}" in refused.error
+    newer = Runner()
+    _send(world, runner=newer)
+    assert len(newer.calls) == 1 and "withdrawn" in _release(world, old).error
+    assert _release(world, newer.key).ok and len(world.channel.sent) == 1
+
+
+def test_expiry_back_to_drafted_clears_the_approval_lines(world, approvals):
+    """T4: a draft put back to drafted keeps no approval of the card that expired."""
+    made = drafts.draft(REF, "My draft.", store=world.store, registry=world.registry)
+    draft_id = made["draft"]["id"]
+    _send_draft(world, draft_id, before_send=hold)
+    assert world.store[draft_id]["held"]["approval"] == URL
+    later = datetime.now(timezone.utc) + timedelta(days=drafts.HELD_DAYS, hours=1)
+    assert not _release(world, world.runner.key, now=later).ok
+    held = world.store[draft_id]["held"]
+    assert world.store[draft_id]["state"] == "drafted"
+    assert not {"approval", "approval_error", "key_hash", "binding"} & set(held)
+    sent = _send_draft(world, draft_id, before_send=allow)
+    assert sent.ok and len(world.channel.sent) == 1

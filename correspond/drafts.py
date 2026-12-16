@@ -152,6 +152,8 @@ HELD_RESEND_DAYS = 7
 NONCE_FRAGMENT = 8
 #: The ``approval`` of a write shown when the command printed no clean link.
 QUEUED = "queued for the operator's approval"
+#: How many withdrawn keys a held record remembers, to answer a release with one truthfully.
+REVOKED_MAX = 5
 #: What a masked card shows in place of a header value.
 MASKED_HEADER = "[not shown: the check masked this write]"
 #: The history note a held write gets when it expires.
@@ -1085,7 +1087,9 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
     compact JSON), so no value can add a line; the text follows the line
     :data:`CARD_TEXT_MARKER`, whole. ``text`` is the text as it will be sent or, with
     ``masked``, the version the check asked to show instead (secrets masked): then the
-    ``Title`` and ``With`` values are not shown either (:data:`MASKED_HEADER`). A write
+    ``Title``, ``Reply to`` and ``With`` values are not shown either (:data:`MASKED_HEADER`).
+    The check's reason (``Held:``) is shown as the check gave it, so a check must not quote
+    what it masks. A write
     whose text already went to the conversation lately says so, last before the marker.
 
     >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\\naudience"},
@@ -1109,9 +1113,8 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
         ("Priority", "priority"),
     ):
         if record.get(name):
-            shown = (
-                MASKED_HEADER if masked and name == "subject" else _value(record[name])
-            )
+            hide = masked and name in ("subject", "thread")
+            shown = MASKED_HEADER if hide else _value(record[name])
             lines.append(f"{label}: {shown}")
     with_ = [
         f"{_value(k)}: {_value(v)}"
@@ -1242,7 +1245,7 @@ def _show_for_approval(
         if line is None or _holds_fragment(line, nonce):
             return {"approval_error": failed}
         return {"approval_error": _one_line(f"{failed}: {line}")}
-    return {"approval": said.strip() if _clean_link(said, nonce) else QUEUED}
+    return {"approval": _clean_link(said, nonce) or QUEUED}
 
 
 def _holds_fragment(text: str, nonce: str) -> bool:
@@ -1260,24 +1263,24 @@ def _holds_fragment(text: str, nonce: str) -> bool:
     )
 
 
-def _clean_link(line: str | None, nonce: str) -> bool:
-    """Whether a line the ``held_command`` printed may be kept as its ``approval``: one ``http``/``https`` link, at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character, nothing of the nonce.
+def _clean_link(line: str | None, nonce: str) -> str | None:
+    """What of a line the ``held_command`` printed may be kept as its ``approval``: of one ``http``/``https`` link (at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character), its scheme, host and path only; ``None`` when that holds a run of the nonce (its letters and digits read together).
 
-    >>> _clean_link("https://example.org/approvals/7", "f" * 32)
-    True
-    >>> [_clean_link(x, "f" * 32) for x in ("ticket 12 opened", "https://a/ b", "ftp://a/1", "https://a/?k=" + "F" * 8)]
-    [False, False, False, False]
+    >>> _clean_link("https://example.org/approvals/7?k=ffffffff#x", "f" * 32)
+    'https://example.org/approvals/7'
+    >>> [_clean_link(x, "f" * 32) for x in ("ticket 12 opened", "https://a/ b", "ftp://a/1", "https://a/FFFF/FFFF")]
+    [None, None, None, None]
     """
-    if not line:
-        return False
-    link = line.strip()
-    return (
-        len(link) <= MAX_APPROVAL_CHARS
-        and urlsplit(link).scheme in ("http", "https")
-        and bool(urlsplit(link).netloc)
-        and not any(ch.isspace() or not ch.isprintable() for ch in link)
-        and not _holds_fragment(link, nonce)
-    )
+    link = (line or "").strip()
+    if len(link) > MAX_APPROVAL_CHARS or any(
+        ch.isspace() or not ch.isprintable() for ch in link
+    ):
+        return None
+    parts = urlsplit(link)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return None
+    kept = f"{parts.scheme}://{parts.netloc}{parts.path}"
+    return None if _holds_fragment(re.sub(r"[^0-9A-Za-z]", "", kept), nonce) else kept
 
 
 def _pin_held(record: dict, the_draft: Draft) -> None:
@@ -1429,12 +1432,21 @@ def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
             record["held"] = {
                 k: v
                 for k, v in (record.get("held") or {}).items()
-                if k not in ("key_hash", "binding")
+                if k not in ("key_hash", "binding", "approval", "approval_error")
             }
             _set_state(record, "drafted", now, note=f"{EXPIRED_NOTE}: back to drafted")
         records[key] = record
         expired.append(key)
     return expired
+
+
+def _withdrawn(held: Mapping[str, Any]) -> dict:
+    """``held`` with its key withdrawn (the command that was given it failed): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""
+    revoked = [*held.get("revoked", ()), held["key_hash"]][-REVOKED_MAX:]
+    return {
+        **{k: v for k, v in held.items() if k not in ("key_hash", "binding")},
+        "revoked": revoked,
+    }
 
 
 def _expired(record: Mapping[str, Any]) -> bool:
@@ -1506,8 +1518,12 @@ def _keep_held(
     command), the config names a ``held_command``, and its text is at most
     :data:`CARD_TEXT_MAX` characters: a fresh key (``<id>:<nonce>``) is the command's last
     argument and nowhere else; the record keeps only the nonce's hash and the binding
-    (:func:`_binding`), and drops both when the command fails (that key never works). A
-    record that has a key is never given a second one. ``run``
+    (:func:`_binding`). When the command fails or times out, the key is withdrawn
+    (:func:`_withdrawn`: its hash kept in ``revoked``, so a release with it says so) and
+    the next hold shows the record anew. A record that has a key is never given a second
+    one. Across processes, showing a record again is read-then-write: two simultaneous
+    sends of one write can each show a card, and the earlier card's key is then dead (it
+    answers as withdrawn once revoked, or ``not the key`` otherwise). ``run``
     replaces :func:`subprocess.run`. Held records past :data:`HELD_DAYS` expire first.
     Never raises: a record that cannot be kept answers ``held_draft_error``, a command that
     fails ``approval_error``.
@@ -1598,14 +1614,8 @@ def _keep_held(
             card = card_text(kept, masked or shown_text, masked=masked is not None)
             shown = _show_for_approval(command, f"{kept['id']}:{nonce}", card, run=run)
             del nonce
-            if (
-                "approval_error" in shown
-            ):  # not shown: that key never works, the next hold shows it anew
-                kept["held"] = {
-                    k: v
-                    for k, v in kept["held"].items()
-                    if k not in ("key_hash", "binding")
-                }
+            if "approval_error" in shown:  # withdrawn: the next hold shows it anew
+                kept["held"] = _withdrawn(kept["held"])
     kept["held"] = {
         **{
             k: v
@@ -1814,6 +1824,16 @@ def release(
         )
     key_hash = (record.get("held") or {}).get("key_hash")
     if not key_hash or not hmac.compare_digest(_key_hash(nonce), str(key_hash)):
+        given = _key_hash(nonce)
+        if any(
+            hmac.compare_digest(given, str(old))
+            for old in (record.get("held") or {}).get("revoked") or ()
+        ):
+            return _not_sent(
+                record,
+                "this card was withdrawn because the approval command failed after showing it: "
+                f"nothing was sent; approve the newer card for {draft_id}, or send it again",
+            )
         return _not_sent(record, "not the key of a held write: nothing was sent")
     state = record.get("state")
     if state == SENT:
