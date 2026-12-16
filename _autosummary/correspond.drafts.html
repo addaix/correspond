@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cfdca9bd"></script>
+    <script src="../_static/documentation_options.js?v=6ba42da4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.106" />
+  <meta name="docsearch:version" content="0.0.107" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -442,20 +442,52 @@ the record. <a class="reference internal" href="#correspond.drafts.send_draft" t
 through <a class="reference internal" href="correspond.ops.html#correspond.ops.send" title="correspond.ops.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.ops.send()</span></code></a>; <a class="reference internal" href="#correspond.drafts.drafts" title="correspond.drafts.drafts"><code class="xref py py-func docutils literal notranslate"><span class="pre">drafts()</span></code></a> lists the records. <a class="reference internal" href="#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">reconcile()</span></code></a>
 reads the records back from the mailbox (a draft sent or deleted in a mail client), and
 adopts drafts other tools saved where the config allows it.</p>
-<p><strong>States:</strong> <code class="docutils literal notranslate"><span class="pre">drafted</span></code> → <code class="docutils literal notranslate"><span class="pre">ready</span></code> → <code class="docutils literal notranslate"><span class="pre">sent</span></code>, plus <code class="docutils literal notranslate"><span class="pre">stale</span></code>, <code class="docutils literal notranslate"><span class="pre">abandoned</span></code> and <code class="docutils literal notranslate"><span class="pre">failed</span></code>.
-<code class="docutils literal notranslate"><span class="pre">ready</span></code> means the send-time rules pass, every pinned attachment is attached, and every
+<p><strong>States:</strong> <code class="docutils literal notranslate"><span class="pre">drafted</span></code> → <code class="docutils literal notranslate"><span class="pre">ready</span></code> → <code class="docutils literal notranslate"><span class="pre">sent</span></code>, plus <code class="docutils literal notranslate"><span class="pre">stale</span></code>, <code class="docutils literal notranslate"><span class="pre">abandoned</span></code>, <code class="docutils literal notranslate"><span class="pre">failed</span></code> and
+<code class="docutils literal notranslate"><span class="pre">held</span></code>. <code class="docutils literal notranslate"><span class="pre">ready</span></code> means the send-time rules pass, every pinned attachment is attached, and every
 tailored attachment (one with a <code class="docutils literal notranslate"><span class="pre">source</span></code>, the command that rendered it) has been shown
 (<code class="docutils literal notranslate"><span class="pre">shown</span></code> is a link to where the operator saw it). <code class="docutils literal notranslate"><span class="pre">sent</span></code> names the send’s record in
 <a class="reference internal" href="correspond.sendlog.html#module-correspond.sendlog" title="correspond.sendlog"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.sendlog</span></code></a> (<code class="docutils literal notranslate"><span class="pre">sent</span></code>), so the send is never stored twice. <code class="docutils literal notranslate"><span class="pre">stale</span></code> comes from
-<code class="docutils literal notranslate"><span class="pre">stale_when</span></code>: a date, or <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code> (others wrote after the draft was made).</p>
+<code class="docutils literal notranslate"><span class="pre">stale_when</span></code>: a date, or <code class="docutils literal notranslate"><span class="pre">conversation_moved</span></code> (others wrote after the draft was made).
+<code class="docutils literal notranslate"><span class="pre">held</span></code> is a write the operator’s <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check held for approval
+(<a class="reference internal" href="correspond.errors.html#correspond.errors.NeedsApproval" title="correspond.errors.NeedsApproval"><code class="xref py py-class docutils literal notranslate"><span class="pre">NeedsApproval</span></code></a>): an open state, sent by <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> or once the
+check lets it go, ended by <code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--abandon</span></code> or by expiring.</p>
+<p><strong>Held writes.</strong> A real <a class="reference internal" href="correspond.ops.html#correspond.ops.send" title="correspond.ops.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.ops.send()</span></code></a> that the check holds is kept here as a
+record (<code class="xref py py-func docutils literal notranslate"><span class="pre">_keep_held()</span></code>), so it can go later exactly as it was: its text, title, reply,
+priority, copies, native fields, <code class="docutils literal notranslate"><span class="pre">notify</span></code>, pinned files, and the send options that apply
+again (<code class="docutils literal notranslate"><span class="pre">audience</span></code>, <code class="docutils literal notranslate"><span class="pre">require_check</span></code>, <code class="docutils literal notranslate"><span class="pre">seen_through</span></code>, <code class="docutils literal notranslate"><span class="pre">rests_on</span></code>, the caller’s
+<code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code>, the rulebook overrides its verdict used). No platform draft is made for
+it. A draft whose own <code class="docutils literal notranslate"><span class="pre">send_draft</span></code> is held becomes <code class="docutils literal notranslate"><span class="pre">held</span></code> in place. The same write held
+again with the same options reuses the open record (other options: a record of its own);
+one whose text already went to the conversation within <a class="reference internal" href="#correspond.drafts.HELD_RESEND_DAYS" title="correspond.drafts.HELD_RESEND_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_RESEND_DAYS</span></code></a> is kept and
+shown like any other, its card saying so. When the config names a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> (an argv
+list), it runs with a fresh key
+<code class="docutils literal notranslate"><span class="pre">&lt;id&gt;:&lt;nonce&gt;</span></code> as its last argument and <a class="reference internal" href="#correspond.drafts.card_text" title="correspond.drafts.card_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">card_text()</span></code></a> on stdin, to show the write on
+the operator’s approval surface; the key is a secret between correspond and that surface
+(the record keeps only its hash), and <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">release</span> <span class="pre">KEY</span></code>, the
+operator’s command, never an agent tool) sends the write with it. An approval given
+through the check itself also works: <code class="docutils literal notranslate"><span class="pre">send_draft</span></code> asks the check again, and any send of
+the same text to the same conversation that goes out settles the held record <code class="docutils literal notranslate"><span class="pre">sent</span></code>. A
+held write nobody released expires after <a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a>, when a write is next kept or a
+release is asked (never by a listing, which only shows it <code class="docutils literal notranslate"><span class="pre">held</span> <span class="pre">(expired)</span></code>): one kept from
+a plain send is <code class="docutils literal notranslate"><span class="pre">abandoned</span></code>, its text dropped, so declining needs no call; a draft the
+operator made, held in place, goes back to <code class="docutils literal notranslate"><span class="pre">drafted</span></code> with its text, its key cleared.
+<code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--abandon</span></code> ends one at once. Only <code class="docutils literal notranslate"><span class="pre">send</span></code> is kept: an edit, a reaction, an
+upload or a close the check holds is not.</p>
 <p><strong>Fields:</strong> <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">ref</span></code>, <code class="docutils literal notranslate"><span class="pre">account</span></code>, <code class="docutils literal notranslate"><span class="pre">platform_draft_id</span></code>, <code class="docutils literal notranslate"><span class="pre">message_id</span></code>, <code class="docutils literal notranslate"><span class="pre">thread</span></code>,
 <code class="docutils literal notranslate"><span class="pre">recipients</span></code> (<code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;handle&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">subject</span></code>, <code class="docutils literal notranslate"><span class="pre">body_hash</span></code> (the payload hash of
 <a class="reference internal" href="correspond.idempotency.html#correspond.idempotency.fingerprint" title="correspond.idempotency.fingerprint"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.idempotency.fingerprint()</span></code></a>, which approvals bind to), <code class="docutils literal notranslate"><span class="pre">attachments</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{name,</span> <span class="pre">path,</span> <span class="pre">sha256,</span> <span class="pre">source,</span> <span class="pre">shown}</span></code>), <code class="docutils literal notranslate"><span class="pre">intent</span></code>, <code class="docutils literal notranslate"><span class="pre">send_by</span></code>, <code class="docutils literal notranslate"><span class="pre">origin</span></code>
-(<code class="docutils literal notranslate"><span class="pre">correspond</span></code>, or <code class="docutils literal notranslate"><span class="pre">adopted</span></code> for a draft made elsewhere), <code class="docutils literal notranslate"><span class="pre">preconditions</span></code>
+(<code class="docutils literal notranslate"><span class="pre">correspond</span></code>, <code class="docutils literal notranslate"><span class="pre">held</span></code> for a send kept when the check held it, or <code class="docutils literal notranslate"><span class="pre">adopted</span></code> for a draft
+made elsewhere), <code class="docutils literal notranslate"><span class="pre">preconditions</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{text,</span> <span class="pre">met}</span></code>), <code class="docutils literal notranslate"><span class="pre">stale_when</span></code>, <code class="docutils literal notranslate"><span class="pre">seen_through</span></code>, <code class="docutils literal notranslate"><span class="pre">expects_reply</span></code> (a flag only: the
 follow-up clock belongs to whoever runs it), <code class="docutils literal notranslate"><span class="pre">check</span></code> (the last verdict, with the rule
-versions), <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">state_at</span></code>, <code class="docutils literal notranslate"><span class="pre">sent</span></code> and <code class="docutils literal notranslate"><span class="pre">history</span></code> (append-only).</p>
+versions), <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">state_at</span></code>, <code class="docutils literal notranslate"><span class="pre">sent</span></code> and <code class="docutils literal notranslate"><span class="pre">history</span></code> (append-only). A held write
+adds <code class="docutils literal notranslate"><span class="pre">priority</span></code>, <code class="docutils literal notranslate"><span class="pre">native</span></code>, <code class="docutils literal notranslate"><span class="pre">notify</span></code>, <code class="docutils literal notranslate"><span class="pre">audience</span></code>, <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code>, <code class="docutils literal notranslate"><span class="pre">rests_on</span></code>,
+<code class="docutils literal notranslate"><span class="pre">override</span></code> and <code class="docutils literal notranslate"><span class="pre">override_reason</span></code> (the overrides the hold’s verdict used, and only those) and
+<code class="docutils literal notranslate"><span class="pre">held</span></code> (<code class="docutils literal notranslate"><span class="pre">{reason,</span> <span class="pre">details,</span> <span class="pre">by,</span> <span class="pre">at}</span></code>, the check’s answer; <code class="docutils literal notranslate"><span class="pre">already_sent</span></code> when its text
+went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
+or <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> from the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>; <code class="docutils literal notranslate"><span class="pre">settled_by</span></code> once it went); a released one
+adds <code class="docutils literal notranslate"><span class="pre">released</span></code>.</p>
 <p>The text of a draft is kept under the data root until it is sent, then only its hash: a
 draft is words no conversation holds yet. The store is a <code class="docutils literal notranslate"><span class="pre">dol</span></code> mapping under the data root
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.stores.draft_store()</span></code>); a <code class="docutils literal notranslate"><span class="pre">dict</span></code> replaces it in tests.</p>
@@ -474,12 +506,27 @@ draft is words no conversation holds yet. The store is a <code class="docutils l
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.OPEN_STATES" title="correspond.drafts.OPEN_STATES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPEN_STATES</span></code></a></p></td>
-<td><p>The states a record may still be sent from.</p></td>
+<td><p>The states a record may still be sent from (<code class="docutils literal notranslate"><span class="pre">held</span></code> only by <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.CONVERSATION_MOVED" title="correspond.drafts.CONVERSATION_MOVED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONVERSATION_MOVED</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.HELD_COMMAND_KEY" title="correspond.drafts.HELD_COMMAND_KEY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HELD_COMMAND_KEY</span></code></a></p></td>
+<td><p>The top-level config key naming the command that shows a held write for approval (an argv list).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.HELD_COMMAND_TIMEOUT_S" title="correspond.drafts.HELD_COMMAND_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HELD_COMMAND_TIMEOUT_S</span></code></a></p></td>
+<td><p>How long the <code class="docutils literal notranslate"><span class="pre">held_command</span></code> may take, in seconds, before it counts as failed.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.CARD_TEXT_MAX" title="correspond.drafts.CARD_TEXT_MAX"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CARD_TEXT_MAX</span></code></a></p></td>
+<td><p>a longer held write is kept but never put up for approval.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a></p></td>
+<td><p>How long a held write waits for the operator before it expires.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.HELD_RESEND_DAYS" title="correspond.drafts.HELD_RESEND_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HELD_RESEND_DAYS</span></code></a></p></td>
+<td><p>How far back a held write's card says its text already went to the conversation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.CONVERSATION_MOVED" title="correspond.drafts.CONVERSATION_MOVED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONVERSATION_MOVED</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">stale_when</span></code> naming a conversation that others wrote in after the draft was made.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.ADOPTED" title="correspond.drafts.ADOPTED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ADOPTED</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.ADOPTED" title="correspond.drafts.ADOPTED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ADOPTED</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">origin</span></code> of a record <a class="reference internal" href="#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">reconcile()</span></code></a> made for a draft another tool saved.</p></td>
 </tr>
 </tbody>
@@ -488,10 +535,16 @@ draft is words no conversation holds yet. The store is a <code class="docutils l
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.draft" title="correspond.drafts.draft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">draft</span></code></a>(ref, text, *[, title, reply_to, cc, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.card_text" title="correspond.drafts.card_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">card_text</span></code></a>(record, text, *[, masked])</p></td>
+<td><p>What the operator's approval surface shows of a held write: where it goes, why it waits, what is checked again, and its text.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.draft" title="correspond.drafts.draft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">draft</span></code></a>(ref, text, *[, title, reply_to, cc, ...])</p></td>
 <td><p>Make the outbound record for a message, and its platform draft where the channel has one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.drafts" title="correspond.drafts.drafts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drafts</span></code></a>(*[, state, expects_reply, since, store])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.held_expired" title="correspond.drafts.held_expired"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held_expired</span></code></a>(record, *[, now])</p></td>
+<td><p>Whether <code class="docutils literal notranslate"><span class="pre">record</span></code> is <code class="docutils literal notranslate"><span class="pre">held</span></code> past <a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a>: computed, never written (a listing shows it <code class="docutils literal notranslate"><span class="pre">held</span> <span class="pre">(expired)</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.drafts" title="correspond.drafts.drafts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drafts</span></code></a>(*[, state, expects_reply, since, ...])</p></td>
 <td><p>The records, oldest first, without their text: in one <code class="docutils literal notranslate"><span class="pre">state</span></code>, only those that do (or do not) <code class="docutils literal notranslate"><span class="pre">expects_reply</span></code>, changed since a time.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.get" title="correspond.drafts.get"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get</span></code></a>(draft_id, *[, store])</p></td>
@@ -503,11 +556,17 @@ draft is words no conversation holds yet. The store is a <code class="docutils l
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.hash_key" title="correspond.drafts.hash_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hash_key</span></code></a>(*[, data_dir])</p></td>
 <td><p>The key of the keyed hashes the records keep, made once under the data root (mode 600).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.key_id" title="correspond.drafts.key_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_id</span></code></a>(key)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.held_command" title="correspond.drafts.held_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held_command</span></code></a>(*[, config])</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">held_command</span></code> of the config (an argv list of strings), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.key_id" title="correspond.drafts.key_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_id</span></code></a>(key)</p></td>
 <td><p>A short name for a key, kept in each record it hashed: a record kept under another key is never compared (it would match nothing).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconcile</span></code></a>([account, store, sent_log, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reconcile</span></code></a>([account, store, sent_log, ...])</p></td>
 <td><p>Bring the records up to date with what the mailbox shows: <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">drafts-sync</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-obj docutils literal notranslate"><span class="pre">release</span></code></a>(key, *[, store, registry, rulebook, ...])</p></td>
+<td><p>Send the held write <code class="docutils literal notranslate"><span class="pre">key</span></code> names (<code class="docutils literal notranslate"><span class="pre">&lt;id&gt;:&lt;nonce&gt;</span></code>), which the operator approved.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#correspond.drafts.send_draft" title="correspond.drafts.send_draft"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send_draft</span></code></a>(draft_id, *[, dry_run, store, ...])</p></td>
 <td><p>Send the record <code class="docutils literal notranslate"><span class="pre">draft_id</span></code>: every send-time check runs again, against the record.</p></td>
@@ -522,15 +581,80 @@ draft is words no conversation holds yet. The store is a <code class="docutils l
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="correspond.drafts.CARD_TEXT_MAX">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">CARD_TEXT_MAX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">40000</span></span><a class="headerlink" href="#correspond.drafts.CARD_TEXT_MAX" title="Link to this definition">#</a></dt>
+<dd><p>a longer held write is kept but never put up for approval.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The longest text a card shows</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="correspond.drafts.CONVERSATION_MOVED">
 <span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">CONVERSATION_MOVED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'conversation_moved'</span></span><a class="headerlink" href="#correspond.drafts.CONVERSATION_MOVED" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">stale_when</span></code> naming a conversation that others wrote in after the draft was made.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="correspond.drafts.HELD_COMMAND_KEY">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">HELD_COMMAND_KEY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'held_command'</span></span><a class="headerlink" href="#correspond.drafts.HELD_COMMAND_KEY" title="Link to this definition">#</a></dt>
+<dd><p>The top-level config key naming the command that shows a held write for approval (an argv list).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.drafts.HELD_COMMAND_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">HELD_COMMAND_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a class="headerlink" href="#correspond.drafts.HELD_COMMAND_TIMEOUT_S" title="Link to this definition">#</a></dt>
+<dd><p>How long the <code class="docutils literal notranslate"><span class="pre">held_command</span></code> may take, in seconds, before it counts as failed.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.drafts.HELD_DAYS">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">HELD_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">7</span></span><a class="headerlink" href="#correspond.drafts.HELD_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>How long a held write waits for the operator before it expires.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="correspond.drafts.HELD_RESEND_DAYS">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">HELD_RESEND_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">7</span></span><a class="headerlink" href="#correspond.drafts.HELD_RESEND_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>How far back a held write’s card says its text already went to the conversation.</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="correspond.drafts.OPEN_STATES">
-<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">OPEN_STATES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('drafted',</span> <span class="pre">'ready',</span> <span class="pre">'stale',</span> <span class="pre">'failed')</span></span><a class="headerlink" href="#correspond.drafts.OPEN_STATES" title="Link to this definition">#</a></dt>
-<dd><p>The states a record may still be sent from.</p>
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">OPEN_STATES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('drafted',</span> <span class="pre">'ready',</span> <span class="pre">'stale',</span> <span class="pre">'failed',</span> <span class="pre">'held')</span></span><a class="headerlink" href="#correspond.drafts.OPEN_STATES" title="Link to this definition">#</a></dt>
+<dd><p>The states a record may still be sent from (<code class="docutils literal notranslate"><span class="pre">held</span></code> only by <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.drafts.card_text">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">card_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">masked</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#card_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.card_text" title="Link to this definition">#</a></dt>
+<dd><p>What the operator’s approval surface shows of a held write: where it goes, why it waits, what is checked again, and its text.</p>
+<p>Deterministic. Every header value is on one line (strings collapsed, structures as
+compact JSON), so no value can add a line; the text follows the line
+<code class="xref py py-data docutils literal notranslate"><span class="pre">CARD_TEXT_MARKER</span></code>, whole. <code class="docutils literal notranslate"><span class="pre">text</span></code> is the text as it will be sent or, with
+<code class="docutils literal notranslate"><span class="pre">masked</span></code>, the version the check asked to show instead (secrets masked): then the
+<code class="docutils literal notranslate"><span class="pre">Title</span></code>, <code class="docutils literal notranslate"><span class="pre">Reply</span> <span class="pre">to</span></code> and <code class="docutils literal notranslate"><span class="pre">With</span></code> values are not shown either (<code class="xref py py-data docutils literal notranslate"><span class="pre">MASKED_HEADER</span></code>).
+The check’s reason (<code class="docutils literal notranslate"><span class="pre">Held:</span></code>) is shown as the check gave it, so a check must not quote
+what it masks. A write
+whose text already went to the conversation lately says so, last before the marker.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">card_text</span><span class="p">({</span><span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"fake:example/demo"</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">:</span> <span class="s2">"Export"</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"public</span><span class="se">\n</span><span class="s2">audience"</span><span class="p">},</span>
+<span class="gp">... </span>                 <span class="s2">"notify"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ada"</span><span class="p">],</span> <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"a.csv"</span><span class="p">}],</span> <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"not-public"</span><span class="p">},</span> <span class="s2">"Hello."</span><span class="p">))</span>
+<span class="go">Post to fake:example/demo</span>
+<span class="go">Held: public audience</span>
+<span class="go">Title: Export</span>
+<span class="go">With: notify: ada; attachments: a.csv</span>
+<span class="go">Checks at release: audience not-public</span>
+<span class="go">--- text (as it will be sent) ---</span>
+<span class="go">Hello.</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -555,8 +679,10 @@ record, and its send then requires a real <code class="docutils literal notransl
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.drafts.drafts">
-<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">drafts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expects_reply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#drafts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.drafts" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">drafts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expects_reply</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#drafts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.drafts" title="Link to this definition">#</a></dt>
 <dd><p>The records, oldest first, without their text: in one <code class="docutils literal notranslate"><span class="pre">state</span></code>, only those that do (or do not) <code class="docutils literal notranslate"><span class="pre">expects_reply</span></code>, changed since a time.</p>
+<p>Reads only. A <code class="docutils literal notranslate"><span class="pre">held</span></code> record past <a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a> is listed with <code class="docutils literal notranslate"><span class="pre">held_expired</span></code>
+true (<a class="reference internal" href="#correspond.drafts.held_expired" title="correspond.drafts.held_expired"><code class="xref py py-func docutils literal notranslate"><span class="pre">held_expired()</span></code></a>); it is ended when a write is next kept or a release asked.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
@@ -586,6 +712,45 @@ the run: a record hashed under one key matches nothing under another.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.drafts.held_command">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">held_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#held_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.held_command" title="Link to this definition">#</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">held_command</span></code> of the config (an argv list of strings), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p>
+<p>A value that is not a non-empty list of non-empty strings, and a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> inside a
+table (where TOML puts a line written after one), raise <code class="xref py py-class docutils literal notranslate"><span class="pre">CorrespondError</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">held_command</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="p">{}),</span> <span class="n">held_command</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="p">{</span><span class="s2">"held_command"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"approve"</span><span class="p">,</span> <span class="s2">"--card"</span><span class="p">]})</span>
+<span class="go">(None, ['approve', '--card'])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">held_command</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="p">{</span><span class="s2">"held_command"</span><span class="p">:</span> <span class="s2">"approve --card"</span><span class="p">})</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="w">    </span><span class="o">...</span>
+<span class="gr">correspond.errors.CorrespondError</span>: <span class="n">held_command in the config is an argv list of strings (e.g. ["/path/to/command", "--flag"]), not a str</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.drafts.held_expired">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">held_expired</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#held_expired"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.held_expired" title="Link to this definition">#</a></dt>
+<dd><p>Whether <code class="docutils literal notranslate"><span class="pre">record</span></code> is <code class="docutils literal notranslate"><span class="pre">held</span></code> past <a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a>: computed, never written (a listing shows it <code class="docutils literal notranslate"><span class="pre">held</span> <span class="pre">(expired)</span></code>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">timezone</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">at</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">rec</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"state"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()}}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">held_expired</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">held_expired</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">8</span><span class="p">))</span>
+<span class="go">(False, True)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -671,8 +836,54 @@ that reaches Sent more than <code class="xref py py-data docutils literal notran
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.drafts.release">
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">release</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.release" title="Link to this definition">#</a></dt>
+<dd><p>Send the held write <code class="docutils literal notranslate"><span class="pre">key</span></code> names (<code class="docutils literal notranslate"><span class="pre">&lt;id&gt;:&lt;nonce&gt;</span></code>), which the operator approved.</p>
+<p>The operator’s act, never an agent’s: the command line has it (<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">release</span>
+<span class="pre">KEY</span></code>, run by the approval surface the operator configured), no MCP tool does. The key
+is a secret between correspond and the approval surface: whoever holds it can send the
+write. It was the last argument of the <code class="docutils literal notranslate"><span class="pre">held_command</span></code> and is nowhere else: the record
+keeps the SHA-256 of its nonce (<code class="docutils literal notranslate"><span class="pre">held.key_hash</span></code>) and an HMAC, keyed with the nonce,
+of everything that decides what is sent and how it is checked again (<code class="docutils literal notranslate"><span class="pre">held.binding</span></code>,
+<code class="xref py py-func docutils literal notranslate"><span class="pre">_bound()</span></code>). So a listing, a plan or a log line never gives it, and a record
+without a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> cannot be released here (it still goes out when the check
+lets it, <a class="reference internal" href="#correspond.drafts.send_draft" title="correspond.drafts.send_draft"><code class="xref py py-func docutils literal notranslate"><span class="pre">send_draft()</span></code></a>).</p>
+<p>What the key proves, and its limit: it keeps a held write from being released by
+anything that only sees listings or goes through a confined tool surface (the MCP
+tools, a session allowed only some commands). A process running as the operator that
+wraps the send or replaces the config (and so the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>) can obtain it, as
+it could already send without the check. So the send log says what is proven,
+<code class="docutils literal notranslate"><span class="pre">released</span> <span class="pre">with</span> <span class="pre">its</span> <span class="pre">key</span> <span class="pre">(&lt;id&gt;)</span></code>, not who released it.</p>
+<p>Refused, nothing sent: a key that does not parse or names no record (raise
+<code class="xref py py-class docutils literal notranslate"><span class="pre">CorrespondError</span></code>); a nonce whose hash is not the record’s; a record not <code class="docutils literal notranslate"><span class="pre">held</span></code>
+(<code class="docutils literal notranslate"><span class="pre">failed</span></code> only after a release of its own, its send possibly out); one past
+<a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a> (expired first, here); a record changed since it was shown (its binding, computed
+again from its text and files as they are now, differs).</p>
+<p>The send is <a class="reference internal" href="#correspond.drafts.send_draft" title="correspond.drafts.send_draft"><code class="xref py py-func docutils literal notranslate"><span class="pre">send_draft()</span></code></a>’s, with one difference: the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check is not
+asked again, since its answer was the hold and the release is the reply. The bypass is
+internal: this function passes a check of its own (<code class="xref py py-func docutils literal notranslate"><span class="pre">_released_with_its_key()</span></code>,
+which the plan names) to <a class="reference internal" href="correspond.ops.html#correspond.ops.send" title="correspond.ops.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.ops.send()</span></code></a>; no option of <code class="docutils literal notranslate"><span class="pre">send</span></code>,
+<code class="docutils literal notranslate"><span class="pre">send-draft</span></code> or any tool lets a caller skip the check. Everything else runs again:
+the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
+the overrides the held send’s verdict used, and only those), the record’s <code class="docutils literal notranslate"><span class="pre">audience</span></code>
+policy, <code class="docutils literal notranslate"><span class="pre">seen_through</span></code>. The send-log entry’s <code class="docutils literal notranslate"><span class="pre">approval</span></code> is <code class="docutils literal notranslate"><span class="pre">released</span> <span class="pre">with</span> <span class="pre">its</span> <span class="pre">key</span>
+<span class="pre">(&lt;id&gt;)</span></code>.</p>
+<p>Idempotent: the send carries the record’s idempotency key (the caller’s, else
+<code class="docutils literal notranslate"><span class="pre">draft-&lt;id&gt;</span></code>). A record already <code class="docutils literal notranslate"><span class="pre">sent</span></code> (by a release, or by a send the check let
+through) answers its message and posts nothing; a release that posted and then
+crashed before the record changed is answered, the second time, from the key’s settled
+send (or by reading the conversation back), never posted again. A stop by another
+check leaves the record <code class="docutils literal notranslate"><span class="pre">held</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.drafts.send_draft">
-<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">send_draft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#send_draft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.send_draft" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">send_draft</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">held_runner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#send_draft"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.send_draft" title="Link to this definition">#</a></dt>
 <dd><p>Send the record <code class="docutils literal notranslate"><span class="pre">draft_id</span></code>: every send-time check runs again, against the record.</p>
 <p>The pinned files are read again (a changed hash, or a file gone, stops it), a
 <code class="docutils literal notranslate"><span class="pre">stale</span></code> record, a passed <code class="docutils literal notranslate"><span class="pre">send_by</span></code> and a precondition not marked met stop it (each
@@ -681,6 +892,11 @@ marks the record stale), then the <code class="docutils literal notranslate"><sp
 <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> where the channel takes one, an idempotency key bound to the record (a
 retry never posts twice), and <code class="docutils literal notranslate"><span class="pre">rests_on=&quot;draft:&lt;id&gt;&quot;</span></code>, so <code class="docutils literal notranslate"><span class="pre">replies</span> <span class="pre">--to</span> <span class="pre">draft:&lt;id&gt;</span></code>
 finds the answers. Once sent, the record names the send’s log entry and keeps no text.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">held</span></code> record asks the check again: an approval given through the check itself
+(it now lets the write go) sends it and the record becomes <code class="docutils literal notranslate"><span class="pre">sent</span></code>; a check that holds
+it again leaves it <code class="docutils literal notranslate"><span class="pre">held</span></code>, shown no second time. A draft whose check holds it becomes
+<code class="docutils literal notranslate"><span class="pre">held</span></code> (and is shown for approval where a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> is configured;
+<code class="docutils literal notranslate"><span class="pre">held_runner</span></code> runs it).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>
@@ -738,15 +954,24 @@ finds the answers. Once sent, the record names the send’s log entry and keeps 
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.ADOPTED"><code class="docutils literal notranslate"><span class="pre">ADOPTED</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.CARD_TEXT_MAX"><code class="docutils literal notranslate"><span class="pre">CARD_TEXT_MAX</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.CONVERSATION_MOVED"><code class="docutils literal notranslate"><span class="pre">CONVERSATION_MOVED</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.HELD_COMMAND_KEY"><code class="docutils literal notranslate"><span class="pre">HELD_COMMAND_KEY</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.HELD_COMMAND_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">HELD_COMMAND_TIMEOUT_S</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.HELD_DAYS"><code class="docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.HELD_RESEND_DAYS"><code class="docutils literal notranslate"><span class="pre">HELD_RESEND_DAYS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.OPEN_STATES"><code class="docutils literal notranslate"><span class="pre">OPEN_STATES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.card_text"><code class="docutils literal notranslate"><span class="pre">card_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.draft"><code class="docutils literal notranslate"><span class="pre">draft()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.drafts"><code class="docutils literal notranslate"><span class="pre">drafts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.hash_key"><code class="docutils literal notranslate"><span class="pre">hash_key()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.held_command"><code class="docutils literal notranslate"><span class="pre">held_command()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.held_expired"><code class="docutils literal notranslate"><span class="pre">held_expired()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.key_id"><code class="docutils literal notranslate"><span class="pre">key_id()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.mark"><code class="docutils literal notranslate"><span class="pre">mark()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.reconcile"><code class="docutils literal notranslate"><span class="pre">reconcile()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.release"><code class="docutils literal notranslate"><span class="pre">release()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.drafts.send_draft"><code class="docutils literal notranslate"><span class="pre">send_draft()</span></code></a></li>
 </ul>
   </nav></div>

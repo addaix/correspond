@@ -109,6 +109,11 @@ Bases: [`Stopped`](#correspond.errors.Stopped)
 
 Draft to operator: the write waits for the operator’s approval. Raised by a `before_send` check.
 
+A send held this way is kept as a `held` draft ([`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts)) that the
+operator releases, or that goes when the check, asked again, lets it. A check may set a `card_text` attribute (a string) on the exception:
+the text the approval surface shows in place of the draft’s (secrets masked, say); it is
+never put into the result.
+
 ### *exception* correspond.errors.NotSupported(operation, channel, `*`, alternatives=())
 
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError)

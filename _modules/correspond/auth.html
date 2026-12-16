@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cfdca9bd"></script>
+    <script src="../../_static/documentation_options.js?v=6ba42da4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.106" />
+  <meta name="docsearch:version" content="0.0.107" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -742,10 +742,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">value</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"OPERATOR_COMMANDS"</span><span class="p">,</span> <span class="s2">"auth_main"</span><span class="p">,</span> <span class="s2">"store_secret"</span><span class="p">,</span> <span class="s2">"usage"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"AUTH_COMMANDS"</span><span class="p">,</span> <span class="s2">"OPERATOR_COMMANDS"</span><span class="p">,</span> <span class="s2">"auth_main"</span><span class="p">,</span> <span class="s2">"store_secret"</span><span class="p">,</span> <span class="s2">"usage"</span><span class="p">]</span>
 
-<span class="c1">#: Commands the CLI has that are no tools (they open a browser or prompt): no agent surface offers them.</span>
-<span class="n">OPERATOR_COMMANDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"auth"</span><span class="p">})</span>
+<span class="c1">#: The commands :func:`auth_main` runs: they open a browser or prompt.</span>
+<span class="n">AUTH_COMMANDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"auth"</span><span class="p">})</span>
+<span class="c1">#: Commands the CLI has that are no tools: no agent surface offers them. Besides</span>
+<span class="c1">#: :data:`AUTH_COMMANDS`, ``release`` (:data:`correspond.tools.OPERATOR_TOOLS`) sends a held</span>
+<span class="c1">#: write the operator approved.</span>
+<span class="n">OPERATOR_COMMANDS</span> <span class="o">=</span> <span class="n">AUTH_COMMANDS</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"release"</span><span class="p">})</span>
 
 <span class="c1">#: The private file the refresh token falls back to, under the data root (``email``'s; a channel's is ``&lt;channel&gt;-oauth/refresh_token``).</span>
 <span class="n">TOKEN_FILE</span> <span class="o">=</span> <span class="s2">"email-oauth/refresh_token"</span>

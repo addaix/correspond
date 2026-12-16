@@ -548,6 +548,11 @@ Bases: [`Stopped`](correspond.errors.html.md#correspond.errors.Stopped)
 
 Draft to operator: the write waits for the operator’s approval. Raised by a `before_send` check.
 
+A send held this way is kept as a `held` draft ([`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts)) that the
+operator releases, or that goes when the check, asked again, lets it. A check may set a `card_text` attribute (a string) on the exception:
+the text the approval surface shows in place of the draft’s (secrets masked, say); it is
+never put into the result.
+
 ### *exception* correspond.NotSupported(operation, channel, `*`, alternatives=())
 
 Bases: [`CorrespondError`](correspond.errors.html.md#correspond.errors.CorrespondError)
@@ -857,7 +862,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, `*`, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None)
+### correspond.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -906,6 +911,17 @@ gone out is confirmed by reading the conversation back, or refused as `unconfirm
 under the data root ([`correspond.stores.send_store()`](correspond.stores.html.md#correspond.stores.send_store)). A mapping with a
 `claim(key, record) -> bool` (as that store has) is exclusive across processes; a
 plain one is checked, then set, which covers one process.
+
+A real send the check holds (`needs_approval`) is kept as a `held` record of
+[`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
+that apply again when the operator releases it, and the plan names it (`held_draft`).
+When the config names a `held_command`, it is run (by `held_runner`, default
+[`subprocess.run()`](https://docs.python.org/3/library/subprocess.html#subprocess.run)) to show the write for approval: `approval` or
+`approval_error` in the plan. A dry run keeps nothing and runs nothing; a write
+refused, stopped by the rulebook, by a policy or because the conversation moved is not
+kept. `result.error` stays the check’s reason. Only `send` keeps what is held. A
+send that goes out settles any `held` record of the same text to the same conversation
+as `sent` (`held_settled` in the plan), so a later release posts nothing.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)

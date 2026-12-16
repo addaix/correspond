@@ -8,6 +8,7 @@ correspond.tools
 
    .. autosummary::
    
+      OPERATOR_TOOLS
       TOOLS
       SIDE_EFFECTS
    
@@ -31,6 +32,7 @@ correspond.tools
       react
       read
       ref
+      release
       remove_rule
       reopen
       requirements

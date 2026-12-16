@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cfdca9bd"></script>
+    <script src="../_static/documentation_options.js?v=6ba42da4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.106" />
+  <meta name="docsearch:version" content="0.0.107" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -594,6 +594,10 @@ for a temporary reason (see <a class="reference internal" href="correspond.polic
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.errors.</span></span><span class="sig-name descname"><span class="pre">NeedsApproval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reason</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">details</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/errors.html#NeedsApproval"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.errors.NeedsApproval" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#correspond.errors.Stopped" title="correspond.errors.Stopped"><code class="xref py py-class docutils literal notranslate"><span class="pre">Stopped</span></code></a></p>
 <p>Draft to operator: the write waits for the operator’s approval. Raised by a <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check.</p>
+<p>A send held this way is kept as a <code class="docutils literal notranslate"><span class="pre">held</span></code> draft (<a class="reference internal" href="correspond.drafts.html#module-correspond.drafts" title="correspond.drafts"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.drafts</span></code></a>) that the
+operator releases, or that goes when the check, asked again, lets it. A check may set a <code class="docutils literal notranslate"><span class="pre">card_text</span></code> attribute (a string) on the exception:
+the text the approval surface shows in place of the draft’s (secrets masked, say); it is
+never put into the result.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>

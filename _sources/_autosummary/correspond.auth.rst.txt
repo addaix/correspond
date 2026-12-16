@@ -8,6 +8,7 @@ correspond.auth
 
    .. autosummary::
    
+      AUTH_COMMANDS
       OPERATOR_COMMANDS
    
    .. rubric:: Functions

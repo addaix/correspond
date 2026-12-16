@@ -9,6 +9,11 @@ correspond.drafts
    .. autosummary::
    
       OPEN_STATES
+      HELD_COMMAND_KEY
+      HELD_COMMAND_TIMEOUT_S
+      CARD_TEXT_MAX
+      HELD_DAYS
+      HELD_RESEND_DAYS
       CONVERSATION_MOVED
       ADOPTED
    
@@ -16,12 +21,16 @@ correspond.drafts
 
    .. autosummary::
    
+      card_text
       draft
+      held_expired
       drafts
       get
       mark
       hash_key
+      held_command
       key_id
       reconcile
+      release
       send_draft
    

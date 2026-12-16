@@ -16,8 +16,9 @@ its length.
 
 ### Module Attributes
 
-| [`OPERATOR_COMMANDS`](#correspond.auth.OPERATOR_COMMANDS)   | no agent surface offers them.   |
-|----------------------------------------------------------------------|---------------------------------|
+| [`AUTH_COMMANDS`](#correspond.auth.AUTH_COMMANDS)     | they open a browser or prompt.   |
+|--------------------------------------------------------------------|----------------------------------|
+| [`OPERATOR_COMMANDS`](#correspond.auth.OPERATOR_COMMANDS) | no agent surface offers them.    |
 
 ### Functions
 
@@ -26,12 +27,21 @@ its length.
 | [`store_secret`](#correspond.auth.store_secret)(service, secret, \*[, run, ...])     | Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file. |
 | `usage`()                                                                                          |                                                                                        |
 
-### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth'})*
+### correspond.auth.AUTH_COMMANDS *= frozenset({'auth'})*
 
-no agent surface offers them.
+they open a browser or prompt.
 
 * **Type:**
-  Commands the CLI has that are no tools (they open a browser or prompt)
+  The commands [`auth_main()`](#correspond.auth.auth_main) runs
+
+### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth', 'release'})*
+
+no agent surface offers them. Besides
+[`AUTH_COMMANDS`](#correspond.auth.AUTH_COMMANDS), `release` ([`correspond.tools.OPERATOR_TOOLS`](correspond.tools.html.md#correspond.tools.OPERATOR_TOOLS)) sends a held
+write the operator approved.
+
+* **Type:**
+  Commands the CLI has that are no tools
 
 ### correspond.auth.auth_main(argv, \*, callback=None, http=<function urllib_http>, run=<function run>, data_dir=None, out=<built-in function print>)
 
