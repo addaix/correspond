@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=f82423d7"></script>
+    <script src="../../../_static/documentation_options.js?v=cfdca9bd"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.105" />
+  <meta name="docsearch:version" content="0.0.106" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -893,6 +893,15 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The reference id of the account's notifications inbox: ``github:notifications``. A</span>
 <span class="c1">#: repository reference always has a ``/``, so the two never collide.</span>
 <span class="n">INBOX</span> <span class="o">=</span> <span class="s2">"notifications"</span>
+<span class="c1">#: The inbox with the threads already read too (``GET /notifications?all=true``): what a</span>
+<span class="c1">#: watcher needs when another client (the phone, the web page) marks threads read.</span>
+<span class="n">INBOX_ALL</span> <span class="o">=</span> <span class="s2">"notifications?all"</span>
+<span class="n">_INBOXES</span> <span class="o">=</span> <span class="p">(</span><span class="n">INBOX</span><span class="p">,</span> <span class="n">INBOX_ALL</span><span class="p">)</span>
+<span class="n">_INBOX_SPELLINGS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">INBOX</span><span class="p">:</span> <span class="n">INBOX</span><span class="p">,</span>
+    <span class="n">INBOX_ALL</span><span class="p">:</span> <span class="n">INBOX_ALL</span><span class="p">,</span>
+    <span class="s2">"notifications?all=true"</span><span class="p">:</span> <span class="n">INBOX_ALL</span><span class="p">,</span>
+<span class="p">}</span>
 <span class="c1">#: ``GET /notifications`` serves at most 50 threads a page.</span>
 <span class="n">NOTIFICATIONS_PAGE_SIZE</span> <span class="o">=</span> <span class="mi">50</span>
 <span class="c1">#: The web host a thread's links fall back to when its repository carries no ``html_url``.</span>
@@ -1724,8 +1733,9 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.github.html#correspond.channels.github.GitHub.parse_ref">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""``owner/repo`` or ``owner/repo#N``, lower-cased (GitHub names are case-insensitive); ``notifications`` is the inbox."""</span>
-        <span class="k">if</span> <span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">INBOX</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">INBOX</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"inbox"</span><span class="p">)</span>
+        <span class="n">inbox</span> <span class="o">=</span> <span class="n">_INBOX_SPELLINGS</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">inbox</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">inbox</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"inbox"</span><span class="p">)</span>
         <span class="n">match</span> <span class="o">=</span> <span class="n">REF_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">InvalidRef</span><span class="p">(</span>
@@ -1751,8 +1761,8 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_parts</span><span class="p">(</span>
         <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">allow_state</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">INBOX</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span><span class="sa">f</span><span class="s2">"anything but read on github:</span><span class="si">{</span><span class="n">INBOX</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">NAME</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">_INBOXES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span><span class="sa">f</span><span class="s2">"anything but read on github:</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">NAME</span><span class="p">)</span>
         <span class="k">if</span> <span class="s2">"?"</span> <span class="ow">in</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">allow_state</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"github:</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2"> selects which issues a read lists; listen, send and the other writes "</span>
@@ -1917,9 +1927,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for ``notifications``, the inbox's unread threads."""</span>
-        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">INBOX</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_notifications</span><span class="p">(</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for ``notifications``, the inbox's unread threads (``notifications?all``: read ones too)."""</span>
+        <span class="k">if</span> <span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">_INBOXES</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_notifications</span><span class="p">(</span>
+                <span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">include_read</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">INBOX_ALL</span>
+            <span class="p">)</span>
         <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parts</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">allow_state</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_whoami</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -2124,15 +2136,18 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_notifications</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">include_read</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""The inbox's unread threads, every page of them (``GET /notifications``), oldest first.</span>
+<span class="w">        </span><span class="sd">"""The inbox's unread threads (with ``include_read``, every thread), every page of them (``GET /notifications``), oldest first.</span>
 
 <span class="sd">        ``since`` is GitHub's own (threads updated after it). Reading marks nothing read.</span>
 <span class="sd">        GitHub serves the newest first, so ``limit`` stops paging once that many are read.</span>
 <span class="sd">        More than ``MAX_PAGES`` pages keeps the first ones and logs a warning.</span>
 <span class="sd">        """</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">INBOX</span> <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">INBOX</span><span class="si">}</span><span class="s2">?since=</span><span class="si">{</span><span class="n">format_time</span><span class="p">(</span><span class="n">since</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">query</span> <span class="o">=</span> <span class="p">([</span><span class="s2">"all=true"</span><span class="p">]</span> <span class="k">if</span> <span class="n">include_read</span> <span class="k">else</span> <span class="p">[])</span> <span class="o">+</span> <span class="p">(</span>
+            <span class="p">[]</span> <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"since=</span><span class="si">{</span><span class="n">format_time</span><span class="p">(</span><span class="n">since</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">INBOX</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"?"</span> <span class="o">+</span> <span class="s2">"&amp;"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">query</span><span class="p">)</span> <span class="k">if</span> <span class="n">query</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="n">threads</span><span class="p">,</span> <span class="n">truncated</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect</span><span class="p">(</span>
             <span class="n">path</span><span class="p">,</span>
             <span class="n">page_size</span><span class="o">=</span><span class="n">NOTIFICATIONS_PAGE_SIZE</span><span class="p">,</span>

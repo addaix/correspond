@@ -201,7 +201,7 @@ Add one of `REACTIONS` to an issue, a comment, a review comment, a discussion or
 
 #### read(ref, `*`, since=None, limit=None)
 
-An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for `notifications`, the inbox’s unread threads.
+An issue, pull request or discussion with its comments; for a repository, recent open issues and pull requests; for `notifications`, the inbox’s unread threads (`notifications?all`: read ones too).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]

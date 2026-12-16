@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f82423d7"></script>
+    <script src="../../_static/documentation_options.js?v=cfdca9bd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.105" />
+  <meta name="docsearch:version" content="0.0.106" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1318,7 +1318,17 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">raise</span>  <span class="c1"># the backlog is still owed: fail now, retry at the next sync</span>
                 <span class="n">fetched</span><span class="o">.</span><span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subscription</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: no first read (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="n">cursors</span> <span class="o">=</span> <span class="n">_OneCursor</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cursor"</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">ops</span><span class="o">.</span><span class="n">listen</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">cursors</span><span class="o">=</span><span class="n">cursors</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">events</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+                <span class="n">ops</span><span class="o">.</span><span class="n">listen</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">cursors</span><span class="o">=</span><span class="n">cursors</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">NotSupported</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"read"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">implemented</span><span class="p">:</span>
+                <span class="k">raise</span>
+            <span class="c1"># a channel that listens may still only read some of its references (GitHub's</span>
+            <span class="c1"># notifications inbox): those are synced by read, from the watermark</span>
+            <span class="k">return</span> <span class="n">_fetch_by_read</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">events</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"message.deleted"</span><span class="p">:</span>
                 <span class="n">payload</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">payload</span> <span class="ow">or</span> <span class="p">{}</span>
                 <span class="n">message_id</span> <span class="o">=</span> <span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">message</span><span class="o">.</span><span class="n">id</span> <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">message</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
@@ -1335,14 +1345,26 @@ window.runMermaid = runMermaid;</script>
         <span class="n">state</span><span class="p">[</span><span class="s2">"backfilled"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="n">fetched</span>
     <span class="k">if</span> <span class="s2">"read"</span> <span class="ow">in</span> <span class="n">implemented</span><span class="p">:</span>
-        <span class="n">fetched</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="s2">"read"</span>
-        <span class="n">since</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"watermark"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">subscription</span><span class="o">.</span><span class="n">since</span>
-        <span class="n">fetched</span><span class="o">.</span><span class="n">messages</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
-        <span class="n">state</span><span class="p">[</span><span class="s2">"backfilled"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="n">fetched</span>
+        <span class="k">return</span> <span class="n">_fetch_by_read</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
     <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>
         <span class="s2">"read"</span><span class="p">,</span> <span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">alternatives</span><span class="o">=</span><span class="p">(</span><span class="s2">"a channel that reads or listens"</span><span class="p">,)</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fetch_by_read</span><span class="p">(</span>
+    <span class="n">subscription</span><span class="p">:</span> <span class="n">Subscription</span><span class="p">,</span>
+    <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Fetched</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What to copy, read from the newest time already copied (the watermark)."""</span>
+    <span class="n">fetched</span> <span class="o">=</span> <span class="n">_Fetched</span><span class="p">()</span>
+    <span class="n">fetched</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="s2">"read"</span>
+    <span class="n">since</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"watermark"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">subscription</span><span class="o">.</span><span class="n">since</span>
+    <span class="n">fetched</span><span class="o">.</span><span class="n">messages</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+    <span class="n">state</span><span class="p">[</span><span class="s2">"backfilled"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="n">fetched</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_latest</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
