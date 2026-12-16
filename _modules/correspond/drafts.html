@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6ba42da4"></script>
+    <script src="../../_static/documentation_options.js?v=83be8e66"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.107" />
+  <meta name="docsearch:version" content="0.0.108" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -745,7 +745,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">shown like any other, its card saying so. When the config names a ``held_command`` (an argv</span>
 <span class="sd">list), it runs with a fresh key</span>
 <span class="sd">``&lt;id&gt;:&lt;nonce&gt;`` as its last argument and :func:`card_text` on stdin, to show the write on</span>
-<span class="sd">the operator's approval surface; the key is a secret between correspond and that surface</span>
+<span class="sd">the operator's approval surface (its exit status is read: 0 shown, with an optional link on its first</span>
+<span class="sd">line of output; :data:`EXIT_SETTLED` the action is already settled, so nothing waits; :data:`EXIT_OTHER_TEXT` a</span>
+<span class="sd">card for it already waits with other text; any other status is a failure, ``approval_error``); the key is a secret between correspond and that surface</span>
 <span class="sd">(the record keeps only its hash), and :func:`release` (``correspond release KEY``, the</span>
 <span class="sd">operator's command, never an agent tool) sends the write with it. An approval given</span>
 <span class="sd">through the check itself also works: ``send_draft`` asks the check again, and any send of</span>
@@ -866,6 +868,19 @@ window.runMermaid = runMermaid;</script>
 <span class="n">NONCE_FRAGMENT</span> <span class="o">=</span> <span class="mi">8</span>
 <span class="c1">#: The ``approval`` of a write shown when the command printed no clean link.</span>
 <span class="n">QUEUED</span> <span class="o">=</span> <span class="s2">"queued for the operator's approval"</span>
+<span class="c1">#: The ``held_command`` exit status for "this write's action is already settled": nothing waits.</span>
+<span class="n">EXIT_SETTLED</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="c1">#: The ``held_command`` exit status for "a card for this key already waits, with other text".</span>
+<span class="n">EXIT_OTHER_TEXT</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="c1">#: The ``approval`` of a write whose action the approval surface says is already settled.</span>
+<span class="n">SETTLED</span> <span class="o">=</span> <span class="s2">"already settled on the approval surface; not shown again"</span>
+<span class="c1">#: The ``approval`` of a write whose card already waits on the approval surface with an earlier text.</span>
+<span class="n">WAITS_OTHER_TEXT</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"a card for it already waits on the approval surface, but it shows an earlier text"</span>
+<span class="p">)</span>
+<span class="c1">#: The longest fragment (after ``#``) of a link that is kept, and the characters it may hold.</span>
+<span class="n">MAX_FRAGMENT_CHARS</span> <span class="o">=</span> <span class="mi">128</span>
+<span class="n">_SAFE_FRAGMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9._~/-]+"</span><span class="p">)</span>
 <span class="c1">#: How many withdrawn keys a held record remembers, to answer a release with one truthfully.</span>
 <span class="n">REVOKED_MAX</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="c1">#: What a masked card shows in place of a header value.</span>
@@ -1947,8 +1962,11 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Run ``command + [key]`` with ``card`` on stdin (no shell): ``{"approval": ...}`` or ``{"approval_error": line}``; never raises, and never keeps what could carry the key.</span>
 
-<span class="sd">    ``approval`` is the first line the command printed only when it is a clean link</span>
-<span class="sd">    (:func:`_clean_link`), else :data:`QUEUED`. ``approval_error`` keeps one line of what it</span>
+<span class="sd">    Exit 0: ``approval`` is the first line the command printed only when it is a clean link</span>
+<span class="sd">    (:func:`_clean_link`), else :data:`QUEUED`. Exit :data:`EXIT_SETTLED`: ``approval`` says the</span>
+<span class="sd">    action is already settled (:data:`SETTLED`; nothing waits). Exit :data:`EXIT_OTHER_TEXT`:</span>
+<span class="sd">    ``approval`` says a card for it waits with an earlier text (:data:`WAITS_OTHER_TEXT`). Any</span>
+<span class="sd">    other exit is a failure: ``approval_error`` keeps one line of what it</span>
 <span class="sd">    said, unless that line holds a run of :data:`NONCE_FRAGMENT` characters of the nonce.</span>
 <span class="sd">    """</span>
     <span class="n">nonce</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
@@ -1974,6 +1992,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">ln</span> <span class="k">for</span> <span class="n">ln</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">stream</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">ln</span><span class="o">.</span><span class="n">strip</span><span class="p">()),</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="n">said</span> <span class="o">=</span> <span class="n">first</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="n">EXIT_SETTLED</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"approval"</span><span class="p">:</span> <span class="n">SETTLED</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="n">EXIT_OTHER_TEXT</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"approval"</span><span class="p">:</span> <span class="n">WAITS_OTHER_TEXT</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">line</span> <span class="o">=</span> <span class="n">first</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span> <span class="ow">or</span> <span class="n">said</span>
         <span class="n">failed</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the approval command failed (exit </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span>
@@ -1999,10 +2021,14 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_clean_link</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""What of a line the ``held_command`` printed may be kept as its ``approval``: of one ``http``/``https`` link (at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character), its scheme, host and path only; ``None`` when that holds a run of the nonce (its letters and digits read together).</span>
+<span class="w">    </span><span class="sd">"""What of a line the ``held_command`` printed may be kept as its ``approval``: of one ``http``/``https`` link (at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character), its scheme, host and path, and its fragment when that is plainly safe (:data:`MAX_FRAGMENT_CHARS` characters at most, of ``A-Za-z0-9._~/-`` only; any other is dropped, and so is the query); ``None`` when that holds a run of the nonce (its letters and digits read together).</span>
 
 <span class="sd">    &gt;&gt;&gt; _clean_link("https://example.org/approvals/7?k=ffffffff#x", "f" * 32)</span>
-<span class="sd">    'https://example.org/approvals/7'</span>
+<span class="sd">    'https://example.org/approvals/7#x'</span>
+<span class="sd">    &gt;&gt;&gt; _clean_link("https://example.org/approvals/#approvals/action-01", "f" * 32)</span>
+<span class="sd">    'https://example.org/approvals/#approvals/action-01'</span>
+<span class="sd">    &gt;&gt;&gt; _clean_link("https://example.org/a/#x%20y", "f" * 32)</span>
+<span class="sd">    'https://example.org/a/'</span>
 <span class="sd">    &gt;&gt;&gt; [_clean_link(x, "f" * 32) for x in ("ticket 12 opened", "https://a/ b", "ftp://a/1", "https://a/FFFF/FFFF")]</span>
 <span class="sd">    [None, None, None, None]</span>
 <span class="sd">    """</span>
@@ -2015,6 +2041,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">netloc</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">kept</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">netloc</span><span class="si">}{</span><span class="n">parts</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="o">.</span><span class="n">fragment</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">MAX_FRAGMENT_CHARS</span> <span class="ow">and</span> <span class="n">_SAFE_FRAGMENT</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span>
+        <span class="n">parts</span><span class="o">.</span><span class="n">fragment</span>
+    <span class="p">):</span>
+        <span class="n">kept</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"#</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">fragment</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">_holds_fragment</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^0-9A-Za-z]"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">kept</span><span class="p">),</span> <span class="n">nonce</span><span class="p">)</span> <span class="k">else</span> <span class="n">kept</span>
 
 

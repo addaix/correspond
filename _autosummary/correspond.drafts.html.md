@@ -33,7 +33,9 @@ one whose text already went to the conversation within [`HELD_RESEND_DAYS`](#cor
 shown like any other, its card saying so. When the config names a `held_command` (an argv
 list), it runs with a fresh key
 `<id>:<nonce>` as its last argument and [`card_text()`](#correspond.drafts.card_text) on stdin, to show the write on
-the operator’s approval surface; the key is a secret between correspond and that surface
+the operator’s approval surface (its exit status is read: 0 shown, with an optional link on its first
+line of output; `EXIT_SETTLED` the action is already settled, so nothing waits; `EXIT_OTHER_TEXT` a
+card for it already waits with other text; any other status is a failure, `approval_error`); the key is a secret between correspond and that surface
 (the record keeps only its hash), and [`release()`](#correspond.drafts.release) (`correspond release KEY`, the
 operator’s command, never an agent tool) sends the write with it. An approval given
 through the check itself also works: `send_draft` asks the check again, and any send of

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=6ba42da4"></script>
+    <script src="../_static/documentation_options.js?v=83be8e66"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.107" />
+  <meta name="docsearch:version" content="0.0.108" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -462,7 +462,9 @@ one whose text already went to the conversation within <a class="reference inter
 shown like any other, its card saying so. When the config names a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> (an argv
 list), it runs with a fresh key
 <code class="docutils literal notranslate"><span class="pre">&lt;id&gt;:&lt;nonce&gt;</span></code> as its last argument and <a class="reference internal" href="#correspond.drafts.card_text" title="correspond.drafts.card_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">card_text()</span></code></a> on stdin, to show the write on
-the operator’s approval surface; the key is a secret between correspond and that surface
+the operator’s approval surface (its exit status is read: 0 shown, with an optional link on its first
+line of output; <code class="xref py py-data docutils literal notranslate"><span class="pre">EXIT_SETTLED</span></code> the action is already settled, so nothing waits; <code class="xref py py-data docutils literal notranslate"><span class="pre">EXIT_OTHER_TEXT</span></code> a
+card for it already waits with other text; any other status is a failure, <code class="docutils literal notranslate"><span class="pre">approval_error</span></code>); the key is a secret between correspond and that surface
 (the record keeps only its hash), and <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">release</span> <span class="pre">KEY</span></code>, the
 operator’s command, never an agent tool) sends the write with it. An approval given
 through the check itself also works: <code class="docutils literal notranslate"><span class="pre">send_draft</span></code> asks the check again, and any send of
