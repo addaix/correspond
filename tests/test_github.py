@@ -423,7 +423,9 @@ def test_opening_an_issue_needs_a_title():
 
 
 def test_a_send_to_a_moved_repository_fails_and_creates_nothing():
-    gh = ScriptedGh(WHOAMI, ("POST", rf"repos/{REPO}/issues", (301, {"message": "Moved"})))
+    gh = ScriptedGh(
+        WHOAMI, ("POST", rf"repos/{REPO}/issues", (301, {"message": "Moved"}))
+    )
     result = correspond.send(
         f"github:{REPO}", "body", title="t", registry={"github": GitHub(run=gh)}
     )
@@ -437,7 +439,13 @@ def test_a_redirect_on_any_write_names_the_new_owner_and_applies_nothing():
         (
             "POST",
             rf"repos/{REPO}/issues/1/comments",
-            (307, {}, {"Location": "https://api.github.com/repos/new-org/demo/issues/1/comments"}),
+            (
+                307,
+                {},
+                {
+                    "Location": "https://api.github.com/repos/new-org/demo/issues/1/comments"
+                },
+            ),
         ),
         ("GET", rf"repos/{REPO}/issues/1", (200, {"number": 1})),
     )
@@ -1302,7 +1310,11 @@ def _owned_by_example_bot(*collaborators, cut=False):
             rf"repos/example-bot/app/collaborators\?per_page=100&page={pages}",
             (200, list(collaborators)),
         ),
-        ("GET", rf"repos/example-bot/app/invitations\?per_page=100&page={pages}", (200, [])),
+        (
+            "GET",
+            rf"repos/example-bot/app/invitations\?per_page=100&page={pages}",
+            (200, []),
+        ),
     )
 
 
@@ -1480,7 +1492,11 @@ def test_collaborators_refused_despite_write_access_leave_the_list_unknown():
             rf"repos/{APP}/collaborators\?per_page=100&page=1",
             (403, {"message": "Must have push access to view repository collaborators."}),
         ),
-        ("GET", rf"repos/{APP}/invitations\?per_page=100&page=1", (403, {"message": "admin"})),
+        (
+            "GET",
+            rf"repos/{APP}/invitations\?per_page=100&page=1",
+            (403, {"message": "admin"}),
+        ),
     )
     found = _audience(gh)
     assert (found.complete, found.defaulted) == (False, False)
@@ -2560,7 +2576,14 @@ def test_listen_is_declared_partial_with_why():
     assert any("listen is partial on a repository's discussions" in n for n in caps.notes)
 
 
-def _summary(review_id, *, state="APPROVED", body="", submitted="2026-09-11T09:30:00Z", user="octocat"):
+def _summary(
+    review_id,
+    *,
+    state="APPROVED",
+    body="",
+    submitted="2026-09-11T09:30:00Z",
+    user="octocat",
+):
     data = {
         "id": review_id,
         "user": {"login": user, "id": 1, "type": "User"},
@@ -2588,7 +2611,11 @@ def test_reading_a_pull_request_includes_the_summaries_of_its_reviews():
         ),
     )
     messages = _read(gh, f"github:{REPO}#3")
-    assert [m.id for m in messages] == ["issue-3", "pullrequestreview-80", "pullrequestreview-81"]
+    assert [m.id for m in messages] == [
+        "issue-3",
+        "pullrequestreview-80",
+        "pullrequestreview-81",
+    ]
     changes, approved = messages[1:]
     assert changes.native == {"state": "CHANGES_REQUESTED", "review_id": 80}
     assert changes.text == "Please fix the export." and approved.text == ""
@@ -2609,8 +2636,12 @@ def test_message_ids_name_their_kind():
 def test_a_review_is_neither_edited_nor_reacted_to_yet():
     registry = {"github": GitHub(run=ScriptedGh(WHOAMI))}
     for operation in (
-        lambda: correspond.edit(f"github:{REPO}#3", "pullrequestreview-80", "x", registry=registry),
-        lambda: correspond.react(f"github:{REPO}#3", "pullrequestreview-80", "eyes", registry=registry),
+        lambda: correspond.edit(
+            f"github:{REPO}#3", "pullrequestreview-80", "x", registry=registry
+        ),
+        lambda: correspond.react(
+            f"github:{REPO}#3", "pullrequestreview-80", "eyes", registry=registry
+        ),
     ):
         assert operation().error_kind == "validation"
 
@@ -2620,8 +2651,16 @@ def test_listening_to_a_pull_request_delivers_reviews_submitted_since_the_cursor
     gh = ScriptedGh(
         WHOAMI,
         ("GET", rf"repos/{REPO}/issues/3", (200, _issue(3, pr=True))),
-        ("GET", rf"repos/{REPO}/issues/3/comments\?since={since}&per_page=100&page=1", (200, [])),
-        ("GET", rf"repos/{REPO}/pulls/3/comments\?since={since}&per_page=100&page=1", (200, [])),
+        (
+            "GET",
+            rf"repos/{REPO}/issues/3/comments\?since={since}&per_page=100&page=1",
+            (200, []),
+        ),
+        (
+            "GET",
+            rf"repos/{REPO}/pulls/3/comments\?since={since}&per_page=100&page=1",
+            (200, []),
+        ),
         (
             "GET",
             rf"repos/{REPO}/pulls/3/reviews\?per_page=100&page=1",
@@ -2629,7 +2668,12 @@ def test_listening_to_a_pull_request_delivers_reviews_submitted_since_the_cursor
                 200,
                 [
                     _summary(80, body="old", submitted="2026-09-11T07:00:00Z"),
-                    _summary(81, state="CHANGES_REQUESTED", body="new", submitted="2026-09-11T08:30:00Z"),
+                    _summary(
+                        81,
+                        state="CHANGES_REQUESTED",
+                        body="new",
+                        submitted="2026-09-11T08:30:00Z",
+                    ),
                 ],
             ),
         ),
@@ -2641,7 +2685,9 @@ def test_listening_to_a_pull_request_delivers_reviews_submitted_since_the_cursor
             registry={"github": GitHub(run=gh)},
         )
     )
-    assert [(e.kind, e.message.id) for e in events] == [("message.created", "pullrequestreview-81")]
+    assert [(e.kind, e.message.id) for e in events] == [
+        ("message.created", "pullrequestreview-81")
+    ]
     assert events[0].message.native["state"] == "CHANGES_REQUESTED"
 
 
@@ -2651,8 +2697,16 @@ def test_listening_to_a_repository_reads_the_reviews_of_pull_requests_updated_si
     pull = lambda n, updated: {"number": n, "updated_at": updated}  # noqa: E731
     gh = ScriptedGh(
         WHOAMI,
-        ("GET", rf"repos/{REPO}/issues/comments\?sort=updated&direction=asc&since={since}&per_page=100&page=1", (200, [], {"Date": date})),
-        ("GET", rf"repos/{REPO}/issues\?state=all&sort=updated&direction=asc&since={since}&per_page=100&page=1", (200, [])),
+        (
+            "GET",
+            rf"repos/{REPO}/issues/comments\?sort=updated&direction=asc&since={since}&per_page=100&page=1",
+            (200, [], {"Date": date}),
+        ),
+        (
+            "GET",
+            rf"repos/{REPO}/issues\?state=all&sort=updated&direction=asc&since={since}&per_page=100&page=1",
+            (200, []),
+        ),
         ("GET", rf"repos/{REPO}/pulls/comments\?.*", (200, [])),
         (
             "GET",
@@ -2662,18 +2716,36 @@ def test_listening_to_a_repository_reads_the_reviews_of_pull_requests_updated_si
         (
             "GET",
             rf"repos/{REPO}/pulls/3/reviews\?per_page=100&page=1",
-            (200, [_summary(81, state="CHANGES_REQUESTED", body="new", submitted="2026-09-11T08:30:00Z"), _summary(80, body="old", submitted="2026-09-11T07:00:00Z")], {"Date": date}),
+            (
+                200,
+                [
+                    _summary(
+                        81,
+                        state="CHANGES_REQUESTED",
+                        body="new",
+                        submitted="2026-09-11T08:30:00Z",
+                    ),
+                    _summary(80, body="old", submitted="2026-09-11T07:00:00Z"),
+                ],
+                {"Date": date},
+            ),
         ),
         ("POST", "graphql", (200, NO_DISCUSSIONS)),
     )
     events = list(
         correspond.listen(
-            f"github:{REPO}", cursors={f"github:{REPO}": since}, registry={"github": GitHub(run=gh)}
+            f"github:{REPO}",
+            cursors={f"github:{REPO}": since},
+            registry={"github": GitHub(run=gh)},
         )
     )
-    assert [(e.kind, e.message.id) for e in events] == [("message.created", "pullrequestreview-81")]
+    assert [(e.kind, e.message.id) for e in events] == [
+        ("message.created", "pullrequestreview-81")
+    ]
     assert events[0].message.conversation.id == f"{REPO}#3"
-    assert not any("pulls/2/" in path for path in gh.paths()), "a pull request not updated since the cursor is not read"
+    assert not any("pulls/2/" in path for path in gh.paths()), (
+        "a pull request not updated since the cursor is not read"
+    )
 
 
 def test_a_comment_with_more_than_100_replies_is_read_whole():
@@ -2693,7 +2765,10 @@ def test_a_comment_with_more_than_100_replies_is_read_whole():
             "data": {
                 "node": {
                     "replies": {
-                        "pageInfo": {"hasNextPage": first, "endCursor": "c1" if first else None},
+                        "pageInfo": {
+                            "hasNextPage": first,
+                            "endCursor": "c1" if first else None,
+                        },
                         "nodes": [reply(n) for n in numbers],
                     }
                 }
@@ -2798,6 +2873,27 @@ def test_reading_the_inbox_gives_one_message_per_thread_with_its_web_page():
     assert pull.authenticity.grade.value == "platform" and pull.author.is_bot
     assert set(pull.native) <= set(GitHub().capabilities.native_fields)
     assert gh.paths() == ["notifications?per_page=50&page=1"]  # no write, no other read
+
+
+def test_the_whole_inbox_includes_the_threads_already_read():
+    """``notifications?all``: a thread marked read elsewhere (the phone) is still news to a watcher."""
+    for spelling in ("notifications?all", "Notifications?all=true"):
+        ref = GitHub().parse_ref(spelling)
+        assert (ref.encoded, ref.kind) == ("github:notifications?all", "inbox")
+    gh = ScriptedGh(
+        (
+            "GET",
+            r"notifications\?all=true&since=.*&per_page=50&page=1",
+            (200, [_thread(1)]),
+        )
+    )
+    messages = _read(gh, "github:notifications?all", since="2026-09-01T00:00:00Z")
+    assert [m.id for m in messages] == ["thread-1"]
+    assert gh.paths() == [
+        "notifications?all=true&since=2026-09-01T00:00:00Z&per_page=50&page=1"
+    ]
+    with pytest.raises(NotSupported):
+        list(GitHub(run=gh).poll(GitHub().parse_ref("notifications?all")))
 
 
 def test_the_inbox_is_read_past_fifty_threads():

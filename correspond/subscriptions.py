@@ -553,7 +553,17 @@ def _fetch(
                     raise  # the backlog is still owed: fail now, retry at the next sync
                 fetched.notes.append(f"{subscription.name}: no first read ({error})")
         cursors = _OneCursor(state.get("cursor"))
-        for event in ops.listen(ref, cursors=cursors, limit=limit, registry=registry):
+        try:
+            events = list(
+                ops.listen(ref, cursors=cursors, limit=limit, registry=registry)
+            )
+        except NotSupported:
+            if "read" not in implemented:
+                raise
+            # a channel that listens may still only read some of its references (GitHub's
+            # notifications inbox): those are synced by read, from the watermark
+            return _fetch_by_read(subscription, state, ref, registry=registry)
+        for event in events:
             if event.kind == "message.deleted":
                 payload = event.payload or {}
                 message_id = (event.message.id if event.message else None) or payload.get(
@@ -570,14 +580,26 @@ def _fetch(
         state["backfilled"] = True
         return fetched
     if "read" in implemented:
-        fetched.method = "read"
-        since = state.get("watermark") or subscription.since
-        fetched.messages = ops.read(ref, since=since, registry=registry)
-        state["backfilled"] = True
-        return fetched
+        return _fetch_by_read(subscription, state, ref, registry=registry)
     raise NotSupported(
         "read", adapter.name, alternatives=("a channel that reads or listens",)
     )
+
+
+def _fetch_by_read(
+    subscription: Subscription,
+    state: dict,
+    ref: Any,
+    *,
+    registry: Mapping[str, Any] | None,
+) -> _Fetched:
+    """What to copy, read from the newest time already copied (the watermark)."""
+    fetched = _Fetched()
+    fetched.method = "read"
+    since = state.get("watermark") or subscription.since
+    fetched.messages = ops.read(ref, since=since, registry=registry)
+    state["backfilled"] = True
+    return fetched
 
 
 def _latest(message: Message) -> datetime:
