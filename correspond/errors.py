@@ -26,6 +26,8 @@ verbs report it as a ``SendResult`` whose ``error_kind`` is one of :data:`CHECK_
 
 from __future__ import annotations
 
+import math
+
 from collections.abc import Iterable
 from typing import Any
 
@@ -60,7 +62,9 @@ ERROR_KINDS = (
     "unconfirmed",  # an earlier send with the same idempotency key may have gone out: check before sending again
 )
 
-#: Why the ``before_send`` check stopped a write. Nothing was sent; a retry of the same draft changes nothing.
+#: Why the ``before_send`` check stopped a write. Nothing was sent; a retry of the same draft changes nothing,
+#: with one exception: a ``refused`` whose result is ``retryable`` is an audience policy whose lookup failed
+#: for a temporary reason (see :mod:`correspond.policies`), and the same draft may go through later.
 CHECK_KINDS = (
     "refused",  # the check blocks this draft on this conversation: change the text or the destination
     "needs_approval",  # the check holds the draft until the operator approves it
@@ -134,7 +138,9 @@ class ChannelError(CorrespondError):
             )
         self.kind = kind
         self.retryable = retryable
-        self.retry_after = None if retry_after is None else float(retry_after)
+        # a wait that is not a finite number (a platform's "inf" or NaN) is no wait at all
+        wait = None if retry_after is None else float(retry_after)
+        self.retry_after = wait if wait is not None and math.isfinite(wait) else None
         super().__init__(message)
 
 

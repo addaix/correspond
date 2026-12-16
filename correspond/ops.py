@@ -626,7 +626,27 @@ def audience(
     ``defaulted=True``, with the reason in ``evidence``. Nothing is cached: call it again
     right before sending.
     """
+    return audience_or_error(ref, draft, registry=registry)[0]
+
+
+def audience_or_error(
+    ref: str | ConversationRef,
+    draft: Draft | None = None,
+    *,
+    registry: Mapping[str, Any] | None = None,
+) -> tuple[Audience, Exception | None]:
+    """:func:`audience`, with the error that kept it from being computed. Never raises.
+
+    The error is ``None`` when the audience was computed, and when it is unknown for a
+    reason that is not a failed call (an unknown channel, an adapter without a reader, a
+    repository the account cannot see). A caller that may try again reads the error's
+    ``retryable`` and ``retry_after`` (see :class:`~correspond.errors.ChannelError`).
+    """
     label = ref.encoded if isinstance(ref, ConversationRef) else str(ref).strip()
+
+    def unknown(*reasons: str) -> tuple[Audience, None]:
+        return Audience.unknown(label, *reasons), None
+
     try:
         generic = ConversationRef.parse(ref)
         try:
@@ -636,31 +656,31 @@ def audience(
 
             planned = {c.name: c.planned for c in CHANNELS if c.planned}
             if generic.channel in planned:
-                return Audience.unknown(
-                    label,
+                return unknown(
                     f"{generic.channel} is planned, not built ({planned[generic.channel]}): a channel not built cannot tell who reads it",
                 )
-            return Audience.unknown(label, str(error))
+            return unknown(str(error))
         label = adapter.parse_ref(generic.id).encoded
         if not isinstance(adapter, AudienceReader):
-            return Audience.unknown(label, f"{adapter.name} has no audience reader")
+            return unknown(f"{adapter.name} has no audience reader")
         found = adapter.audience(adapter.parse_ref(generic.id), draft=draft)
         if not isinstance(found, Audience):
-            return Audience.unknown(
-                label,
+            return unknown(
                 f"{adapter.name}'s audience reader returned {type(found).__name__}, not an Audience",
             )
         if found.ref != label:
-            return Audience.unknown(
-                label,
+            return unknown(
                 f"{adapter.name}'s audience reader answered for {found.ref}, not {label}",
             )
-        return found
+        return found, None
     except (
         Exception
     ) as error:  # an audience nobody could compute is public, whatever failed
-        return Audience.unknown(
-            label, f"computing the audience failed ({type(error).__name__}): {error}"
+        return (
+            Audience.unknown(
+                label, f"computing the audience failed ({type(error).__name__}): {error}"
+            ),
+            error,
         )
 
 
@@ -892,7 +912,16 @@ def _checked_write(
         plan={**rehearsal.plan, **rule_lines, **lines},
         error=stopped.reason,
         error_kind=stopped.error_kind,
+        # an audience policy whose lookup failed for a temporary reason: the same draft may pass later
+        retryable=_refused_for_now(stopped),
     )
+
+
+def _refused_for_now(stopped: Any) -> bool:
+    """Whether ``stopped`` is an audience policy's refusal for a temporary lookup failure (nothing a check raises is)."""
+    from correspond import policies
+
+    return isinstance(stopped, policies.RefusedForNow)
 
 
 #: How many messages after ``seen_through`` the precondition reads. A busy conversation can hold
@@ -1349,6 +1378,7 @@ def send(
                 plan={"audience_policy": f"{audience}: refused"},
                 error=stopped.reason,
                 error_kind=stopped.error_kind,
+                retryable=isinstance(stopped, policies.RefusedForNow),
             )
     if key is not None:
         if sends is None:
