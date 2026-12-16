@@ -10,21 +10,42 @@ through :func:`correspond.ops.send`; :func:`drafts` lists the records. :func:`re
 reads the records back from the mailbox (a draft sent or deleted in a mail client), and
 adopts drafts other tools saved where the config allows it.
 
-**States:** ``drafted`` → ``ready`` → ``sent``, plus ``stale``, ``abandoned`` and ``failed``.
-``ready`` means the send-time rules pass, every pinned attachment is attached, and every
+**States:** ``drafted`` → ``ready`` → ``sent``, plus ``stale``, ``abandoned``, ``failed`` and
+``held``. ``ready`` means the send-time rules pass, every pinned attachment is attached, and every
 tailored attachment (one with a ``source``, the command that rendered it) has been shown
 (``shown`` is a link to where the operator saw it). ``sent`` names the send's record in
 :mod:`correspond.sendlog` (``sent``), so the send is never stored twice. ``stale`` comes from
 ``stale_when``: a date, or ``conversation_moved`` (others wrote after the draft was made).
+``held`` is a write the operator's ``before_send`` check held for approval
+(:class:`~correspond.errors.NeedsApproval`): an open state that only :func:`release` sends
+(``send_draft`` answers ``needs_approval`` again and posts nothing), and ``draft-mark --abandon``
+declines.
+
+**Held writes.** A real :func:`correspond.ops.send` that the check holds is kept here as a
+record (:func:`_keep_held`), so it can go later exactly as it was: its text, title, reply,
+priority, copies, native fields, ``notify``, pinned files, and the send options that apply
+again (``audience``, ``require_check``, ``seen_through``, ``rests_on``, the caller's
+``idempotency_key``). No platform draft is made for it. A draft whose own ``send_draft`` is held
+becomes ``held`` in place. The same write held again (same conversation, same ``body_hash``)
+reuses the open record. When the config names a ``held_command`` (an argv list), it runs
+with ``<id>:<first 16 hex of body_hash>`` added and :func:`card_text` on stdin, to show the
+write on the operator's approval surface; :func:`release` (``correspond release KEY``, the
+operator's command, never an agent tool) sends it. Only ``send`` is kept: an edit, a
+reaction, an upload or a close the check holds is not.
 
 **Fields:** ``id``, ``ref``, ``account``, ``platform_draft_id``, ``message_id``, ``thread``,
 ``recipients`` (``<channel>:<handle>``), ``subject``, ``body_hash`` (the payload hash of
 :func:`correspond.idempotency.fingerprint`, which approvals bind to), ``attachments``
 (``{name, path, sha256, source, shown}``), ``intent``, ``send_by``, ``origin``
-(``correspond``, or ``adopted`` for a draft made elsewhere), ``preconditions``
+(``correspond``, ``held`` for a send kept when the check held it, or ``adopted`` for a draft
+made elsewhere), ``preconditions``
 (``{text, met}``), ``stale_when``, ``seen_through``, ``expects_reply`` (a flag only: the
 follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with the rule
-versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only).
+versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only). A held write
+adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``rests_on``,
+``override`` and ``override_reason`` (a rulebook finding the caller lifted stays lifted) and
+``held`` (``{reason, details, by, at}``, the check's answer, plus ``approval`` or
+``approval_error`` from the ``held_command``); a released one adds ``released``.
 
 The text of a draft is kept under the data root until it is sent, then only its hash: a
 draft is words no conversation holds yet. The store is a ``dol`` mapping under the data root
@@ -45,13 +66,15 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import os
 import re
 import secrets
-import sys
 import stat
+import subprocess
+import sys
 import time
-from collections.abc import Iterable, Mapping, MutableMapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -62,24 +85,48 @@ from correspond.model import Attachment, ConversationRef, Draft, SendResult, par
 __all__ = [
     "ABANDONED",
     "ADOPTED",
+    "CARD_TEXT_MAX",
     "CONVERSATION_MOVED",
     "DRAFT_STATES",
+    "HELD",
+    "HELD_COMMAND_KEY",
+    "HELD_COMMAND_TIMEOUT_S",
     "OPEN_STATES",
     "SENT",
+    "card_text",
     "draft",
     "drafts",
     "get",
     "mark",
     "hash_key",
+    "held_command",
     "key_id",
     "reconcile",
+    "release",
+    "release_key",
     "send_draft",
 ]
 
-DRAFT_STATES = ("drafted", "ready", "sent", "stale", "abandoned", "failed")
-#: The states a record may still be sent from.
-OPEN_STATES = ("drafted", "ready", "stale", "failed")
-SENT, ABANDONED = "sent", "abandoned"
+DRAFT_STATES = ("drafted", "ready", "sent", "stale", "abandoned", "failed", "held")
+#: The states a record may still be sent from (``held`` only by :func:`release`).
+OPEN_STATES = ("drafted", "ready", "stale", "failed", "held")
+SENT, ABANDONED, HELD = "sent", "abandoned", "held"
+#: The top-level config key naming the command that shows a held write for approval (an argv list).
+HELD_COMMAND_KEY = "held_command"
+#: How long the ``held_command`` may take, in seconds, before it counts as failed.
+HELD_COMMAND_TIMEOUT_S = 20
+#: How much of a held write's text the card shows; the whole text is what is sent.
+CARD_TEXT_MAX = 20000
+#: How long a line of the ``held_command``'s answer is kept.
+MAX_APPROVAL_CHARS = 300
+#: How many hex characters of ``body_hash`` a release key carries.
+RELEASE_HASH_CHARS = 16
+#: What a release key looks like: ``<draft id>:<hex>`` (ids are ``d`` and hex, so ``:`` separates).
+RELEASE_KEY = re.compile(
+    r"^([A-Za-z0-9][A-Za-z0-9_.-]{0,100}):([0-9a-f]{%d})$" % RELEASE_HASH_CHARS
+)
+#: The ``approval`` a released write's send-log entry carries, before its key.
+RELEASED_BY = "released by the operator"
 #: ``stale_when`` naming a conversation that others wrote in after the draft was made.
 CONVERSATION_MOVED = "conversation_moved"
 #: How the replies to a sent draft are found: ``replies --to draft:<id>``.
@@ -154,17 +201,22 @@ def _reread(pinned: Mapping[str, Any]) -> Attachment | None:
 
 
 def _as_sent(record: Mapping[str, Any], adapter: Any) -> Draft:
-    """The draft :func:`send_draft` sends for ``record``: what ``body_hash`` is the fingerprint of."""
-    native = {"message_id": record["message_id"]} if record.get("message_id") else {}
-    if "message_id" not in adapter.capabilities.draft_fields:
-        native = {}
+    """The draft :func:`send_draft` sends for ``record``: what ``body_hash`` is the fingerprint of.
+
+    A held write's record also carries its ``priority``, ``native`` fields and ``notify``.
+    """
+    native = dict(record.get("native") or {})
+    if record.get("message_id") and "message_id" in adapter.capabilities.draft_fields:
+        native["message_id"] = record["message_id"]
     return Draft(
         text=record.get("text") or "",
         title=record.get("subject"),
         reply_to=record.get("thread"),
+        priority=record.get("priority"),
         cc=tuple(record.get("cc") or ()),
         bcc=tuple(record.get("bcc") or ()),
         native=native,
+        notify=tuple(record.get("notify") or ()),
         attachments=tuple(a for a in map(_reread, record.get("attachments") or ()) if a),
     )
 
@@ -210,8 +262,14 @@ def _promises_of(
 
 
 def _attempt_key(record: Mapping[str, Any]) -> str:
-    """The idempotency key of the record's send: a retry the operator asked for gets a new one."""
+    """The idempotency key of the record's send: a retry the operator asked for gets a new one.
+
+    A held write keeps the key its caller gave (so the caller's own retry with it never posts
+    it a second time); a retry the operator asked for gets the record's own.
+    """
     attempt = int(record.get("attempt") or 0)
+    if not attempt and record.get("idempotency_key"):
+        return str(record["idempotency_key"])
     return f"draft-{record['id']}" + (f"-{attempt}" if attempt else "")
 
 
@@ -291,6 +349,47 @@ def _set_state(record: dict, state: str, now: datetime, note: str | None = None)
 
 def _failure(error: str, kind: str, **extra: Any) -> dict:
     return {"ok": False, "error": error, "error_kind": kind, **extra}
+
+
+def _new_record(
+    parsed: ConversationRef,
+    the_draft: Draft,
+    *,
+    now: datetime,
+    sources: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """A new record for ``the_draft``, every field at its default: what :func:`draft` and a held write fill in."""
+    return {
+        "id": "d" + secrets.token_hex(6),
+        "ref": parsed.encoded,
+        "account": None,
+        "platform_draft_id": None,
+        "message_id": None,
+        "thread": the_draft.reply_to,
+        "recipients": _recipients(parsed, the_draft),
+        "subject": the_draft.title,
+        "body_hash": None,  # set by the caller, from the draft as it will be sent
+        "attachments": _pinned(the_draft.attachments, sources or {}),
+        "intent": None,
+        "send_by": None,
+        "origin": "correspond",
+        "preconditions": [],
+        "stale_when": None,
+        "seen_through": None,
+        "expects_reply": False,
+        "require_check": False,
+        "check": None,
+        "state": None,
+        "state_at": None,
+        "sent": None,
+        "attempt": 0,
+        "created_at": now.isoformat(),
+        "history": [],
+        # draft-only fields the send needs; ``text`` is dropped once sent
+        "text": the_draft.text,
+        "cc": list(the_draft.cc),
+        "bcc": list(the_draft.bcc),
+    }
 
 
 def draft(
@@ -380,37 +479,16 @@ def draft(
     seen = parse_time(seen_through) if seen_through is not None else None
     from correspond.idempotency import fingerprint
 
-    record: dict[str, Any] = {
-        "id": "d" + secrets.token_hex(6),
-        "ref": parsed.encoded,
-        "account": None,
-        "platform_draft_id": None,
-        "message_id": None,
-        "thread": reply_to,
-        "recipients": _recipients(parsed, the_draft),
-        "subject": title,
-        "body_hash": None,  # set below, from the draft as it will be sent
-        "attachments": _pinned(attachments, sources or {}),
-        "intent": intent,
-        "send_by": send_by,
-        "origin": "correspond",
-        "preconditions": [{"text": c, "met": None} for c in conditions],
-        "stale_when": stale_when,
-        "seen_through": seen.isoformat() if seen else None,
-        "expects_reply": bool(expects_reply),
-        "require_check": bool(require_check),
-        "check": None,
-        "state": None,
-        "state_at": None,
-        "sent": None,
-        "attempt": 0,
-        "created_at": current.isoformat(),
-        "history": [],
-        # draft-only fields the send needs; ``text`` is dropped once sent
-        "text": text,
-        "cc": list(the_draft.cc),
-        "bcc": list(the_draft.bcc),
-    }
+    record = _new_record(parsed, the_draft, now=current, sources=sources)
+    record.update(
+        intent=intent,
+        send_by=send_by,
+        preconditions=[{"text": c, "met": None} for c in conditions],
+        stale_when=stale_when,
+        seen_through=seen.isoformat() if seen else None,
+        expects_reply=bool(expects_reply),
+        require_check=bool(require_check),
+    )
     from correspond import rulebook as rules
 
     try:
@@ -694,6 +772,36 @@ def _recheck(record: dict, *, registry: Any, rulebook: Any, now: datetime) -> di
     return None
 
 
+def _not_sent(
+    record: Mapping[str, Any],
+    error: str,
+    *,
+    kind: str = "validation",
+    dry_run: bool = False,
+    plan: Mapping[str, Any] | None = None,
+) -> SendResult:
+    """A send of ``record`` that was not attempted: nothing was posted."""
+    return SendResult(
+        ok=False,
+        channel=ConversationRef.parse(record["ref"]).channel,
+        conversation=record["ref"],
+        operation="send",
+        dry_run=dry_run,
+        plan={"draft": record["id"], **(plan or {})},
+        error=error,
+        error_kind=kind,
+    )
+
+
+def _held_plan(record: Mapping[str, Any]) -> dict:
+    """What a result says of a held record: its id, and what its approval surface answered."""
+    held = record.get("held") or {}
+    return {
+        "held_draft": record["id"],
+        **{k: held[k] for k in ("approval", "approval_error") if held.get(k)},
+    }
+
+
 def send_draft(
     draft_id: str,
     *,
@@ -708,6 +816,7 @@ def send_draft(
     sent_log: MutableMapping[str, Any] | None = None,
     sends: MutableMapping[str, Any] | None = None,
     deidentify: Any = "configured",
+    held_runner: Callable[..., Any] = subprocess.run,
     now: datetime | None = None,
 ) -> SendResult:
     """Send the record ``draft_id``: every send-time check runs again, against the record.
@@ -719,35 +828,80 @@ def send_draft(
     ``Message-ID`` where the channel takes one, an idempotency key bound to the record (a
     retry never posts twice), and ``rests_on="draft:<id>"``, so ``replies --to draft:<id>``
     finds the answers. Once sent, the record names the send's log entry and keeps no text.
-    """
-    from correspond import ops
 
+    A ``held`` record is not sent here: the answer is ``needs_approval`` again, and nothing
+    runs that could post (only :func:`release` sends it). A draft whose check holds it
+    becomes ``held`` (and is shown for approval where a ``held_command`` is configured;
+    ``held_runner`` runs it).
+    """
     records = _store(store)
     if draft_id not in records:
         raise CorrespondError(f"no draft {draft_id!r} (`correspond drafts` lists them)")
     record = dict(records[draft_id])
     if record.get("origin") == ADOPTED:  # its text is in the mailbox, never held here
-        return SendResult(
-            ok=False,
-            channel=ConversationRef.parse(record["ref"]).channel,
-            conversation=record["ref"],
-            operation="send",
+        return _not_sent(
+            record,
+            f"{draft_id} was adopted from the mailbox's Drafts: correspond does not hold its text, so send it from the mail client (`drafts-sync` then marks it sent)",
             dry_run=dry_run,
-            error=f"{draft_id} was adopted from the mailbox's Drafts: correspond does not hold its text, so send it from the mail client (`drafts-sync` then marks it sent)",
-            error_kind="validation",
+        )
+    if record.get("state") == HELD:
+        held = record.get("held") or {}
+        return _not_sent(
+            record,
+            held.get("reason") or "held for the operator's approval",
+            kind="needs_approval",
+            dry_run=dry_run,
+            plan=_held_plan(record),
         )
     if record.get("state") not in OPEN_STATES:
-        return SendResult(
-            ok=False,
-            channel=ConversationRef.parse(record["ref"]).channel,
-            conversation=record["ref"],
-            operation="send",
+        return _not_sent(
+            record,
+            f"{draft_id} is {record.get('state')}: only a draft not yet sent or abandoned can be sent",
             dry_run=dry_run,
-            error=f"{draft_id} is {record.get('state')}: only a draft not yet sent or abandoned can be sent",
-            error_kind="validation",
         )
+    return _send(
+        records,
+        record,
+        dry_run=dry_run,
+        registry=registry,
+        before_send=before_send,
+        require_check=require_check,
+        rulebook=rulebook,
+        override=override,
+        reason=reason,
+        sent_log=sent_log,
+        sends=sends,
+        deidentify=deidentify,
+        held_runner=held_runner,
+        now=now,
+    )
+
+
+def _send(
+    records: MutableMapping[str, Any],
+    record: dict,
+    *,
+    dry_run: bool,
+    registry: Mapping[str, Any] | None,
+    before_send: Any,
+    require_check: bool,
+    rulebook: Any,
+    override: Any,
+    reason: str | None,
+    sent_log: MutableMapping[str, Any] | None,
+    sends: MutableMapping[str, Any] | None,
+    deidentify: Any,
+    held_runner: Callable[..., Any],
+    now: datetime | None,
+    approval: str | None = None,
+    sent_note: str = "sent",
+) -> SendResult:
+    """Send ``record`` through :func:`correspond.ops.send` and record what became of it: the path :func:`send_draft` and :func:`release` share."""
+    from correspond import ops
+
+    draft_id = record["id"]
     current = _now(now)
-    if record.get("state") not in ("stale", "failed") and (
+    if record.get("state") not in ("stale", "failed", HELD) and (
         why := _moved(record, current)
     ):
         record["stale_reason"] = why
@@ -767,23 +921,31 @@ def send_draft(
         require_check=require_check or bool(record.get("require_check")),
         idempotency_key=_attempt_key(record),
         sends=sends,
+        audience=record.get("audience"),
         seen_through=record.get("seen_through"),
-        rests_on=REPLY_REFERENCE.format(id=draft_id),
+        approval=approval,
+        rests_on=record.get("rests_on") or REPLY_REFERENCE.format(id=draft_id),
         sent_log=sent_log,
         rulebook=rulebook,
         override=override,
         reason=reason,
         record={k: v for k, v in record.items() if k != "text"},
+        drafts_store=records,
+        held_runner=held_runner,
     )
     if dry_run:
         return result
+    if (
+        result.plan.get("held_draft") == draft_id
+    ):  # the check held it: the record is held now
+        record = dict(records[draft_id])
     if result.ok:
         # what the message promised, as gists with dates: read before the text is dropped
         _promises_of(record, sent_at=current, deidentify=deidentify, local=now is None)
         record.pop("text", None)
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         record["message_id"] = result.message_id or record.get("message_id")
-        _set_state(record, SENT, current, note="sent")
+        _set_state(record, SENT, current, note=sent_note)
         if (
             result.plan.get("idempotency_outcome") == "read_back"
         ):  # an earlier attempt, confirmed by reading back
@@ -809,13 +971,15 @@ def send_draft(
                     },
                 )
         discard = getattr(adapter, "discard_draft", None)
-        if callable(discard):
+        if callable(discard) and record.get("origin") != HELD:  # a held send saved none
             # the saved copy could be sent a second time from a mail client; with no place known
             # (no APPENDUID) the adapter says so, and that note reaches the plan
             record["platform_draft"] = discard(record.get("platform_draft_id"))
             result = dataclasses.replace(
                 result, plan={**result.plan, "platform_draft": record["platform_draft"]}
             )
+    elif result.error_kind == "conversation_moved" and record.get("state") == HELD:
+        _set_state(record, HELD, current, note=f"not released: {result.error}")
     elif result.error_kind == "conversation_moved" and record.get("state") != "stale":
         record["stale_reason"] = (
             "others wrote in the conversation after the draft was made"
@@ -830,6 +994,8 @@ def send_draft(
             result,
             error=f"{result.error}; once you have checked it did not go out, `draft-mark {draft_id} --retry` sends it again",
         )
+    elif not result.ok and record.get("state") == HELD and approval:
+        _set_state(record, HELD, current, note=f"not released: {result.error_kind}")
     if "rulebook" in result.plan:  # the send's own verdict (an override changes it)
         record["check"] = {
             "when": "send",
@@ -841,6 +1007,468 @@ def send_draft(
         }
     records[draft_id] = record
     return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})
+
+
+# ------------------------------------------------------------ held writes: kept, shown, released
+
+
+def _one_line(text: Any, limit: int = MAX_APPROVAL_CHARS) -> str:
+    """``text`` as one printable line, clipped: what is kept of a reason or a command's answer.
+
+    >>> _one_line("  held:\\n  a public\\x07 channel ")
+    'held: a public channel'
+    """
+    words = "".join(c if c.isprintable() else " " for c in str(text or ""))
+    line = " ".join(words.split())
+    return line if len(line) <= limit else line[: limit - 1] + "…"
+
+
+def release_key(record: Mapping[str, Any]) -> str:
+    """The key an approval surface hands back to release ``record``: ``<id>:<first 16 hex of body_hash>``.
+
+    >>> release_key({"id": "d0a1b2c3d4e5f", "body_hash": "ab" * 32})
+    'd0a1b2c3d4e5f:abababababababab'
+    """
+    return f"{record['id']}:{str(record.get('body_hash') or '')[:RELEASE_HASH_CHARS]}"
+
+
+def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> str:
+    """What the operator's approval surface shows of a held write: where it goes, why it waits, and its text.
+
+    Deterministic. ``text`` is the text as it will be sent, or, with ``masked``, the version
+    the check asked to show instead (secrets masked); either is clipped at
+    :data:`CARD_TEXT_MAX` characters, with a line saying the whole text is sent.
+
+    >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\\naudience"},
+    ...                  "notify": ["ada"], "attachments": [{"name": "a.csv"}]}, "Hello."))
+    Post to fake:example/demo
+    Held: public audience
+    Title: Export
+    With: notify: ada; attachments: a.csv
+    <BLANKLINE>
+    Hello.
+    """
+    held = record.get("held") or {}
+    lines = [
+        f"Post to {record['ref']}",
+        f"Held: {_one_line(held.get('reason'), CARD_TEXT_MAX)}",
+    ]
+    if record.get("subject"):
+        lines.append(f"Title: {_one_line(record['subject'], CARD_TEXT_MAX)}")
+    with_ = [
+        f"{k}: {v if isinstance(v, str) else json.dumps(v, sort_keys=True, default=str)}"
+        for k, v in sorted((record.get("native") or {}).items())
+    ]
+    for name in ("cc", "bcc", "notify"):
+        if record.get(name):
+            with_.append(f"{name}: {', '.join(record[name])}")
+    names = [
+        a.get("name") or a.get("path") or "?" for a in record.get("attachments") or ()
+    ]
+    if names:
+        with_.append(f"attachments: {', '.join(names)}")
+    if with_:
+        lines.append(f"With: {'; '.join(with_)}")
+    if masked:
+        lines.append(
+            "Shown with parts masked by the check; the original is what will be sent."
+        )
+    shown = text[:CARD_TEXT_MAX]
+    lines += ["", shown]
+    if len(text) > CARD_TEXT_MAX:
+        lines.append(
+            f"(cut: {len(text) - CARD_TEXT_MAX} more characters are not shown; the whole text is sent)"
+        )
+    return "\n".join(lines)
+
+
+def held_command(*, config: Mapping[str, Any] | None = None) -> list[str] | None:
+    """The ``held_command`` of the config (an argv list of strings), or ``None`` when there is none.
+
+    A value that is not a non-empty list of non-empty strings, and a ``held_command`` inside a
+    table (where TOML puts a line written after one), raise :class:`CorrespondError`.
+
+    >>> held_command(config={}), held_command(config={"held_command": ["approve", "--card"]})
+    (None, ['approve', '--card'])
+    >>> held_command(config={"held_command": "approve --card"})
+    Traceback (most recent call last):
+        ...
+    correspond.errors.CorrespondError: held_command in the config is an argv list of strings (e.g. ["/path/to/command", "--flag"]), not a str
+    """
+    if config is None:
+        from correspond.settings import load_config
+
+        config = load_config()
+    if HELD_COMMAND_KEY not in config:
+        misplaced = sorted(
+            name
+            for name, table in config.items()
+            if isinstance(table, Mapping) and HELD_COMMAND_KEY in table
+        )
+        if misplaced:
+            raise CorrespondError(
+                f"held_command is under [{misplaced[0]}] in the config, where it counts for nothing: "
+                "move it to the top of the file, before any table"
+            )
+        return None
+    value = config[HELD_COMMAND_KEY]
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(isinstance(v, str) and v for v in value)
+    ):
+        raise CorrespondError(
+            f'held_command in the config is an argv list of strings (e.g. ["/path/to/command", "--flag"]), not {_described(value)}'
+        )
+    return list(value)
+
+
+def _described(value: Any) -> str:
+    """A setting's wrong value by its kind, never its content."""
+    if isinstance(value, list):
+        return (
+            "an empty list"
+            if not value
+            else "a list holding something other than non-empty strings"
+        )
+    return f"a {type(value).__name__}"
+
+
+def _show_for_approval(
+    command: list[str], key: str, card: str, *, run: Callable[..., Any]
+) -> dict:
+    """Run ``command + [key]`` with ``card`` on stdin (no shell): ``{"approval": line}`` or ``{"approval_error": line}``; never raises."""
+    try:
+        done = run(
+            [*command, key],
+            input=card,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=HELD_COMMAND_TIMEOUT_S,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "approval_error": f"held_command did not finish within {HELD_COMMAND_TIMEOUT_S} s"
+        }
+    except Exception as error:  # noqa: BLE001 - not found, not executable, or anything: the write stays kept
+        return {
+            "approval_error": _one_line(
+                f"held_command could not run: {type(error).__name__}: {error}"
+            )
+        }
+    out = [line for line in str(done.stdout or "").splitlines() if line.strip()]
+    if done.returncode != 0:
+        said = [line for line in str(done.stderr or "").splitlines() if line.strip()]
+        return {
+            "approval_error": _one_line(
+                f"held_command exited with status {done.returncode}"
+                + (f": {(said or out)[0]}" if said or out else "")
+            )
+        }
+    return {
+        "approval": _one_line(out[0]) if out else "queued for the operator's approval"
+    }
+
+
+def _pin_held(record: dict, the_draft: Draft) -> None:
+    """Complete the pins of a held write's files (a send without a key leaves a file's hash unset); a file that is not local cannot be kept."""
+    for pin, attachment in zip(record["attachments"], the_draft.attachments):
+        if not pin.get("path"):
+            raise CorrespondError(
+                f"the attachment {attachment.name or attachment.ref!r} is not a local file, so the write cannot be kept"
+            )
+        if not pin.get("sha256"):
+            data = attachment.content()
+            pin["sha256"], pin["size"] = hashlib.sha256(data).hexdigest(), len(data)
+
+
+def _held_record(
+    adapter: Any,
+    ref: ConversationRef,
+    the_draft: Draft,
+    *,
+    options: Mapping[str, Any],
+    held: dict,
+    plan: Mapping[str, Any],
+    now: datetime,
+) -> dict:
+    """A new ``held`` record for a write the check held: the draft and the send options that apply again."""
+    from correspond.idempotency import fingerprint
+
+    unpinned = [
+        a.name or a.ref for a in the_draft.attachments if not a.ref.startswith("file:")
+    ]
+    if unpinned:
+        raise CorrespondError(
+            f"an attachment that is not a local file cannot be kept: {', '.join(unpinned)}"
+        )
+    record = _new_record(ref, the_draft, now=now)
+    _pin_held(record, the_draft)
+    seen = options.get("seen_through")
+    record.update(
+        seen_through=parse_time(seen).isoformat() if seen is not None else None,
+        require_check=bool(options.get("require_check")),
+        priority=the_draft.priority,
+        native=dict(the_draft.native),
+        notify=list(the_draft.notify),
+        origin=HELD,
+        audience=options.get("audience"),
+        idempotency_key=options.get("idempotency_key"),
+        rests_on=options.get("rests_on"),
+        override=_plain_override(options.get("override")),
+        override_reason=options.get("reason"),
+        held=held,
+    )
+    if "rulebook" in plan:
+        record["check"] = {
+            "when": "send",
+            "outcome": plan.get("rulebook_outcome"),
+            "line": plan["rulebook"],
+            "rules": plan.get("rulebook_rules"),
+        }
+    record["body_hash"] = fingerprint(ref.encoded, _as_sent(record, adapter))
+    _set_state(record, HELD, now, note=f"held: {held['reason']}")
+    return record
+
+
+def _plain_override(override: Any) -> Any:
+    """A send's ``override`` as the record keeps it (a mapping, a list of strings, a string, or ``None``)."""
+    if override is None or isinstance(override, str):
+        return override
+    if isinstance(override, Mapping):
+        return {str(k): str(v) for k, v in override.items()}
+    return [str(o) for o in override]
+
+
+def _open_held(
+    records: Mapping[str, Any], conversation: str, body_hash: str
+) -> dict | None:
+    """The open ``held`` record of this write (same conversation, same ``body_hash``), if any."""
+    for key in sorted(records):
+        found = records[key]
+        if (
+            isinstance(found, Mapping)
+            and found.get("state") == HELD
+            and found.get("ref") == conversation
+            and found.get("body_hash") == body_hash
+        ):
+            return dict(found)
+    return None
+
+
+def _keep_held(
+    adapter: Any,
+    ref: ConversationRef,
+    the_draft: Draft,
+    *,
+    shown_text: str,
+    stopped: Any,
+    plan: Mapping[str, Any],
+    options: Mapping[str, Any],
+    record: Mapping[str, Any] | None = None,
+    store: MutableMapping[str, Any] | None = None,
+    run: Callable[..., Any] = subprocess.run,
+    config: Mapping[str, Any] | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Keep a send the ``before_send`` check held, and show it for approval: the plan lines to add to its result.
+
+    Called by :func:`correspond.ops.send` on a real send stopped with ``needs_approval``.
+    ``record`` is the draft's own record when the send is a :func:`send_draft`: it becomes
+    ``held`` in place. Otherwise a new ``held`` record is made, or the open one of the same
+    write is reused. Then, unless the record already has an ``approval``, the configured
+    ``held_command`` runs (``run`` replaces :func:`subprocess.run`) with
+    :func:`release_key` and :func:`card_text` (the check's ``card_text`` attribute, when it
+    gives one, is shown in place of the text). Never raises: a record that cannot be kept
+    answers ``held_draft_error``, a command that fails ``approval_error``.
+    """
+    try:
+        current = _now(now)
+        records = _store(store)
+        held = {
+            "reason": _one_line(stopped.reason),
+            "details": dict(plan.get("before_send_details") or {}),
+            "by": plan.get("before_send_check"),
+            "at": current.isoformat(),
+        }
+        if record is not None:  # a draft's own send: the record itself is held
+            kept = dict(records[record["id"]])
+            kept["held"] = held
+            _set_state(kept, HELD, current, note=f"held: {held['reason']}")
+        else:
+            kept = _held_record(
+                adapter,
+                ref,
+                the_draft,
+                options=options,
+                held=held,
+                plan=plan,
+                now=current,
+            )
+            again = _open_held(records, kept["ref"], kept["body_hash"])
+            if again is not None:  # the same write held before: one record
+                kept = again
+                _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
+            else:
+                while kept["id"] in records:  # never overwrite another record
+                    kept["id"] = "d" + secrets.token_hex(6)
+        records[kept["id"]] = kept
+    except Exception as error:  # noqa: BLE001 - the write is held either way; keeping it is extra
+        return {"held_draft_error": _one_line(f"{type(error).__name__}: {error}")}
+    lines = _held_plan(kept)
+    if lines.get("approval"):  # shown before: never shown twice
+        return lines
+    try:
+        command = held_command(config=config)
+    except Exception as error:  # noqa: BLE001 - a bad setting is reported, never raised
+        shown = {"approval_error": _one_line(str(error))}
+    else:
+        if command is None:
+            return lines
+        masked = getattr(stopped, "card_text", None)
+        card = card_text(
+            kept,
+            masked if isinstance(masked, str) else shown_text,
+            masked=isinstance(masked, str),
+        )
+        shown = _show_for_approval(command, release_key(kept), card, run=run)
+    kept_held = dict(kept.get("held") or {})
+    kept_held.pop("approval_error", None)
+    kept["held"] = {**kept_held, **shown}
+    try:
+        records[kept["id"]] = kept
+    except Exception as error:  # noqa: BLE001 - what the surface answered is still reported
+        shown = {
+            **shown,
+            "held_draft_error": _one_line(f"{type(error).__name__}: {error}"),
+        }
+    return {"held_draft": kept["id"], **shown}
+
+
+def _released_by_the_operator(
+    ref: ConversationRef, draft: Draft, audience: Any, **context: Any
+) -> None:
+    """The ``before_send`` check of :func:`release`: the configured check answered this write already (it held it), and the operator's release is the reply to that answer."""
+    return None
+
+
+def _parse_release_key(key: str) -> tuple[str, str]:
+    match = RELEASE_KEY.match(str(key or "").strip())
+    if not match:
+        raise CorrespondError(
+            f"{key!r} is not a release key (<draft id>:<{RELEASE_HASH_CHARS} hex characters>): nothing was sent"
+        )
+    return match.group(1), match.group(2)
+
+
+def _already_sent(
+    record: Mapping[str, Any], sent_log: Mapping[str, Any] | None
+) -> SendResult:
+    """The answer to releasing a record that went out already: its message, never a second post."""
+    url = None
+    try:
+        log = sent_log
+        if log is None:
+            from correspond.stores import sent_store
+
+            log = sent_store()
+        entry = log.get(record.get("sent")) if record.get("sent") else None
+        url = entry.get("url") if isinstance(entry, Mapping) else None
+    except Exception:  # noqa: BLE001 - the id is enough to say what went
+        url = None
+    return SendResult(
+        ok=True,
+        channel=ConversationRef.parse(record["ref"]).channel,
+        conversation=record["ref"],
+        message_id=record.get("message_id"),
+        url=url,
+        plan={"draft": record["id"], "release": "already sent: nothing was sent again"},
+    )
+
+
+def release(
+    key: str,
+    *,
+    store: MutableMapping[str, Any] | None = None,
+    registry: Mapping[str, Any] | None = None,
+    rulebook: Any = None,
+    sent_log: MutableMapping[str, Any] | None = None,
+    sends: MutableMapping[str, Any] | None = None,
+    deidentify: Any = "configured",
+    now: datetime | None = None,
+) -> SendResult:
+    """Send the held write ``key`` names (``<id>:<first 16 hex of body_hash>``), which the operator approved.
+
+    The operator's act, never an agent's: the command line has it (``correspond release
+    KEY``, run by the approval surface the operator configured), no MCP tool does. The record
+    must be ``held`` (or ``failed`` after a release whose send may have gone out), and its
+    ``body_hash``, computed again from its text and its files as they are now, must start
+    with the key's hash; otherwise nothing is sent. An unknown id or a key that does not
+    parse raises :class:`CorrespondError`.
+
+    The send is :func:`send_draft`'s, with one difference: the ``before_send`` check is not
+    asked again, since its answer was the hold and the release is the reply. The bypass is
+    internal: this function passes a check of its own (:func:`_released_by_the_operator`,
+    which the plan names) to :func:`correspond.ops.send`; no option of ``send``,
+    ``send-draft`` or any tool lets a caller skip the check. Everything else runs again:
+    the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
+    an ``override`` the held send carried is applied again), the record's ``audience``
+    policy, ``seen_through``. The send-log entry's ``approval``
+    is ``released by the operator: <key>``.
+
+    Idempotent: the send carries the record's idempotency key (the caller's, else
+    ``draft-<id>``). A record already ``sent`` answers its message and posts nothing; a
+    release that posted and then crashed before the record changed is answered, the second
+    time, from the key's settled send (or by reading the conversation back), never posted
+    again. A stop by another check leaves the record ``held``.
+    """
+    from correspond import ops
+    from correspond.idempotency import fingerprint
+
+    draft_id, prefix = _parse_release_key(key)
+    records = _store(store)
+    if draft_id not in records:
+        raise CorrespondError(f"no held write {draft_id!r}: nothing was sent")
+    record = dict(records[draft_id])
+    state = record.get("state")
+    if state == SENT:
+        if not str(record.get("body_hash") or "").startswith(prefix):
+            return _not_sent(
+                record, "the held write changed since it was shown: nothing was sent"
+            )
+        return _already_sent(record, sent_log)
+    if not (state == HELD or (state == "failed" and record.get("released"))):
+        return _not_sent(record, f"{draft_id} is {state}, not held: nothing was sent")
+    adapter, parsed = ops._adapter_for(record["ref"], "send", registry)
+    now_hash = fingerprint(parsed.encoded, _as_sent(record, adapter))
+    if now_hash != record.get("body_hash") or not now_hash.startswith(prefix):
+        return _not_sent(
+            record, "the held write changed since it was shown: nothing was sent"
+        )
+    current = _now(now)
+    record["released"] = {"at": current.isoformat(), "key": f"{draft_id}:{prefix}"}
+    records[draft_id] = record  # the release is on the record before anything is posted
+    return _send(
+        records,
+        record,
+        dry_run=False,
+        registry=registry,
+        before_send=_released_by_the_operator,
+        require_check=False,
+        rulebook=rulebook,
+        override=record.get("override"),
+        reason=record.get("override_reason"),
+        sent_log=sent_log,
+        sends=sends,
+        deidentify=deidentify,
+        held_runner=subprocess.run,
+        now=now,
+        approval=f"{RELEASED_BY}: {draft_id}:{prefix}",
+        sent_note=RELEASED_BY,
+    )
 
 
 # ------------------------------------------------------------ reconcile against the mailbox (#177)

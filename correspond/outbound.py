@@ -11,7 +11,10 @@ an edit or a reaction targets (``None`` otherwise); a reaction's draft text is t
 an upload's is the file name. Accept ``**context``: later versions may pass more. Returning
 lets the write go ahead; raising :class:`~correspond.errors.Refused` blocks it; raising
 :class:`~correspond.errors.NeedsApproval` holds it for the operator; either may carry keyword
-details, which go into the plan. The write verbs of :mod:`correspond.ops` compute the
+details, which go into the plan. A real send held this way is kept as a ``held`` draft
+(:mod:`correspond.drafts`), shown on the operator's approval surface when the config names a
+``held_command``, and sent only when the operator releases it (``correspond release KEY``),
+without asking the check again. The write verbs of :mod:`correspond.ops` compute the
 audience, run the check once on the real path or on the dry run, and put both into the plan,
 so a dry run shows the verdict a send would get.
 
@@ -315,6 +318,11 @@ def check(
                 f"which is not one of {CHECK_KINDS}: {error.reason}",
                 **error.details,
             )
+            masked = getattr(error, "card_text", None)
+            if isinstance(
+                masked, str
+            ):  # an attribute only: never a detail, never in the plan
+                stopped.card_text = masked
     except (
         Exception,
         SystemExit,

@@ -1,5 +1,8 @@
 # PYTHON_ARGCOMPLETE_OK
-"""``correspond`` on the command line: ``cw`` over :data:`correspond.tools.TOOLS`.
+"""``correspond`` on the command line: ``cw`` over :data:`correspond.tools.TOOLS`, plus the operator's own commands.
+
+``auth`` (a consent in the browser) and ``release`` (:data:`correspond.tools.OPERATOR_TOOLS`:
+send a held write the operator approved) are on the command line only, never in a tool list.
 
 ``--json`` anywhere prints the tool's result as JSON instead of text. ``-`` as the text of
 ``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1 (2 when it needs the operator, 3 when a send's
@@ -13,7 +16,7 @@ import sys
 import cw
 
 from correspond import tools
-from correspond.auth import OPERATOR_COMMANDS, auth_main
+from correspond.auth import AUTH_COMMANDS, auth_main
 from correspond.render import exit_status, render
 
 _REF = {
@@ -175,6 +178,11 @@ HELP = {
     "authored": {
         "text": {"help": "one email body as plain text, or - to read it from stdin"}
     },
+    "release": {
+        "key": {
+            "help": "the held write's key, <draft id>:<16 hex characters>, as the approval surface received it"
+        }
+    },
     "authored-thread": {
         "path": {"help": "a JSON file: bodies, message objects, or {messages: [...]}"},
         "author": {"help": "keep only senders containing this text"},
@@ -206,11 +214,14 @@ def main(argv=None):
         getattr(stream, "reconfigure", lambda **_: None)(errors="backslashreplace")
     argv = list(sys.argv[1:] if argv is None else argv)
     if (
-        argv[:1] and argv[0] in OPERATOR_COMMANDS
+        argv[:1] and argv[0] in AUTH_COMMANDS
     ):  # an operator's consent flow (opens a browser): never a tool
         raise SystemExit(auth_main(argv[1:]))
     as_json = "--json" in argv
-    commands = {tool.__name__.replace("_", "-"): tool for tool in tools.TOOLS}
+    commands = {
+        tool.__name__.replace("_", "-"): tool
+        for tool in [*tools.TOOLS, *tools.OPERATOR_TOOLS]
+    }
     config = {
         command: {param: dict(spec) for param, spec in params.items()}
         for command, params in HELP.items()
