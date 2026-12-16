@@ -49,8 +49,19 @@ REASON_MAX_CHARS = 300
 _RESOLVES = "unknown resolves to public"
 #: How the evidence line of a lookup that failed for a temporary reason starts.
 _TEMPORARY = "a temporary failure"
-#: The clock the lookup's deadline is measured on.
-_clock = time.monotonic
+
+
+class LookupFailed(str):
+    """A policy's reason that is the failed lookup itself, not a verdict on the conversation.
+
+    Only such a reason can be temporary: :func:`enforce` marks the refusal as worth
+    retrying when a policy returns one for an audience whose lookup failed for a temporary
+    reason, and never for a reason a retry cannot change.
+    """
+
+
+class RefusedForNow(Refused):
+    """An audience policy's refusal because the lookup failed for a temporary reason: the same draft may pass later."""
 
 
 def _one_line(text: Any) -> str:
@@ -100,7 +111,9 @@ def owner_only(ref: ConversationRef, found: Any) -> str | None:
         return f"owner-only is defined for GitHub repositories, not {ref.channel}"
     owner = ref.id.split("/", 1)[0].lower()
     if found.defaulted:
-        return f"the repository's audience could not be looked up{_why_unknown(found)}"
+        return LookupFailed(
+            f"the repository's audience could not be looked up{_why_unknown(found)}"
+        )
     if found.scope == Scope.PUBLIC:
         return "the repository is public"
     if found.scope != Scope.NAMED:
@@ -141,7 +154,9 @@ def not_public(ref: ConversationRef, found: Any) -> str | None:
     resolves to public (fail closed).
     """
     if found.defaulted:
-        return f"its audience could not be looked up, so it is taken as public{_why_unknown(found)}"
+        return LookupFailed(
+            f"its audience could not be looked up, so it is taken as public{_why_unknown(found)}"
+        )
     if found.scope == Scope.PUBLIC:
         return f"{ref.encoded} is public: anyone can read it"
     return None
@@ -213,6 +228,7 @@ def audience_for(
     now=time.monotonic,
     attempts: int = LOOKUP_ATTEMPTS,
     sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
 ):
     """The conversation's audience, reused for :data:`CACHE_TTL_S` seconds; one that could not be looked up is never kept.
 
@@ -220,7 +236,7 @@ def audience_for(
     in all (see :func:`_retry_wait`) and never starting a try past
     :data:`LOOKUP_DEADLINE_S`; when it still fails the audience stays unknown (public,
     defaulted) and its evidence says the failure was temporary. Each try asks the channel
-    for the whole audience again.
+    for the whole audience again. ``now`` dates the cache; ``clock`` measures the deadline.
     """
     from correspond.ops import audience_or_error as compute
 
@@ -228,7 +244,7 @@ def audience_for(
     hit = _cache.get(key)
     if hit is not None and now() - hit[0] < CACHE_TTL_S:
         return hit[1]
-    started = _clock()
+    started = clock()
     tries = 0
     while True:
         tries += 1
@@ -240,7 +256,7 @@ def audience_for(
         if (
             wait is None
             or tries >= attempts
-            or _clock() - started + wait > LOOKUP_DEADLINE_S
+            or clock() - started + wait > LOOKUP_DEADLINE_S
         ):
             break
         sleep(wait)
@@ -265,10 +281,11 @@ def enforce(name: str, ref: ConversationRef, found: Any) -> None:
             audience_policy=name,
         ) from error
     if reason is not None:
-        details = {"audience_policy": name}
-        if _is_temporary(found):
-            details["lookup"] = "temporary"
-        raise Refused(f"audience {name}: {reason}", **details)
+        if isinstance(reason, LookupFailed) and _is_temporary(found):
+            raise RefusedForNow(
+                f"audience {name}: {reason}", audience_policy=name, lookup="temporary"
+            )
+        raise Refused(f"audience {name}: {reason}", audience_policy=name)
 
 
 def refusal(

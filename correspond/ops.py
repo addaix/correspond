@@ -913,8 +913,15 @@ def _checked_write(
         error=stopped.reason,
         error_kind=stopped.error_kind,
         # an audience policy whose lookup failed for a temporary reason: the same draft may pass later
-        retryable=stopped.details.get("lookup") == "temporary",
+        retryable=_refused_for_now(stopped),
     )
+
+
+def _refused_for_now(stopped: Any) -> bool:
+    """Whether ``stopped`` is an audience policy's refusal for a temporary lookup failure (nothing a check raises is)."""
+    from correspond import policies
+
+    return isinstance(stopped, policies.RefusedForNow)
 
 
 #: How many messages after ``seen_through`` the precondition reads. A busy conversation can hold
@@ -1371,7 +1378,7 @@ def send(
                 plan={"audience_policy": f"{audience}: refused"},
                 error=stopped.reason,
                 error_kind=stopped.error_kind,
-                retryable=stopped.details.get("lookup") == "temporary",
+                retryable=isinstance(stopped, policies.RefusedForNow),
             )
     if key is not None:
         if sends is None:

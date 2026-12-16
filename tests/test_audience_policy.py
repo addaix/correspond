@@ -636,12 +636,11 @@ def test_the_longest_wait_is_waited_for_and_a_longer_one_is_not(wait, slept):
     assert sleeps == slept and found.defaulted == (not slept)
 
 
-def test_no_try_starts_past_the_deadline(monkeypatch):
+def test_no_try_starts_past_the_deadline():
     ticks = iter([0.0, policies.LOOKUP_DEADLINE_S])
-    monkeypatch.setattr(policies, "_clock", lambda: next(ticks))
     gh = ScriptedGh(WHOAMI, ("GET", r"repos/example/app", BAD_GATEWAY))
     sleeps = []
-    found = _ask(gh, sleeps)
+    found = _ask(gh, sleeps, clock=lambda: next(ticks))
     assert found.defaulted and _lookups(gh) == 1 and sleeps == []
     assert any("tried 1 time(s)" in e for e in found.evidence)
 
@@ -672,4 +671,40 @@ def test_what_the_platform_said_is_quoted_short_and_on_one_line():
     result = _send_not_public(gh)
     assert (result.ok, result.error_kind) == (False, "refused")
     assert "\n" not in result.error and len(result.error) < 1000
+    assert _posted(gh) == []
+
+
+def test_a_reason_a_retry_cannot_change_is_not_marked_temporary():
+    """owner-only is refused on any channel but GitHub, whatever the lookup did: not worth retrying."""
+    from correspond.errors import ChannelError
+    from correspond.model import Audience
+
+    ref = correspond.ConversationRef.parse("telegram:-1001234")
+    found = policies._temporary(
+        Audience.unknown(ref.encoded, "computing the audience failed"),
+        ChannelError("Bad gateway", kind="unavailable", retryable=True),
+        3,
+    )
+    assert policies._is_temporary(found)
+    with pytest.raises(policies.Refused) as stopped:
+        policies.enforce("owner-only", ref, found)
+    assert not isinstance(stopped.value, policies.RefusedForNow)
+    assert "lookup" not in stopped.value.details
+    with pytest.raises(policies.RefusedForNow) as stopped:
+        policies.enforce("not-public", ref, found)
+    assert stopped.value.details["lookup"] == "temporary"
+
+
+def test_a_check_cannot_mark_its_own_refusal_retryable():
+    """Only the audience policy's own refusal is retryable, whatever details a before_send check passes."""
+    from correspond.errors import Refused
+
+    def check(ref, draft, audience, **kwargs):
+        raise Refused("no", lookup="temporary")
+
+    gh = ScriptedGh(WHOAMI, _repo_route(), *_collaborators(_user("example", 10)), POST)
+    result = correspond.send(
+        REF, "hello", registry={"github": GitHub(run=gh)}, before_send=check
+    )
+    assert (result.ok, result.error_kind, result.retryable) == (False, "refused", False)
     assert _posted(gh) == []
