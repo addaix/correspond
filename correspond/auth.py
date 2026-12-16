@@ -28,10 +28,14 @@ from correspond.channels.gforms import SCOPES
 from correspond.errors import CorrespondError
 from correspond.registry import value
 
-__all__ = ["OPERATOR_COMMANDS", "auth_main", "store_secret", "usage"]
+__all__ = ["AUTH_COMMANDS", "OPERATOR_COMMANDS", "auth_main", "store_secret", "usage"]
 
-#: Commands the CLI has that are no tools (they open a browser or prompt): no agent surface offers them.
-OPERATOR_COMMANDS = frozenset({"auth"})
+#: The commands :func:`auth_main` runs: they open a browser or prompt.
+AUTH_COMMANDS = frozenset({"auth"})
+#: Commands the CLI has that are no tools: no agent surface offers them. Besides
+#: :data:`AUTH_COMMANDS`, ``release`` (:data:`correspond.tools.OPERATOR_TOOLS`) sends a held
+#: write the operator approved.
+OPERATOR_COMMANDS = AUTH_COMMANDS | frozenset({"release"})
 
 #: The private file the refresh token falls back to, under the data root (``email``'s; a channel's is ``<channel>-oauth/refresh_token``).
 TOKEN_FILE = "email-oauth/refresh_token"

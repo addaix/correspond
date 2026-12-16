@@ -43,6 +43,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import re
+import subprocess
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
@@ -847,6 +848,7 @@ def _checked_write(
     override: Any = None,
     reason: str | None = None,
     record: Mapping[str, Any] | None = None,
+    caught: list | None = None,
 ) -> SendResult:
     """Rehearse the write, run the outbound rulebook and the ``before_send`` check, then write for real unless ``dry_run``.
 
@@ -855,6 +857,7 @@ def _checked_write(
     it would have run. The rulebook (:mod:`correspond.rulebook`) reads ``ruled`` (the draft
     unless given; ``_NOT_RULED`` for a write it does not cover) and runs before the
     ``before_send`` check, whatever check is configured. Nothing is sent unless both let it go.
+    ``caught``, when given, receives what stopped the write at the check (the exception).
     """
     from correspond.outbound import check
 
@@ -902,6 +905,8 @@ def _checked_write(
             else _write(adapter, ref, operation, False, lambda: write(False))
         )
         return dataclasses.replace(result, plan={**result.plan, **rule_lines, **lines})
+    if caught is not None:
+        caught.append(stopped)
     return SendResult(
         ok=False,
         channel=adapter.name,
@@ -1246,6 +1251,8 @@ def send(
     override: Mapping[str, str] | Iterable[str] | str | None = None,
     reason: str | None = None,
     record: Mapping[str, Any] | None = None,
+    drafts_store: MutableMapping[str, Any] | None = None,
+    held_runner: Callable[..., Any] = subprocess.run,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
 
@@ -1294,6 +1301,17 @@ def send(
     under the data root (:func:`correspond.stores.send_store`). A mapping with a
     ``claim(key, record) -> bool`` (as that store has) is exclusive across processes; a
     plain one is checked, then set, which covers one process.
+
+    A real send the check holds (``needs_approval``) is kept as a ``held`` record of
+    :mod:`correspond.drafts` (``drafts_store`` replaces the default store), with the options
+    that apply again when the operator releases it, and the plan names it (``held_draft``).
+    When the config names a ``held_command``, it is run (by ``held_runner``, default
+    :func:`subprocess.run`) to show the write for approval: ``approval`` or
+    ``approval_error`` in the plan. A dry run keeps nothing and runs nothing; a write
+    refused, stopped by the rulebook, by a policy or because the conversation moved is not
+    kept. ``result.error`` stays the check's reason. Only ``send`` keeps what is held. A
+    send that goes out settles any ``held`` record of the same text to the same conversation
+    as ``sent`` (``held_settled`` in the plan), so a later release posts nothing.
     """
     cc, bcc, notify, attachments = (
         tuple(cc),
@@ -1422,6 +1440,7 @@ def send(
                     return again
             return inner(rehearse)
 
+    caught: list = []
     result = _checked_write(
         adapter,
         ref,
@@ -1438,7 +1457,32 @@ def send(
         override=override,
         reason=reason,
         record=record,
+        caught=caught,
     )
+    if not dry_run and result.error_kind == "needs_approval" and caught:
+        from correspond import drafts
+
+        kept = drafts._keep_held(
+            adapter,
+            ref,
+            draft,
+            shown_text=effective.text,
+            stopped=caught[-1],
+            plan=result.plan,
+            options={
+                "audience": audience,
+                "require_check": require_check,
+                "seen_through": since,
+                "rests_on": rests_on,
+                "idempotency_key": key,
+                "override": override,
+                "reason": reason,
+            },
+            record=record,
+            store=drafts_store,
+            run=held_runner,
+        )
+        result = dataclasses.replace(result, plan={**result.plan, **kept})
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
@@ -1447,9 +1491,34 @@ def send(
     ):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
-        record = sends.get(key)
-        if record and record.get("state") == SENT and "idempotency" not in result.plan:
-            sends[key] = settled(record, SENT, result.to_dict())  # with the check's lines
+        claim = sends.get(key)
+        if claim and claim.get("state") == SENT and "idempotency" not in result.plan:
+            sends[key] = settled(claim, SENT, result.to_dict())  # with the check's lines
+    if (
+        not dry_run and result.ok
+    ):  # a held record of this very write is settled: never posted twice
+        from correspond import drafts
+
+        try:
+            gone, bad = drafts._settle_held(
+                ref,
+                draft,
+                result,
+                exclude=(record or {}).get("id"),
+                store=drafts_store,
+            )
+        except Exception:  # noqa: BLE001 -- the message is out: say so, do not raise
+            gone, bad = [], ["(the held records could not be listed)"]
+        lines = {
+            **({"held_settled": gone} if gone else {}),
+            **(
+                {"held_settle_error": f"held record(s) not settled: {', '.join(bad)}"}
+                if bad
+                else {}
+            ),
+        }
+        if lines:
+            result = dataclasses.replace(result, plan={**result.plan, **lines})
     return result
 
 

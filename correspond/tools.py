@@ -20,8 +20,8 @@ import mimetypes
 import os
 import stat
 from urllib.parse import urlsplit
-from collections.abc import Callable
-from datetime import timezone
+from collections.abc import Callable, Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from correspond import authored as _authored
@@ -49,6 +49,7 @@ from correspond.registry import CHANNELS, account_problems, accounts, check_requ
 from correspond.registry import channels as _registry
 
 __all__ = [
+    "OPERATOR_TOOLS",
     "SIDE_EFFECTS",
     "TOOLS",
     "audience",
@@ -67,6 +68,7 @@ __all__ = [
     "react",
     "read",
     "ref",
+    "release",
     "remove_rule",
     "reopen",
     "requirements",
@@ -441,12 +443,46 @@ _STOPPED = {
 }
 
 
+def _held_words(plan: Mapping[str, Any]) -> str:
+    """What became of a held write, for its summary: kept as which record, and shown where.
+
+    >>> _held_words({"held_draft": "d1", "approval": "https://example.org/approvals/7"})
+    '; kept as d1; in Approvals: https://example.org/approvals/7'
+    >>> _held_words({"held_draft": "d1", "approval_error": "the approval command failed (exit 2)"})
+    '; kept as d1; not shown for approval: the approval command failed (exit 2)'
+    >>> _held_words({"held_draft": "d1", "already_sent": "d0", "already_sent_at": "2026-01-02"})
+    '; kept as d1; same text already sent here: 2026-01-02 (d0)'
+    """
+    if plan.get("held_draft_error"):
+        return f"; not kept: {plan['held_draft_error']}"
+    if not plan.get("held_draft"):
+        return ""
+    words = f"; kept as {plan['held_draft']}"
+    if plan.get("already_sent"):
+        words += (
+            f"; same text already sent here: {plan.get('already_sent_at')} "
+            f"({plan['already_sent']})"
+        )
+    approval = plan.get("approval")
+    if approval:
+        scheme = urlsplit(str(approval)).scheme
+        words += (
+            f"; in Approvals: {approval}"
+            if scheme in ("http", "https")
+            else f"; {approval}"
+        )
+    elif plan.get("approval_error"):
+        words += f"; not shown for approval: {plan['approval_error']}"
+    return words
+
+
 def _write_result(result: SendResult) -> dict:
     target, operation = result.conversation, result.operation
     if not result.ok and result.error_kind in _STOPPED:
         summary = (
             f"{'dry run: ' if result.dry_run else ''}{operation} on {target} "
             f"{_STOPPED[result.error_kind]}: {result.error}"
+            f"{_held_words(result.plan) if result.error_kind == 'needs_approval' else ''}"
             f"{'; worth retrying with the same draft' if result.retryable else ''}"
         )
     elif not result.ok:
@@ -516,7 +552,7 @@ def send(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` (exit status 4) means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, "attached" with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`, both logged. Then the operator's before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. The one `refused` that is not final is marked `retryable`: an `audience` policy whose lookup failed for a temporary reason, where the same draft, unchanged, may be sent again later. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""
+    """Send a message to a conversation. Run it with `dry_run` first and show the plan, with who can read it: a real send reaches people and cannot be unsent. `priority` is low, normal, high or urgent, on channels that have priorities; `cc` and `bcc` (comma-separated) copy further recipients on email. `native` is a JSON object of fields only this channel has, the keys its `capabilities` list under `draft_fields` (on github:owner/repo, `{"labels": [...], "assignees": [...], "milestone": N}` set when the issue opens, the plan reporting which of them stuck; or `{"category": "<name or slug>"}` to open a discussion instead). `notify` (comma-separated) names who must be notified, and the channel guarantees it: on GitHub a missing mention is added, on email the address goes in Cc; a channel that cannot answers NotSupported. `attach` (comma-separated paths on this machine; a path may not contain a comma) sends files with the text, as many as the channel's `max_attachments` (email: each attached; Telegram: one, the text its caption); the paths are read as for `upload`, and the plan names each file's real path. Give an `idempotency_key` (any name for this one message) when you may send it again after a failure: the same key never posts it twice, and `unconfirmed` means an earlier try may have gone out, so check the conversation before sending with a new key. Every send passes the outbound rulebook first (the same rules as `check`): `error_kind` `rulebook` (exit status 4) means the draft itself is wrong (an unfilled `[name]` or `{{date}}`, a TODO, "attached" with no file): fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`, both logged. Then the operator's before_send check; `refused` or `needs_approval` is the answer for this draft: show the reason to the user, never reword the draft to get past it. A held write is kept (`held_draft` in the plan) and, where the operator configured an approval surface, shown there for their Approve; do not send it again and do not release it yourself. The one `refused` that is not final is marked `retryable`: an `audience` policy whose lookup failed for a temporary reason, where the same draft, unchanged, may be sent again later. `audience` names a policy the conversation's readers must satisfy, looked up now and failing closed: `owner-only` allows only a private GitHub repository with no collaborator besides its owner; `not-public` allows any conversation that is not public (a private or an organisation's repository, shared or not). Give `seen_through` (the time you last read the conversation, ISO 8601) when the draft answers what you read: if anyone else has written since (in the parent of a thread too), nothing is sent, `error_kind` is `conversation_moved` (exit status 3) and the plan's `newer_messages` are what to show the operator before deciding again (a conversation with more than 500 messages after that time is said to be cut, with none listed: read it first); a dry run checks it too. Every real send is recorded without its text (`sent` lists them); `approval` and `rests_on` are references you want kept with it (who approved it, the message it answers), stored untouched. Post through this tool, not another connector, so the checks run and the record exists."""
     return _write_result(
         ops.send(
             ref,
@@ -797,10 +833,25 @@ def _pairs(text: str | None, what: str, *, last: bool = False) -> dict[str, str]
     return found
 
 
+def _held_for(record: dict) -> str:
+    """How long a held write has waited, for its line: `` · held 2d`` (``3h`` under a day)."""
+    from correspond.drafts import _held_age
+
+    age = _held_age(record, datetime.now(timezone.utc))
+    if record.get("state") != "held" or age is None:
+        return ""
+    hours = int(age.total_seconds() // 3600)
+    return f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+
+
 def _draft_line(record: dict) -> str:
     flags = " · expects a reply" if record.get("expects_reply") else ""
+    flags += _held_for(record)
+    state = record.get("state") or "?"
+    if record.get("held_expired"):
+        state = "held (expired)"
     return (
-        f"{record['id']} {record.get('state') or '?':<9} {record['ref']}"
+        f"{record['id']} {state:<9} {record['ref']}"
         f"{' · ' + record['subject'] if record.get('subject') else ''}"
         f"{' · send by ' + str(record['send_by']) if record.get('send_by') else ''}{flags}"
     )
@@ -862,7 +913,7 @@ def draft(
 def drafts(
     *, state: str | None = None, expects_reply: bool = False, since: str | None = None
 ) -> dict:
-    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned or failed; `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only."""
+    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only: a held write past 7 days is listed as held (expired); it ends when a write is next kept or a release is asked."""
     from correspond import drafts as _drafts
     from correspond.model import parse_since
 
@@ -891,7 +942,7 @@ def draft_mark(
     retry: bool = False,
     sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record, `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
@@ -921,7 +972,7 @@ def send_draft(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
     from correspond import drafts as _drafts
 
     return _write_result(
@@ -1622,6 +1673,28 @@ def replies(ref: str, *, to: str = "", code: str = "", since: str = "") -> dict:
         + ", ".join(sorted({f["found_by"] for f in found}) or ["none"]),
     }
 
+
+def release(key: str) -> dict:
+    """Send a held write the operator approved. Run by the approval surface the operator configured, not by the agent whose write was held. KEY is `<draft id>:<32 hex characters>`, the last argument the surface's held_command received: a secret between correspond and that surface, which no listing shows. A write that changed since it was shown, an expired one (after 7 days) and a key that is not the record's are not sent. The before_send check is not asked again (its answer was the hold); the outbound rulebook, the write's audience policy and its seen_through run again. Prints the sent message's link or id; releasing a write already sent prints it again and posts nothing. Reads nothing from stdin."""
+    from correspond import drafts as _drafts
+
+    try:
+        result = _drafts.release(key)
+    except (CorrespondError, ValueError) as error:
+        return _failure(error, "validation")
+    except ChannelError as error:
+        return _failure(error, error.kind, retryable=error.retryable)
+    if not result.ok:
+        summary = f"not released: {result.error}"
+        return {**_write_result(result), "summary": summary, "text": summary}
+    line = result.url or result.message_id or f"sent to {result.conversation}"
+    if result.plan.get("release"):
+        line = f"already sent: {line}"
+    return {**result.to_dict(), "summary": line, "text": line}
+
+
+#: Commands only the operator runs: the command line has them, no tool list (and so no MCP server) does.
+OPERATOR_TOOLS = [release]
 
 #: Every tool, in the order surfaces list them.
 TOOLS = [
