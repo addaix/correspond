@@ -382,8 +382,8 @@ def test_held_command_that_prints_nothing_or_a_line_is_worded_so(world, approval
     "runner, words",
     [
         (
-            Runner(returncode=3, stderr="no route\nmore"),
-            "the approval command failed (exit 3): no route",
+            Runner(returncode=2, stderr="no route\nmore"),
+            "the approval command failed (exit 2): no route",
         ),
         (
             Runner(error=subprocess.TimeoutExpired("approve", 20)),
@@ -1038,13 +1038,13 @@ def test_a_failing_command_that_echoes_part_of_the_key_is_worded_without_it(
             self.calls.append((argv, kwargs))
             nonce = argv[-1].split(":")[1]
             return SimpleNamespace(
-                returncode=4, stdout="", stderr=f"rejected {nonce[3:12].upper()}\n"
+                returncode=2, stdout="", stderr=f"rejected {nonce[3:12].upper()}\n"
             )
 
     result = _send(world, runner=Echo())
-    assert result.plan["approval_error"] == "the approval command failed (exit 4)"
-    clean = _send(world, "Other.", runner=Runner(returncode=4, stderr="no route"))
-    assert clean.plan["approval_error"] == "the approval command failed (exit 4): no route"
+    assert result.plan["approval_error"] == "the approval command failed (exit 2)"
+    clean = _send(world, "Other.", runner=Runner(returncode=2, stderr="no route"))
+    assert clean.plan["approval_error"] == "the approval command failed (exit 2): no route"
 
 
 def test_held_settle_error_names_the_record_never_a_path(fake, tmp_path):
@@ -1133,3 +1133,62 @@ def test_expiry_back_to_drafted_clears_the_approval_lines(world, approvals):
     assert not {"approval", "approval_error", "key_hash", "binding"} & set(held)
     sent = _send_draft(world, draft_id, before_send=allow)
     assert sent.ok and len(world.channel.sent) == 1
+
+
+# ------------------------------------------------------------------ the link's anchor and the command's exit codes
+
+
+@pytest.mark.parametrize(
+    "line, kept",
+    [
+        ("https://example.org/approvals/#approvals/action-0123", "https://example.org/approvals/#approvals/action-0123"),
+        ("https://example.org/a/?q=1#card.7_x~y", "https://example.org/a/#card.7_x~y"),
+        ("https://example.org/a/#x y", None),
+        ("https://example.org/a/#x%20y", "https://example.org/a/"),
+        ("https://example.org/a/#x?y", "https://example.org/a/"),
+        ("https://example.org/a/#x#y", "https://example.org/a/"),
+        ('https://example.org/a/#x"y', "https://example.org/a/"),
+        ("https://example.org/a/#x'y", "https://example.org/a/"),
+        ("https://example.org/a/#" + "a" * 129, "https://example.org/a/"),
+        ("https://example.org/a/#" + "a" * 128, "https://example.org/a/#" + "a" * 128),
+    ],
+)
+def test_the_links_fragment_is_kept_only_when_plainly_safe(line, kept):
+    assert drafts._clean_link(line, "f" * 32) == kept
+
+
+def test_a_link_with_a_newline_in_its_fragment_is_not_kept():
+    assert drafts._clean_link("https://example.org/a/#x\ny", "f" * 32) is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell stand-in")
+def test_exit_3_says_settled_and_exit_4_says_it_waits_with_other_text(world, approvals):
+    settled = _send(world, runner=Runner(returncode=3, stdout=f"{URL}\n"))
+    record = _only(world.store)
+    assert record["state"] == "held" and "approval_error" not in settled.plan
+    assert settled.plan["approval"] == drafts.SETTLED
+    words = tools._write_result(settled)["summary"]
+    assert words.endswith(f"; kept as {record['id']}; {drafts.SETTLED}")
+    assert "in Approvals" not in words and "not shown" not in words.replace("not shown again", "")
+    again = Runner()  # a key was stored: it is not shown a second time
+    _send(world, runner=again)
+    assert again.calls == []
+
+    waiting = _send(world, "Other text.", runner=Runner(returncode=4, stderr="boom"))
+    assert waiting.plan["approval"] == drafts.WAITS_OTHER_TEXT
+    summary = tools._write_result(waiting)["summary"]
+    assert "waits" in summary and "earlier text" in summary
+    assert "not shown for approval" not in summary and "approval_error" not in waiting.plan
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell stand-in")
+def test_exit_3_and_4_from_a_real_command(tmp_path, config_file, world):
+    for code in (3, 4):
+        script = tmp_path / f"approve{code}.sh"
+        script.write_text(f"#!/bin/sh\ncat >/dev/null\nexit {code}\n")
+        script.chmod(0o755)
+        config_file(f'held_command = ["{script}"]\n')
+        done = drafts._show_for_approval(
+            [str(script)], "d1:" + "ab" * 16, "card", run=subprocess.run
+        )
+        assert done == {"approval": drafts.SETTLED if code == 3 else drafts.WAITS_OTHER_TEXT}

@@ -31,7 +31,9 @@ one whose text already went to the conversation within :data:`HELD_RESEND_DAYS` 
 shown like any other, its card saying so. When the config names a ``held_command`` (an argv
 list), it runs with a fresh key
 ``<id>:<nonce>`` as its last argument and :func:`card_text` on stdin, to show the write on
-the operator's approval surface; the key is a secret between correspond and that surface
+the operator's approval surface (its exit status is read: 0 shown, with an optional link on its first
+line of output; :data:`EXIT_SETTLED` the action is already settled, so nothing waits; :data:`EXIT_OTHER_TEXT` a
+card for it already waits with other text; any other status is a failure, ``approval_error``); the key is a secret between correspond and that surface
 (the record keeps only its hash), and :func:`release` (``correspond release KEY``, the
 operator's command, never an agent tool) sends the write with it. An approval given
 through the check itself also works: ``send_draft`` asks the check again, and any send of
@@ -152,6 +154,19 @@ HELD_RESEND_DAYS = 7
 NONCE_FRAGMENT = 8
 #: The ``approval`` of a write shown when the command printed no clean link.
 QUEUED = "queued for the operator's approval"
+#: The ``held_command`` exit status for "this write's action is already settled": nothing waits.
+EXIT_SETTLED = 3
+#: The ``held_command`` exit status for "a card for this key already waits, with other text".
+EXIT_OTHER_TEXT = 4
+#: The ``approval`` of a write whose action the approval surface says is already settled.
+SETTLED = "already settled on the approval surface; not shown again"
+#: The ``approval`` of a write whose card already waits on the approval surface with an earlier text.
+WAITS_OTHER_TEXT = (
+    "a card for it already waits on the approval surface, but it shows an earlier text"
+)
+#: The longest fragment (after ``#``) of a link that is kept, and the characters it may hold.
+MAX_FRAGMENT_CHARS = 128
+_SAFE_FRAGMENT = re.compile(r"[A-Za-z0-9._~/-]+")
 #: How many withdrawn keys a held record remembers, to answer a release with one truthfully.
 REVOKED_MAX = 5
 #: What a masked card shows in place of a header value.
@@ -1212,8 +1227,11 @@ def _show_for_approval(
 ) -> dict:
     """Run ``command + [key]`` with ``card`` on stdin (no shell): ``{"approval": ...}`` or ``{"approval_error": line}``; never raises, and never keeps what could carry the key.
 
-    ``approval`` is the first line the command printed only when it is a clean link
-    (:func:`_clean_link`), else :data:`QUEUED`. ``approval_error`` keeps one line of what it
+    Exit 0: ``approval`` is the first line the command printed only when it is a clean link
+    (:func:`_clean_link`), else :data:`QUEUED`. Exit :data:`EXIT_SETTLED`: ``approval`` says the
+    action is already settled (:data:`SETTLED`; nothing waits). Exit :data:`EXIT_OTHER_TEXT`:
+    ``approval`` says a card for it waits with an earlier text (:data:`WAITS_OTHER_TEXT`). Any
+    other exit is a failure: ``approval_error`` keeps one line of what it
     said, unless that line holds a run of :data:`NONCE_FRAGMENT` characters of the nonce.
     """
     nonce = key.split(":", 1)[1]
@@ -1239,6 +1257,10 @@ def _show_for_approval(
         return next((ln for ln in str(stream or "").splitlines() if ln.strip()), None)
 
     said = first(done.stdout)
+    if done.returncode == EXIT_SETTLED:
+        return {"approval": SETTLED}
+    if done.returncode == EXIT_OTHER_TEXT:
+        return {"approval": WAITS_OTHER_TEXT}
     if done.returncode != 0:
         line = first(done.stderr) or said
         failed = f"the approval command failed (exit {done.returncode})"
@@ -1264,10 +1286,14 @@ def _holds_fragment(text: str, nonce: str) -> bool:
 
 
 def _clean_link(line: str | None, nonce: str) -> str | None:
-    """What of a line the ``held_command`` printed may be kept as its ``approval``: of one ``http``/``https`` link (at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character), its scheme, host and path only; ``None`` when that holds a run of the nonce (its letters and digits read together).
+    """What of a line the ``held_command`` printed may be kept as its ``approval``: of one ``http``/``https`` link (at most :data:`MAX_APPROVAL_CHARS` characters, no space or control character), its scheme, host and path, and its fragment when that is plainly safe (:data:`MAX_FRAGMENT_CHARS` characters at most, of ``A-Za-z0-9._~/-`` only; any other is dropped, and so is the query); ``None`` when that holds a run of the nonce (its letters and digits read together).
 
     >>> _clean_link("https://example.org/approvals/7?k=ffffffff#x", "f" * 32)
-    'https://example.org/approvals/7'
+    'https://example.org/approvals/7#x'
+    >>> _clean_link("https://example.org/approvals/#approvals/action-01", "f" * 32)
+    'https://example.org/approvals/#approvals/action-01'
+    >>> _clean_link("https://example.org/a/#x%20y", "f" * 32)
+    'https://example.org/a/'
     >>> [_clean_link(x, "f" * 32) for x in ("ticket 12 opened", "https://a/ b", "ftp://a/1", "https://a/FFFF/FFFF")]
     [None, None, None, None]
     """
@@ -1280,6 +1306,10 @@ def _clean_link(line: str | None, nonce: str) -> str | None:
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return None
     kept = f"{parts.scheme}://{parts.netloc}{parts.path}"
+    if len(parts.fragment) <= MAX_FRAGMENT_CHARS and _SAFE_FRAGMENT.fullmatch(
+        parts.fragment
+    ):
+        kept += f"#{parts.fragment}"
     return None if _holds_fragment(re.sub(r"[^0-9A-Za-z]", "", kept), nonce) else kept
 
 
