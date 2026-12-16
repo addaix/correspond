@@ -75,7 +75,10 @@ def test_a_public_repository_is_refused():
 
 def test_a_private_repository_with_a_collaborator_is_refused():
     gh = ScriptedGh(
-        WHOAMI, _repo_route(), *_collaborators(_user("example", 10), _user("ada", 3)), POST
+        WHOAMI,
+        _repo_route(),
+        *_collaborators(_user("example", 10), _user("ada", 3)),
+        POST,
     )
     result = _send(gh)
     assert (result.ok, result.error_kind) == (False, "refused")
@@ -239,7 +242,9 @@ def test_owner_only_with_a_reader_who_has_no_login_refuses_instead_of_raising():
         NS(handle="other", native_id="3", authority=None),
     ]
     found = NS(defaulted=False, scope=Scope.NAMED, classes=(), readers=readers)
-    reason = policies.owner_only(ConversationRef(channel="github", id="example/app"), found)
+    reason = policies.owner_only(
+        ConversationRef(channel="github", id="example/app"), found
+    )
     assert "other collaborators" in reason and "2" in reason
 
 
@@ -277,7 +282,11 @@ def test_invitations_that_cannot_be_listed_refuse_owner_only():
         PROBE,
         _repo_route(),
         _collaborators(_user("example", 10))[0],
-        ("GET", rf"repos/{REPO}/invitations\?per_page=100&page=1", (403, {"message": "admin"})),
+        (
+            "GET",
+            rf"repos/{REPO}/invitations\?per_page=100&page=1",
+            (403, {"message": "admin"}),
+        ),
         POST,
     )
     result = _send(gh)
@@ -358,3 +367,137 @@ def test_the_command_line_takes_not_public(monkeypatch, capsys):
         main(["send", REF, "hello", "--audience", "not-public"])
     assert done.value.code != 0 and "not-public" in capsys.readouterr().out
     assert _posted(gh) == []
+
+
+# --- a lookup that fails for a temporary reason is tried again, and the refusal says why ---
+
+BAD_GATEWAY = (502, {"message": "Bad gateway"})
+
+
+def _flaky(*replies):
+    """A route reply that answers ``replies`` in turn, then keeps giving the last one."""
+    left = list(replies)
+
+    def reply(payload):
+        return left.pop(0) if len(left) > 1 else left[0]
+
+    return reply
+
+
+def _lookups(gh):
+    return len([p for p in gh.paths("GET") if p.endswith("/app")])
+
+
+def _ask(gh, sleeps, **kwargs):
+    return policies.audience_for(
+        correspond.ConversationRef.parse(REF),
+        None,
+        registry={"github": GitHub(run=gh)},
+        sleep=sleeps.append,
+        **kwargs,
+    )
+
+
+def test_a_temporary_failure_is_tried_again_and_the_write_goes_through(monkeypatch):
+    monkeypatch.setattr(policies, "LOOKUP_BACKOFF_S", 0.0)
+    private = (200, _repository("private", owner="example", owner_id=10, admin=True))
+    gh = ScriptedGh(
+        WHOAMI,
+        PROBE,
+        ("GET", r"repos/example/app", _flaky(BAD_GATEWAY, private)),
+        *_collaborators(_user("example", 10)),
+        POST,
+    )
+    result = _send_not_public(gh)
+    assert result.ok and len(_posted(gh)) == 1
+    assert _lookups(gh) == 2
+
+
+def test_the_wait_grows_and_the_tries_are_bounded():
+    gh = ScriptedGh(WHOAMI, ("GET", r"repos/example/app", BAD_GATEWAY))
+    sleeps = []
+    found = _ask(gh, sleeps)
+    assert found.defaulted and _lookups(gh) == policies.LOOKUP_ATTEMPTS == 3
+    assert sleeps == [policies.LOOKUP_BACKOFF_S, 2 * policies.LOOKUP_BACKOFF_S]
+
+
+def test_a_failure_that_stays_refuses_and_says_why(monkeypatch):
+    monkeypatch.setattr(policies, "LOOKUP_BACKOFF_S", 0.0)
+    gh = ScriptedGh(WHOAMI, ("GET", r"repos/example/app", BAD_GATEWAY), POST)
+    for send in (_send, _send_not_public):
+        result = send(gh)
+        assert (result.ok, result.error_kind) == (False, "refused")
+        assert "could not be looked up" in result.error
+        assert "502" in result.error and "Bad gateway" in result.error
+        assert "temporary failure, tried 3 time(s)" in result.error
+        assert "trying again later may work" in result.error
+    assert _posted(gh) == []
+
+
+def test_a_failure_that_is_not_temporary_is_not_tried_again_and_says_why():
+    gh = ScriptedGh(
+        WHOAMI, ("GET", r"repos/example/app", (404, {"message": "Not Found"})), POST
+    )
+    sleeps = []
+    found = _ask(gh, sleeps)
+    assert found.defaulted and _lookups(gh) == 1 and sleeps == []
+    result = _send_not_public(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "404" in result.error and "temporary" not in result.error
+    assert _posted(gh) == []
+
+
+def test_a_long_rate_limit_is_not_waited_for_and_the_refusal_says_when():
+    gh = ScriptedGh(WHOAMI, ("GET", r"repos/example/app", RATE_LIMITED), POST)
+    sleeps = []
+    found = _ask(gh, sleeps)
+    assert found.defaulted and _lookups(gh) == 1 and sleeps == []
+    assert any("trying again in about 60 s may work" in e for e in found.evidence)
+    result = _send_not_public(gh)
+    assert (result.ok, result.error_kind) == (False, "refused")
+    assert "rate limit" in result.error and _posted(gh) == []
+
+
+def test_a_short_rate_limit_is_waited_for():
+    private = (200, _repository("private", owner="example", owner_id=10, admin=True))
+    limited = (429, {"message": "Too many"}, {"Retry-After": "2"})
+    gh = ScriptedGh(
+        WHOAMI,
+        ("GET", r"repos/example/app", _flaky(limited, private)),
+        *_collaborators(_user("example", 10)),
+    )
+    sleeps = []
+    found = _ask(gh, sleeps)
+    assert not found.defaulted and sleeps == [2.0] and _lookups(gh) == 2
+
+
+def test_a_failed_lookup_is_never_kept_so_the_next_write_asks_again(monkeypatch):
+    monkeypatch.setattr(policies, "LOOKUP_BACKOFF_S", 0.0)
+    private = (200, _repository("private", owner="example", owner_id=10, admin=True))
+    gh = ScriptedGh(
+        WHOAMI,
+        PROBE,
+        (
+            "GET",
+            r"repos/example/app",
+            _flaky(BAD_GATEWAY, BAD_GATEWAY, BAD_GATEWAY, private),
+        ),
+        *_collaborators(_user("example", 10)),
+        POST,
+    )
+    assert not _send_not_public(gh).ok and _posted(gh) == []
+    assert _send_not_public(gh).ok and len(_posted(gh)) == 1
+
+
+def test_one_try_is_the_old_behaviour():
+    gh = ScriptedGh(WHOAMI, ("GET", r"repos/example/app", BAD_GATEWAY))
+    sleeps = []
+    assert _ask(gh, sleeps, attempts=1).defaulted
+    assert _lookups(gh) == 1 and sleeps == []
+
+
+def test_an_owner_only_refusal_of_a_public_repository_says_public():
+    gh = ScriptedGh(WHOAMI, _repo_route("public"), POST)
+    result = _send(gh)
+    assert "the repository is public" in result.error
+    assert "could not be looked up" not in result.error
