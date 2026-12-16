@@ -180,7 +180,7 @@ HELP = {
     },
     "release": {
         "key": {
-            "help": "the held write's key, <draft id>:<16 hex characters>, as the approval surface received it"
+            "help": "the held write's key, <draft id>:<32 hex characters>, as the approval surface received it"
         }
     },
     "authored-thread": {
