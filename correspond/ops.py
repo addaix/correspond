@@ -912,6 +912,8 @@ def _checked_write(
         plan={**rehearsal.plan, **rule_lines, **lines},
         error=stopped.reason,
         error_kind=stopped.error_kind,
+        # an audience policy whose lookup failed for a temporary reason: the same draft may pass later
+        retryable=stopped.details.get("lookup") == "temporary",
     )
 
 
@@ -1369,6 +1371,7 @@ def send(
                 plan={"audience_policy": f"{audience}: refused"},
                 error=stopped.reason,
                 error_kind=stopped.error_kind,
+                retryable=stopped.details.get("lookup") == "temporary",
             )
     if key is not None:
         if sends is None:
