@@ -448,19 +448,21 @@ def _held_words(plan: Mapping[str, Any]) -> str:
 
     >>> _held_words({"held_draft": "d1", "approval": "https://example.org/approvals/7"})
     '; kept as d1; in Approvals: https://example.org/approvals/7'
-    >>> _held_words({"held_draft": "d1", "approval_error": "held_command exited with status 2"})
-    '; kept as d1; not shown for approval: held_command exited with status 2'
+    >>> _held_words({"held_draft": "d1", "approval_error": "the approval command failed (exit 2)"})
+    '; kept as d1; not shown for approval: the approval command failed (exit 2)'
+    >>> _held_words({"held_draft": "d1", "already_sent": "d0", "already_sent_at": "2026-01-02"})
+    '; kept as d1; same text already sent here: 2026-01-02 (d0)'
     """
     if plan.get("held_draft_error"):
         return f"; not kept: {plan['held_draft_error']}"
-    if plan.get("already_sent"):
-        return (
-            f"; this text already went to this conversation on {plan.get('already_sent_at')} "
-            f"({plan['already_sent']}), so it was not put up for approval again"
-        )
     if not plan.get("held_draft"):
         return ""
     words = f"; kept as {plan['held_draft']}"
+    if plan.get("already_sent"):
+        words += (
+            f"; same text already sent here: {plan.get('already_sent_at')} "
+            f"({plan['already_sent']})"
+        )
     approval = plan.get("approval")
     if approval:
         scheme = urlsplit(str(approval)).scheme
@@ -845,8 +847,11 @@ def _held_for(record: dict) -> str:
 def _draft_line(record: dict) -> str:
     flags = " · expects a reply" if record.get("expects_reply") else ""
     flags += _held_for(record)
+    state = record.get("state") or "?"
+    if record.get("held_expired"):
+        state = "held (expired)"
     return (
-        f"{record['id']} {record.get('state') or '?':<9} {record['ref']}"
+        f"{record['id']} {state:<9} {record['ref']}"
         f"{' · ' + record['subject'] if record.get('subject') else ''}"
         f"{' · send by ' + str(record['send_by']) if record.get('send_by') else ''}{flags}"
     )
@@ -908,7 +913,7 @@ def draft(
 def drafts(
     *, state: str | None = None, expects_reply: bool = False, since: str | None = None
 ) -> dict:
-    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only, except that a held write older than 7 days expires (abandoned, its text dropped)."""
+    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only: a held write past 7 days is listed as held (expired); it ends when a write is next kept or a release is asked."""
     from correspond import drafts as _drafts
     from correspond.model import parse_since
 

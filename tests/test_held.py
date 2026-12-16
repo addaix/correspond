@@ -1,4 +1,4 @@
-"""Held writes: a send the before_send check holds is kept, shown for the operator's approval, and released by the operator. All offline: dict stores, fake channels, fake runners."""
+"""Held writes: a send the before_send check holds is kept, shown for the operator's approval, and released with its key. All offline: dict stores, fake channels, fake runners."""
 
 import dataclasses
 import json
@@ -341,7 +341,7 @@ def test_a_command_that_prints_the_key_does_not_put_it_in_the_result(world, conf
     echo = Echo()
     result = _send(world, runner=echo)
     nonce = echo.key.split(":")[1]
-    assert "<key>" in result.plan["approval_error"]
+    assert result.plan["approval_error"] == "the approval command failed (exit 1)"
     assert nonce not in json.dumps([result.to_dict(), world.store], default=str)
 
 
@@ -373,13 +373,18 @@ def test_held_command_that_prints_nothing_or_a_line_is_worded_so(world, approval
         "; queued for the operator's approval"
     )
     said = _send(world, "Another text.", runner=Runner(stdout="ticket 12 opened\n"))
-    assert tools._write_result(said)["summary"].endswith("; ticket 12 opened")
+    assert said.plan["approval"] == "queued for the operator's approval"  # not a link
+    linked = _send(world, "A third text.", runner=Runner(stdout=f"\n{URL}\nmore\n"))
+    assert tools._write_result(linked)["summary"].endswith(f"; in Approvals: {URL}")
 
 
 @pytest.mark.parametrize(
     "runner, words",
     [
-        (Runner(returncode=3, stderr="no route\nmore"), "exited with status 3: no route"),
+        (
+            Runner(returncode=3, stderr="no route\nmore"),
+            "the approval command failed (exit 3): no route",
+        ),
         (
             Runner(error=subprocess.TimeoutExpired("approve", 20)),
             "did not finish within 20 s",
@@ -399,11 +404,11 @@ def test_a_held_command_that_fails_leaves_the_write_kept(world, approvals, runne
         f"; not shown for approval: {result.plan['approval_error']}"
         in tools._write_result(result)["summary"]
     )
-    again = Runner()  # held again: the same record, no second card and no new key
-    assert (
-        _send(world, runner=again).plan["held_draft"] == record["id"]
-        and again.calls == []
-    )
+    again = Runner()  # held again: the same record, shown now, with a key of its own
+    shown = _send(world, runner=again)
+    assert shown.plan["held_draft"] == record["id"] and len(again.calls) == 1
+    assert shown.plan["approval"] == URL and "approval_error" not in shown.plan
+    assert _release(world, again.key).ok and len(world.channel.sent) == 1
 
 
 @pytest.mark.parametrize(
@@ -553,11 +558,11 @@ def test_release_sends_without_asking_the_check_again(world, configured_hold):
     assert result.ok, result
     assert len(configured_hold.calls) == 1, "the check is not asked again"
     assert _texts(world) == [record["text"]]
-    assert "_released_by_the_operator" in result.plan["before_send_check"]
+    assert "_released_with_its_key" in result.plan["before_send_check"]
     after = world.store[record["id"]]
     assert after["state"] == "sent" and "text" not in after and after["released"]
     [entry] = world.sent_log.values()
-    assert entry["approval"] == f"released by the operator ({record['id']})"
+    assert entry["approval"] == f"released with its key ({record['id']})"
     assert entry["idempotency_key"] == f"draft-{record['id']}"
     assert world.runner.key.split(":")[1] not in json.dumps(
         [world.store, world.sent_log, result.to_dict()], default=str
@@ -756,7 +761,8 @@ def test_a_held_write_expires_after_held_days(world, approvals):
     assert drafts.drafts(store=world.store, state="held") == []
 
 
-def test_the_listing_expires_old_held_writes_and_shows_the_age(world):
+def test_the_listing_writes_nothing_and_shows_an_old_hold_as_expired(world, approvals):
+    """N4: a listing never writes; a hold past HELD_DAYS shows as expired, and ends at the next keep or release."""
     _send(world)
     record = _only(world.store)
     assert tools._draft_line(record).endswith(" · held 0h")
@@ -768,7 +774,12 @@ def test_the_listing_expires_old_held_writes_and_shows_the_age(world):
         **record,
         "held": {**record["held"], "at": "2000-01-01T00:00:00+00:00"},
     }
-    assert drafts.drafts(store=world.store, state="held") == []
+    before = json.dumps(world.store, sort_keys=True)
+    [listed] = drafts.drafts(store=world.store, state="held")
+    assert listed["held_expired"] is True
+    assert " held (expired) " in tools._draft_line(listed)
+    assert json.dumps(world.store, sort_keys=True) == before  # the listing wrote nothing
+    _send(world, "Another text.")  # keeping a write ends the old one
     assert world.store[record["id"]]["state"] == "abandoned"
 
 
@@ -816,23 +827,26 @@ def test_send_draft_on_a_held_record_asks_the_check_again(world, approvals):
     assert len(world.channel.sent) == 1
 
 
-def test_a_retry_after_a_release_is_not_put_up_again(world, approvals):
-    """P6: the caller sends the released text again and is held: no new record, no second card."""
+def test_a_repost_after_a_release_is_kept_and_shown_saying_so(world, approvals):
+    """R6: the same text held again after it went out is kept and shown, its card and result saying it went already."""
     _send(world)
     record = _only(world.store)
     released = _release(world, world.runner.key)
     assert released.ok
-    retry = _send(world)
-    assert len(world.store) == 1 and len(world.runner.calls) == 1
-    assert (
-        retry.error_kind == "needs_approval"
-        and retry.plan["already_sent_draft"] == record["id"]
-    )
-    assert retry.plan["already_sent"] == released.message_id
+    again = Runner()
+    retry = _send(world, runner=again)
+    assert retry.error_kind == "needs_approval" and len(world.store) == 2
+    assert retry.plan["held_draft"] != record["id"] and len(again.calls) == 1
+    where, at = retry.plan["already_sent"], retry.plan["already_sent_at"]
+    assert where == released.message_id and at == datetime.now(timezone.utc).date().isoformat()
+    lines = again.card.splitlines()
+    marker = lines.index(drafts.CARD_TEXT_MARKER)
+    assert lines[marker - 1] == f"Same text already sent here: {at} ({where})"
     assert tools._write_result(retry)["summary"].endswith(
-        f"; this text already went to this conversation on {retry.plan['already_sent_at']} "
-        f"({released.message_id}), so it was not put up for approval again"
+        f"; kept as {retry.plan['held_draft']}; same text already sent here: {at} ({where})"
+        f"; in Approvals: {URL}"
     )
+    assert _release(world, again.key).ok and len(world.channel.sent) == 2
 
 
 def test_a_draft_its_check_holds_becomes_held_and_is_released(world, approvals):
@@ -901,3 +915,157 @@ def test_the_cli_declines_a_held_write_with_draft_mark_abandon(capsys, fake, con
     assert code == 0 and "abandoned" in out
     code, out, err = _cli(capsys, "release", runner.key)
     assert code == 1 and "abandoned, not held" in err and fake.sent == []
+
+
+# ------------------------------------------------------------------ review round two
+
+
+def test_a_write_held_before_a_held_command_was_set_is_shown_when_held_again(
+    world, config_file
+):
+    """N1: a record with no key (no command then) is shown at its next hold; one with a key never again."""
+    first = _send(world)
+    record = _only(world.store)
+    assert "approval" not in first.plan and world.runner.calls == []
+    config_file('held_command = ["approve"]\n')
+    shown = _send(world)
+    assert shown.plan["held_draft"] == record["id"] and len(world.runner.calls) == 1
+    assert world.store[record["id"]]["held"]["key_hash"]
+    _send(world)  # it has a key now: no second card, no second key
+    assert len(world.runner.calls) == 1
+    assert _release(world, world.runner.key).ok and len(world.channel.sent) == 1
+
+
+def test_a_draft_held_in_place_whose_card_failed_is_shown_at_its_next_hold(
+    world, approvals
+):
+    """N1, for a draft's own send: the failed showing leaves no key, the next hold shows it."""
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)
+    draft_id = made["draft"]["id"]
+    world.runner = Runner(returncode=2, stdout="")
+    failed = _send_draft(world, draft_id, before_send=hold)
+    assert failed.plan["approval_error"] == "the approval command failed (exit 2)"
+    assert "key_hash" not in world.store[draft_id]["held"]
+    world.runner = Runner()
+    shown = _send_draft(world, draft_id, before_send=hold)
+    assert shown.plan["approval"] == URL and len(world.runner.calls) == 1
+    assert "approval_error" not in world.store[draft_id]["held"]
+    assert _release(world, world.runner.key).ok and len(world.channel.sent) == 1
+
+
+def test_an_operators_own_draft_held_too_long_goes_back_to_drafted(world, approvals):
+    """N4: expiry abandons only what a plain send kept; the operator's own draft keeps its text."""
+    made = drafts.draft(
+        REF, "My own careful draft.", store=world.store, registry=world.registry
+    )
+    draft_id = made["draft"]["id"]
+    _send_draft(world, draft_id, before_send=hold)
+    key = world.runner.key
+    _send(world, "A plain send, kept.")
+    plain = next(r for r in world.store.values() if r["origin"] == "held")
+    later = datetime.now(timezone.utc) + timedelta(days=drafts.HELD_DAYS, minutes=1)
+    before = json.dumps(world.store, sort_keys=True)
+    listed = drafts.drafts(store=world.store, now=later)
+    assert {r["id"] for r in listed if r.get("held_expired")} == {draft_id, plain["id"]}
+    assert json.dumps(world.store, sort_keys=True) == before  # listing wrote nothing
+    refused = _release(world, key, now=later)
+    assert not refused.ok and "expired after 7 days" in refused.error
+    assert world.channel.sent == []
+    own = world.store[draft_id]
+    assert own["state"] == "drafted" and own["text"] == "My own careful draft."
+    assert "key_hash" not in own["held"] and "binding" not in own["held"]
+    assert own["history"][-1]["note"].endswith("back to drafted")
+    gone = world.store[plain["id"]]
+    assert gone["state"] == "abandoned" and "text" not in gone
+
+
+@pytest.mark.parametrize(
+    "how",
+    ["upper", "prefix", "fragment", "query", "space", "long", "not-a-link", "control"],
+)
+def test_only_a_clean_link_is_kept_as_the_approval(world, config_file, how):
+    """N2: anything but a clean link without a run of the nonce is replaced by the queued wording."""
+    config_file('held_command = ["approve"]\n')
+
+    class Echo(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append((argv, kwargs))
+            draft_id, nonce = argv[-1].split(":")
+            out = {
+                "upper": f"https://a.example/?k={nonce.upper()}",
+                "prefix": f"https://a.example/{nonce[:20]}",
+                "fragment": f"https://a.example/{nonce[5:13]}x",
+                "query": f"https://a.example/?id={draft_id}&k={nonce[-8:].upper()}",
+                "space": "https://a.example/1 ok",
+                "long": "https://a.example/" + "x" * 300,
+                "not-a-link": "ticket 12 opened",
+                "control": "https://a.example/\x1b[31m1",
+            }[how]
+            return SimpleNamespace(returncode=0, stdout=out + "\n", stderr="")
+
+    echo = Echo()
+    result = _send(world, runner=echo)
+    nonce = echo.key.split(":")[1]
+    assert result.plan["approval"] == "queued for the operator's approval"
+    kept = json.dumps([world.store, tools._write_result(result)], default=str).lower()
+    assert not any(
+        nonce[i : i + 8] in kept for i in range(len(nonce) - 7)
+    ), "a run of the nonce was kept"
+
+
+def test_a_failing_command_that_echoes_part_of_the_key_is_worded_without_it(
+    world, config_file
+):
+    config_file('held_command = ["approve"]\n')
+
+    class Echo(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append((argv, kwargs))
+            nonce = argv[-1].split(":")[1]
+            return SimpleNamespace(
+                returncode=4, stdout="", stderr=f"rejected {nonce[3:12].upper()}\n"
+            )
+
+    result = _send(world, runner=Echo())
+    assert result.plan["approval_error"] == "the approval command failed (exit 4)"
+    clean = _send(world, "Other.", runner=Runner(returncode=4, stderr="no route"))
+    assert clean.plan["approval_error"] == "the approval command failed (exit 4): no route"
+
+
+def test_held_settle_error_names_the_record_never_a_path(fake, tmp_path):
+    """Minor 6: an unreadable record in the store is named by its id only."""
+    from correspond.stores import draft_store, kind_dir
+
+    store = draft_store()
+    store["dok000000001"] = {"id": "dok000000001", "state": "sent", "ref": REF}
+    folder = kind_dir("drafts")
+    (folder / "dbad00000001.json").write_text("{not json", encoding="utf-8")
+    result = correspond.send(REF, "Hello Ada.", before_send=allow)
+    assert result.ok
+    error = result.plan["held_settle_error"]
+    assert "dbad00000001" in error
+    assert str(tmp_path) not in error and str(folder) not in error and "/" not in error
+
+
+def test_a_masked_card_masks_its_title_and_with_lines_too(world, approvals):
+    """Minor 7: the check's card_text masks the header too: the masked value appears nowhere in the card."""
+    hidden = "made-up-value-0123456789"
+
+    def masking(ref, draft, audience, **context):
+        error = NeedsApproval("it holds a key")
+        error.card_text = "the key is ****"
+        raise error
+
+    _send(
+        world,
+        f"the key is {hidden}",
+        before_send=masking,
+        title=f"Key {hidden}",
+        native={"labels": [hidden]},
+    )
+    card = world.runner.card
+    assert hidden not in card
+    assert f"Title: {drafts.MASKED_HEADER}" in card.splitlines()
+    assert f"With: {drafts.MASKED_HEADER}" in card.splitlines()
+    untitled = drafts.card_text({"ref": REF, "held": {}}, "x", masked=True)
+    assert "Title:" not in untitled and "With:" not in untitled

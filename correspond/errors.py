@@ -67,7 +67,7 @@ ERROR_KINDS = (
 #: for a temporary reason (see :mod:`correspond.policies`), and the same draft may go through later.
 CHECK_KINDS = (
     "refused",  # the check blocks this draft on this conversation: change the text or the destination
-    "needs_approval",  # the check holds the draft until the operator approves it (a send is kept as a held draft, released by the operator)
+    "needs_approval",  # the check holds the draft until the operator approves it (a send is kept as a held draft, released with its key)
     "before_send_unavailable",  # the configured check could not be loaded, so no write goes ahead (fail closed)
     "before_send_failed",  # the check crashed or answered outside its contract, so the write did not go ahead
 )

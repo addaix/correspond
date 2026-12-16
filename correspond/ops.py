@@ -1500,26 +1500,25 @@ def send(
         from correspond import drafts
 
         try:
-            gone = drafts._settle_held(
+            gone, bad = drafts._settle_held(
                 ref,
                 draft,
                 result,
                 exclude=(record or {}).get("id"),
                 store=drafts_store,
             )
-        except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
-            gone = []
-            result = dataclasses.replace(
-                result,
-                plan={
-                    **result.plan,
-                    "held_settle_error": f"{type(error).__name__}: {error}",
-                },
-            )
-        if gone:
-            result = dataclasses.replace(
-                result, plan={**result.plan, "held_settled": gone}
-            )
+        except Exception:  # noqa: BLE001 -- the message is out: say so, do not raise
+            gone, bad = [], ["(the held records could not be listed)"]
+        lines = {
+            **({"held_settled": gone} if gone else {}),
+            **(
+                {"held_settle_error": f"held record(s) not settled: {', '.join(bad)}"}
+                if bad
+                else {}
+            ),
+        }
+        if lines:
+            result = dataclasses.replace(result, plan={**result.plan, **lines})
     return result
 
 
