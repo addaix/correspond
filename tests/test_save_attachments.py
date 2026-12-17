@@ -1,6 +1,7 @@
 """save_attachments: a conversation's files written into a folder, named by time and author."""
 
 import hashlib
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -58,7 +59,7 @@ def test_saves_original_bytes_named_by_time_and_author(registry, tmp_path):
     found = save_attachments(
         "fake:example/demo", tmp_path, media_type="video/", tz=timezone.utc, registry=registry
     )
-    assert [(r["status"], r["path"].rsplit("/", 1)[1]) for r in found] == [
+    assert [(r["status"], Path(r["path"]).name) for r in found] == [
         ("saved", "2026-09-11_103000_me_clip.mp4"),
         ("saved", "2026-09-11_103500_Ada-Zoe_a.mp4"),
         ("saved", "2026-09-11_103500_Ada-Zoe_a-2.mp4"),
