@@ -5,6 +5,7 @@
 ## Pages in this subsection
 
 - [correspond](correspond.html.md): correspond: a channel facade for AI agents.
+- [correspond.attachments](correspond.attachments.html.md): Save the files that came with a conversation’s messages into a folder on this machine.
 - [correspond.auth](correspond.auth.html.md): correspond auth email: the one-time OAuth consent for an email account that logs in with XOAUTH2.
 - [correspond.authored](correspond.authored.html.md): What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks,...
 - [correspond.channel](correspond.channel.html.md): Serve listeners as a Claude Code channel: new messages pushed into a running session, replies throug...

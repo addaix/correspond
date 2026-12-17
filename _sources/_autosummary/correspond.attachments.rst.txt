@@ -1,0 +1,21 @@
+correspond.attachments
+======================
+
+.. automodule:: correspond.attachments
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DEFAULT_TEMPLATE
+      SELF
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      author_label
+      file_part
+      save_attachments
+   

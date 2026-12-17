@@ -86,6 +86,7 @@
    :toctree:
    :recursive:
 
+   attachments
    auth
    authored
    channel

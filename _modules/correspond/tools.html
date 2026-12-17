@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=83be8e66"></script>
+    <script src="../../_static/documentation_options.js?v=27c60a7f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.108" />
+  <meta name="docsearch:version" content="0.0.109" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -787,6 +787,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"reopen"</span><span class="p">,</span>
     <span class="s2">"requirements"</span><span class="p">,</span>
     <span class="s2">"rules"</span><span class="p">,</span>
+    <span class="s2">"save_attachments"</span><span class="p">,</span>
     <span class="s2">"search"</span><span class="p">,</span>
     <span class="s2">"send"</span><span class="p">,</span>
     <span class="s2">"set_rule"</span><span class="p">,</span>
@@ -1034,6 +1035,60 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span><span class="p">,</span>
         <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span><span class="si">}</span><span class="s2"> message(s) in </span><span class="si">{</span><span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="save_attachments">
+<a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.save_attachments">[docs]</a>
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">save_attachments</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">author</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">media_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`. `since` / `until` bound the messages' time (`since` also takes an age such as 14d), `author` keeps one author's (`me`, or part of a name, case ignored), `media_type` keeps attachments whose type starts with it (`video/`, `image/`). A file already there with other bytes is left alone unless `overwrite`; one the channel cannot fetch (never downloaded by the app) is reported `missing`. Sends nothing."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.attachments</span><span class="w"> </span><span class="kn">import</span> <span class="n">save_attachments</span> <span class="k">as</span> <span class="n">_save</span>
+
+    <span class="n">canonical</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="n">_save</span><span class="p">(</span>
+        <span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+        <span class="n">out</span><span class="p">,</span>
+        <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span>
+        <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span>
+        <span class="n">author</span><span class="o">=</span><span class="n">author</span><span class="p">,</span>
+        <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
+        <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span>
+        <span class="n">overwrite</span><span class="o">=</span><span class="n">overwrite</span><span class="p">,</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="n">counts</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"size"</span><span class="p">]</span> <span class="ow">or</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"saved"</span><span class="p">,</span> <span class="s2">"exists"</span><span class="p">))</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'size'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'?'</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'path'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"  (</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'error'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"conflict"</span><span class="p">,</span> <span class="s2">"missing"</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">),</span>
+        <span class="s2">"ref"</span><span class="p">:</span> <span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+        <span class="s2">"out"</span><span class="p">:</span> <span class="n">out</span><span class="p">,</span>
+        <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span>
+        <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span>
+        <span class="s2">"bytes"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
+        <span class="s2">"files"</span><span class="p">:</span> <span class="n">records</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">)</span><span class="si">}</span><span class="s2"> attachment(s) from </span><span class="si">{</span><span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="si">}</span><span class="s2">: "</span>
+        <span class="o">+</span> <span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">),</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"no attachments in </span><span class="si">{</span><span class="n">canonical</span><span class="o">.</span><span class="n">encoded</span><span class="si">}</span><span class="s2"> for that window"</span><span class="p">,</span>
     <span class="p">}</span></div>
 
 
@@ -2522,6 +2577,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">capabilities</span><span class="p">,</span>
     <span class="n">ref</span><span class="p">,</span>
     <span class="n">read</span><span class="p">,</span>
+    <span class="n">save_attachments</span><span class="p">,</span>
     <span class="n">listen</span><span class="p">,</span>
     <span class="n">audience</span><span class="p">,</span>
     <span class="n">check</span><span class="p">,</span>
@@ -2566,13 +2622,16 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: processing rules); ``external`` writes to a remote service, where people see it;</span>
 <span class="c1">#: ``local`` changes only correspond's own state under the data root (subscriptions, work</span>
 <span class="c1">#: items); ``local-exec`` sets something correspond will later execute (a rule's command),</span>
-<span class="c1">#: so no MCP server exposes it: the operator sets rules from the command line.</span>
+<span class="c1">#: so no MCP server exposes it: the operator sets rules from the command line;</span>
+<span class="c1">#: ``local-file`` writes files into a folder on this machine that the caller names, so no MCP</span>
+<span class="c1">#: server exposes it either.</span>
 <span class="n">SIDE_EFFECTS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"channels"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"requirements"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"capabilities"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"read"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
+    <span class="s2">"save_attachments"</span><span class="p">:</span> <span class="s2">"local-file"</span><span class="p">,</span>
     <span class="s2">"listen"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"check"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>

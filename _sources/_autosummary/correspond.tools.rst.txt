@@ -37,6 +37,7 @@ correspond.tools
       reopen
       requirements
       rules
+      save_attachments
       search
       send
       set_rule

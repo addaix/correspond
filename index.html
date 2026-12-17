@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=83be8e66"></script>
+    <script src="_static/documentation_options.js?v=27c60a7f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.108" />
+  <meta name="docsearch:version" content="0.0.109" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -558,6 +558,13 @@ scope: public
 <li><p><code class="docutils literal notranslate"><span class="pre">-</span></code> as the text reads it from stdin; <code class="docutils literal notranslate"><span class="pre">--json</span></code> prints the whole result.</p></li>
 </ul>
 </section>
+<section id="saving-attachments">
+<h2>Saving attachments<a class="headerlink" href="#saving-attachments" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>correspond<span class="w"> </span>save-attachments<span class="w"> </span>whatsapp-desktop:book-club<span class="w"> </span>./videos<span class="w"> </span>--since<span class="w"> </span>1d<span class="w"> </span>--author<span class="w"> </span>me<span class="w"> </span>--media-type<span class="w"> </span>video/
+</pre></div>
+</div>
+<p>writes the files that came with a conversation’s messages into a folder, original bytes unchanged, each named by its message’s time (this machine’s zone) and author (<code class="docutils literal notranslate"><span class="pre">2026-09-11_123042_me_clip.mp4</span></code>). <code class="docutils literal notranslate"><span class="pre">--since</span></code> / <code class="docutils literal notranslate"><span class="pre">--until</span></code> bound the window, <code class="docutils literal notranslate"><span class="pre">--author</span></code> keeps one author’s (<code class="docutils literal notranslate"><span class="pre">me</span></code>, or part of a name), <code class="docutils literal notranslate"><span class="pre">--media-type</span></code> keeps a kind (<code class="docutils literal notranslate"><span class="pre">video/</span></code>, <code class="docutils literal notranslate"><span class="pre">image/</span></code>), <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> lists what would be saved. A file already there with other bytes is left alone unless <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>; one the channel cannot fetch (a video the app never downloaded) is reported <code class="docutils literal notranslate"><span class="pre">missing</span></code>. It writes into a folder the caller names, so no MCP server exposes it. In Python: <code class="docutils literal notranslate"><span class="pre">correspond.attachments.save_attachments</span></code>.</p>
+</section>
 <section id="listening">
 <h2>Listening<a class="headerlink" href="#listening" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>correspond<span class="w"> </span>listen<span class="w"> </span>github:owner/repo<span class="w">    </span><span class="c1"># issue, comment, review comment and discussion activity since the last listen</span>
@@ -728,7 +735,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-16 21:00 UTC from <a href="https://github.com/addaix/correspond/commit/98f5cb23e07d91ae9330969aaf8eb10e03ab3ba1">98f5cb2</a> (main) · correspond 0.0.108 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-17 12:12 UTC from <a href="https://github.com/addaix/correspond/commit/acd139c5cdf11c372048c71929a1fc8582828948">acd139c</a> (main) · correspond 0.0.109 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -772,6 +779,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#capabilities">Capabilities</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#who-can-read-it">Who can read it</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-dry-run-first">Writing: dry run first</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saving-attachments">Saving attachments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#listening">Listening</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#subscriptions-local-copies-kept-up-to-date">Subscriptions: local copies kept up to date</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration">Configuration</a></li>

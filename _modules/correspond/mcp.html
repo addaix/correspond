@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=83be8e66"></script>
+    <script src="../../_static/documentation_options.js?v=27c60a7f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.108" />
+  <meta name="docsearch:version" content="0.0.109" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -756,7 +756,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DEFAULT_EFFECTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"read"</span><span class="p">,</span> <span class="s2">"external-read"</span><span class="p">)</span>
 <span class="c1">#: ``--allow-send`` adds the writes and the changes to correspond's own state (subscriptions,</span>
 <span class="c1">#: rules removed, work items settled). ``local-exec`` (setting a rule's command) is never</span>
-<span class="c1">#: exposed: the operator sets rules on the command line.</span>
+<span class="c1">#: exposed: the operator sets rules on the command line; nor is ``local-file`` (saving</span>
+<span class="c1">#: attachments into a folder the caller names).</span>
 <span class="n">SEND_EFFECTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"external"</span><span class="p">,</span> <span class="s2">"local"</span><span class="p">)</span>
 <span class="c1">#: Arguments a client may not choose: over MCP, ``sync`` never runs the rules' commands</span>
 <span class="c1">#: (it still queues their work items), whatever a model reading message text asks for.</span>

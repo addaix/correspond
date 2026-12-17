@@ -38,7 +38,8 @@ and `require_check` are removed from every tool’s schema. Point the server els
 
 `--allow-send` adds the writes and the changes to correspond’s own state (subscriptions,
 rules removed, work items settled). `local-exec` (setting a rule’s command) is never
-exposed: the operator sets rules on the command line.
+exposed: the operator sets rules on the command line; nor is `local-file` (saving
+attachments into a folder the caller names).
 
 ### correspond.mcp.main(argv=None)
 
