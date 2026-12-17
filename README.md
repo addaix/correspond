@@ -127,6 +127,14 @@ scope: public
 - **`--idempotency-key KEY` (`idempotency_key=` in Python) keeps a message from going out twice.** A channel can post and then fail (the platform took the message, and its answer never came), so a retry would post it again. With a key, correspond remembers what the key did (under the data root, in `sends/`): the same key after a send that went out posts nothing and returns that result. After a failure that may have posted (`network`, `unavailable`, a crash), it reads the conversation back for its own message with the same text and returns it if found. If it cannot confirm, it sends nothing and fails with `unconfirmed`: check the conversation, then send with a new key. A key reused for a different message is refused (`validation`). Nothing is added to the posted text. Two processes sending with the same key at the same moment are not covered.
 - `-` as the text reads it from stdin; `--json` prints the whole result.
 
+## Saving attachments
+
+```bash
+correspond save-attachments whatsapp-desktop:book-club ./videos --since 1d --author me --media-type video/
+```
+
+writes the files that came with a conversation's messages into a folder, original bytes unchanged, each named by its message's time (this machine's zone) and author (`2026-09-11_123042_me_clip.mp4`). `--since` / `--until` bound the window, `--author` keeps one author's (`me`, or part of a name), `--media-type` keeps a kind (`video/`, `image/`), `--dry-run` lists what would be saved. A file already there with other bytes is left alone unless `--overwrite`; one the channel cannot fetch (a video the app never downloaded) is reported `missing`. It writes into a folder the caller names, so no MCP server exposes it. In Python: `correspond.attachments.save_attachments`.
+
 ## Listening
 
 ```bash

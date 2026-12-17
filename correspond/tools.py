@@ -73,6 +73,7 @@ __all__ = [
     "reopen",
     "requirements",
     "rules",
+    "save_attachments",
     "search",
     "send",
     "set_rule",
@@ -306,6 +307,57 @@ def read(ref: str, *, since: str | None = None, limit: int | None = None) -> dic
         "notes": notes,
         "summary": f"{len(messages)} message(s) in {canonical.encoded}",
         "text": text,
+    }
+
+
+@_as_result
+def save_attachments(
+    ref: str,
+    out: str,
+    *,
+    since: str | None = None,
+    until: str | None = None,
+    author: str | None = None,
+    media_type: str | None = None,
+    limit: int | None = None,
+    overwrite: bool = False,
+    dry_run: bool = False,
+) -> dict:
+    """Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`. `since` / `until` bound the messages' time (`since` also takes an age such as 14d), `author` keeps one author's (`me`, or part of a name, case ignored), `media_type` keeps attachments whose type starts with it (`video/`, `image/`). A file already there with other bytes is left alone unless `overwrite`; one the channel cannot fetch (never downloaded by the app) is reported `missing`. Sends nothing."""
+    from correspond.attachments import save_attachments as _save
+
+    canonical = ops.parse_ref(ref)
+    records = _save(
+        canonical.encoded,
+        out,
+        since=since,
+        until=until,
+        author=author,
+        media_type=media_type,
+        limit=limit,
+        overwrite=overwrite,
+        dry_run=dry_run,
+    )
+    counts: dict[str, int] = {}
+    for record in records:
+        counts[record["status"]] = counts.get(record["status"], 0) + 1
+    total = sum(r["size"] or 0 for r in records if r["status"] in ("saved", "exists"))
+    lines = [
+        f"{r['status']:>10}  {r['size'] or '?':>10}  {r['path']}"
+        + (f"  ({r['error']})" if r.get("error") else "")
+        for r in records
+    ]
+    return {
+        "ok": not any(r["status"] in ("conflict", "missing") for r in records),
+        "ref": canonical.encoded,
+        "out": out,
+        "count": len(records),
+        "counts": counts,
+        "bytes": total,
+        "files": records,
+        "summary": f"{len(records)} attachment(s) from {canonical.encoded}: "
+        + (", ".join(f"{n} {k}" for k, n in sorted(counts.items())) or "none"),
+        "text": "\n".join(lines) or f"no attachments in {canonical.encoded} for that window",
     }
 
 
@@ -1703,6 +1755,7 @@ TOOLS = [
     capabilities,
     ref,
     read,
+    save_attachments,
     listen,
     audience,
     check,
@@ -1747,13 +1800,16 @@ TOOLS = [
 #: processing rules); ``external`` writes to a remote service, where people see it;
 #: ``local`` changes only correspond's own state under the data root (subscriptions, work
 #: items); ``local-exec`` sets something correspond will later execute (a rule's command),
-#: so no MCP server exposes it: the operator sets rules from the command line.
+#: so no MCP server exposes it: the operator sets rules from the command line;
+#: ``local-file`` writes files into a folder on this machine that the caller names, so no MCP
+#: server exposes it either.
 SIDE_EFFECTS = {
     "channels": "read",
     "requirements": "read",
     "capabilities": "read",
     "ref": "read",
     "read": "external-read",
+    "save_attachments": "local-file",
     "listen": "external-read",
     "audience": "external-read",
     "check": "read",

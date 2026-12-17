@@ -42,7 +42,8 @@ __all__ = [
 DEFAULT_EFFECTS = ("read", "external-read")
 #: ``--allow-send`` adds the writes and the changes to correspond's own state (subscriptions,
 #: rules removed, work items settled). ``local-exec`` (setting a rule's command) is never
-#: exposed: the operator sets rules on the command line.
+#: exposed: the operator sets rules on the command line; nor is ``local-file`` (saving
+#: attachments into a folder the caller names).
 SEND_EFFECTS = ("external", "local")
 #: Arguments a client may not choose: over MCP, ``sync`` never runs the rules' commands
 #: (it still queues their work items), whatever a model reading message text asks for.
