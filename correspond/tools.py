@@ -357,7 +357,8 @@ def save_attachments(
         "files": records,
         "summary": f"{len(records)} attachment(s) from {canonical.encoded}: "
         + (", ".join(f"{n} {k}" for k, n in sorted(counts.items())) or "none"),
-        "text": "\n".join(lines) or f"no attachments in {canonical.encoded} for that window",
+        "text": "\n".join(lines)
+        or f"no attachments in {canonical.encoded} for that window",
     }
 
 

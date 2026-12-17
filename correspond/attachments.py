@@ -162,7 +162,11 @@ def _write(path: Path, data: bytes, *, overwrite: bool) -> dict:
         if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
             return {**found, "status": "exists"}
         if not overwrite:
-            return {**found, "status": "conflict", "error": f"{path} holds other bytes; pass overwrite to replace it"}
+            return {
+                **found,
+                "status": "conflict",
+                "error": f"{path} holds other bytes; pass overwrite to replace it",
+            }
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
     partial.write_bytes(data)

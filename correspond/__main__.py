@@ -47,10 +47,16 @@ HELP = {
     "save-attachments": {
         "ref": _REF,
         "out": {"help": "the folder to write the files into (made if missing)"},
-        "since": {"help": "only messages at or after this ISO 8601 time, or this age ago (30min, 12h, 14d, 2w)"},
+        "since": {
+            "help": "only messages at or after this ISO 8601 time, or this age ago (30min, 12h, 14d, 2w)"
+        },
         "until": {"help": "only messages before this ISO 8601 time"},
-        "author": {"help": "only this author's: me, or part of a name, handle or id (case ignored)"},
-        "media_type": {"help": "only attachments whose type starts with this, e.g. video/ or image/"},
+        "author": {
+            "help": "only this author's: me, or part of a name, handle or id (case ignored)"
+        },
+        "media_type": {
+            "help": "only attachments whose type starts with this, e.g. video/ or image/"
+        },
         "limit": {"help": "read only the most recent N messages"},
         "overwrite": {"help": "replace a file already there that holds other bytes"},
         "dry_run": {"help": "list what would be saved; write nothing"},
