@@ -18,6 +18,7 @@ TOOL_NAMES = [
     "capabilities",
     "ref",
     "read",
+    "save_attachments",
     "listen",
     "audience",
     "check",
@@ -84,7 +85,7 @@ SURFACE_LIBS = {
     "uf",
     "py2mcp",
 }
-EFFECTS = {"read", "external-read", "external", "local", "local-exec"}
+EFFECTS = {"read", "external-read", "external", "local", "local-exec", "local-file"}
 
 
 def _cli(args, *, module="correspond.testing", stdin=None):
@@ -221,10 +222,12 @@ def test_mcp_exposes_reads_by_default_and_writes_only_when_allowed():
     assert default == [
         name
         for name in TOOL_NAMES
-        if tools.SIDE_EFFECTS[name] not in ("external", "local", "local-exec")
+        if tools.SIDE_EFFECTS[name] not in ("external", "local", "local-exec", "local-file")
     ]
     assert [ref.split(":", 1)[1] for ref in refs(allow_send=True)] == [
-        name for name in TOOL_NAMES if tools.SIDE_EFFECTS[name] != "local-exec"
+        name
+        for name in TOOL_NAMES
+        if tools.SIDE_EFFECTS[name] not in ("local-exec", "local-file")
     ]
 
 
