@@ -9,6 +9,7 @@ correspond.mcp
    .. autosummary::
    
       SEND_EFFECTS
+      MCP_DEFAULTS
    
    .. rubric:: Functions
 

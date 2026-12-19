@@ -284,7 +284,14 @@ pip install "correspond[mcp]"
 {"mcpServers": {"correspond": {"command": "correspond-mcp"}}}
 ```
 
-The server exposes the reading tools, including `subscriptions`, `search`, `pending` and `sync` (which over MCP never runs the rules’ commands). The tools that change correspond’s own state (`subscribe`, `unsubscribe`, `remove-rule`, `done`) come with `--allow-send`, and `set-rule` never: a rule’s command is executed. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and still take `dry_run`. The data root is the server’s, never the model’s.
+The server exposes the reading tools, including `subscriptions`, `search`, `pending` and `sync` (which over MCP never runs the rules’ commands). The tools that change correspond’s own state (`subscribe`, `unsubscribe`, `remove-rule`, `done`) come with `--allow-send`, and `set-rule` never: a rule’s command is executed. The writes (`send`, `edit`, `react`, `upload`, and the rest) are exposed only when the operator starts it with `correspond-mcp --allow-send`, and over MCP a write that does not say `dry_run` is a dry run: a real send takes `dry_run: false` in the call (the CLI and Python keep their own default). The data root is the server’s, never the model’s.
+
+**One server per audience.** `--channels a,b` serves only those channels, built-in names or accounts (a second Slack workspace declared as `[accounts.acme] channel = "slack"` is the channel `acme`). A tool must then name its conversation or channel, from a listed channel; any other is refused (`error_kind: permission`), and the tools that span every channel (`search`, `sync`, `subscriptions`, `pending`, …) are not served. So a workspace that belongs to a client can be served only in that client’s project folders, while every other session sees the team’s own workspace:
+
+```bash
+claude mcp add --scope user team -- correspond-mcp --channels slack     # every project
+claude mcp add --scope local acme -- correspond-mcp --channels acme     # run in the client's project folder
+```
 
 ## Claude Code channel
 
