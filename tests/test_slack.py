@@ -1573,3 +1573,97 @@ def test_a_token_that_cannot_say_who_it_is_marks_nothing_as_self_and_is_asked_on
     messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
     assert len(messages) == 5 and not any(m.author.is_self for m in messages)
     assert [n for n, _ in api.calls].count("auth.test") == 1
+
+
+# ------------------------------------------------------------------------- guests
+
+
+class _Guest(FakeSlackApi):
+    """A workspace whose token belongs to a person, a member or a guest (fictional ids)."""
+
+    def __init__(self, user, **kwargs):
+        super().__init__(users={"U0PERSON": user}, **kwargs)
+
+    def __call__(self, method, url, *, headers=None, body=None, timeout=None):
+        if url.endswith("/auth.test") and "auth.test" not in self.errors:
+            self.calls.append(("auth.test", {}))
+            return self._json({"ok": True, "user_id": "U0PERSON", "team": "Example"})
+        return super().__call__(method, url, headers=headers, body=body, timeout=timeout)
+
+
+def test_the_token_setup_says_first_that_a_guest_cannot_have_one():
+    from correspond import registry
+
+    where = registry.info("slack").setting("token").where
+    assert where.startswith("first check you are a full member")
+    assert registry.info("slack").notes[0].startswith("before any setup, check your role")
+    assert "Slack Connect" in where and where.index("guest") < where.index("api.slack.com/apps")
+    report = registry.check_requirements("slack", registry={"slack": Slack(http=FakeSlackApi())})
+    assert "user_is_ultra_restricted" in report["text"]
+
+
+def test_an_account_inherits_the_guest_line(config_file):
+    from correspond import registry
+
+    config_file('[accounts.acme]\nchannel = "slack"\n')
+    report = registry.check_requirements("acme", registry={})
+    assert "CORRESPOND_ACME_TOKEN" in report["text"] and "Slack Connect" in report["text"]
+
+
+@pytest.mark.parametrize(
+    "user, said",
+    [
+        ({"id": "U0PERSON", "is_ultra_restricted": True, "is_restricted": True}, "single-channel guest"),
+        ({"id": "U0PERSON", "is_restricted": True}, "multi-channel guest"),
+        ({"id": "U0PERSON"}, None),
+    ],
+)
+def test_the_probe_says_when_the_tokens_user_is_a_guest(monkeypatch, user, said):
+    from correspond import registry
+
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    api = _Guest(user)
+    report = registry.check_requirements(
+        "slack", registry={"slack": Slack(http=api, keychain=lambda s: "")}, probe=True
+    )
+    assert report["ok"]
+    if said:
+        assert any(said in w and "Slack Connect" in w for w in report["warnings"])
+    else:
+        assert report["warnings"] == []
+    assert [c[0] for c in api.calls] == ["auth.test", "users.info"]
+    assert TOKEN not in json.dumps(report)
+
+
+def test_requirements_ask_nothing_without_the_probe(monkeypatch):
+    from correspond import registry
+
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    api = _Guest({"id": "U0PERSON", "is_ultra_restricted": True})
+    registry.check_requirements("slack", registry={"slack": Slack(http=api, keychain=lambda s: "")})
+    assert api.calls == []
+
+
+def test_the_probe_reports_a_refused_token_and_passes_a_bot(monkeypatch):
+    from correspond import registry
+
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    refused = FakeSlackApi(errors={"auth.test": "invalid_auth"})
+    report = registry.check_requirements(
+        "slack", registry={"slack": Slack(http=refused, keychain=lambda s: "")}, probe=True
+    )
+    assert not report["ok"] and "invalid_auth" in report["text"]
+    bot = FakeSlackApi()
+    report = registry.check_requirements(
+        "slack", registry={"slack": Slack(http=bot, keychain=lambda s: "")}, probe=True
+    )
+    assert report["ok"] and [c[0] for c in bot.calls] == ["auth.test"]
+
+
+def test_slack_refusing_a_guest_says_why_and_what_instead(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    api = FakeSlackApi(errors={"conversations.history": "user_is_ultra_restricted"})
+    with pytest.raises(Exception) as caught:
+        correspond.read("slack:C0GENERAL1", registry={"slack": Slack(http=api, keychain=lambda s: "")})
+    assert getattr(caught.value, "kind", None) == "permission"
+    assert "Slack Connect" in str(caught.value)

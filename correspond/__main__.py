@@ -34,7 +34,12 @@ _BCC = {
 }
 #: Per-parameter help for the command line (the tools' docstrings are the command help).
 HELP = {
-    "requirements": {"channel": {"help": "a channel name, e.g. telegram"}},
+    "requirements": {
+        "channel": {"help": "a channel name, e.g. telegram"},
+        "probe": {
+            "help": "also ask the platform about the credentials set (Slack: whether the token's user is a guest); contacts the platform"
+        },
+    },
     "capabilities": {"channel": {"help": "a channel name, e.g. github"}},
     "ref": {"ref": _REF},
     "read": {

@@ -84,7 +84,7 @@ from correspond.model import (
     Support,
 )
 from correspond.ops import window, with_final_cursor
-from correspond.registry import info, require, value
+from correspond.registry import SLACK_GUEST, info, require, value
 
 __all__ = ["MAX_TEXT_CHARS", "Slack", "to_mrkdwn", "webhook_env"]
 
@@ -248,8 +248,15 @@ def webhook_keychain_service(name: str) -> str:
     return f"correspond-{NAME}-webhook-{name}"
 
 
+#: Why Slack refuses a guest, and what a guest can do instead (one sentence, kept in the channel table).
+GUEST_HINT = SLACK_GUEST
+#: Slack's errors that mean the person is a guest (from OAuth and from methods a guest may not call).
+GUEST_ERRORS = frozenset({"user_is_restricted", "user_is_ultra_restricted"})
+
 #: Slack Web API errors, as correspond's error kinds.
 _API_ERRORS = {
+    "user_is_restricted": "permission",
+    "user_is_ultra_restricted": "permission",
     "invalid_auth": "auth",
     "not_authed": "auth",
     "account_inactive": "auth",
@@ -787,11 +794,48 @@ class Slack:
             kind = _API_ERRORS.get(error, "unavailable")
             raise ChannelError(
                 f"Slack {method}: {error}"
-                + (f" (needed: {data['needed']})" if data.get("needed") else ""),
+                + (f" (needed: {data['needed']})" if data.get("needed") else "")
+                + (f": {GUEST_HINT}" if error in GUEST_ERRORS else ""),
                 kind=kind,
                 retryable=kind == "rate_limited",
             )
         return data
+
+    def probe_requirements(self) -> dict:
+        """Ask Slack who the token is (``auth.test``, then ``users.info``): a guest's token, or a refused one, said before it is relied on.
+
+        Returns ``{"problems": [...], "warnings": [...]}``; with no token there is nothing
+        to ask, and the token's setup line already says what a guest cannot do.
+        """
+        token = self._token()
+        if not token:
+            return {"problems": [], "warnings": []}
+        try:
+            data = self._api("auth.test", {}, token=token)
+        except ChannelError as error:
+            return {"problems": [f"Slack refused the token: {error}"], "warnings": []}
+        if data.get("bot_id") or not data.get("user_id"):
+            return {"problems": [], "warnings": []}  # a bot acts as the app, whoever installed it
+        try:
+            user = self._api("users.info", {"user": data["user_id"]}, token=token).get("user") or {}
+        except ChannelError as error:
+            return {
+                "problems": [],
+                "warnings": [f"cannot tell whether the token's user is a guest ({error}; users.info needs users:read)"],
+            }
+        role = (
+            "a single-channel guest"
+            if user.get("is_ultra_restricted")
+            else "a multi-channel guest" if user.get("is_restricted") else None
+        )
+        if role is None:
+            return {"problems": [], "warnings": []}
+        return {
+            "problems": [],
+            "warnings": [
+                f"the token's user is {role} of the workspace: it reads only the channels that guest is in, and {GUEST_HINT}"
+            ],
+        }
 
     def _require_token(self, what: str) -> str:
         token = self._token()
