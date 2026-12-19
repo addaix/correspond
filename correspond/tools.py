@@ -222,9 +222,9 @@ def channels() -> dict:
 
 
 @_as_result
-def requirements(channel: str) -> dict:
-    """What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value."""
-    return check_requirements(channel)
+def requirements(channel: str, *, probe: bool = False) -> dict:
+    """What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value. probe also asks the platform about the credentials set (Slack: whether the token's user is a guest)."""
+    return check_requirements(channel, probe=probe)
 
 
 @_as_result

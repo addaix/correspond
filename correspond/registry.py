@@ -106,6 +106,16 @@ class ChannelInfo:
         raise KeyError(f"{self.name} has no setting {key!r}")
 
 
+#: What a guest of a Slack workspace cannot do, and what instead: said by the token's setup, the
+#: channel's notes, the probe (``requirements --probe``) and Slack's own refusal.
+SLACK_GUEST = (
+    "a guest of the workspace (single- or multi-channel) cannot create or install an app "
+    "or authorize a token, so no token is possible for them there (Slack refuses with user_is_restricted or "
+    "user_is_ultra_restricted): a guest asks a workspace admin to install the app, or has the channel shared into "
+    "a workspace they own (Slack Connect) and reads it as that workspace's account"
+)
+_SLACK_GUEST_NOTE = f"before any setup, check your role in the workspace: {SLACK_GUEST}"
+
 CHANNELS: tuple[ChannelInfo, ...] = (
     ChannelInfo(
         name="github",
@@ -470,6 +480,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
         name="slack",
         accounts=True,
         account_notes=(
+            _SLACK_GUEST_NOTE,
             "an account polls (delivery = poll) and sends with its token: push delivery and incoming webhooks serve the slack channel itself",
         ),
         summary="Slack: drafts in Slack's own formatting (mrkdwn); reading, polling and posting with a token over the Web API, or posting through an incoming webhook",
@@ -479,7 +490,8 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 key="token",
                 env="CORRESPOND_SLACK_TOKEN",
                 what="a Slack token: a bot token (xoxb-) acts as the app, a user token (xoxp-) as the person",
-                where="api.slack.com/apps: create an app for your workspace (internal, not distributed), add the bot scopes channels:history, channels:read, chat:write and files:read (groups:history and groups:read for private channels), install it, copy the Bot User OAuth Token, and invite the app to each channel",
+                where=f"first check you are a full member of the workspace: {SLACK_GUEST}. A member: "
+                "api.slack.com/apps: create an app for your workspace (internal, not distributed), add the bot scopes channels:history, channels:read, chat:write and files:read (groups:history and groups:read for private channels), install it, copy the Bot User OAuth Token, and invite the app to each channel",
                 secret=True,
             ),
             Setting(
@@ -550,6 +562,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             ),
         ),
         notes=(
+            _SLACK_GUEST_NOTE,
             "slack:<name> needs nothing for a dry run, which renders the draft as mrkdwn to paste; a real send needs the name's incoming webhook in CORRESPOND_SLACK_WEBHOOK_<NAME> (upper case, - and . as _) or the Keychain item correspond-slack-webhook-<name>",
             "create the webhook in your Slack app's settings (Incoming Webhooks), one per channel: https://api.slack.com/messaging/webhooks",
             "with CORRESPOND_SLACK_TOKEN, read, listen and send use the Web API (and send replies in threads); without one, send uses the webhook",
@@ -1098,8 +1111,14 @@ def check_requirements(
     registry: Mapping[str, Any] | None = None,
     config: Mapping[str, Any] | None = None,
     run: Callable[..., Any] = subprocess.run,
+    probe: bool = False,
 ) -> dict:
-    """What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value."""
+    """What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value.
+
+    ``probe`` also asks the platform about the credentials set (an adapter's
+    ``probe_requirements()``; Slack: whether the token's user is a guest). Without it
+    nothing leaves the machine.
+    """
     registry = channels() if registry is None else registry
     try:
         entry = info(channel, config=config)
@@ -1182,6 +1201,16 @@ def check_requirements(
 
     if entry.check:
         problems.extend(load_factory(entry.check)())
+    if probe:
+        asker = getattr(registry.get(channel), "probe_requirements", None)
+        if callable(asker):
+            found = asker()
+            problems.extend(found.get("problems", ()))
+            warnings.extend(found.get("warnings", ()))
+        else:
+            warnings.append(
+                f"{channel} has nothing to ask its platform: probe checked only the local settings"
+            )
 
     lines = [f"{channel}: {entry.summary}"]
     lines += [f"problem: {p}" for p in problems]
