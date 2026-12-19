@@ -815,18 +815,30 @@ class Slack:
         except ChannelError as error:
             return {"problems": [f"Slack refused the token: {error}"], "warnings": []}
         if data.get("bot_id") or not data.get("user_id"):
-            return {"problems": [], "warnings": []}  # a bot acts as the app, whoever installed it
+            return {
+                "problems": [],
+                "warnings": [],
+            }  # a bot acts as the app, whoever installed it
         try:
-            user = self._api("users.info", {"user": data["user_id"]}, token=token).get("user") or {}
+            user = (
+                self._api("users.info", {"user": data["user_id"]}, token=token).get(
+                    "user"
+                )
+                or {}
+            )
         except ChannelError as error:
             return {
                 "problems": [],
-                "warnings": [f"cannot tell whether the token's user is a guest ({error}; users.info needs users:read)"],
+                "warnings": [
+                    f"cannot tell whether the token's user is a guest ({error}; users.info needs users:read)"
+                ],
             }
         role = (
             "a single-channel guest"
             if user.get("is_ultra_restricted")
-            else "a multi-channel guest" if user.get("is_restricted") else None
+            else "a multi-channel guest"
+            if user.get("is_restricted")
+            else None
         )
         if role is None:
             return {"problems": [], "warnings": []}
