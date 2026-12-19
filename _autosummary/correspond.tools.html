@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c4e26d2d"></script>
+    <script src="../_static/documentation_options.js?v=5762635e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.110" />
+  <meta name="docsearch:version" content="0.0.112" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -517,7 +517,7 @@ operation the channel lacks, a platform error) comes back as <code class="docuti
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.tools.reopen" title="correspond.tools.reopen"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reopen</span></code></a>(ref, *[, dry_run, require_check])</p></td>
 <td><p>Reopen a closed conversation.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.tools.requirements" title="correspond.tools.requirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements</span></code></a>(channel)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.tools.requirements" title="correspond.tools.requirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">requirements</span></code></a>(channel, *[, probe])</p></td>
 <td><p>What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.tools.rules" title="correspond.tools.rules"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rules</span></code></a>(*[, data_dir])</p></td>
@@ -824,8 +824,8 @@ server exposes it either.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.tools.requirements">
-<span class="sig-prename descclassname"><span class="pre">correspond.tools.</span></span><span class="sig-name descname"><span class="pre">requirements</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/tools.html#requirements"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.tools.requirements" title="Link to this definition">#</a></dt>
-<dd><p>What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value.</p>
+<span class="sig-prename descclassname"><span class="pre">correspond.tools.</span></span><span class="sig-name descname"><span class="pre">requirements</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/tools.html#requirements"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.tools.requirements" title="Link to this definition">#</a></dt>
+<dd><p>What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value. probe also asks the platform about the credentials set (Slack: whether the token’s user is a guest).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>

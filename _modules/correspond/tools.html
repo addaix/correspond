@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4e26d2d"></script>
+    <script src="../../_static/documentation_options.js?v=5762635e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.110" />
+  <meta name="docsearch:version" content="0.0.112" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -941,9 +941,9 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="requirements">
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.requirements">[docs]</a>
 <span class="nd">@_as_result</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">requirements</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value."""</span>
-    <span class="k">return</span> <span class="n">check_requirements</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span></div>
+<span class="k">def</span><span class="w"> </span><span class="nf">requirements</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probe</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value. probe also asks the platform about the credentials set (Slack: whether the token's user is a guest)."""</span>
+    <span class="k">return</span> <span class="n">check_requirements</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">probe</span><span class="o">=</span><span class="n">probe</span><span class="p">)</span></div>
 
 
 

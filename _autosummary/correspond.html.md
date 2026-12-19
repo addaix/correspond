@@ -733,9 +733,13 @@ canonical form – a malformed ref is a different problem than a mis-cased one.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.check_requirements(channel, \*, registry=None, config=None, run=<function run>)
+### correspond.check_requirements(channel, \*, registry=None, config=None, run=<function run>, probe=False)
 
 What a channel needs and what is missing: the install command, binaries, platform, and every setting’s source. Never a secret’s value.
+
+`probe` also asks the platform about the credentials set (an adapter’s
+`probe_requirements()`; Slack: whether the token’s user is a guest). Without it
+nothing leaves the machine.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

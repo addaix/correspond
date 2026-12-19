@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4e26d2d"></script>
+    <script src="../../_static/documentation_options.js?v=5762635e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.110" />
+  <meta name="docsearch:version" content="0.0.112" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -829,6 +829,16 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: What a guest of a Slack workspace cannot do, and what instead: said by the token's setup, the</span>
+<span class="c1">#: channel's notes, the probe (``requirements --probe``) and Slack's own refusal.</span>
+<span class="n">SLACK_GUEST</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"a guest of the workspace (single- or multi-channel) cannot create or install an app "</span>
+    <span class="s2">"or authorize a token, so no token is possible for them there (Slack refuses with user_is_restricted or "</span>
+    <span class="s2">"user_is_ultra_restricted): a guest asks a workspace admin to install the app, or has the channel shared into "</span>
+    <span class="s2">"a workspace they own (Slack Connect) and reads it as that workspace's account"</span>
+<span class="p">)</span>
+<span class="n">_SLACK_GUEST_NOTE</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"before any setup, check your role in the workspace: </span><span class="si">{</span><span class="n">SLACK_GUEST</span><span class="si">}</span><span class="s2">"</span>
+
 <span class="n">CHANNELS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ChannelInfo</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="s2">"github"</span><span class="p">,</span>
@@ -1193,6 +1203,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">name</span><span class="o">=</span><span class="s2">"slack"</span><span class="p">,</span>
         <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">account_notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">_SLACK_GUEST_NOTE</span><span class="p">,</span>
             <span class="s2">"an account polls (delivery = poll) and sends with its token: push delivery and incoming webhooks serve the slack channel itself"</span><span class="p">,</span>
         <span class="p">),</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"Slack: drafts in Slack's own formatting (mrkdwn); reading, polling and posting with a token over the Web API, or posting through an incoming webhook"</span><span class="p">,</span>
@@ -1202,7 +1213,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"token"</span><span class="p">,</span>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_SLACK_TOKEN"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"a Slack token: a bot token (xoxb-) acts as the app, a user token (xoxp-) as the person"</span><span class="p">,</span>
-                <span class="n">where</span><span class="o">=</span><span class="s2">"api.slack.com/apps: create an app for your workspace (internal, not distributed), add the bot scopes channels:history, channels:read, chat:write and files:read (groups:history and groups:read for private channels), install it, copy the Bot User OAuth Token, and invite the app to each channel"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="sa">f</span><span class="s2">"first check you are a full member of the workspace: </span><span class="si">{</span><span class="n">SLACK_GUEST</span><span class="si">}</span><span class="s2">. A member: "</span>
+                <span class="s2">"api.slack.com/apps: create an app for your workspace (internal, not distributed), add the bot scopes channels:history, channels:read, chat:write and files:read (groups:history and groups:read for private channels), install it, copy the Bot User OAuth Token, and invite the app to each channel"</span><span class="p">,</span>
                 <span class="n">secret</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
@@ -1273,6 +1285,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">),</span>
         <span class="p">),</span>
         <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">_SLACK_GUEST_NOTE</span><span class="p">,</span>
             <span class="s2">"slack:&lt;name&gt; needs nothing for a dry run, which renders the draft as mrkdwn to paste; a real send needs the name's incoming webhook in CORRESPOND_SLACK_WEBHOOK_&lt;NAME&gt; (upper case, - and . as _) or the Keychain item correspond-slack-webhook-&lt;name&gt;"</span><span class="p">,</span>
             <span class="s2">"create the webhook in your Slack app's settings (Incoming Webhooks), one per channel: https://api.slack.com/messaging/webhooks"</span><span class="p">,</span>
             <span class="s2">"with CORRESPOND_SLACK_TOKEN, read, listen and send use the Web API (and send replies in threads); without one, send uses the webhook"</span><span class="p">,</span>
@@ -1859,8 +1872,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+    <span class="n">probe</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value."""</span>
+<span class="w">    </span><span class="sd">"""What a channel needs and what is missing: the install command, binaries, platform, and every setting's source. Never a secret's value.</span>
+
+<span class="sd">    ``probe`` also asks the platform about the credentials set (an adapter's</span>
+<span class="sd">    ``probe_requirements()``; Slack: whether the token's user is a guest). Without it</span>
+<span class="sd">    nothing leaves the machine.</span>
+<span class="sd">    """</span>
     <span class="n">registry</span> <span class="o">=</span> <span class="n">channels</span><span class="p">()</span> <span class="k">if</span> <span class="n">registry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">registry</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">entry</span> <span class="o">=</span> <span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
@@ -1943,6 +1962,16 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">check</span><span class="p">:</span>
         <span class="n">problems</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">load_factory</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">check</span><span class="p">)())</span>
+    <span class="k">if</span> <span class="n">probe</span><span class="p">:</span>
+        <span class="n">asker</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">channel</span><span class="p">),</span> <span class="s2">"probe_requirements"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">asker</span><span class="p">):</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">asker</span><span class="p">()</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"problems"</span><span class="p">,</span> <span class="p">()))</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"warnings"</span><span class="p">,</span> <span class="p">()))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2"> has nothing to ask its platform: probe checked only the local settings"</span>
+            <span class="p">)</span>
 
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">summary</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"problem: </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">problems</span><span class="p">]</span>

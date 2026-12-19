@@ -116,6 +116,16 @@ narrowed or widened still moves forward, and a plain `ts` (an older cursor) is
 read too. A poll stops after `MAX_REQUESTS_PER_POLL` requests, at `limit`
 events, or at a rate limit, keeping what it delivered: the next resumes there.
 
+#### probe_requirements()
+
+Ask Slack who the token is (`auth.test`, then `users.info`): a guest’s token, or a refused one, said before it is relied on.
+
+Returns `{"problems": [...], "warnings": [...]}`; with no token there is nothing
+to ask, and the token’s setup line already says what a guest cannot do.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 #### read(ref, `*`, since=None, limit=None)
 
 The channel’s latest top-level messages (`limit`, else 50), oldest first; for a thread, its parent and replies.

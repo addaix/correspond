@@ -41,7 +41,7 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 | [`release`](#correspond.tools.release)(key)                                       | Send a held write the operator approved.                                                                                                                                                                                                                 |
 | [`remove_rule`](#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                                                          |
 | [`reopen`](#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                                                            |
-| [`requirements`](#correspond.tools.requirements)(channel)                              | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                                        |
+| [`requirements`](#correspond.tools.requirements)(channel, \*[, probe])                 | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                                        |
 | [`rules`](#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions and command.                                                                                                                                                                       |
 | [`save_attachments`](#correspond.tools.save_attachments)(ref, out, \*[, since, ...])       | Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`. |
 | [`search`](#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                                                                       |
@@ -222,9 +222,9 @@ Reopen a closed conversation. Run it with `dry_run` first. It passes the before_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.requirements(channel)
+### correspond.tools.requirements(channel, `*`, probe=False)
 
-What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value.
+What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing. Shows where a secret comes from, never its value. probe also asks the platform about the credentials set (Slack: whether the token’s user is a guest).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
