@@ -86,9 +86,7 @@ INSTRUCTIONS = (
 )
 
 
-def refs(
-    *, allow_send: bool = False, channels: Iterable[str] | None = None
-) -> list[str]:
+def refs(*, allow_send: bool = False, channels: Iterable[str] | None = None) -> list[str]:
     """``correspond.tools:<name>`` references for the tools the server exposes.
 
     With ``channels``, only ``channels`` itself and the tools that name what they touch.
