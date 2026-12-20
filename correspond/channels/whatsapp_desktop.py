@@ -359,7 +359,7 @@ class WhatsAppDesktop:
                 "listen also reports a message edited (message.updated, edited_at the time the poll saw it) or deleted for everyone (message.deleted: a stored copy keeps the original words) within three days of being sent (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
                 "conversations lists every person's and group's chat, most recently active first, with its unread count and its last message a person wrote; search finds messages whose text holds every word (a substring match, case ignored for ASCII letters), newest first",
-                "exclude_chats (JIDs or names as slugs, comma-separated) hides chats from every read, listing and search, as if they did not exist; declare an account (`[accounts.<name>] channel = \"whatsapp-desktop\"`) to give one audience its own list",
+                'exclude_chats (JIDs or names as slugs, comma-separated) hides chats from every read, listing and search, as if they did not exist; declare an account (`[accounts.<name>] channel = "whatsapp-desktop"`) to give one audience its own list',
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
                 "the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked",
             ),
@@ -469,7 +469,9 @@ class WhatsAppDesktop:
         value = self._setting("exclude_chats") or ""
         if isinstance(value, str):
             value = value.split(",")
-        if not isinstance(value, (list, tuple)) or not all(isinstance(p, str) for p in value):
+        if not isinstance(value, (list, tuple)) or not all(
+            isinstance(p, str) for p in value
+        ):
             raise ChannelError(
                 f"exclude_chats must be a list of chat ids or name slugs, not {value!r}",
                 kind="validation",
@@ -695,7 +697,9 @@ class WhatsAppDesktop:
             messages = [self._message(r, names, asked=_asked(ref)) for r in rows]
         return window(messages, since=since, limit=limit)
 
-    def list_conversations(self, *, limit: int | None = None) -> list[ConversationSummary]:
+    def list_conversations(
+        self, *, limit: int | None = None
+    ) -> list[ConversationSummary]:
         """Every person's and group's chat (the excluded ones left out), most recently active first, each with its last message a person wrote."""
         with self._open() as db:
             chats = self._chats(db, self.parse_ref(ALL_CHATS))
@@ -737,7 +741,9 @@ class WhatsAppDesktop:
         with self._open() as db:
             chats = self._chats(db, ref)
             names = self._names(db)
-            rows = self._rows(db, chats, since=since, newest=limit or SEARCH_LIMIT, words=words)
+            rows = self._rows(
+                db, chats, since=since, newest=limit or SEARCH_LIMIT, words=words
+            )
             return [self._message(r, names, asked=_asked(ref)) for r in rows]
 
     def poll(

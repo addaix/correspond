@@ -56,12 +56,16 @@ HELP = {
     },
     "unanswered": {
         "channel": {"help": "a channel or account name, e.g. whatsapp-desktop"},
-        "since": {"help": "only conversations active since this ISO 8601 time or age (default 14d)"},
+        "since": {
+            "help": "only conversations active since this ISO 8601 time or age (default 14d)"
+        },
         "limit": {"help": "at most N conversations (default 20)"},
         "groups": {"help": "include group conversations"},
     },
     "search-channel": {
-        "ref": {"help": "where to search: one conversation, or <channel>:* for all of them"},
+        "ref": {
+            "help": "where to search: one conversation, or <channel>:* for all of them"
+        },
         "query": {"help": "the words every message found must hold"},
         "since": {"help": "only messages at or after this ISO 8601 time or age (30d)"},
         "limit": {"help": "at most N messages (default 20)"},
