@@ -38,6 +38,7 @@ correspond.model
       Capabilities
       ChannelIdentity
       ConversationRef
+      ConversationSummary
       Draft
       Event
       Grade

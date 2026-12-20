@@ -17,6 +17,7 @@ correspond.ops
       audience
       capabilities
       close
+      conversations
       edit
       get_channel
       implemented
@@ -27,7 +28,9 @@ correspond.ops
       read
       reopen
       replies
+      search
       send
+      unanswered
       unlabel
       upload
       verify
@@ -44,6 +47,8 @@ correspond.ops
       AudienceReader
       Channel
       Closer
+      ConversationLister
+      Searcher
       Editor
       Labeler
       Listener

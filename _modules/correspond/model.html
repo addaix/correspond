@@ -774,6 +774,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"Capabilities"</span><span class="p">,</span>
     <span class="s2">"ChannelIdentity"</span><span class="p">,</span>
     <span class="s2">"ConversationRef"</span><span class="p">,</span>
+    <span class="s2">"ConversationSummary"</span><span class="p">,</span>
     <span class="s2">"Draft"</span><span class="p">,</span>
     <span class="s2">"Event"</span><span class="p">,</span>
     <span class="s2">"Grade"</span><span class="p">,</span>
@@ -800,6 +801,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"unlabel"</span><span class="p">,</span>
     <span class="s2">"close"</span><span class="p">,</span>
     <span class="s2">"reopen"</span><span class="p">,</span>
+    <span class="s2">"conversations"</span><span class="p">,</span>
+    <span class="s2">"search"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="c1">#: Whose name a write goes out under.</span>
 <span class="n">ACTS_AS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"bot"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"app"</span><span class="p">,</span> <span class="s2">"service"</span><span class="p">)</span>
@@ -1426,6 +1429,51 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1"># ---------------------------------------------------------------------- conversations</span>
+
+
+<div class="viewcode-block" id="ConversationSummary">
+<a class="viewcode-back" href="../../_autosummary/correspond.model.html#correspond.ConversationSummary">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kw_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConversationSummary</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One conversation as a channel lists it: its reference, its title, when it was last</span>
+<span class="sd">    active, how many messages are unread (``None`` when the channel does not say), and its</span>
+<span class="sd">    last message that a person wrote (the channel's own notices left out), or ``None``.</span>
+
+<span class="sd">    ``awaiting_reply`` is the rule behind ``unanswered``: the last message is someone</span>
+<span class="sd">    else's. It cannot see an answer given elsewhere (another channel, in person) or a</span>
+<span class="sd">    reaction, so it errs towards showing a conversation, never towards hiding one.</span>
+<span class="sd">    """</span>
+
+    <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">last_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">unread</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">last</span><span class="p">:</span> <span class="n">Message</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">awaiting_reply</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether the last message a person wrote here is not the operator's."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">last</span><span class="o">.</span><span class="n">author</span><span class="o">.</span><span class="n">is_self</span>
+
+<div class="viewcode-block" id="ConversationSummary.to_dict">
+<a class="viewcode-back" href="../../_autosummary/correspond.model.html#correspond.ConversationSummary.to_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""JSON-ready."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"ref"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+            <span class="s2">"kind"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
+            <span class="s2">"audience"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref</span><span class="o">.</span><span class="n">audience</span><span class="p">,</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
+            <span class="s2">"last_at"</span><span class="p">:</span> <span class="n">format_time</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">last_at</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">last_at</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"unread"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">unread</span><span class="p">,</span>
+            <span class="s2">"awaiting_reply"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">awaiting_reply</span><span class="p">,</span>
+            <span class="s2">"last"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">last</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">last</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">}</span></div>
+</div>
+
+
+
 <span class="c1"># ---------------------------------------------------------------------- capabilities</span>
 
 
@@ -1450,7 +1498,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    One ``Support`` per operation in :data:`OPERATIONS` (``audience``: can the channel say</span>
 <span class="sd">    who reads a conversation; ``label`` / ``unlabel``: can labels be added to or removed</span>
 <span class="sd">    from a conversation, apart from its opening send; ``close`` / ``reopen``: can a</span>
-<span class="sd">    conversation be settled, and unsettled), plus five features of writing:</span>
+<span class="sd">    conversation be settled, and unsettled; ``conversations``: can the channel list its</span>
+<span class="sd">    conversations with their last message; ``search``: can the channel search its own</span>
+<span class="sd">    messages, as opposed to correspond's local copies), plus five features of writing:</span>
 <span class="sd">    ``initiate`` (can a write start a conversation; Telegram bots cannot), ``reply``</span>
 <span class="sd">    (can a draft answer a specific message), ``priority``, ``cc`` (can a draft copy</span>
 <span class="sd">    further recipients, ``Draft.cc`` and ``Draft.bcc``), and ``notify`` (can the writer</span>
@@ -1480,6 +1530,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">unlabel</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
     <span class="n">close</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
     <span class="n">reopen</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
+    <span class="n">conversations</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
+    <span class="n">search</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
     <span class="n">initiate</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
     <span class="n">reply</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>
     <span class="n">priority</span><span class="p">:</span> <span class="n">Support</span> <span class="o">=</span> <span class="n">Support</span><span class="o">.</span><span class="n">NONE</span>

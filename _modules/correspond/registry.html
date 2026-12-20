@@ -1384,6 +1384,10 @@ window.runMermaid = runMermaid;</script>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="s2">"whatsapp-desktop"</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">account_notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"an account reads the same store as whatsapp-desktop under its own settings, so one audience can be given its own exclude_chats"</span><span class="p">,</span>
+        <span class="p">),</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"WhatsApp, read only, from the WhatsApp app on this Mac: a copy of its local store, every chat with sender names and media references; nothing sent, no linked device"</span><span class="p">,</span>
         <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.whatsapp_desktop:WhatsAppDesktop"</span><span class="p">,</span>
         <span class="n">platforms</span><span class="o">=</span><span class="p">(</span><span class="s2">"darwin"</span><span class="p">,),</span>
@@ -1393,6 +1397,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_DESKTOP_STORE"</span><span class="p">,</span>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"the folder holding the app's ChatStorage.sqlite"</span><span class="p">,</span>
                 <span class="n">default</span><span class="o">=</span><span class="s2">"~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"exclude_chats"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_WHATSAPP_DESKTOP_EXCLUDE_CHATS"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"chats never read, listed or searched: JIDs or names as slugs, a list in the config file (comma-separated in the environment); keep it on this Mac, never in a repository"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">Setting</span><span class="p">(</span>
                 <span class="n">key</span><span class="o">=</span><span class="s2">"system"</span><span class="p">,</span>

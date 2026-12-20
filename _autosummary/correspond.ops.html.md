@@ -45,48 +45,53 @@ check that refuses, holds for approval, cannot be loaded or fails stops the writ
 
 ### Functions
 
-| [`audience`](#correspond.ops.audience)(ref[, draft, registry])                   | Who can read a conversation, asked of its channel now.                                                                                                                                 |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`capabilities`](#correspond.ops.capabilities)(channel, \*[, registry])              | What a channel can do, graded, with its limits.                                                                                                                                        |
-| [`close`](#correspond.ops.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text.      |
-| [`edit`](#correspond.ops.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.ops.send). |
-| [`get_channel`](#correspond.ops.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.                |
-| [`implemented`](#correspond.ops.implemented)(adapter)                               | The operations an adapter implements, in [`OPERATIONS`](correspond.model.html.md#correspond.model.OPERATIONS) order.                                                |
-| [`label`](#correspond.ops.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                  |
-| [`listen`](#correspond.ops.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                                |
-| [`parse_ref`](#correspond.ops.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                         |
-| [`react`](#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                                 |
-| [`read`](#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                     |
-| [`reopen`](#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                               |
-| [`replies`](#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                      |
-| [`send`](#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                        |
-| [`unlabel`](#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                             |
-| [`upload`](#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                         |
-| [`verify`](#correspond.ops.verify)(channel, headers, body, \*[, registry])     | Grade an inbound delivery on `channel` from its headers and raw body.                                                                                                                  |
-| [`webhook_info`](#correspond.ops.webhook_info)(channel, \*[, registry])              | Where `channel`'s platform delivers its updates now (an empty `url`: polling).                                                                                                         |
-| [`set_webhook`](#correspond.ops.set_webhook)(channel, url, \*[, dry_run, ...])      | Have `channel`'s platform POST its updates to `url`: listening by polling stops until [`delete_webhook()`](#correspond.ops.delete_webhook).                               |
-| [`delete_webhook`](#correspond.ops.delete_webhook)(channel, \*[, ...])                 | Stop webhook delivery for `channel`, so it can be polled again; the `before_send` check runs (`operation="delete_webhook"`).                                                           |
-| [`window`](#correspond.ops.window)(messages, \*[, since, limit])               | Messages sent or edited at or after `since`, oldest first, keeping the last `limit`.                                                                                                   |
-| [`with_final_cursor`](#correspond.ops.with_final_cursor)(events, final_cursor)            | Yield `events`, then hand `final_cursor` to [`listen()`](#correspond.ops.listen), so a quiet poll still moves the cursor forward.                                 |
+| [`audience`](#correspond.ops.audience)(ref[, draft, registry])                   | Who can read a conversation, asked of its channel now.                                                                                                                                               |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`capabilities`](#correspond.ops.capabilities)(channel, \*[, registry])              | What a channel can do, graded, with its limits.                                                                                                                                                      |
+| [`close`](#correspond.ops.close)(ref, \*[, reason, dry_run, registry, ...])   | Close a conversation (an issue or a discussion), with an optional `reason` in the channel's vocabulary; the `before_send` check sees the reason (or `close`) as the draft's text.                    |
+| [`conversations`](#correspond.ops.conversations)(channel, \*[, limit, registry])      | A channel's conversations, most recently active first, each with its last message.                                                                                                                   |
+| [`edit`](#correspond.ops.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message correspond's account wrote; the outbound rulebook and the `before_send` check run first, as for [`send()`](#correspond.ops.send).               |
+| [`get_channel`](#correspond.ops.get_channel)(name, \*[, registry])                  | The adapter registered under `name`; [`UnknownChannel`](correspond.errors.html.md#correspond.errors.UnknownChannel) says what to do if there is none.                              |
+| [`implemented`](#correspond.ops.implemented)(adapter)                               | The operations an adapter implements, in [`OPERATIONS`](correspond.model.html.md#correspond.model.OPERATIONS) order.                                                              |
+| [`label`](#correspond.ops.label)(ref, labels, \*[, dry_run, registry, ...])   | Add `labels` to a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                                |
+| [`listen`](#correspond.ops.listen)(ref, \*[, cursors, limit, commit, ...])     | Events since the cursor stored for `ref`; each cursor is stored once the consumer moves past its event.                                                                                              |
+| [`parse_ref`](#correspond.ops.parse_ref)(ref, \*[, registry])                     | A reference normalised by its channel's adapter (kind and parent filled in, the id validated).                                                                                                       |
+| [`react`](#correspond.ops.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (the channel's capabilities list the reactions it accepts); the `before_send` check sees the reaction as the draft's text.                                               |
+| [`read`](#correspond.ops.read)(ref, \*[, since, limit, registry])            | The messages of a conversation, oldest first (`limit` keeps the most recent ones).                                                                                                                   |
+| [`reopen`](#correspond.ops.reopen)(ref, \*[, dry_run, registry, ...])          | Reopen a closed conversation; the `before_send` check sees `reopen` as the draft's text.                                                                                                             |
+| [`replies`](#correspond.ops.replies)(ref, \*[, to, code, since, sent_log, ...]) | The messages by other people that answer a message correspond sent, each marked how it was found.                                                                                                    |
+| [`search`](#correspond.ops.search)(ref, query, \*[, since, limit, registry])   | The channel's own search (not correspond's local copies): messages holding every word of `query`, newest first.                                                                                      |
+| [`send`](#correspond.ops.send)(ref, text, \*[, title, reply_to, ...])        | Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.                                      |
+| [`unanswered`](#correspond.ops.unanswered)(channel, \*[, since, limit, ...])       | The conversations whose last message a person wrote is not the operator's (`ConversationSummary.awaiting_reply`), most recent first: only those active since `since`, and groups only with `groups`. |
+| [`unlabel`](#correspond.ops.unlabel)(ref, labels, \*[, dry_run, registry, ...]) | Remove `labels` from a conversation; the `before_send` check sees them, comma-joined, as the draft's text.                                                                                           |
+| [`upload`](#correspond.ops.upload)(ref, name, data, \*[, media_type, ...])     | Send a file to a conversation.                                                                                                                                                                       |
+| [`verify`](#correspond.ops.verify)(channel, headers, body, \*[, registry])     | Grade an inbound delivery on `channel` from its headers and raw body.                                                                                                                                |
+| [`webhook_info`](#correspond.ops.webhook_info)(channel, \*[, registry])              | Where `channel`'s platform delivers its updates now (an empty `url`: polling).                                                                                                                       |
+| [`set_webhook`](#correspond.ops.set_webhook)(channel, url, \*[, dry_run, ...])      | Have `channel`'s platform POST its updates to `url`: listening by polling stops until [`delete_webhook()`](#correspond.ops.delete_webhook).                                             |
+| [`delete_webhook`](#correspond.ops.delete_webhook)(channel, \*[, ...])                 | Stop webhook delivery for `channel`, so it can be polled again; the `before_send` check runs (`operation="delete_webhook"`).                                                                         |
+| [`window`](#correspond.ops.window)(messages, \*[, since, limit])               | Messages sent or edited at or after `since`, oldest first, keeping the last `limit`.                                                                                                                 |
+| [`with_final_cursor`](#correspond.ops.with_final_cursor)(events, final_cursor)            | Yield `events`, then hand `final_cursor` to [`listen()`](#correspond.ops.listen), so a quiet poll still moves the cursor forward.                                               |
 
 ### Classes
 
-| [`AudienceReader`](#correspond.ops.AudienceReader)(\*args, \*\*kwargs)   | Who can read a conversation, now and plausibly later, asked of the platform at the time of the call.   |
-|---------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
-| [`Channel`](#correspond.ops.Channel)(\*args, \*\*kwargs)          | What every adapter has: a name, its capabilities, and the grammar of its conversation ids.             |
-| [`Closer`](#correspond.ops.Closer)(\*args, \*\*kwargs)           | Settle a conversation (close an issue or a discussion), optionally saying why.                         |
-| [`Editor`](#correspond.ops.Editor)(\*args, \*\*kwargs)           | Replace the text of a message correspond's account wrote.                                              |
-| [`Labeler`](#correspond.ops.Labeler)(\*args, \*\*kwargs)          | Add labels to a conversation, apart from its opening send.                                             |
-| [`Listener`](#correspond.ops.Listener)(\*args, \*\*kwargs)         | Events since `cursor`, oldest first, each carrying the cursor to resume after it.                      |
-| [`Reactor`](#correspond.ops.Reactor)(\*args, \*\*kwargs)          | Add a reaction to a message.                                                                           |
-| [`Reader`](#correspond.ops.Reader)(\*args, \*\*kwargs)           | Messages of a conversation, oldest first; `limit` keeps the most recent.                               |
-| [`Reopener`](#correspond.ops.Reopener)(\*args, \*\*kwargs)         | Unsettle a closed conversation.                                                                        |
-| [`Unlabeler`](#correspond.ops.Unlabeler)(\*args, \*\*kwargs)        | Remove labels from a conversation.                                                                     |
-| [`Uploader`](#correspond.ops.Uploader)(\*args, \*\*kwargs)         | Send a file to a conversation.                                                                         |
-| [`Verifier`](#correspond.ops.Verifier)(\*args, \*\*kwargs)         | Grade an inbound delivery (a webhook, a posted report) from its headers and raw body.                  |
-| [`WebhookManager`](#correspond.ops.WebhookManager)(\*args, \*\*kwargs)   | Move where a channel's platform delivers its updates.                                                  |
-| [`WebhookReader`](#correspond.ops.WebhookReader)(\*args, \*\*kwargs)    | Where a channel's platform delivers its updates now: polling, or a webhook it POSTs to.                |
-| [`Writer`](#correspond.ops.Writer)(\*args, \*\*kwargs)           | Send a draft to a conversation.                                                                        |
+| [`AudienceReader`](#correspond.ops.AudienceReader)(\*args, \*\*kwargs)     | Who can read a conversation, now and plausibly later, asked of the platform at the time of the call.                               |
+|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`Channel`](#correspond.ops.Channel)(\*args, \*\*kwargs)            | What every adapter has: a name, its capabilities, and the grammar of its conversation ids.                                         |
+| [`Closer`](#correspond.ops.Closer)(\*args, \*\*kwargs)             | Settle a conversation (close an issue or a discussion), optionally saying why.                                                     |
+| [`ConversationLister`](#correspond.ops.ConversationLister)(\*args, \*\*kwargs) | The channel's conversations, most recently active first, each with its last message.                                               |
+| [`Searcher`](#correspond.ops.Searcher)(\*args, \*\*kwargs)           | The channel's own search over its messages (`ref`: one conversation, or the channel's every-conversation reference), newest first. |
+| [`Editor`](#correspond.ops.Editor)(\*args, \*\*kwargs)             | Replace the text of a message correspond's account wrote.                                                                          |
+| [`Labeler`](#correspond.ops.Labeler)(\*args, \*\*kwargs)            | Add labels to a conversation, apart from its opening send.                                                                         |
+| [`Listener`](#correspond.ops.Listener)(\*args, \*\*kwargs)           | Events since `cursor`, oldest first, each carrying the cursor to resume after it.                                                  |
+| [`Reactor`](#correspond.ops.Reactor)(\*args, \*\*kwargs)            | Add a reaction to a message.                                                                                                       |
+| [`Reader`](#correspond.ops.Reader)(\*args, \*\*kwargs)             | Messages of a conversation, oldest first; `limit` keeps the most recent.                                                           |
+| [`Reopener`](#correspond.ops.Reopener)(\*args, \*\*kwargs)           | Unsettle a closed conversation.                                                                                                    |
+| [`Unlabeler`](#correspond.ops.Unlabeler)(\*args, \*\*kwargs)          | Remove labels from a conversation.                                                                                                 |
+| [`Uploader`](#correspond.ops.Uploader)(\*args, \*\*kwargs)           | Send a file to a conversation.                                                                                                     |
+| [`Verifier`](#correspond.ops.Verifier)(\*args, \*\*kwargs)           | Grade an inbound delivery (a webhook, a posted report) from its headers and raw body.                                              |
+| [`WebhookManager`](#correspond.ops.WebhookManager)(\*args, \*\*kwargs)     | Move where a channel's platform delivers its updates.                                                                              |
+| [`WebhookReader`](#correspond.ops.WebhookReader)(\*args, \*\*kwargs)      | Where a channel's platform delivers its updates now: polling, or a webhook it POSTs to.                                            |
+| [`Writer`](#correspond.ops.Writer)(\*args, \*\*kwargs)             | Send a draft to a conversation.                                                                                                    |
 
 ### *class* correspond.ops.AudienceReader(\*args, \*\*kwargs)
 
@@ -106,6 +111,12 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Settle a conversation (close an issue or a discussion), optionally saying why.
 
+### *class* correspond.ops.ConversationLister(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+The channel’s conversations, most recently active first, each with its last message.
+
 ### *class* correspond.ops.Editor(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
@@ -124,7 +135,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Events since `cursor`, oldest first, each carrying the cursor to resume after it.
 
-### correspond.ops.PROTOCOLS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)]* *= {'audience': <class 'correspond.ops.AudienceReader'>, 'close': <class 'correspond.ops.Closer'>, 'edit': <class 'correspond.ops.Editor'>, 'label': <class 'correspond.ops.Labeler'>, 'listen': <class 'correspond.ops.Listener'>, 'react': <class 'correspond.ops.Reactor'>, 'read': <class 'correspond.ops.Reader'>, 'reopen': <class 'correspond.ops.Reopener'>, 'send': <class 'correspond.ops.Writer'>, 'unlabel': <class 'correspond.ops.Unlabeler'>, 'upload': <class 'correspond.ops.Uploader'>, 'verify': <class 'correspond.ops.Verifier'>}*
+### correspond.ops.PROTOCOLS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)]* *= {'audience': <class 'correspond.ops.AudienceReader'>, 'close': <class 'correspond.ops.Closer'>, 'conversations': <class 'correspond.ops.ConversationLister'>, 'edit': <class 'correspond.ops.Editor'>, 'label': <class 'correspond.ops.Labeler'>, 'listen': <class 'correspond.ops.Listener'>, 'react': <class 'correspond.ops.Reactor'>, 'read': <class 'correspond.ops.Reader'>, 'reopen': <class 'correspond.ops.Reopener'>, 'search': <class 'correspond.ops.Searcher'>, 'send': <class 'correspond.ops.Writer'>, 'unlabel': <class 'correspond.ops.Unlabeler'>, 'upload': <class 'correspond.ops.Uploader'>, 'verify': <class 'correspond.ops.Verifier'>}*
 
 Operation name → the protocol an adapter implements to have it.
 
@@ -145,6 +156,12 @@ Messages of a conversation, oldest first; `limit` keeps the most recent.
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Unsettle a closed conversation.
+
+### *class* correspond.ops.Searcher(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+The channel’s own search over its messages (`ref`: one conversation, or the channel’s every-conversation reference), newest first.
 
 ### *class* correspond.ops.Unlabeler(\*args, \*\*kwargs)
 
@@ -211,6 +228,13 @@ Close a conversation (an issue or a discussion), with an optional `reason` in th
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.ops.conversations(channel, `*`, limit=None, registry=None)
+
+A channel’s conversations, most recently active first, each with its last message.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ConversationSummary`](correspond.model.html.md#correspond.model.ConversationSummary)]
 
 ### correspond.ops.delete_webhook(channel, `*`, drop_pending_updates=False, dry_run=False, registry=None, before_send=None, require_check=False)
 
@@ -313,6 +337,13 @@ replies do not carry the sent message’s id (GitHub issue comments) finds them 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### correspond.ops.search(ref, query, `*`, since=None, limit=None, registry=None)
+
+The channel’s own search (not correspond’s local copies): messages holding every word of `query`, newest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
+
 ### correspond.ops.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
@@ -387,6 +418,15 @@ on the dry run too.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
+
+### correspond.ops.unanswered(channel, `*`, since=None, limit=None, groups=False, registry=None)
+
+The conversations whose last message a person wrote is not the operator’s
+(`ConversationSummary.awaiting_reply`), most recent first: only those active since
+`since`, and groups only with `groups`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ConversationSummary`](correspond.model.html.md#correspond.model.ConversationSummary)]
 
 ### correspond.ops.unlabel(ref, labels, `*`, dry_run=False, registry=None, before_send=None, require_check=False)
 

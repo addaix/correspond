@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-19 15:33 UTC** from commit 0a45ef5 on branch main, for **correspond 0.0.112** (from pyproject.toml).
+This documentation was built on **2026-12-20 08:35 UTC** from commit 6bbad69 on branch main, for **correspond 0.0.112** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0a45ef5eafac07ce52bc804ab8824e5bc65b0f81 |
+| Commit              | 6bbad697f77ec0767ac131e8a449185340cfcdaa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 50505248255                                                                   |
+| Run          | 50602421647                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a0af7eeaa9dc06bc0c88180a73485090e05801f7 (in the history of the built commit) |
+| Event commit | 6bbad697f77ec0767ac131e8a449185340cfcdaa (in the history of the built commit) |
 
 ## Tools
 
@@ -53,7 +53,7 @@ Latest release: 0.0.112, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 0a45ef5eafac07ce52bc804ab8824e5bc65b0f81
+git checkout 6bbad697f77ec0767ac131e8a449185340cfcdaa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

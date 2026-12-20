@@ -67,6 +67,23 @@ Who reads a chat: a person’s chat is named; a group’s members, as the store 
 
 Read and poll what the app on this Mac holds; no writes.
 
+#### *property* excluded *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+JIDs and name slugs, from `exclude_chats`.
+
+A list (the config file’s form) or a comma-separated string (the environment’s).
+Anything else raises rather than read every chat.
+
+* **Type:**
+  The chats this channel (or account) never reads
+
+#### list_conversations(`*`, limit=None)
+
+Every person’s and group’s chat (the excluded ones left out), most recently active first, each with its last message a person wrote.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ConversationSummary`](correspond.model.html.md#correspond.model.ConversationSummary)]
+
 #### parse_ref(id)
 
 `*`, a chat’s JID, or a chat’s name as a slug (see [`slug()`](#correspond.channels.whatsapp_desktop.slug)).
@@ -104,6 +121,13 @@ cannot be opened (the sync says why then).
 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
+
+#### search(ref, query, `*`, since=None, limit=None)
+
+Messages of `ref` (every chat for `*`) whose text holds every word of `query`, newest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](correspond.model.html.md#correspond.model.Message)]
 
 #### *property* store *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 

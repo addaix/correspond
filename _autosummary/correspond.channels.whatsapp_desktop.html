@@ -512,6 +512,30 @@ is the reference for the message types.</p>
 <dd><p>Read and poll what the app on this Mac holds; no writes.</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="correspond.channels.whatsapp_desktop.WhatsAppDesktop.excluded">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">excluded</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.excluded" title="Link to this definition">#</a></dt>
+<dd><p>JIDs and name slugs, from <code class="docutils literal notranslate"><span class="pre">exclude_chats</span></code>.</p>
+<p>A list (the config file’s form) or a comma-separated string (the environment’s).
+Anything else raises rather than read every chat.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The chats this channel (or account) never reads</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.whatsapp_desktop.WhatsAppDesktop.list_conversations">
+<span class="sig-name descname"><span class="pre">list_conversations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/whatsapp_desktop.html#WhatsAppDesktop.list_conversations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.list_conversations" title="Link to this definition">#</a></dt>
+<dd><p>Every person’s and group’s chat (the excluded ones left out), most recently active first, each with its last message a person wrote.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="correspond.model.html#correspond.model.ConversationSummary" title="correspond.model.ConversationSummary"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConversationSummary</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="correspond.channels.whatsapp_desktop.WhatsAppDesktop.parse_ref">
 <span class="sig-name descname"><span class="pre">parse_ref</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/whatsapp_desktop.html#WhatsAppDesktop.parse_ref"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.parse_ref" title="Link to this definition">#</a></dt>
@@ -560,6 +584,17 @@ cannot be opened (the sync says why then).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConversationRef</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.whatsapp_desktop.WhatsAppDesktop.search">
+<span class="sig-name descname"><span class="pre">search</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">query</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/whatsapp_desktop.html#WhatsAppDesktop.search"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.search" title="Link to this definition">#</a></dt>
+<dd><p>Messages of <code class="docutils literal notranslate"><span class="pre">ref</span></code> (every chat for <code class="docutils literal notranslate"><span class="pre">*</span></code>) whose text holds every word of <code class="docutils literal notranslate"><span class="pre">query</span></code>, newest first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="correspond.model.html#correspond.model.Message" title="correspond.model.Message"><code class="xref py py-class docutils literal notranslate"><span class="pre">Message</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -659,10 +694,13 @@ run holds one copy of a store at most; it is removed when the run ends (#159).</
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.audience"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.audience()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.capabilities"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.capabilities</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.excluded"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.excluded</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.list_conversations"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.list_conversations()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.parse_ref"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.parse_ref()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.poll"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.poll()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.read"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.read()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.resolve"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.resolve()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.search"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.search()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.store"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.store</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.whatsapp_desktop.WhatsAppDesktop.system"><code class="docutils literal notranslate"><span class="pre">WhatsAppDesktop.system</span></code></a></li>
 </ul>

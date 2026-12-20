@@ -45,22 +45,23 @@ True
 
 ### Classes
 
-| [`Account`](#correspond.model.Account)(\*, channel, id[, acts_as])                | The credentialed endpoint correspond acts through: whose name a write goes out under.                                                        |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Attachment`](#correspond.model.Attachment)(\*, ref[, media_type, name, size, ...]) | A file that came with a message: referenced by `ref`, fetched only on `content()`, never inlined.                                            |
-| [`Audience`](#correspond.model.Audience)(\*, ref, scope[, readers, complete, ...]) | Who can read a conversation, now and plausibly later, as far as its channel can tell.                                                        |
-| [`Authenticity`](#correspond.model.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                            |
-| [`Capabilities`](#correspond.model.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                              |
-| [`ChannelIdentity`](#correspond.model.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                     |
-| [`ConversationRef`](#correspond.model.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                   |
-| [`Draft`](#correspond.model.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                              |
-| [`Event`](#correspond.model.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                               |
-| [`Grade`](#correspond.model.Grade)(\*values)                                    | How sure the channel is about who sent a message: a vocabulary, not a ranking.                                                               |
-| [`HistoryDepth`](#correspond.model.HistoryDepth)(\*values)                             | How far back `read` sees: all history, a 24-hour buffer, only what correspond has seen since it was linked or started listening, or nothing. |
-| [`Message`](#correspond.model.Message)(\*, id, conversation, author, ...[, ...])  | One message in a conversation, normalised, with the channel's own fields kept in `native`.                                                   |
-| [`Scope`](#correspond.model.Scope)(\*values)                                    | The widest class of reader a conversation can reach.                                                                                         |
-| [`SendResult`](#correspond.model.SendResult)(\*, ok, channel, conversation[, ...])   | What a write did, or would do (`dry_run`), or why it failed and whether a retry could help.                                                  |
-| [`Support`](#correspond.model.Support)(\*values)                                  | How well a channel does something: `full`, `partial` (with limits in `notes`), or `none`.                                                    |
+| [`Account`](#correspond.model.Account)(\*, channel, id[, acts_as])                | The credentialed endpoint correspond acts through: whose name a write goes out under.                                                                                                                                                                     |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Attachment`](#correspond.model.Attachment)(\*, ref[, media_type, name, size, ...]) | A file that came with a message: referenced by `ref`, fetched only on `content()`, never inlined.                                                                                                                                                         |
+| [`Audience`](#correspond.model.Audience)(\*, ref, scope[, readers, complete, ...]) | Who can read a conversation, now and plausibly later, as far as its channel can tell.                                                                                                                                                                     |
+| [`Authenticity`](#correspond.model.Authenticity)(\*, grade[, evidence])                | A grade and its evidence, computed on correspond's side of the hop and never read from a payload.                                                                                                                                                         |
+| [`Capabilities`](#correspond.model.Capabilities)(\*, channel[, read, listen, ...])     | What a channel can do, graded, with its limits.                                                                                                                                                                                                           |
+| [`ChannelIdentity`](#correspond.model.ChannelIdentity)(\*, channel, native_id[, ...])     | Who a channel says sent something: its native id and what the platform attests about it.                                                                                                                                                                  |
+| [`ConversationRef`](#correspond.model.ConversationRef)(\*, channel[, id, kind, ...])      | Where a conversation lives: a channel and that channel's own id, encoded `<channel>:<id>`.                                                                                                                                                                |
+| [`ConversationSummary`](#correspond.model.ConversationSummary)(\*, ref[, title, ...])         | One conversation as a channel lists it: its reference, its title, when it was last active, how many messages are unread (`None` when the channel does not say), and its last message that a person wrote (the channel's own notices left out), or `None`. |
+| [`Draft`](#correspond.model.Draft)(\*, text[, title, reply_to, priority, ...])  | What to write: the text, and the few things channels share (a title, the message answered, a priority, copies).                                                                                                                                           |
+| [`Event`](#correspond.model.Event)(\*, kind, channel, delivery_id[, ...])       | Something that happened on a channel, as a listener reports it: dedupe on `delivery_id`, resume from `cursor`.                                                                                                                                            |
+| [`Grade`](#correspond.model.Grade)(\*values)                                    | How sure the channel is about who sent a message: a vocabulary, not a ranking.                                                                                                                                                                            |
+| [`HistoryDepth`](#correspond.model.HistoryDepth)(\*values)                             | How far back `read` sees: all history, a 24-hour buffer, only what correspond has seen since it was linked or started listening, or nothing.                                                                                                              |
+| [`Message`](#correspond.model.Message)(\*, id, conversation, author, ...[, ...])  | One message in a conversation, normalised, with the channel's own fields kept in `native`.                                                                                                                                                                |
+| [`Scope`](#correspond.model.Scope)(\*values)                                    | The widest class of reader a conversation can reach.                                                                                                                                                                                                      |
+| [`SendResult`](#correspond.model.SendResult)(\*, ok, channel, conversation[, ...])   | What a write did, or would do (`dry_run`), or why it failed and whether a retry could help.                                                                                                                                                               |
+| [`Support`](#correspond.model.Support)(\*values)                                  | How well a channel does something: `full`, `partial` (with limits in `notes`), or `none`.                                                                                                                                                                 |
 
 ### correspond.model.ACTS_AS *= ('bot', 'user', 'app', 'service')*
 
@@ -245,7 +246,7 @@ JSON-ready.
 Short phrases for reader classes, used by [`Audience.in_words()`](#correspond.model.Audience.in_words); a class not listed
 here is shown as written.
 
-### *class* correspond.model.Capabilities(`*`, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
+### *class* correspond.model.Capabilities(`*`, channel, read=Support.NONE, listen=Support.NONE, send=Support.NONE, edit=Support.NONE, react=Support.NONE, upload=Support.NONE, verify=Support.NONE, audience=Support.NONE, label=Support.NONE, unlabel=Support.NONE, close=Support.NONE, reopen=Support.NONE, conversations=Support.NONE, search=Support.NONE, initiate=Support.NONE, reply=Support.NONE, priority=Support.NONE, cc=Support.NONE, notify=Support.NONE, history_depth=HistoryDepth.NONE, listen_modes=(), grades=(), max_text_length=None, max_title_length=None, edit_max_age_s=None, reactions=(), reactions_per_message=None, max_upload_bytes=None, max_attachments=0, formats=('plain',), draft_fields=(), upload_fields=(), native_fields=None, rate_limits=(), notes=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -254,7 +255,9 @@ What a channel can do, graded, with its limits.
 One `Support` per operation in [`OPERATIONS`](#correspond.model.OPERATIONS) (`audience`: can the channel say
 who reads a conversation; `label` / `unlabel`: can labels be added to or removed
 from a conversation, apart from its opening send; `close` / `reopen`: can a
-conversation be settled, and unsettled), plus five features of writing:
+conversation be settled, and unsettled; `conversations`: can the channel list its
+conversations with their last message; `search`: can the channel search its own
+messages, as opposed to correspond’s local copies), plus five features of writing:
 `initiate` (can a write start a conversation; Telegram bots cannot), `reply`
 (can a draft answer a specific message), `priority`, `cc` (can a draft copy
 further recipients, `Draft.cc` and `Draft.bcc`), and `notify` (can the writer
@@ -376,6 +379,29 @@ Split `<channel>:<id>` without consulting the channel (its adapter normalises th
 #### to_dict()
 
 JSON-ready, with the encoded form under `ref`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### *class* correspond.model.ConversationSummary(`*`, ref, title=None, last_at=None, unread=None, last=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One conversation as a channel lists it: its reference, its title, when it was last
+active, how many messages are unread (`None` when the channel does not say), and its
+last message that a person wrote (the channel’s own notices left out), or `None`.
+
+`awaiting_reply` is the rule behind `unanswered`: the last message is someone
+else’s. It cannot see an answer given elsewhere (another channel, in person) or a
+reaction, so it errs towards showing a conversation, never towards hiding one.
+
+#### *property* awaiting_reply *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the last message a person wrote here is not the operator’s.
+
+#### to_dict()
+
+JSON-ready.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -509,7 +535,7 @@ JSON-ready; `raw` (the untouched payload) only when asked for.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.model.OPERATIONS *= ('read', 'listen', 'send', 'edit', 'react', 'upload', 'verify', 'audience', 'label', 'unlabel', 'close', 'reopen')*
+### correspond.model.OPERATIONS *= ('read', 'listen', 'send', 'edit', 'react', 'upload', 'verify', 'audience', 'label', 'unlabel', 'close', 'reopen', 'conversations', 'search')*
 
 The operations, in the order capabilities and surfaces list them.
 
