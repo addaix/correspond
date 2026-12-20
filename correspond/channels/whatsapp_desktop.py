@@ -461,9 +461,20 @@ class WhatsAppDesktop:
 
     @property
     def excluded(self) -> frozenset[str]:
-        """The chats this channel (or account) never reads: JIDs and name slugs, from ``exclude_chats``."""
-        text = self._setting("exclude_chats") or ""
-        return frozenset(p.strip() for p in text.split(",") if p.strip())
+        """The chats this channel (or account) never reads: JIDs and name slugs, from ``exclude_chats``.
+
+        A list (the config file's form) or a comma-separated string (the environment's).
+        Anything else raises rather than read every chat.
+        """
+        value = self._setting("exclude_chats") or ""
+        if isinstance(value, str):
+            value = value.split(",")
+        if not isinstance(value, (list, tuple)) or not all(isinstance(p, str) for p in value):
+            raise ChannelError(
+                f"exclude_chats must be a list of chat ids or name slugs, not {value!r}",
+                kind="validation",
+            )
+        return frozenset(p.strip() for p in value if p.strip())
 
     def _chats(self, db: sqlite3.Connection, ref: ConversationRef) -> list[tuple]:
         """``(Z_PK, jid, name, session type)`` of the chats ``ref`` names; an excluded chat is not there."""

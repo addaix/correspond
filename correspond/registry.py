@@ -678,7 +678,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             Setting(
                 key="exclude_chats",
                 env="CORRESPOND_WHATSAPP_DESKTOP_EXCLUDE_CHATS",
-                what="chats never read, listed or searched: JIDs or names as slugs, comma-separated (keep it in the config file on this Mac, never in a repository)",
+                what="chats never read, listed or searched: JIDs or names as slugs, a list in the config file (comma-separated in the environment); keep it on this Mac, never in a repository",
             ),
             Setting(
                 key="system",

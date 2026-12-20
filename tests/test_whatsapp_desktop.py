@@ -710,3 +710,12 @@ def test_the_tools_say_what_awaits_a_reply_and_search_the_channel(store, config_
         assert tools.capabilities("wa")["ok"]
     finally:
         registry.unregister_channel("wa")
+
+
+def test_exclusions_may_be_a_list_and_anything_else_is_refused(store, monkeypatch):
+    desktop = WhatsAppDesktop(store=store)
+    monkeypatch.setattr(desktop, "_setting", lambda key: [ADA, " "] if key == "exclude_chats" else None)
+    assert desktop.excluded == frozenset({ADA})
+    monkeypatch.setattr(desktop, "_setting", lambda key: 3 if key == "exclude_chats" else None)
+    with pytest.raises(ChannelError, match="exclude_chats"):
+        desktop.excluded
