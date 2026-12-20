@@ -77,6 +77,7 @@ from correspond.model import (
     Authenticity,
     Capabilities,
     ConversationRef,
+    ConversationSummary,
     Draft,
     Event,
     Message,
@@ -91,6 +92,8 @@ __all__ = [
     "AudienceReader",
     "Channel",
     "Closer",
+    "ConversationLister",
+    "Searcher",
     "Editor",
     "Labeler",
     "Listener",
@@ -106,6 +109,7 @@ __all__ = [
     "audience",
     "capabilities",
     "close",
+    "conversations",
     "edit",
     "get_channel",
     "implemented",
@@ -116,7 +120,9 @@ __all__ = [
     "read",
     "reopen",
     "replies",
+    "search",
     "send",
+    "unanswered",
     "unlabel",
     "upload",
     "verify",
@@ -287,6 +293,29 @@ class WebhookManager(Protocol):
     ) -> SendResult: ...
 
 
+@runtime_checkable
+class ConversationLister(Protocol):
+    """The channel's conversations, most recently active first, each with its last message."""
+
+    def list_conversations(
+        self, *, limit: int | None = None
+    ) -> Iterable[ConversationSummary]: ...
+
+
+@runtime_checkable
+class Searcher(Protocol):
+    """The channel's own search over its messages (``ref``: one conversation, or the channel's every-conversation reference), newest first."""
+
+    def search(
+        self,
+        ref: ConversationRef,
+        query: str,
+        *,
+        since: datetime | None = None,
+        limit: int | None = None,
+    ) -> Iterable[Message]: ...
+
+
 #: Operation name → the protocol an adapter implements to have it.
 PROTOCOLS: dict[str, type] = {
     "read": Reader,
@@ -301,6 +330,8 @@ PROTOCOLS: dict[str, type] = {
     "unlabel": Unlabeler,
     "close": Closer,
     "reopen": Reopener,
+    "conversations": ConversationLister,
+    "search": Searcher,
 }
 
 
@@ -458,6 +489,56 @@ def read(
     """The messages of a conversation, oldest first (``limit`` keeps the most recent ones)."""
     adapter, ref = _adapter_for(ref, "read", registry)
     return list(adapter.read(ref, since=parse_since(since), limit=limit))
+
+
+def conversations(
+    channel: str,
+    *,
+    limit: int | None = None,
+    registry: Mapping[str, Any] | None = None,
+) -> list[ConversationSummary]:
+    """A channel's conversations, most recently active first, each with its last message."""
+    adapter = get_channel(channel, registry=registry)
+    if not isinstance(adapter, ConversationLister):
+        raise NotSupported("conversations", adapter.name)
+    return list(adapter.list_conversations(limit=limit))
+
+
+def unanswered(
+    channel: str,
+    *,
+    since: str | datetime | None = None,
+    limit: int | None = None,
+    groups: bool = False,
+    registry: Mapping[str, Any] | None = None,
+) -> list[ConversationSummary]:
+    """The conversations whose last message a person wrote is not the operator's
+    (:attr:`ConversationSummary.awaiting_reply`), most recent first: only those active since
+    ``since``, and groups only with ``groups``."""
+    since = parse_since(since)
+    found = [
+        s
+        for s in conversations(channel, registry=registry)
+        if s.awaiting_reply
+        and (groups or s.ref.kind != "group")
+        and (since is None or s.last.sent_at >= since)
+    ]
+    return found[:limit] if limit else found
+
+
+def search(
+    ref: str | ConversationRef,
+    query: str,
+    *,
+    since: str | datetime | None = None,
+    limit: int | None = None,
+    registry: Mapping[str, Any] | None = None,
+) -> list[Message]:
+    """The channel's own search (not correspond's local copies): messages holding every word of ``query``, newest first."""
+    if not (query or "").strip():
+        raise InvalidRef(str(ref), "a search needs at least one word")
+    adapter, ref = _adapter_for(ref, "search", registry)
+    return list(adapter.search(ref, query, since=parse_since(since), limit=limit))
 
 
 def _committing(

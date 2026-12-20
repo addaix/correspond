@@ -48,7 +48,7 @@ import shutil
 import sqlite3
 import tempfile
 import unicodedata
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -66,6 +66,7 @@ from correspond.model import (
     Capabilities,
     ChannelIdentity,
     ConversationRef,
+    ConversationSummary,
     Event,
     Grade,
     HistoryDepth,
@@ -103,6 +104,8 @@ EDIT_WATCH_MAX = 2000
 JID_RE = re.compile(
     r"^[0-9A-Za-z._:-]{1,64}@(s\.whatsapp\.net|g\.us|lid|broadcast|newsletter)$"
 )
+#: How many messages a search returns when no limit is given.
+SEARCH_LIMIT = 20
 #: ZWACHATSESSION.ZSESSIONTYPE: 0 a person, 1 a group, 2 status, 3 status, 5 a channel.
 GROUP_SESSION = 1
 #: What each of those sessions is between: a person's chat is one-to-one, a group is a group;
@@ -335,6 +338,8 @@ class WhatsAppDesktop:
             read=Support.FULL,
             listen=Support.PARTIAL,
             audience=Support.PARTIAL,
+            conversations=Support.FULL,
+            search=Support.PARTIAL,
             history_depth=HistoryDepth.FULL,
             listen_modes=("poll",),
             grades=(Grade.PLATFORM,),
@@ -353,6 +358,8 @@ class WhatsAppDesktop:
                 "each read copies the store (tens of MB) to a temporary folder and deletes it after; within one subscriptions sync one copy serves every subscription, is made again only when the store changes, and is deleted before any rule's command runs; the live store is never opened",
                 "listen also reports a message edited (message.updated, edited_at the time the poll saw it) or deleted for everyone (message.deleted: a stored copy keeps the original words) within three days of being sent (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed",
                 "system rows (group events, notices) are left out unless the system setting is true",
+                "conversations lists every person's and group's chat, most recently active first, with its unread count and its last message a person wrote; search finds messages whose text holds every word (a substring match, case ignored for ASCII letters), newest first",
+                "exclude_chats (JIDs or names as slugs, comma-separated) hides chats from every read, listing and search, as if they did not exist; declare an account (`[accounts.<name>] channel = \"whatsapp-desktop\"`) to give one audience its own list",
                 "what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted",
                 "the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked",
             ),
@@ -452,12 +459,23 @@ class WhatsAppDesktop:
             kind="auth",
         )
 
+    @property
+    def excluded(self) -> frozenset[str]:
+        """The chats this channel (or account) never reads: JIDs and name slugs, from ``exclude_chats``."""
+        text = self._setting("exclude_chats") or ""
+        return frozenset(p.strip() for p in text.split(",") if p.strip())
+
     def _chats(self, db: sqlite3.Connection, ref: ConversationRef) -> list[tuple]:
-        """``(Z_PK, jid, name, session type)`` of the chats ``ref`` names."""
-        rows = db.execute(
-            "select Z_PK, ZCONTACTJID, ZPARTNERNAME, ZSESSIONTYPE from ZWACHATSESSION"
-            " where coalesce(ZREMOVED, 0) = 0"
-        ).fetchall()
+        """``(Z_PK, jid, name, session type)`` of the chats ``ref`` names; an excluded chat is not there."""
+        excluded = self.excluded
+        rows = [
+            r
+            for r in db.execute(
+                "select Z_PK, ZCONTACTJID, ZPARTNERNAME, ZSESSIONTYPE from ZWACHATSESSION"
+                " where coalesce(ZREMOVED, 0) = 0"
+            ).fetchall()
+            if not excluded or (r[1] not in excluded and slug(r[2] or "") not in excluded)
+        ]
         if ref.id == ALL_CHATS:
             return [r for r in rows if r[3] in PERSON_AND_GROUP_SESSIONS]
         if JID_RE.match(ref.id):
@@ -603,11 +621,17 @@ class WhatsAppDesktop:
         up_to_pk: int | None = None,
         newest: int | None = None,
         first: int | None = None,
+        words: Iterable[str] = (),
+        people_only: bool = False,
     ) -> list[tuple]:
         where = [f"m.ZCHATSESSION in ({','.join('?' * len(chats))})"]
         params: list[Any] = [c[0] for c in chats]
         if not chats:
             return []
+        for word in words:
+            escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            where.append("m.ZTEXT like ? escape '\\'")
+            params.append(f"%{escaped}%")
         if since is not None:
             where.append("m.ZMESSAGEDATE >= ?")
             params.append(since.timestamp() - APPLE_EPOCH)
@@ -617,7 +641,7 @@ class WhatsAppDesktop:
         if up_to_pk is not None:
             where.append("m.Z_PK <= ?")
             params.append(up_to_pk)
-        if not self.system:
+        if people_only or not self.system:
             where.append(f"m.ZMESSAGETYPE not in ({','.join(map(str, SYSTEM_TYPES))})")
         sql = _MESSAGES_SQL + (" where " + " and ".join(where) if where else "")
         if newest:
@@ -644,6 +668,51 @@ class WhatsAppDesktop:
             rows = self._rows(db, chats, since=since, newest=limit)
             messages = [self._message(r, names, asked=_asked(ref)) for r in rows]
         return window(messages, since=since, limit=limit)
+
+    def list_conversations(self, *, limit: int | None = None) -> list[ConversationSummary]:
+        """Every person's and group's chat (the excluded ones left out), most recently active first, each with its last message a person wrote."""
+        with self._open() as db:
+            chats = self._chats(db, self.parse_ref(ALL_CHATS))
+            names = self._names(db)
+            unread = _unread_counts(db)
+            found = []
+            for chat in chats:
+                rows = self._rows(db, [chat], newest=1, people_only=True)
+                last = self._message(rows[0], names) if rows else None
+                pk, jid, title, session = chat
+                found.append(
+                    ConversationSummary(
+                        ref=ConversationRef(
+                            channel=self.name,
+                            id=jid or str(pk),
+                            kind="group" if session == GROUP_SESSION else "chat",
+                            audience=_chat_audience(session, jid),
+                        ),
+                        title=title or None,
+                        last_at=last.sent_at if last else None,
+                        unread=unread.get(pk),
+                        last=last,
+                    )
+                )
+        never = datetime.fromtimestamp(0, tz=timezone.utc)
+        found.sort(key=lambda s: s.last_at or never, reverse=True)
+        return found[:limit] if limit else found
+
+    def search(
+        self,
+        ref: ConversationRef,
+        query: str,
+        *,
+        since: datetime | None = None,
+        limit: int | None = None,
+    ) -> list[Message]:
+        """Messages of ``ref`` (every chat for ``*``) whose text holds every word of ``query``, newest first."""
+        words = query.split()
+        with self._open() as db:
+            chats = self._chats(db, ref)
+            names = self._names(db)
+            rows = self._rows(db, chats, since=since, newest=limit or SEARCH_LIMIT, words=words)
+            return [self._message(r, names, asked=_asked(ref)) for r in rows]
 
     def poll(
         self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
@@ -784,6 +853,17 @@ class WhatsAppDesktop:
                 f"{len(readers)} active member(s) of the group in the app's store",
             ),
         )
+
+
+def _unread_counts(db: sqlite3.Connection) -> dict[int, int]:
+    """Each chat's unread count as the app keeps it, when its store has the column."""
+    columns = {r[1] for r in db.execute("pragma table_info(ZWACHATSESSION)")}
+    if "ZUNREADCOUNT" not in columns:
+        return {}
+    return {
+        pk: int(count or 0)
+        for pk, count in db.execute("select Z_PK, ZUNREADCOUNT from ZWACHATSESSION")
+    }
 
 
 def _signature_of(row: tuple) -> str:

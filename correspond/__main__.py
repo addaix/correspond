@@ -49,6 +49,23 @@ HELP = {
         },
         "limit": {"help": "keep the most recent N messages"},
     },
+    "conversations": {
+        "channel": {"help": "a channel or account name, e.g. whatsapp-desktop"},
+        "limit": {"help": "at most N conversations (default 30)"},
+        "unread": {"help": "only conversations with unread messages"},
+    },
+    "unanswered": {
+        "channel": {"help": "a channel or account name, e.g. whatsapp-desktop"},
+        "since": {"help": "only conversations active since this ISO 8601 time or age (default 14d)"},
+        "limit": {"help": "at most N conversations (default 20)"},
+        "groups": {"help": "include group conversations"},
+    },
+    "search-channel": {
+        "ref": {"help": "where to search: one conversation, or <channel>:* for all of them"},
+        "query": {"help": "the words every message found must hold"},
+        "since": {"help": "only messages at or after this ISO 8601 time or age (30d)"},
+        "limit": {"help": "at most N messages (default 20)"},
+    },
     "save-attachments": {
         "ref": _REF,
         "out": {"help": "the folder to write the files into (made if missing)"},
