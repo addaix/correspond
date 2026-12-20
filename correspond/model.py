@@ -60,6 +60,7 @@ __all__ = [
     "Capabilities",
     "ChannelIdentity",
     "ConversationRef",
+    "ConversationSummary",
     "Draft",
     "Event",
     "Grade",
@@ -86,6 +87,8 @@ OPERATIONS = (
     "unlabel",
     "close",
     "reopen",
+    "conversations",
+    "search",
 )
 #: Whose name a write goes out under.
 ACTS_AS = ("bot", "user", "app", "service")
@@ -622,6 +625,45 @@ class Event:
         )
 
 
+# ---------------------------------------------------------------------- conversations
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConversationSummary:
+    """One conversation as a channel lists it: its reference, its title, when it was last
+    active, how many messages are unread (``None`` when the channel does not say), and its
+    last message that a person wrote (the channel's own notices left out), or ``None``.
+
+    ``awaiting_reply`` is the rule behind ``unanswered``: the last message is someone
+    else's. It cannot see an answer given elsewhere (another channel, in person) or a
+    reaction, so it errs towards showing a conversation, never towards hiding one.
+    """
+
+    ref: ConversationRef
+    title: str | None = None
+    last_at: datetime | None = None
+    unread: int | None = None
+    last: Message | None = None
+
+    @property
+    def awaiting_reply(self) -> bool:
+        """Whether the last message a person wrote here is not the operator's."""
+        return self.last is not None and not self.last.author.is_self
+
+    def to_dict(self) -> dict:
+        """JSON-ready."""
+        return {
+            "ref": self.ref.encoded,
+            "kind": self.ref.kind,
+            "audience": self.ref.audience,
+            "title": self.title,
+            "last_at": format_time(self.last_at) if self.last_at else None,
+            "unread": self.unread,
+            "awaiting_reply": self.awaiting_reply,
+            "last": self.last.to_dict() if self.last else None,
+        }
+
+
 # ---------------------------------------------------------------------- capabilities
 
 
@@ -644,7 +686,9 @@ class Capabilities:
     One ``Support`` per operation in :data:`OPERATIONS` (``audience``: can the channel say
     who reads a conversation; ``label`` / ``unlabel``: can labels be added to or removed
     from a conversation, apart from its opening send; ``close`` / ``reopen``: can a
-    conversation be settled, and unsettled), plus five features of writing:
+    conversation be settled, and unsettled; ``conversations``: can the channel list its
+    conversations with their last message; ``search``: can the channel search its own
+    messages, as opposed to correspond's local copies), plus five features of writing:
     ``initiate`` (can a write start a conversation; Telegram bots cannot), ``reply``
     (can a draft answer a specific message), ``priority``, ``cc`` (can a draft copy
     further recipients, ``Draft.cc`` and ``Draft.bcc``), and ``notify`` (can the writer
@@ -674,6 +718,8 @@ class Capabilities:
     unlabel: Support = Support.NONE
     close: Support = Support.NONE
     reopen: Support = Support.NONE
+    conversations: Support = Support.NONE
+    search: Support = Support.NONE
     initiate: Support = Support.NONE
     reply: Support = Support.NONE
     priority: Support = Support.NONE

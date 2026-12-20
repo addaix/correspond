@@ -661,6 +661,10 @@ CHANNELS: tuple[ChannelInfo, ...] = (
     ),
     ChannelInfo(
         name="whatsapp-desktop",
+        accounts=True,
+        account_notes=(
+            "an account reads the same store as whatsapp-desktop under its own settings, so one audience can be given its own exclude_chats",
+        ),
         summary="WhatsApp, read only, from the WhatsApp app on this Mac: a copy of its local store, every chat with sender names and media references; nothing sent, no linked device",
         factory="correspond.channels.whatsapp_desktop:WhatsAppDesktop",
         platforms=("darwin",),
@@ -670,6 +674,11 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 env="CORRESPOND_WHATSAPP_DESKTOP_STORE",
                 what="the folder holding the app's ChatStorage.sqlite",
                 default="~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared",
+            ),
+            Setting(
+                key="exclude_chats",
+                env="CORRESPOND_WHATSAPP_DESKTOP_EXCLUDE_CHATS",
+                what="chats never read, listed or searched: JIDs or names as slugs, a list in the config file (comma-separated in the environment); keep it on this Mac, never in a repository",
             ),
             Setting(
                 key="system",

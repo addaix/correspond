@@ -612,3 +612,138 @@ def test_a_row_revoked_before_the_first_sync_is_neither_stored_nor_queued(store)
     _edit(store, "update ZWAMESSAGE set ZMESSAGETYPE = 14, ZTEXT = null where Z_PK = 8")
     subs.sync(stores=stores, registry=registry, process=False)
     assert all(item["message"]["id"] != "S8" for item in subs.pending("all", stores=stores))
+
+
+# ------------------------------------------------- conversations, unanswered, search
+
+
+def test_conversations_newest_first_with_the_last_message_a_person_wrote(store):
+    adapter = WhatsAppDesktop(store=store, system=True)
+    found = adapter.list_conversations()
+    assert [(s.ref.id, s.title) for s in found] == [
+        (ADA, "Ada Example"),
+        (GROUP, "Book Club!"),  # its system row (S6) is newer, but nobody wrote it
+        (GARDEN, "Gardening"),
+    ]
+    ada, club, garden = found
+    assert ada.last.text == "new one to one" and ada.awaiting_reply
+    assert club.last.text == "a caption" and club.ref.kind == "group"
+    assert garden.last is None and not garden.awaiting_reply and garden.last_at is None
+    assert ada.unread is None  # this store has no unread column
+    assert adapter.list_conversations(limit=1) == found[:1]
+
+
+def test_unanswered_leaves_out_groups_unless_asked_and_honours_since(store):
+    from correspond import ops
+
+    registry = {"whatsapp-desktop": WhatsAppDesktop(store=store)}
+    ids = lambda found: [s.ref.id for s in found]  # noqa: E731
+    assert ids(ops.unanswered("whatsapp-desktop", registry=registry)) == [ADA]
+    assert ids(ops.unanswered("whatsapp-desktop", groups=True, registry=registry)) == [ADA, GROUP]
+    assert ids(ops.unanswered("whatsapp-desktop", groups=True, since="3d", registry=registry)) == [ADA]
+
+
+def test_the_unread_count_is_read_when_the_store_keeps_it(store):
+    db = sqlite3.connect(store / CHATS_DB)
+    db.execute("alter table ZWACHATSESSION add column ZUNREADCOUNT integer")
+    db.execute("update ZWACHATSESSION set ZUNREADCOUNT = 2 where Z_PK = 2")
+    db.commit()
+    db.close()
+    counts = {s.ref.id: s.unread for s in WhatsAppDesktop(store=store).list_conversations()}
+    assert counts == {ADA: 2, GROUP: 0, GARDEN: 0}
+
+
+def test_search_matches_every_word_newest_first(store):
+    adapter = WhatsAppDesktop(store=store)
+    every = adapter.parse_ref("*")
+    assert [m.text for m in adapter.search(every, "hello")] == ["hello from cora", "hello from bram"]
+    assert [m.text for m in adapter.search(every, "FROM cora")] == ["hello from cora"]
+    assert [m.text for m in adapter.search(adapter.parse_ref(ADA), "one")] == ["new one to one", "old one to one"]
+    assert adapter.search(every, "one", since=parse_since("3d")) [0].text == "new one to one"
+    assert len(adapter.search(every, "one", since=parse_since("3d"))) == 1
+    assert adapter.search(every, "%") == [] and adapter.search(every, "hello", limit=1)[0].text == "hello from cora"
+
+
+def test_an_excluded_chat_is_never_read_listed_or_searched(store, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_WHATSAPP_DESKTOP_EXCLUDE_CHATS", f"{ADA}, gardening")
+    adapter = WhatsAppDesktop(store=store)
+    assert [s.ref.id for s in adapter.list_conversations()] == [GROUP]
+    with pytest.raises(InvalidRef):
+        adapter.read(adapter.parse_ref(ADA))
+    with pytest.raises(InvalidRef):
+        adapter.read(adapter.parse_ref("ada-example"))
+    assert adapter.search(adapter.parse_ref("*"), "one") == []
+    assert all(m.conversation.id == GROUP for m in adapter.read(adapter.parse_ref("*")))
+
+
+def test_an_account_has_its_own_exclusions(store, config_file):
+    from correspond import ops, registry
+
+    config_file(
+        f'''[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\nexclude_chats = "{ADA}"\n'''
+    )
+    built = registry.build_registry()
+    assert [s.ref.encoded for s in ops.conversations("wa", registry=built)] == [
+        f"wa:{GROUP}",
+        f"wa:{GARDEN}",
+    ]
+    built["whatsapp-desktop"]._store = store  # the channel itself excludes nothing
+    assert ADA in [s.ref.id for s in ops.conversations("whatsapp-desktop", registry=built)]
+
+
+def test_the_tools_say_what_awaits_a_reply_and_search_the_channel(store, config_file):
+    from correspond import registry, tools
+
+    config_file(f'''[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\n''')
+    registry.register_channel(WhatsAppDesktop(name="wa"), name="wa", replace=True)
+    try:
+        waiting = tools.unanswered("wa")
+        assert waiting["ok"] and waiting["count"] == 1
+        assert waiting["conversations"][0]["ref"] == f"wa:{ADA}"
+        assert f"wa:{ADA} | Ada Example | chat" in waiting["text"] and "new one to one" in waiting["text"]
+        listed = tools.conversations("wa", limit=2)
+        assert [c["ref"] for c in listed["conversations"]] == [f"wa:{ADA}", f"wa:{GROUP}"]
+        found = tools.search_channel("wa:*", "hello")
+        assert found["ok"] and found["count"] == 2 and "Book Club!" in found["text"]
+        empty = tools.search_channel("wa:*", "  ")
+        assert not empty["ok"]
+        assert tools.capabilities("wa")["ok"]
+    finally:
+        registry.unregister_channel("wa")
+
+
+def test_exclusions_may_be_a_list_and_anything_else_is_refused(store, monkeypatch):
+    desktop = WhatsAppDesktop(store=store)
+    monkeypatch.setattr(desktop, "_setting", lambda key: [ADA, " "] if key == "exclude_chats" else None)
+    assert desktop.excluded == frozenset({ADA})
+    monkeypatch.setattr(desktop, "_setting", lambda key: 3 if key == "exclude_chats" else None)
+    with pytest.raises(ChannelError, match="exclude_chats"):
+        desktop.excluded
+
+
+def test_an_exclusion_that_names_no_chat_stops_every_read(store, monkeypatch):
+    """A group renamed by a member would otherwise slip out of its slug exclusion."""
+    desktop = WhatsAppDesktop(store=store)
+    monkeypatch.setattr(
+        desktop, "_setting", lambda key: ["the-old-name"] if key == "exclude_chats" else None
+    )
+    for read in (
+        lambda: desktop.read(desktop.parse_ref("*")),
+        lambda: desktop.list_conversations(),
+        lambda: desktop.search(desktop.parse_ref("*"), "hello"),
+    ):
+        with pytest.raises(ChannelError, match="exclude_chats") as raised:
+            read()
+        assert "the-old-name" not in str(raised.value)  # the list itself stays private
+
+
+def test_a_name_finds_only_people_and_groups(store):
+    db = sqlite3.connect(store / CHATS_DB)
+    db.execute("insert into ZWACHATSESSION values (6, '1234@broadcast', 'Book Club List', 3, 0)")
+    db.commit()
+    db.close()
+    desktop = WhatsAppDesktop(store=store)
+    (latest,) = desktop.read(desktop.parse_ref("book-club"), limit=1)
+    assert latest.conversation.id == GROUP  # the broadcast list's name never matches
+    with pytest.raises(InvalidRef):
+        desktop.read(desktop.parse_ref("book-club-list"))
