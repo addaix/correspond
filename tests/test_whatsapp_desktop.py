@@ -719,3 +719,31 @@ def test_exclusions_may_be_a_list_and_anything_else_is_refused(store, monkeypatc
     monkeypatch.setattr(desktop, "_setting", lambda key: 3 if key == "exclude_chats" else None)
     with pytest.raises(ChannelError, match="exclude_chats"):
         desktop.excluded
+
+
+def test_an_exclusion_that_names_no_chat_stops_every_read(store, monkeypatch):
+    """A group renamed by a member would otherwise slip out of its slug exclusion."""
+    desktop = WhatsAppDesktop(store=store)
+    monkeypatch.setattr(
+        desktop, "_setting", lambda key: ["the-old-name"] if key == "exclude_chats" else None
+    )
+    for read in (
+        lambda: desktop.read(desktop.parse_ref("*")),
+        lambda: desktop.list_conversations(),
+        lambda: desktop.search(desktop.parse_ref("*"), "hello"),
+    ):
+        with pytest.raises(ChannelError, match="exclude_chats") as raised:
+            read()
+        assert "the-old-name" not in str(raised.value)  # the list itself stays private
+
+
+def test_a_name_finds_only_people_and_groups(store):
+    db = sqlite3.connect(store / CHATS_DB)
+    db.execute("insert into ZWACHATSESSION values (6, '1234@broadcast', 'Book Club List', 3, 0)")
+    db.commit()
+    db.close()
+    desktop = WhatsAppDesktop(store=store)
+    (latest,) = desktop.read(desktop.parse_ref("book-club"), limit=1)
+    assert latest.conversation.id == GROUP  # the broadcast list's name never matches
+    with pytest.raises(InvalidRef):
+        desktop.read(desktop.parse_ref("book-club-list"))

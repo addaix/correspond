@@ -477,23 +477,38 @@ class WhatsAppDesktop:
         return frozenset(p.strip() for p in value if p.strip())
 
     def _chats(self, db: sqlite3.Connection, ref: ConversationRef) -> list[tuple]:
-        """``(Z_PK, jid, name, session type)`` of the chats ``ref`` names; an excluded chat is not there."""
+        """``(Z_PK, jid, name, session type)`` of the chats ``ref`` names; an excluded chat is not there.
+
+        A name (``*``, a slug, part of one) finds only one-to-one and group chats; a JID finds
+        the session it names. Exclusions fail closed: an ``exclude_chats`` entry that names no
+        chat (a renamed group, a typo) stops every read rather than let that chat through
+        under its new name.
+        """
         excluded = self.excluded
+        every = db.execute(
+            "select Z_PK, ZCONTACTJID, ZPARTNERNAME, ZSESSIONTYPE from ZWACHATSESSION"
+            " where coalesce(ZREMOVED, 0) = 0"
+        ).fetchall()
+        if excluded:
+            known = {r[1] for r in every} | {slug(r[2] or "") for r in every}
+            if missing := sorted(excluded - known):
+                raise ChannelError(
+                    f"exclude_chats names {len(missing)} chat(s) that no chat on this Mac has"
+                    " (renamed, or mistyped); nothing is read until the list is fixed."
+                    " Prefer JIDs, which a rename does not change",
+                    kind="permission",
+                )
         rows = [
-            r
-            for r in db.execute(
-                "select Z_PK, ZCONTACTJID, ZPARTNERNAME, ZSESSIONTYPE from ZWACHATSESSION"
-                " where coalesce(ZREMOVED, 0) = 0"
-            ).fetchall()
-            if not excluded or (r[1] not in excluded and slug(r[2] or "") not in excluded)
+            r for r in every if r[1] not in excluded and slug(r[2] or "") not in excluded
         ]
+        named = [r for r in rows if r[3] in PERSON_AND_GROUP_SESSIONS]
         if ref.id == ALL_CHATS:
-            return [r for r in rows if r[3] in PERSON_AND_GROUP_SESSIONS]
+            return named
         if JID_RE.match(ref.id):
             found = [r for r in rows if r[1] == ref.id]
         else:
-            found = [r for r in rows if slug(r[2]) == ref.id] or [
-                r for r in rows if ref.id in slug(r[2])
+            found = [r for r in named if slug(r[2]) == ref.id] or [
+                r for r in named if ref.id in slug(r[2])
             ]
         if not found:
             raise InvalidRef(ref.encoded, "no chat on this Mac has that JID or name")

@@ -6,8 +6,10 @@
 # It serves the correspond account `wa`, which the machine's correspond config declares:
 #
 #   [accounts.wa]
-#   channel = "whatsapp-desktop"     # or another WhatsApp channel: the name stays `wa`
-#   exclude_chats = "..."            # chats this audience never sees (JIDs or name slugs)
+#   channel = "whatsapp-desktop"     # the one WhatsApp channel that honours exclude_chats
+#   exclude_chats = ["..."]          # chats this audience never sees: JIDs (a person may have
+#                                    # two: a phone JID and a lid JID), or name slugs; an entry that
+#                                    # names no chat stops every read
 #
 # Every rule withholds its arguments from the gate's log (search words and chat references
 # name the people written to); the log keeps the rule's words and the arguments' length.

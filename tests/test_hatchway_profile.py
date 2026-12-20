@@ -121,3 +121,26 @@ def test_hatchway_loads_it_and_its_gate_refuses_every_write():
         "whatsapp chats --limit 500",
     ):
         assert not policy.decide(request, profile).allowed, request
+
+
+@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["tool"])
+def test_what_the_gate_runs_parses_with_correspond_s_command_line(rule, monkeypatch):
+    """The argv hatchway's gate builds (its `--` before positionals included), not ours."""
+    import dataclasses
+    import shlex
+
+    policy = pytest.importorskip("hatchway.policy")
+    if "withhold" not in {f.name for f in dataclasses.fields(policy.Rule)}:
+        pytest.skip("this hatchway predates withhold")
+    profile = policy.Profile.from_dict(
+        tomllib.loads(WHATSAPP.read_text(encoding="utf-8")), name="whatsapp-read"
+    )
+    rest = _sample(rule)[len(rule["argv"]) :]
+    if rule["tool"] == "whatsapp_search":
+        rest[-1] = "tax return"  # several words, one argument
+    decided = policy.decide(shlex.join([*rule["match"], *rest]), profile)
+    assert decided.allowed, decided.reason
+    argv = list(decided.argv)
+    assert argv[0] == "correspond"
+    seen = _parsed(argv[1:], monkeypatch)
+    assert seen["tool"] == argv[1].replace("-", "_")
