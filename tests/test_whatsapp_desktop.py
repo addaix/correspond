@@ -680,7 +680,7 @@ def test_an_account_has_its_own_exclusions(store, config_file):
     from correspond import ops, registry
 
     config_file(
-        f'[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\nexclude_chats = "{ADA}"\n'
+        f'''[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\nexclude_chats = "{ADA}"\n'''
     )
     built = registry.build_registry()
     assert [s.ref.encoded for s in ops.conversations("wa", registry=built)] == [
@@ -694,7 +694,7 @@ def test_an_account_has_its_own_exclusions(store, config_file):
 def test_the_tools_say_what_awaits_a_reply_and_search_the_channel(store, config_file):
     from correspond import registry, tools
 
-    config_file(f'[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\n')
+    config_file(f'''[accounts.wa]\nchannel = "whatsapp-desktop"\nstore = '{store}'\n''')
     registry.register_channel(WhatsAppDesktop(name="wa"), name="wa", replace=True)
     try:
         waiting = tools.unanswered("wa")
