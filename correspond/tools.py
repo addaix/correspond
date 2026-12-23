@@ -1781,9 +1781,10 @@ def set_rule(
     subscription: str | None = None,
     at_most: str | None = None,
     tell: str | None = None,
+    own: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A command or event needs one (or the config's `tell`, or `none`). A message whose sender check failed is never acted on, and a command or event takes proven senders only, unless `match` names a `grade`: the others are held as pending. Without an action, an agent takes them with `pending` and settles them with `done`."""
+    """Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A command or event needs one (or the config's `tell`, or `none`). A message whose sender check failed is never acted on, and a command or event takes proven senders only, unless `match` names a `grade`: the others are held as pending. Your own messages set no action off unless `own`. Without an action, an agent takes them with `pending` and settles them with `done`."""
     acts = bool(command or emit)
     if acts:
         tell = _subs().tell_target(tell)
@@ -1799,6 +1800,7 @@ def set_rule(
         at_most=at_most,
         tell=tell,
         proven=acts,
+        own=own or not acts,
         stores=_local(data_dir),
     )
     return {

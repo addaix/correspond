@@ -415,34 +415,39 @@ def _addresses(message: EmailMessage, header: str) -> list[tuple[str, str]]:
     ]
 
 
-#: A quoted value that cannot hide anything: no space, ``;``, bracket, quote or backslash in it.
-_PLAIN_QUOTED_RE = re.compile(r'(?<=[\w-]=)"([^"\\;()\s]*)"')
-_QUOTED_REASON_RE = re.compile(r'\breason="[^"\\;()=]*"', re.I)
-
-
 def _dmarc(results: str) -> tuple[str, str]:
     """``(result, header.from)`` of the one DMARC clause of an Authentication-Results value (RFC 8601).
 
     The header repeats words the sender chose (the envelope address, a DKIM identity), so
     only a clause that *begins* with ``dmarc=`` counts, outside comments. Anything a sender
     could use to end a value early (a stray quote or backslash, brackets that do not match, a
-    second DMARC clause) makes the answer ``("unclear", "")``.
+    second DMARC clause, one inside a comment or quotes) makes the answer ``("unclear", "")``.
 
     >>> _dmarc("mx.example.net; spf=pass (ok) smtp.mailfrom=a@example.org; dmarc=pass (p=NONE) header.from=example.org")
     ('pass', 'example.org')
     >>> _dmarc("mx.example.net; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail header.from=example.org")
     ('fail', 'example.org')
     """
-    text = _PLAIN_QUOTED_RE.sub(r"\1", _QUOTED_REASON_RE.sub("", results))
-    if '"' in text or "\\" in text:
-        return "unclear", ""
-    plain, depth = [], 0
-    for char in text:
-        depth += (char == "(") - (char == ")" and depth > 0)
-        if char == ")" and not plain:
+    plain, hidden, depth, quoted = [], [], 0, False
+    for char in results:
+        if (
+            char == "\\"
+            or (char == '"' and depth)
+            or (char == ")" and not (depth or quoted))
+        ):
             return "unclear", ""
-        plain.append(char if depth == 0 and char != ")" else " ")
-    if depth or text.count("(") != text.count(")"):
+        if depth or quoted:
+            hidden.append(char)
+        if char == '"':
+            quoted = not quoted
+        elif quoted:  # nothing in a quoted value ends it, or looks like a clause
+            plain.append("_" if char in " ;=()" else char)
+        elif char in "()":
+            depth += 1 if char == "(" else -1
+            plain.append(" ")
+        else:
+            plain.append(" " if depth else char)
+    if depth or quoted or "dmarc=" in "".join(hidden).lower():
         return "unclear", ""
     clauses = [c.split() for c in "".join(plain).split(";")[1:]]
     found = [c for c in clauses if c and c[0].lower().startswith(("dmarc=", "dmarc/"))]

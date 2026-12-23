@@ -101,8 +101,8 @@ def _result(
         items=len(items),
         ok=ok,
         note=f"{note} {said}".rstrip(),
+        kept=note,
         retryable=retryable,
-        said=said,
     )
 
 
@@ -131,6 +131,7 @@ def run_command(rule: Any, items: list[dict], *, run: Callable[..., Any]):
             shell=True,
             input=payload,
             text=True,
+            errors="replace",  # what it prints is not worth running it again for
             capture_output=True,
             timeout=COMMAND_TIMEOUT_S,
         )
@@ -325,6 +326,7 @@ def emit(
                 argv,
                 input=json.dumps(data),
                 text=True,
+                errors="replace",
                 capture_output=True,
                 timeout=EMIT_TIMEOUT_S,
             )
@@ -333,13 +335,9 @@ def emit(
             failures.append(_result(rule, items, False, late))
             continue
         except (OSError, subprocess.SubprocessError) as error:
-            return _result(
-                rule,
-                items,
-                False,
-                f"its event was not handed over ({error}): install whenthen, or set {EMIT_COMMAND_KEY}",
-                retryable=False,
-            )
+            why = f"its event was not handed over ({error}): install whenthen, or set {EMIT_COMMAND_KEY}"
+            failures.append(_result(rule, items, False, why, retryable=False))
+            continue
         ok, retryable, why = _taken(proc, rule.emit)
         if not ok:
             said = _last_line(proc.stderr) if proc.returncode else ""

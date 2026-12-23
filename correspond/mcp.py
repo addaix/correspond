@@ -166,17 +166,21 @@ def _touches_an_acting_rule(tool: str, given: dict) -> dict | None:
     elif acting:  # it would add to, or take from, what such a rule is given
         try:
             if tool == "unsubscribe":
-                about = subs.find(given.get("name"), stores=stores)
-            else:
+                about = [subs.find(given.get("name"), stores=stores)]
+            else:  # both what it would become and what it is now
                 ref = subs.ops.parse_ref(given.get("ref"))
-                about = subs.Subscription(
-                    name=given.get("name") or subs.default_name(ref.encoded),
-                    ref=ref.encoded,
-                    context=given.get("context") or "",
+                name = given.get("name") or subs.default_name(ref.encoded)
+                about = [s for s in subs.subscriptions(stores=stores) if s.name == name]
+                about.append(
+                    subs.Subscription(
+                        name=name,
+                        ref=subs.stable_ref(ref).encoded,
+                        context=given.get("context") or "",
+                    )
                 )
         except Exception:  # noqa: BLE001 - the tool itself says what is wrong with the call
             return None
-        touched = [r for r in acting if r.follows(about)]
+        touched = [r for r in acting if any(r.follows(s) for s in about)]
     else:
         touched = []
     if not touched:

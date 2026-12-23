@@ -1,5 +1,6 @@
 """Listening: which route each channel has, each subscription at its own pace, and what a rule does with what came."""
 
+import dataclasses
 import json
 import os
 import socket
@@ -18,7 +19,7 @@ from correspond.channels.gdrive import GoogleDrive
 from correspond.channels.mail import Email
 from correspond.errors import ChannelError, CorrespondError, NotSupported
 from correspond.listening import LISTEN_KINDS, ROUTES, built, describe
-from correspond.model import Support
+from correspond.model import Event, Support
 from correspond.testing import FakeChannel, demo_channel, demo_message
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
@@ -521,6 +522,161 @@ def test_a_new_rule_does_not_inherit_what_was_queued_for_an_old_one():
     assert ran == [] and "1 item(s) are held" in report.waiting["w"]
 
 
+@pytest.mark.parametrize("sent_at", ["1970-01-01T00:00:00Z", "2020-01-01T00:00:00Z"])
+def test_a_message_with_a_wrong_date_is_still_news(sent_at):
+    class Listens(FakeChannel):
+        def poll(self, ref, *, cursor=None, limit=None):
+            seen = int(cursor or 0)
+            for n, message in enumerate(self.conversations[ref.id][seen:], seen + 1):
+                yield Event(kind="message.created", channel=self.name, delivery_id=str(n),
+                            cursor=str(n), message=message)  # fmt: skip
+
+    reg, stores, ran, sync = _acting()
+    reg["fake"] = Listens("fake", conversations=reg["fake"].conversations)
+    sync()  # read to its end: from here on, whatever comes is new
+    _later(reg["fake"], "from a clock that is wrong")
+    thread = reg["fake"].conversations["example/demo"]
+    thread[-1] = dataclasses.replace(thread[-1], sent_at=subs.parse_time(sent_at))
+    sync()
+    assert len(ran) == 1
+
+
+def test_what_is_left_out_as_older_than_the_rule_is_said():
+    reg, stores = _world()
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=reg)
+    subs.watch(
+        "fake:example/demo", name="w", notify="bell:me", stores=stores, registry=reg
+    )
+    report = subs.sync(stores=stores, registry=reg)
+    assert reg["bell"].sent == [] and "dated before it was set" in str(
+        report.results[0].notes
+    )
+
+
+def test_a_limit_does_not_turn_the_backlog_into_news(drive):
+    reg, stores = (
+        {"gdrive": GoogleDrive(drive=drive), "bell": FakeChannel("bell")},
+        subs.memory_stores(),
+    )
+    subs.watch(
+        f"gdrive:{FOLDER}", name="w", notify="bell:me", stores=stores, registry=reg
+    )
+    for _ in range(4):
+        subs.sync(stores=stores, registry=reg, limit=1)
+    assert reg["bell"].sent == [] and subs.pending(stores=stores) == []
+    drive.files["f-in"] = {**drive.files["f-old"], "id": "f-in", "title": "moved in.txt"}
+    subs.sync(stores=stores, registry=reg)  # an old file, new here
+    assert len(reg["bell"].sent) == 1
+
+
+def test_a_watch_set_again_keeps_its_own_items_and_a_new_one_does_not_inherit_them():
+    reg, stores = _world()
+    fails = lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="")  # noqa: E731
+    given = []
+
+    def works(command, **k):
+        given.extend(json.loads(k["input"])["items"])
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    def watch(**k):
+        subs.watch("fake:example/demo", name="w", command="x", tell="none", at_most="1m",
+                   stores=stores, registry=reg, **k)  # fmt: skip
+
+    start = datetime.now(timezone.utc)
+    watch()
+    _later(reg["fake"], "hello")
+    subs.sync(stores=stores, registry=reg, run=fails, now=start)
+    time.sleep(1.1)  # times are kept to the second
+    watch(every="5m")
+    subs.sync(stores=stores, registry=reg, run=fails, now=start + timedelta(minutes=2))
+    assert subs.rule_history("w", stores=stores)[-1]["items"] == 1
+    subs.remove_rule("w", stores=stores)
+    watch()
+    report = subs.sync(
+        stores=stores, registry=reg, run=works, now=start + timedelta(minutes=9)
+    )
+    assert given == [] and "held" in report.waiting["w"]
+
+
+def test_a_notice_is_not_tried_for_ever():
+    reg, stores, ran, sync = _acting(at_most="1m")
+    _later(reg["fake"], "hello")
+    start, tries = datetime.now(timezone.utc), []
+
+    def broken(rule, runs):
+        tries.append(runs)
+        raise OSError("no network")
+
+    done = lambda rule, items: subs.CommandResult(
+        rule=rule.name, items=len(items), ok=True
+    )  # noqa: E731
+    actions = {"command": done, "tell": broken}
+    for n in range(12):
+        report = sync(start + timedelta(minutes=2 * n), actions=actions)
+    assert 1 <= len(tries) <= subs.MAX_TELL_TRIES and report.ok
+    assert "could not be sent" in report.waiting["w"]
+    _later(reg["fake"], "again")  # it goes with the next run
+    sync(
+        start + timedelta(minutes=40),
+        actions={
+            "command": done,
+            **{"tell": reactions.default_actions(registry=reg)["tell"]},
+        },
+    )
+    assert "for 2 message(s)" in reg["bell"].sent[0][1].text
+
+
+def test_a_command_that_prints_bytes_that_are_no_text_still_worked():
+    reg, stores = _world()
+    subs.watch(
+        "fake:example/demo",
+        name="w",
+        command="printf '\\377'",
+        tell="none",
+        stores=stores,
+        registry=reg,
+    )
+    _later(reg["fake"], "hello")
+    report = subs.sync(stores=stores, registry=reg)
+    assert [c.ok for c in report.commands] == [True] and subs.pending(stores=stores) == []
+
+
+def test_a_rule_set_by_hand_ignores_your_own_messages_unless_asked():
+    assert tools.set_rule("r", "Look.", command="x", tell="none")["own"] is False
+    assert tools.set_rule("r", "Look.", command="x", tell="none", own=True)["own"] is True
+    assert tools.set_rule("r", "Look.")["own"] is True  # an agent takes them, as before
+
+
+def test_half_a_character_does_not_stop_a_source(fake):
+    fake.conversations["example/demo"].append(
+        demo_message(
+            conversation="fake:example/demo", text="oh \ud83d", message_id="half"
+        )
+    )
+    assert tools.subscribe("fake:example/demo", name="demo")["ok"]
+    assert subs.sync().ok
+
+
+def test_a_pace_nobody_can_read_does_not_hide_the_other_subscriptions():
+    reg, stores = _world()
+    for name in ("a", "b"):
+        subs.subscribe("fake:example/demo", name=name, stores=stores, registry=reg)
+    subs.sync(stores=stores, registry=reg)
+    stores["subscriptions"]["a"] = {**stores["subscriptions"]["a"], "every": "often"}
+    rows = {r["name"]: r for r in subs.status(stores=stores)}
+    assert (
+        rows["a"]["due_at"] is None
+        and "often" in rows["a"]["last_error"]
+        and rows["b"]["due_at"]
+    )
+
+
+def test_a_notice_through_another_account_of_the_same_channel_is_the_same_place():
+    from correspond.subscriptions import _place
+
+    assert _place("fake:x") == ("fake", "x") != _place("bell:x")
+
+
 def test_a_watch_acts_only_on_the_conversation_it_was_set_on():
     reg, stores, ran, sync = _acting()
     reg["other"] = demo_channel("other")
@@ -635,6 +791,13 @@ def test_over_mcp_nobody_feeds_or_silences_a_rule_that_acts(fake):
         over_mcp(tools.done, "w"),
     ):
         assert refused["ok"] is False and refused["error_kind"] == "permission"
+    # nor by giving its conversation another context, or pace
+    assert tools.subscribe("github:example/job", name="job", context="work")["ok"]
+    assert tools.set_rule("jobs", "Look.", context="work", command="true", tell="none")[
+        "ok"
+    ]
+    moved = over_mcp(tools.subscribe, "github:example/job", name="job", context="other")
+    assert moved["error_kind"] == "permission"
     # a watch is tied to its conversation, so another one may be followed; a wide rule is fed by any
     assert over_mcp(tools.subscribe, "github:example/app")["ok"]
     assert tools.set_rule("all", "Look.", command="true", tell="none")["ok"]
@@ -1231,12 +1394,24 @@ def test_words_a_sender_chose_do_not_prove_the_sender(header):
     assert authenticity(message, ["mx.example.net"]).grade == "claimed"
 
 
+def test_a_stray_bracket_or_quote_makes_the_answer_unclear():
+    from correspond.channels.mail import _dmarc
+
+    for header in (
+        "mx.example.net; spf=fail smtp.mailfrom=(@evil.example; dmarc=fail; policy.x=);dmarc=pass header.from=example.org",
+        "mx.example.net; spf=fail smtp.mailfrom=x); dmarc=pass header.from=example.org",
+        'mx.example.net; spf=fail smtp.mailfrom="x; dmarc=pass header.from=example.org',
+    ):
+        assert _dmarc(header)[0] != "pass", header
+
+
 def test_the_usual_shapes_of_a_passing_header_still_prove_it():
     from correspond.channels.mail import _dmarc
 
     for header in (
         'mx.example.net; dkim=pass header.i=@example.org header.s=s1 header.b="aB+c/d="; spf=pass (example.net: domain of a@example.org designates 192.0.2.1 as permitted sender) smtp.mailfrom="bounce+x=y@example.org"; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.org',
         'mx.example.net; dmarc=pass header.from="example.org" policy.dmarc=none',
+        'mx.example.net; dkim=pass reason="2048-bit key; unprotected key" header.d=example.org; dmarc=pass header.from=example.org',
         'mx.example.net 1; dkim=fail reason="signature did not verify" header.d=example.org; DMARC=pass header.from=example.org',
     ):
         assert _dmarc(header) == ("pass", "example.org"), header
