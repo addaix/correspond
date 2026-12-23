@@ -192,9 +192,9 @@ def test_a_folder_drive_cannot_list_is_not_found():
     assert caught.value.kind == "not_found"
 
 
-def test_it_only_reads():
+def test_it_reads_and_listens_and_never_writes():
     caps = GoogleDrive().capabilities
-    assert caps.operations == ("read", "audience")
+    assert caps.operations == ("read", "listen", "audience")
     with pytest.raises(correspond.NotSupported):
         correspond.send(
             f"gdrive:{FOLDER}", "hi", registry={"gdrive": GoogleDrive(drive=_drive())}

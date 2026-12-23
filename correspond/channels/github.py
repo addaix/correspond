@@ -88,6 +88,7 @@ from correspond.errors import (
     MissingRequirement,
     NotSupported,
 )
+from correspond.listening import built
 from correspond.model import (
     Account,
     Audience,
@@ -948,7 +949,7 @@ class GitHub:
             reply=Support.PARTIAL,
             notify=Support.PARTIAL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll",),
+            listen_modes=built("github"),
             grades=(Grade.PLATFORM, Grade.CRYPTO, Grade.FORGED),
             max_text_length=MAX_BODY_CHARS,
             max_title_length=MAX_TITLE_CHARS,

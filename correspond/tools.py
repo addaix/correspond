@@ -276,6 +276,37 @@ def capabilities(channel: str) -> dict:
 
 
 @_as_result
+def listen_routes(channel: str | None = None) -> dict:
+    """How news of a channel (or of every built-in channel) can arrive: `poll` (correspond asks, at a scheduler's pace), `held` (an outgoing connection the service speaks on) or `push` (the service calls an address of yours), whether correspond implements the route (`built`) or only the service has it (`offered`), what it needs and what must be renewed, the setting that selects it, and which is in use. Contacts nothing."""
+    from correspond.listening import ROUTES, describe
+
+    names = [channel] if channel else list(ROUTES)
+    routes = [r for name in names for r in describe(name)]
+    silent = [n for n in names if not any(r["channel"] == n for r in routes)]
+    lines = []
+    for r in routes:
+        select = f", {r['select'][0]} = {r['select'][1]}" if r["select"] else ""
+        lines.append(
+            f"{r['channel']:<17} {r['kind']:<5} {r['name']:<14} {r['status']}{select}"
+            + ("  [in use]" if r["in_use"] else "")
+        )
+        lines += [
+            f"{'':<18}{label}: {r[label]}"
+            for label in ("needs", "renewal", "note")
+            if r[label]
+        ]
+    lines += [f"{name:<17} never listens" for name in silent]
+    in_use = [f"{r['channel']} {r['kind']} ({r['name']})" for r in routes if r["in_use"]]
+    return {
+        "ok": True,
+        "routes": routes,
+        "never_listen": silent,
+        "summary": "in use: " + (", ".join(in_use) or "none"),
+        "text": "\n".join(lines),
+    }
+
+
+@_as_result
 def ref(ref: str) -> dict:
     """Parse and normalise a conversation reference (`<channel>:<id>`): its channel, id, kind, parent, and the canonical form, which parses back to the same reference."""
     parsed = ops.parse_ref(ref)
@@ -1461,11 +1492,17 @@ def subscribe(
     name: str | None = None,
     context: str | None = None,
     since: str | None = None,
+    every: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""
+    """Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can; `every` (5m, 6h, 1d; default: the config's `sync_every`, else 1h) is its pace under `sync --due`. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""
     found = _subs().subscribe(
-        ref, name=name, context=context or "", since=since, stores=_local(data_dir)
+        ref,
+        name=name,
+        context=context or "",
+        since=since,
+        every=every,
+        stores=_local(data_dir),
     )
     return {
         "ok": True,
@@ -1491,12 +1528,12 @@ def unsubscribe(
 
 @_as_result
 def subscriptions(*, data_dir: str | None = None) -> dict:
-    """The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, and its last error."""
+    """The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`."""
     found = _subs().status(stores=_local(data_dir))
     lines = [
         f"{s['name']:<24} {s['ref']}"
         + (f"  [{s['context']}]" if s["context"] else "")
-        + f"  {s['count']} message(s), synced {s['synced_at'] or 'never'}"
+        + f"  {s['count']} message(s), synced {s['synced_at'] or 'never'}, every {s['pace']}"
         + (f"  ERROR {s['last_error']}" if s["last_error"] else "")
         for s in found
     ]
@@ -1509,26 +1546,54 @@ def subscriptions(*, data_dir: str | None = None) -> dict:
     }
 
 
+#: Where the pace of reading the outbound drafts back is kept: no subscription can have this name.
+_DRAFTS_STATE = "_drafts"
+
+
+def _drafts_due(states) -> bool:
+    """Whether a ``sync --due`` reads the outbound drafts back now, at the default pace; when it does, notes it."""
+    subs, now = _subs(), datetime.now(timezone.utc)
+    try:
+        state = states[_DRAFTS_STATE] if _DRAFTS_STATE in states else {}
+    except ValueError:
+        state = {}
+    if not subs.is_due(state, subs.default_every(), now=now):
+        return False
+    states[_DRAFTS_STATE] = {"attempted_at": format_time(now)}
+    return True
+
+
 def sync(
     name: str | None = None,
     *,
+    due: bool = False,
     no_process: bool = False,
     limit: int | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules' commands then run on their pending items, unless `no_process`. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""
+    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules then act on their pending items (a command, a notice, an event), unless `no_process`. With `due`, only the subscriptions whose pace (`subscribe --every`) says so are asked, so one frequent job serves them all. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""
+    from correspond.reactions import default_actions
+
     subs = _subs()
     try:
-        from correspond.stores import arrival_stamps
+        from correspond.stores import arrival_stamps, draft_store, sent_store
 
         stores = _local(data_dir)
+        send = functools.partial(
+            ops.send,
+            sent_log=sent_store(data_dir=data_dir),
+            drafts_store=draft_store(data_dir=data_dir),
+        )
         with arrival_stamps("subscriptions", data_dir=data_dir).hold():
             report = subs.sync(
                 [name] if name else None,
+                due=due,
                 process=not no_process,
                 limit=limit,
                 stores=stores,
+                actions=default_actions(send=send),
             )
+            read_drafts = not name and (not due or _drafts_due(stores["state"]))
     except (CorrespondError, OSError) as error:  # the request itself, or the data root
         summary = f"sync did not run: {error}"
         return {
@@ -1549,6 +1614,7 @@ def sync(
     summary = (
         f"synced {synced} of {len(results)} subscription(s): "
         f"{new} new, {changed} changed, {queued} queued for processing"
+        + (f"; {len(report.not_due)} not due" if report.not_due else "")
         + (f"; failed: {', '.join(failed)}" if failed else "")
         + (f"; {len(report.problems)} unreadable record(s)" if report.problems else "")
     )
@@ -1569,7 +1635,7 @@ def sync(
     lines += [f"problem: {p}" for p in report.problems]
     lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
     ok, needs_operator, attention = report.ok, report.needs_operator, False
-    if not name:  # the whole sync reads the outbound drafts back too (#177)
+    if read_drafts:  # the whole sync reads the outbound drafts back too (#177)
         from correspond import drafts as _drafts
 
         try:
@@ -1602,6 +1668,7 @@ def sync(
         "results": [r.to_dict() for r in results],
         "commands": [c.to_dict() for c in report.commands],
         "problems": report.problems,
+        "not_due": report.not_due,
         "new": new,
         "changed": changed,
         "queued": queued,
@@ -1704,23 +1771,82 @@ def set_rule(
     context: str | None = None,
     match: str | None = None,
     command: str | None = None,
+    notify: str | None = None,
+    emit: str | None = None,
+    subscription: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Without one, an agent takes them with `pending` and settles them with `done`."""
+    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. Without an action, an agent takes them with `pending` and settles them with `done`."""
     found = _subs().set_rule(
         name,
         instructions,
         context=context or "*",
         match=match or "*",
         command=command,
+        notify=notify,
+        emit=emit,
+        subscription=subscription or "*",
         stores=_local(data_dir),
     )
     return {
         "ok": True,
         **found.to_dict(),
-        "summary": f"rule {found.name}: context {found.context}, match {found.match}"
-        + (f", runs {found.command}" if found.command else ", for an agent to take"),
+        "summary": f"rule {found.name}: context {found.context}, match {found.match}, {_does(found.to_dict())}",
     }
+
+
+def _does(rule: dict) -> str:
+    """What a rule does with its messages, in words."""
+    for field, verb in (("command", "runs"), ("notify", "notifies"), ("emit", "emits")):
+        if rule.get(field):
+            return f"{verb} {rule[field]}"
+    return "for an agent to take"
+
+
+@_as_result
+def watch(
+    ref: str,
+    *,
+    name: str | None = None,
+    match: str | None = None,
+    notify: str | None = None,
+    command: str | None = None,
+    emit: str | None = None,
+    every: str | None = None,
+    instructions: str | None = None,
+    data_dir: str | None = None,
+) -> dict:
+    """Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""
+    found, rule = _subs().watch(
+        ref,
+        name=name,
+        instructions=instructions,
+        match=match or "*",
+        command=command,
+        notify=notify,
+        emit=emit,
+        every=every,
+        stores=_local(data_dir),
+    )
+    pace = found.every or _subs().default_every()
+    summary = f"watch {rule.name}: {found.ref} every {pace}, match {rule.match}, {_does(rule.to_dict())}"
+    return {
+        "ok": True,
+        "subscription": found.to_dict(),
+        "rule": rule.to_dict(),
+        "pace": pace,
+        "summary": summary,
+        "text": f"{summary}\nit runs when `correspond sync --due` does; one scheduled job serves every watch: {_schedule_hint()}",
+    }
+
+
+def _schedule_hint() -> str:
+    """The one job that keeps every subscription at its own pace, with the interpreter pinned."""
+    import shlex
+    import sys
+
+    command = shlex.join([sys.executable, "-m", "correspond", "sync", "--due"])
+    return f'whenthen add correspond-due --command "{command}" --every 1m'
 
 
 @_as_result
@@ -1740,7 +1866,8 @@ def rules(*, data_dir: str | None = None) -> dict:
         "summary": f"{len(found)} rule(s)",
         "text": "\n".join(
             f"{r['name']}: context {r['context']}, match {r['match']}"
-            + (f", command {r['command']}" if r["command"] else "")
+            + (f", on {r['subscription']}" if r["subscription"] != "*" else "")
+            + f", {_does(r)}"
             + f"\n  {r['instructions']}"
             for r in found
         )
@@ -1840,6 +1967,7 @@ TOOLS = [
     channels,
     requirements,
     capabilities,
+    listen_routes,
     ref,
     read,
     conversations,
@@ -1877,6 +2005,7 @@ TOOLS = [
     search,
     thread,
     window,
+    watch,
     set_rule,
     remove_rule,
     rules,
@@ -1886,10 +2015,10 @@ TOOLS = [
 
 #: What each tool touches, for surfaces deciding what to expose. ``read`` stays on this
 #: machine (``import_export`` writes only the local archive under the data root); ``external-read`` reads a remote service (``listen`` also stores its cursor
-#: locally; ``sync`` also writes the local copies and runs the commands the operator set on
-#: processing rules); ``external`` writes to a remote service, where people see it;
+#: locally; ``sync`` also writes the local copies and runs the actions the operator set on
+#: processing rules: commands, notices, events); ``external`` writes to a remote service, where people see it;
 #: ``local`` changes only correspond's own state under the data root (subscriptions, work
-#: items); ``local-exec`` sets something correspond will later execute (a rule's command),
+#: items); ``local-exec`` sets something correspond will later execute or send (a rule's command, notice or event),
 #: so no MCP server exposes it: the operator sets rules from the command line;
 #: ``local-file`` writes files into a folder on this machine that the caller names, so no MCP
 #: server exposes it either.
@@ -1897,6 +2026,7 @@ SIDE_EFFECTS = {
     "channels": "read",
     "requirements": "read",
     "capabilities": "read",
+    "listen_routes": "read",
     "ref": "read",
     "read": "external-read",
     "conversations": "external-read",
@@ -1934,6 +2064,7 @@ SIDE_EFFECTS = {
     "search": "read",
     "thread": "read",
     "window": "read",
+    "watch": "local-exec",
     "set_rule": "local-exec",
     "remove_rule": "local",
     "rules": "read",

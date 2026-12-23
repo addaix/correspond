@@ -62,6 +62,7 @@ from typing import Any
 from correspond import settings as _settings
 from correspond.channels._asgi import TOO_LARGE, lifespan, read_body, respond
 from correspond.errors import InvalidRef, MissingRequirement
+from correspond.listening import built
 from correspond.model import (
     Attachment,
     Audience,
@@ -696,7 +697,7 @@ class WebInbox:
             listen=Support.FULL,
             audience=Support.FULL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll",),
+            listen_modes=built("webinbox"),
             grades=(Grade.CLAIMED, Grade.BOUND),
             native_fields=("page", "context", "contact"),
             formats=("plain",),

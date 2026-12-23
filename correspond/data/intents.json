@@ -1,0 +1,35 @@
+[
+  {
+    "key": "update-correspondences",
+    "argv": [
+      "{python}",
+      "-m",
+      "correspond",
+      "sync",
+      "{source?}"
+    ],
+    "phrases": [
+      "update correspondences",
+      "update all sources",
+      "sync my channels"
+    ],
+    "description": "Update the local copies of the subscribed sources, or of one. Exit 0: done; 1: a retry may help; 2: needs a person.",
+    "contributed_by": "correspond"
+  },
+  {
+    "key": "watch-correspondences",
+    "argv": [
+      "{python}",
+      "-m",
+      "correspond",
+      "sync",
+      "--due"
+    ],
+    "phrases": [
+      "watch my channels",
+      "listen to my channels"
+    ],
+    "description": "Ask each subscribed source whose own pace says it is time, and act on what is new (notices, commands, events). One frequent job (every 1m) serves them all. Exit 0: done; 1: a retry may help; 2: needs a person.",
+    "contributed_by": "correspond"
+  }
+]

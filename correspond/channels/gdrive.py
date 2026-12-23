@@ -2,8 +2,7 @@
 
 A message often says "uploaded, it's the one dated Tuesday" about a file that is not
 attached to it: the folder is the payload and the message is the notification. This
-channel lets one facade read both ends. It reads, and does nothing else: no listening, no
-writing.
+channel lets one facade read both ends. It reads and listens; it never writes.
 
 Reference: ``gdrive:<folder id>`` (a folder's URL, ``https://drive.google.com/drive/folders/<id>``,
 is accepted and normalised to its id).
@@ -16,6 +15,14 @@ the author Drive's last modifying user, and the file itself the message's one
 with "the file modified on Tuesday". A Google Docs, Sheets or Slides file has no bytes of its
 own; its attachment says so when fetched.
 
+``listen`` lists the folder and compares it with the last listing, which the cursor holds
+(one short fingerprint per file). So it also sees what a modification time cannot show: a
+file moved in or uploaded with its old date (``message.created``), a rename
+(``message.updated``), and a file trashed or moved out (``message.deleted``). A first listen
+reports what was modified in the last day. Drive can push too (``changes.watch``), but only
+to a public HTTPS address, on a channel that ends within a week, and without saying what
+changed, so a listing would follow anyway (:mod:`correspond.listening`).
+
 Credentials are the host's: a service-account key file named by ``service_account_file``,
 used with the read-only Drive scope (share the folder with the account's ``client_email``),
 or an authenticated PyDrive2 ``GoogleDrive`` passed as ``drive=``. Needs the ``gdrive``
@@ -27,11 +34,13 @@ extra (pydrivedol), imported on first use, not when the channel is listed.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import subprocess
 from collections.abc import Callable, Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from correspond.errors import (
@@ -40,6 +49,7 @@ from correspond.errors import (
     InvalidRef,
     MissingRequirement,
 )
+from correspond.listening import built
 from correspond.model import (
     Attachment,
     Audience,
@@ -47,6 +57,7 @@ from correspond.model import (
     Capabilities,
     ChannelIdentity,
     ConversationRef,
+    Event,
     Grade,
     HistoryDepth,
     Message,
@@ -54,7 +65,7 @@ from correspond.model import (
     Support,
     parse_time,
 )
-from correspond.ops import window
+from correspond.ops import window, with_final_cursor
 from correspond.registry import value
 
 __all__ = ["GoogleDrive", "READONLY_SCOPE"]
@@ -70,6 +81,8 @@ FOLDER_MIME = "application/vnd.google-apps.folder"
 SHORTCUT_MIME = "application/vnd.google-apps.shortcut"
 #: Google-native files (Docs, Sheets, Slides...) have no bytes of their own to download.
 NATIVE_MIME_PREFIX = "application/vnd.google-apps."
+#: How far back a first listen reports.
+LISTEN_LOOKBACK = timedelta(days=1)
 #: How deep ``read`` follows subfolders.
 MAX_DEPTH = 5
 #: The Drive API's HTTP codes, as correspond's error kinds.
@@ -177,10 +190,12 @@ class GoogleDrive:
 
     @property
     def capabilities(self) -> Capabilities:
-        """Read a folder's files, and nothing else."""
+        """Read a folder's files, and say what changed in it."""
         return Capabilities(
             channel=NAME,
             read=Support.FULL,
+            listen=Support.FULL,
+            listen_modes=built(NAME),
             audience=Support.PARTIAL,
             history_depth=HistoryDepth.FULL,
             grades=(Grade.PLATFORM,),
@@ -192,11 +207,13 @@ class GoogleDrive:
                 "md5",
                 "google_native",
                 "shortcut",
+                "version",
             ),
             notes=(
                 f"read lists the folder and its subfolders (up to {self.max_depth} deep): one message per file, its text the path in the folder (native path_parts keeps a title holding /), sent_at its last modification, the file as its attachment; a file in several of these folders is listed once",
                 "a shortcut is read as the file it points to (native shortcut: true); a shortcut to a folder is followed like a subfolder",
-                "only what is in the folder now: a file deleted or moved out is gone, and a file's earlier versions are not read",
+                "listen compares the folder with the last listing, kept in the cursor: a file added (whatever its date), changed, renamed, and one trashed or moved out (message.deleted); a file changed twice between two listens is reported once",
+                "read sees only what is in the folder now: a file deleted or moved out is gone, and a file's earlier versions are not read",
                 "a Google Docs, Sheets or Slides file has no bytes of its own: its attachment refuses to download (export is not supported)",
                 "read only: correspond asks for the drive.readonly scope and never writes to Drive",
                 "audience is the folder's sharing: anyone (with the link) is public, a domain is org, otherwise the people it is shared with; never complete (a group's members and a shared drive's members are not listed, and Drive may cut the sharing list); an account that may not list the sharing gets public, defaulted",
@@ -385,6 +402,8 @@ class GoogleDrive:
                 "md5": None if shortcut else item.get("md5Checksum"),
                 "google_native": native,
                 "shortcut": shortcut,
+                # what tells two states of a file apart when its name and size do not
+                "version": item.get("modifiedDate"),
             },
         )
 
@@ -401,3 +420,81 @@ class GoogleDrive:
             for parts, item in self._items(ref.id, since=since)
         ]
         return window(messages, since=since, limit=limit)
+
+    # ---------------------------------------------------------------- listening
+
+    def poll(
+        self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
+    ):
+        """What changed in the folder since the listing ``cursor`` holds; a first poll reports the last day's modifications.
+
+        The cursor moves only once every event was handed over, to a listing that leaves
+        out what ``limit`` held back, so the next poll reports the rest.
+        """
+        known = _snapshot(cursor)
+        cutoff = datetime.now(timezone.utc) - LISTEN_LOOKBACK
+        after: dict[str, str] = {} if known is None else dict(known)
+        found: dict[str, Message] = {}
+        for parts, item in self._items(ref.id):
+            message = self._message(ref, parts, item)
+            found[message.id] = message
+        events: list[Event] = []
+
+        def full() -> bool:
+            return bool(limit) and len(events) >= limit
+
+        def report(kind: str, file_id: str, mark: str, message: Message | None) -> None:
+            events.append(
+                Event(
+                    kind=kind,
+                    channel=NAME,
+                    delivery_id=f"{NAME}:{ref.id}:{file_id}:{mark}",
+                    message=message,
+                    payload={"message_id": file_id, "conversation": ref.encoded},
+                )
+            )
+
+        for message in sorted(found.values(), key=lambda m: (m.sent_at, m.id)):
+            mark = _fingerprint(message)
+            earlier = after.get(message.id)
+            if earlier == mark:
+                continue
+            old_news = known is None and message.sent_at < cutoff
+            if not old_news:
+                if full():
+                    # held back: unknown, or known as it was, so the next poll reports it
+                    continue
+                kind = "message.created" if not earlier else "message.updated"
+                report(kind, message.id, mark, message)
+            after[message.id] = mark
+        for file_id in [f for f in after if f not in found]:
+            if full():
+                break
+            report("message.deleted", file_id, f"gone-{after.pop(file_id)}", None)
+        return with_final_cursor(
+            events, json.dumps({"v": 1, "files": after}, separators=(",", ":"))
+        )
+
+
+def _fingerprint(message: Message) -> str:
+    """A short mark of a file's state: its modification time and its path in the folder."""
+    state = f"{message.native.get('version')}|{message.text}"
+    return hashlib.sha256(state.encode("utf-8")).hexdigest()[:12]
+
+
+def _snapshot(cursor: str | None) -> dict[str, str] | None:
+    """The listing a cursor holds (file id to fingerprint), or ``None`` for a first poll.
+
+    >>> _snapshot('{"v":1,"files":{"f1":"abc"}}'), _snapshot(None)
+    ({'f1': 'abc'}, None)
+    """
+    if not cursor:
+        return None
+    try:
+        files = json.loads(cursor)["files"]
+        return {str(k): str(v) for k, v in files.items()}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise ChannelError(
+            "a gdrive cursor is the listing a listen stored; delete it to start again",
+            kind="validation",
+        ) from None

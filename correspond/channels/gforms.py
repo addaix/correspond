@@ -53,6 +53,7 @@ from correspond.errors import (
     InvalidRef,
     NotSupported,
 )
+from correspond.listening import built
 from correspond.model import (
     Account,
     Audience,
@@ -328,7 +329,7 @@ class GoogleForms:
             initiate=Support.FULL,
             audience=Support.PARTIAL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll",),
+            listen_modes=built("gforms"),
             grades=(Grade.PLATFORM, Grade.CLAIMED),
             max_title_length=MAX_TITLE_CHARS,
             draft_fields=("questions",),

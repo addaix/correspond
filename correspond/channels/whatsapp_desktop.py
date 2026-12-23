@@ -56,6 +56,7 @@ from typing import Any
 
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement
 from correspond import conversation_audience
+from correspond.listening import built
 from correspond.model import (
     AUDIENCE_GROUP,
     AUDIENCE_ONE,
@@ -341,7 +342,7 @@ class WhatsAppDesktop:
             conversations=Support.FULL,
             search=Support.PARTIAL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll",),
+            listen_modes=built("whatsapp-desktop"),
             grades=(Grade.PLATFORM,),
             native_fields=(
                 "chat_name",
