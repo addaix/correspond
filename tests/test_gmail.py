@@ -350,6 +350,7 @@ CLIENT = {"installed": {"client_id": "example-id", "client_secret": "example-sec
 def two_accounts(tmp_path, config_file):
     client = tmp_path / "client.json"
     client.write_text(json.dumps(CLIENT))
+    client = client.as_posix()  # a Windows path's backslashes are escapes in TOML
     config_file(
         "".join(
             f'[accounts.{name}]\nchannel = "gmail"\noauth_client = "{client}"\nuser = "{name}@example.org"\n'
