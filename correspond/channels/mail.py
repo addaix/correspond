@@ -1771,6 +1771,12 @@ class Email:
             uids[-FALLBACK_SCAN:],
             "(UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (TO CC DATE)])",
         )
+        listed = uids[-FALLBACK_SCAN:]
+        if len(heads) < len(listed):  # a copy may be among those it left out
+            raise ChannelError(
+                f"the server returned {len(heads)} of the {len(listed)} sent messages it listed",
+                kind="unavailable",
+            )
         stored = {uid: at for uid, _, at in heads}
         kept = [
             uid
@@ -1779,7 +1785,13 @@ class Email:
             # the later of the two dates: a sender's clock far behind cannot hide a copy the server stored now
             and (max((d for d in (_header_date(raw), at) if d), default=since) >= since)
         ]
-        for uid, raw in self._fetch(conn, kept) if kept else ():
+        whole = self._fetch(conn, kept) if kept else []
+        if len(whole) < len(kept):
+            raise ChannelError(
+                f"the server returned {len(whole)} of the {len(kept)} sent messages asked for",
+                kind="unavailable",
+            )
+        for uid, raw in whole:
             parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
             seen["candidates"].append(
                 {

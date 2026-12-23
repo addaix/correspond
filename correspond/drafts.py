@@ -679,7 +679,8 @@ def mark(
     the operator has checked it did not: its next send gets a new idempotency key (the old
     one stays bound to the attempt that may have gone out). On any open record it also
     dismisses the messages in Sent that stopped its send because they have its text: the
-    operator looked, and none is its copy (one found later stops it again). ``sent`` is the way out of a
+    operator looked, and none is its copy (one found later stops it again). Copies that no
+    refusal has named yet are named first, and nothing changes until it is asked again. ``sent`` is the way out of a
     record the mailbox could not settle ("CHECK BY HAND") when the operator found that it
     went: the sent copy's ``Message-ID`` (``True`` keeps the draft's own, which a copy the
     mailbox could not match does not carry: give the copy's). The record becomes ``sent``
@@ -730,10 +731,18 @@ def mark(
                 f"{draft_id} is {record.get('state')}: only a failed send is retried, or a draft stopped by a copy in Sent",
                 "validation",
             )
+        shown_to_them = (record.get("mailbox") or {}).get("shown") or ()
+        if set(copies) - set(shown_to_them):  # not named to anyone yet: say them first
+            records[draft_id] = _with_copies_shown(records[draft_id])
+            return _failure(
+                f"{_copies_said(record)} (nothing changed yet: once they have looked at each, the same command again)",
+                "unconfirmed",
+            )
         note = "retry: the operator checked it did not go out"
         box = dict(record.get("mailbox") or {})
         if copies:
             box["dismissed"] = sorted({*(box.get("dismissed") or ()), *copies})
+            box.pop("shown", None)
         box["retried_at"] = current.isoformat()  # it is still to go: never discarded
         record["mailbox"] = box
         if record.get("state") == "failed":
@@ -964,15 +973,22 @@ def _copies_said(record: Mapping[str, Any]) -> str | None:
     if not copies:
         return None
     draft_id = record["id"]
-    named = ", ".join(copies[:3]) + (", ..." if len(copies) > 3 else "")
+    named = ", ".join(copies)  # each one: the operator's word is on what they were shown
+    plain = all(MESSAGE_ID_LIKE.match(c) for c in copies)
     if record.get("origin") == ADOPTED:  # correspond never sends it: nothing to retry
         otherwise = f"`draft-mark {draft_id} --abandon` to stop following it"
     else:
         otherwise = f"`draft-mark {draft_id} --retry` if none is"
     return (
         f"{len(copies)} message(s) in Sent with its text, to its recipients ({named}): look there, then "
-        f"`draft-mark {draft_id} --sent <Message-ID>` if one is its copy (`--sent true` for a copy without one), or {otherwise}"
+        f"`draft-mark {draft_id} --sent <Message-ID>` if one is its copy {'' if plain else ' (`--sent true` for one without an <id@host>)'}, or {otherwise}"
     )
+
+
+def _with_copies_shown(record: Mapping[str, Any]) -> dict:
+    """``record``, noting that the copies that wait were named to whoever asked: ``--retry`` dismisses only those."""
+    box = dict(record.get("mailbox") or {})
+    return {**record, "mailbox": {**box, "shown": _copies_waiting(record)}}
 
 
 def _copy_waits(record: Mapping[str, Any]) -> str | None:
@@ -1006,6 +1022,8 @@ def _send(
     draft_id = record["id"]
     current = _now(now)
     if (why := _copy_waits(record)) is not None:
+        if not dry_run:
+            records[draft_id] = _with_copies_shown(record)
         return _not_sent(record, why, kind="unconfirmed", dry_run=dry_run)
     if record.get("state") not in ("stale", "failed", HELD) and (
         why := _moved(record, current)
@@ -2303,8 +2321,7 @@ def _observe(
     is a ``failed`` record gone from both folders: its send may have gone out with no copy in
     Sent (not every server keeps one). ``copies`` (when Sent was compared) names every
     message there with its text that went to one of its recipients at least, whatever else
-    differs (files, a thread, a date, a Cc), and those an earlier run saw when this one compared
-    less; a message the operator dismissed (``draft-mark --retry``) counts for nothing here; ``partial``, that Sent held more than was compared.
+    differs (files, a thread, a date, a Cc), and those an earlier run saw that no record claims; a message the operator dismissed (``draft-mark --retry``) counts for nothing here; ``partial``, that Sent held more than was compared.
     """
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
     # a copy whose Message-ID correspond knows (a record's, the send log's) is not another's
@@ -2317,6 +2334,8 @@ def _observe(
     found: dict[str, dict] = {}
     pending: list[tuple[dict, list[dict], list[dict]]] = []
     copies: dict[str, list[str]] = {}
+    # every full match counts, an early one too: a copy is one draft's at most
+    taken: dict[str, int] = {}
     for record in records:
         rid, mid = record["id"], record.get("message_id")
 
@@ -2383,21 +2402,17 @@ def _observe(
             # the same text from the day of slack; other text to its people from when it was made: a copy's
             # Date is the sender's (an offline phone dates it when tapped), so one dated before the draft was
             # last seen in Drafts may still be it. By hand, never decided.
-            dismissed = set((record.get("mailbox") or {}).get("dismissed") or ())
             near = [
                 c
                 for c in dated
-                if c["id"] not in dismissed  # the operator looked: it is not its copy
-                and (
-                    (mine["text"] and c["text"] == mine["text"])
-                    or (
-                        c["each"] & mine["each"]
-                        and reached(c)
-                        and not (
-                            mine["thread"]
-                            and c["threads"]
-                            and mine["thread"] not in c["threads"]
-                        )
+                if (mine["text"] and c["text"] == mine["text"])
+                or (
+                    c["each"] & mine["each"]
+                    and reached(c)
+                    and not (
+                        mine["thread"]
+                        and c["threads"]
+                        and mine["thread"] not in c["threads"]
                     )
                 )
             ]
@@ -2417,17 +2432,17 @@ def _observe(
                 and c["sent_at"]
                 is not None  # the Date header has to agree: INTERNALDATE alone never decides "sent"
             ]
+            # counted before the operator's word on this draft: it says nothing of another draft
+            for c in full:
+                taken[c["id"]] = taken.get(c["id"], 0) + 1
+            dismissed = set((record.get("mailbox") or {}).get("dismissed") or ())
+            near = [c for c in near if c["id"] not in dismissed]
+            full = [c for c in full if c["id"] not in dismissed]
             # dated before it was last seen in Drafts by either clock: by hand, however the other says
             early = [
                 c for c in full if any(d < high for d in dates(c)) if high is not None
             ]
             pending.append((record, near, full, early, floor))
-    taken: dict[
-        str, int
-    ] = {}  # every full match counts, an early one too: a copy is one draft's at most
-    for _, _, full, _, _ in pending:
-        for c in full:
-            taken[c["message_id"]] = taken.get(c["message_id"], 0) + 1
     truncated_for = seen.get("truncated_for") or {}
     for record, near, full, early, floor in pending:
         rid = record["id"]
@@ -2488,9 +2503,10 @@ def _observe(
             }
         else:
             found[rid] = {"state": "gone", "reason": _GONE}
+        # one seen before and not now (moved, deleted, not compared) may still have gone out:
+        # only the operator, or another record that claims it, takes it back
         before = (record.get("mailbox") or {}).get("copies") or ()
-        # a run that compared less than all of Sent takes back only what another record claimed
-        kept = {c for c in before if c not in claimed} if truncated else set()
+        kept = {c for c in before if c not in claimed}
         found[rid].update(copies=sorted({*copies[rid], *kept}), partial=truncated)
     return found
 
@@ -2573,7 +2589,8 @@ def _apply(
         state == "gone"
     ):  # discarded once it stays gone a while (an outbox may still hold it)
         since = parse_time(record["mailbox"].get("since")) or now
-        if now - since < DISCARD_AFTER or record["mailbox"].get("retried_at"):
+        keeps = record["mailbox"].get("retried_at") or _copies_waiting(record)
+        if now - since < DISCARD_AFTER or keeps:
             return "gone"
     if state == "sent":
         # dated from the copy's own Date: a sync may run days after the send
@@ -2790,7 +2807,8 @@ def reconcile(
     - still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);
     - gone from Drafts with nothing in Sent that could be it: ``abandoned`` with
       ``discarded`` once it has stayed so for :data:`DISCARD_AFTER` (listed ``gone`` until
-      then), never ``sent``; it is looked for in Sent by its ``Message-ID`` alone for
+      then), never ``sent`` (one marked ``--retry`` is still to go, and one with a possible
+      copy waits for the operator: neither is discarded); it is looked for in Sent by its ``Message-ID`` alone for
       :data:`DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A ``failed``
       record stays failed: its send may have gone out with no copy in Sent;
     - ``unknown`` (a folder not read, an ambiguous match): said in the record's ``mailbox``
@@ -2944,6 +2962,15 @@ def reconcile(
             waits = seen_now.get("by_hand") or (
                 seen_now.get("partial") and _unsettled_for(record, current)
             )
+            retried = parse_time((record.get("mailbox") or {}).get("retried_at"))
+            if retried and what == "gone" and current - retried > DISCARDED_FOLLOWED:
+                entry["by_hand"].append(
+                    {
+                        "id": record["id"],
+                        "reason": f"still to be sent since it was retried on {retried.date()}: "
+                        f"`send-draft {record['id']}`, or `draft-mark {record['id']} --abandon`",
+                    }
+                )
             waiting = _copies_waiting(record) and record.get("state") in OPEN_STATES
             if waiting or (seen_now.get("state") == "unknown" and waits):
                 # every run until someone looks: an open record nothing will settle on its own

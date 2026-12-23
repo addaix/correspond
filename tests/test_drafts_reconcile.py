@@ -1318,6 +1318,15 @@ def test_a_record_that_cannot_be_read_needs_the_operator(tmp_path, monkeypatch):
     assert exit_status(tools.sync()) == exit_status(tools.drafts_sync()) == 2
 
 
+def _retry(m, record, *, named=True):
+    """``draft-mark --retry``, once its copies were ``named`` (the first call only names them)."""
+    def mark():
+        return drafts.mark(record["id"], retry=True, store=m["store"], registry=m["registry"], now=LATER)
+
+    first = mark()
+    return mark() if named and first.get("error_kind") == "unconfirmed" else first
+
+
 def _two_copies(m, record):
     m["box"].take("[Gmail]/Drafts", record["message_id"])
     for n in (1, 2):
@@ -1346,14 +1355,75 @@ def test_a_read_back_that_learns_less_does_not_let_a_stopped_draft_go(mailbox, m
     assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
 
 
-def test_a_complete_read_back_without_the_copies_lets_the_draft_go(mailbox):
+def test_copies_moved_out_of_sent_still_stop_the_draft_until_someone_looked(mailbox):
+    """Filed in another folder is no sign that they did not go out; nor is the draft discarded."""
     record, smtp = _made(mailbox), FakeSmtp()
     _two_copies(mailbox, record)
     _sync(mailbox)
     for n in (1, 2):
         mailbox["box"].take("[Gmail]/Sent Mail", f"<copy{n}@mail.example.org>")
+    for hours in (0, 3):
+        assert _sync(mailbox, now=LATER + timedelta(hours=hours))["accounts"][0]["by_hand"]
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+    assert _retry(mailbox, record)["ok"] and _send_draft(mailbox, record, smtp).ok
+
+
+def test_a_retry_dismisses_only_copies_it_or_a_refused_send_named(mailbox):
+    record, smtp = _made(mailbox), FakeSmtp()
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    ids = [f"<copy{n}@mail.example.org>" for n in range(5)]
+    for made in ids:
+        mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id=made))
     _sync(mailbox)
-    assert _send_draft(mailbox, record, smtp).ok and len(smtp.sent) == 1
+    refused = _send_draft(mailbox, record, smtp)
+    assert all(made in refused.error for made in ids)
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<new@mail.example.org>"))
+    _sync(mailbox)
+    first = _retry(mailbox, record, named=False)
+    assert not first["ok"] and "<new@mail.example.org>" in first["error"]
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+    assert _retry(mailbox, record, named=False)["ok"] and _send_draft(mailbox, record, smtp).ok
+
+
+def test_one_drafts_dismissal_does_not_settle_its_twin(mailbox):
+    one, two = _made(mailbox), _made(mailbox)
+    for r in (one, two):
+        mailbox["box"].take("[Gmail]/Drafts", r["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<c1@mail.example.org>"))
+    _sync(mailbox)
+    assert _retry(mailbox, one)["ok"]
+    _sync(mailbox)
+    assert mailbox["store"][two["id"]]["state"] == "ready" and mailbox["store"][two["id"]].get("text")
+
+
+@pytest.mark.parametrize("what", ["INTERNALDATE", "BODY.PEEK[]"])
+@pytest.mark.parametrize("left", [0, 2])
+def test_a_server_that_returns_less_than_it_listed_takes_no_copy_back(mailbox, what, left):
+    record = _made(mailbox)
+    _two_copies(mailbox, record)
+    _sync(mailbox)
+    real = mailbox["box"].uid
+
+    def short(command, *args):
+        typ, data = real(command, *args)
+        if command == "FETCH" and "Sent" in str(mailbox["box"].selected) and what in args[1]:
+            data = data[:left]
+        return typ, data
+
+    mailbox["box"].uid = short
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["sent"] == entry["gone"] == [] and entry["problems"]
+    assert _send_draft(mailbox, record, FakeSmtp()).error_kind == "unconfirmed"
+
+
+def test_a_retried_draft_that_never_goes_is_listed_after_a_month(mailbox):
+    record = _made(mailbox)
+    mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "state": "failed"}
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    assert _retry(mailbox, record)["ok"]
+    assert _sync(mailbox, now=LATER + timedelta(days=29))["accounts"][0]["by_hand"] == []
+    [item] = _sync(mailbox, now=LATER + timedelta(days=31))["accounts"][0]["by_hand"]
+    assert "--abandon" in item["reason"] and "send-draft" in item["reason"]
 
 
 @pytest.mark.parametrize("state", ["ready", "failed", "held"])
@@ -1363,7 +1433,7 @@ def test_a_retry_dismisses_the_copies_the_operator_looked_at_and_no_later_one(ma
     held = {"held": {"at": NOW.isoformat(), "reason": "x"}} if state == "held" else {}
     mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "state": state, **held}
     _sync(mailbox)
-    marked = drafts.mark(record["id"], retry=True, store=mailbox["store"], registry=mailbox["registry"], now=LATER)
+    marked = _retry(mailbox, record)
     assert marked["ok"] and marked["draft"]["state"] == ("held" if state == "held" else "ready")
     _sync(mailbox)
     assert _send_draft(mailbox, record, smtp, dry_run=True).ok
@@ -1434,8 +1504,6 @@ def test_a_draft_adopted_by_another_run_during_de_identification_is_not_adopted_
     assert _sync(mailbox, deidentify=slow)["accounts"][0]["adopted"] == [] and list(mailbox["store"]) == ["dother"]
 
 
-def _retry(m, record, **kw):
-    return drafts.mark(record["id"], retry=True, store=m["store"], registry=m["registry"], now=LATER, **kw)
 
 
 def test_a_dismissed_copy_never_settles_the_draft(mailbox):
