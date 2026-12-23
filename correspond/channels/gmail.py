@@ -1,0 +1,385 @@
+"""Gmail over its own API, read only: a mailbox read with a key that cannot send, delete or mark anything.
+
+The ``email`` channel reads Gmail too, over IMAP; but Google's IMAP takes only the full-mail
+scope, so whatever holds that login can also send and delete. This channel asks for
+``gmail.readonly`` and nothing else. It reads and listens; it never writes. Several
+mailboxes are several accounts: ``[accounts.<name>]`` with ``channel = "gmail"``.
+
+References:
+
+- ``gmail:``: the whole mailbox, whatever its label (archived mail and your own sent mail
+  included; spam, trash and drafts are not).
+- ``gmail:<address>``: the correspondence with one address, both ways: what it sent you, and
+  what you sent it (To or Cc).
+- ``?q=<search>`` after either narrows it with Gmail's own search syntax, ``+`` for a space (a
+  plus sign is ``%2B``): ``gmail:?q=category:primary+-from:me``, ``gmail:?q=label:clients``,
+  ``gmail:?q=in:spam``. On a command line, quote a reference with ``?``.
+
+A message is parsed as the ``email`` channel parses it (same ids, threading headers, body and
+attachments), so a reader need not care which of the two it came through. ``native`` adds
+Gmail's own ``labels``, ``thread_id`` and ``gmail_id``. The topmost ``Authentication-Results``
+header is Google's, so a sender whose domain passes DMARC is graded ``domain``.
+
+``listen`` asks for the mail received since the last look, going back
+:data:`OVERLAP_S` more seconds and skipping what it already delivered, by the time Google
+received each message (never the sender's date). A search whose answer changes later
+(``is:starred``, a label added by hand) misses mail that comes to match after that.
+
+>>> Gmail().parse_ref("Ada@Example.org").encoded
+'gmail:ada@example.org'
+>>> Gmail().parse_ref("?q=label:clients  is:unread").encoded
+'gmail:?q=label:clients+is:unread'
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import re
+import subprocess
+import time
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import quote, unquote, urlencode
+
+from correspond.channels._http import classify, urllib_http
+from correspond.channels._oauth import OAuthClient, TokenSource
+from correspond.channels.mail import ADDRESS_RE, parse_message
+from correspond.errors import ChannelError, InvalidRef
+from correspond.listening import built
+from correspond.model import (
+    Audience,
+    Capabilities,
+    ConversationRef,
+    Event,
+    Grade,
+    HistoryDepth,
+    Message,
+    Support,
+)
+from correspond.ops import window, with_final_cursor
+from correspond.registry import require, value
+
+__all__ = ["Gmail", "READONLY_SCOPE"]
+
+NAME = "gmail"
+API = "https://gmail.googleapis.com/gmail/v1/users/me"
+#: Reads messages, labels and settings; cannot send, change or delete.
+READONLY_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+#: The characters a search keeps unescaped in a canonical reference; a space is written ``+``.
+_QUERY_SAFE = ':/[]._-@!$()*,;"<>{}|~^='
+_ADDRESS_SAFE = "!#$*+-/=^_`{|}~.@"
+#: Gmail leaves spam and trash out unless told otherwise: a search that names them wants them.
+_HIDDEN_RE = re.compile(r"\b(?:in|label):(?:spam|trash|anywhere)\b", re.I)
+#: Always left out: a draft is nobody's message yet.
+_NOT_DRAFTS = "-in:drafts"
+DEFAULT_READ_LIMIT = 50
+PAGE_SIZE = 500
+#: Pages of ids one look follows before it refuses, rather than answer with part.
+MAX_PAGES = 40
+LOOKBACK_S = 24 * 3600
+#: How far before the last message a resumed listen looks again: mail Google files a little late is not lost.
+OVERLAP_S = 600
+HTTP_TIMEOUT_S = 60
+
+
+@dataclass(frozen=True)
+class _Scope:
+    """What a reference selects: an address (or none, the mailbox) and a search."""
+
+    address: str = ""
+    q: str = ""
+
+    @property
+    def encoded(self) -> str:
+        query = quote(self.q, safe=_QUERY_SAFE).replace("%20", "+")
+        return quote(self.address, safe=_ADDRESS_SAFE) + (f"?q={query}" if query else "")
+
+    def search(self, after: int | None = None) -> str:
+        """The Gmail search: the person's in brackets, so an ``OR`` in it cannot escape the rest."""
+        parts = [f"({self.q})"] if self.q else []
+        if self.address:
+            parts.append(
+                f'{{from:"{self.address}" to:"{self.address}" cc:"{self.address}"}}'
+            )
+        if after is not None:
+            parts.append(f"after:{after}")
+        return " ".join([*parts, _NOT_DRAFTS])
+
+    def keeps(self, message: Message) -> bool:
+        """Whether the message is with the address exactly (Gmail matches parts of one, and its aliases)."""
+        if not self.address:
+            return True
+        people = (message.author.native_id, *message.native["to"], *message.native["cc"])
+        return self.address in {p.lower() for p in people}
+
+
+def _scope(id: str) -> _Scope:
+    raw_address, _, query = (id or "").partition("?")
+    fields = {}
+    try:
+        address = unquote(raw_address, errors="strict").strip().lower()
+        for item in query.split("&") if query else ():
+            key, equals, raw = item.partition("=")
+            if key != "q" or not equals or key in fields:
+                raise InvalidRef(
+                    f"a gmail reference takes one ?q=<search>, not {item!r} (in gmail:{id})"
+                )
+            fields[key] = " ".join(
+                unquote(raw.replace("+", " "), errors="strict").split()
+            )
+    except UnicodeDecodeError:
+        raise InvalidRef(f"gmail:{id} has a %-escape that is not UTF-8") from None
+    if address and not ADDRESS_RE.match(address):
+        raise InvalidRef(
+            f"gmail references are gmail: (the mailbox), gmail:<address> or gmail:?q=<search>, not gmail:{id}"
+        )
+    q = fields.get("q", "")
+    if "q" in fields and (not q or any(ord(c) < 0x20 or c == "\x7f" for c in q)):
+        raise InvalidRef(f"q is empty or holds a control character in gmail:{id}")
+    if not _balanced(q):
+        raise InvalidRef(f"the search in gmail:{id} has unbalanced brackets or quotes")
+    return _Scope(address=address, q=q)
+
+
+def _balanced(q: str) -> bool:
+    """Whether brackets and quotes close, so that wrapping the search in brackets keeps its meaning.
+
+    >>> _balanced('(a OR b) "c ) d"'), _balanced("a) OR (b"), _balanced('"a')
+    (True, False, False)
+    """
+    closing, stack, quoted = {"(": ")", "{": "}"}, [], False
+    for char in q:
+        if char == '"':
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif char in closing:
+            stack.append(closing[char])
+        elif char in ")}" and (not stack or stack.pop() != char):
+            return False
+    return not stack and not quoted
+
+
+def _cursor(text: str | None) -> tuple[int, dict[str, int]] | None:
+    """``(received up to, {id: received at})`` from a cursor, or ``None`` when it is not one of ours."""
+    try:
+        data = json.loads(text or "null")
+        return int(data["t"]), {str(k): int(v) for k, v in data["seen"].items()}
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def _encode_cursor(until: int, seen: Mapping[str, int]) -> str:
+    recent = {k: v for k, v in seen.items() if v >= until - OVERLAP_S}
+    return json.dumps({"t": until, "seen": recent}, separators=(",", ":"), sort_keys=True)
+
+
+class Gmail:
+    """A Gmail mailbox over the Gmail API, read only."""
+
+    def __init__(
+        self,
+        *,
+        name: str = NAME,
+        http: Callable[..., Any] = urllib_http,
+        run: Callable[..., Any] = subprocess.run,
+        clock: Callable[[], float] = time.time,
+        tokens: Any = None,
+    ):
+        self.name = name  # another name is an account: a second mailbox's settings
+        self.http, self.run, self.clock = http, run, clock
+        self._tokens = tokens
+
+    # ----------------------------------------------------------------- plumbing
+
+    def _access_token(self) -> str:
+        if self._tokens is None:
+            client = OAuthClient.load(require(self.name, "oauth_client", run=self.run))
+            refresh = require(self.name, "refresh_token", run=self.run)
+            self._tokens = TokenSource(client, refresh, http=self.http, clock=self.clock)
+        return self._tokens.access_token()
+
+    def _get(self, path: str, query: Mapping[str, Any]) -> Mapping[str, Any]:
+        """One API read; a failure names the call, never the token or the search."""
+        what = path.partition("/")[0]
+        response = self.http(
+            "GET",
+            f"{API}/{path}?{urlencode(query)}",
+            headers={"Authorization": f"Bearer {self._access_token()}"},
+            timeout=HTTP_TIMEOUT_S,
+        )
+        if response.status >= 400:
+            raise classify(
+                response.status,
+                f"Gmail refused to read {what} ({response.status})",
+                response.headers,
+            )
+        answer = response.json()
+        if not isinstance(answer, Mapping):
+            raise ChannelError(
+                f"Gmail answered {what} with something other than an object",
+                kind="unavailable",
+            )
+        return answer
+
+    def _ids(self, scope: _Scope, after: int | None) -> Iterator[str]:
+        """The ids the scope matches, newest first."""
+        query: dict[str, Any] = {"q": scope.search(after), "maxResults": PAGE_SIZE}
+        if _HIDDEN_RE.search(scope.q):
+            query["includeSpamTrash"] = "true"
+        for _ in range(MAX_PAGES):
+            page = self._get("messages", query)
+            yield from (str(m["id"]) for m in page.get("messages") or ())
+            if not page.get("nextPageToken"):
+                return
+            query["pageToken"] = page["nextPageToken"]
+        raise ChannelError(
+            f"more than {MAX_PAGES * PAGE_SIZE} messages match: narrow the search or the period",
+            kind="validation",
+        )
+
+    def _message(self, id: str) -> tuple[Message, int] | None:
+        """``(message, received at)``, or ``None`` when it was deleted since it was listed."""
+        try:
+            data = self._get(f"messages/{quote(id, safe='')}", {"format": "raw"})
+        except ChannelError as error:
+            if error.kind == "not_found":
+                return None
+            raise
+        try:
+            raw = base64.urlsafe_b64decode(str(data["raw"]) + "==")
+            received = int(data["internalDate"]) // 1000
+        except (KeyError, ValueError, binascii.Error):
+            raise ChannelError(
+                "Gmail returned a message without its content or date", kind="unavailable"
+            ) from None
+        labels = [str(label) for label in data.get("labelIds") or ()]
+        message = parse_message(
+            raw,
+            channel=self.name,
+            parse_ref=self.parse_ref,
+            user=value(self.name, "user") or "",
+            trusted={
+                part.strip().lower()
+                for part in (value(self.name, "trusted_authserv_ids") or "").split(",")
+                if part.strip()
+            },
+            fallback_id=f"<gmail-{id}@correspond.invalid>",
+            attachment_prefix=f"gmail:{id}",
+            is_self="SENT" in labels or None,
+            native={
+                "gmail_id": id,
+                "thread_id": str(data.get("threadId") or ""),
+                "labels": labels,
+            },
+        )
+        return message, received
+
+    # --------------------------------------------------------------------- shape
+
+    @property
+    def capabilities(self) -> Capabilities:
+        """Read and listen; nothing is ever written."""
+        return Capabilities(
+            channel=self.name,
+            read=Support.FULL,
+            listen=Support.FULL,
+            listen_modes=built(NAME),
+            audience=Support.PARTIAL,
+            history_depth=HistoryDepth.FULL,
+            grades=(Grade.DOMAIN, Grade.CLAIMED),
+            native_fields=(
+                "subject",
+                "to",
+                "cc",
+                "labels",
+                "thread_id",
+                "gmail_id",
+                "references",
+                "html",
+                "inline_images",
+                "list_id",
+                "list_unsubscribe",
+                "list_post",
+            ),
+            notes=(
+                "read only: it asks for the gmail.readonly scope, which cannot send, mark, move or delete; to write, use the email channel",
+                "gmail: is the whole mailbox, archived and sent mail included, never spam, trash or drafts (?q=in:spam reads spam)",
+                "gmail:<address> is the correspondence with that address both ways; the address is checked exactly, in From, To and Cc",
+                "?q=<search> is Gmail's search syntax, + for a space; quote the reference on a command line",
+                "listen goes by when Google received a message, not by the sender's date; a search whose answer changes later (is:starred, a label added by hand) misses mail that comes to match afterwards",
+                "a mailbox that another one forwards to holds the same message twice across the two accounts, under one Message-ID",
+            ),
+        )
+
+    def parse_ref(self, id: str) -> ConversationRef:
+        """``""`` for the mailbox, or an address; either may add ``?q=<search>``."""
+        scope = _scope(id)
+        if not scope.address:
+            return ConversationRef(channel=self.name, id=scope.encoded, kind="folder")
+        return ConversationRef(
+            channel=self.name,
+            id=scope.encoded,
+            kind="address",
+            parent=ConversationRef(channel=self.name, id="", kind="folder"),
+        )
+
+    def audience(self, ref: ConversationRef, *, draft: Any = None) -> Audience:
+        """Unknown: nothing is sent from here, so nobody can be named as its reader."""
+        return Audience.unknown(
+            ref.encoded,
+            "gmail is read only: who read a message is in its To and Cc; to write, use the email channel",
+        )
+
+    # ------------------------------------------------------------------- reading
+
+    def read(
+        self,
+        ref: ConversationRef,
+        *,
+        since: datetime | None = None,
+        limit: int | None = None,
+    ) -> list[Message]:
+        """The reference's messages, oldest first: the last ``limit`` (50 unless said)."""
+        scope = _scope(ref.id)
+        after = int(since.timestamp()) - 1 if since is not None else None
+        wanted, kept = limit or DEFAULT_READ_LIMIT, []
+        for id in self._ids(scope, after):
+            found = self._message(id)
+            if found and scope.keeps(found[0]):
+                kept.append(found[0])
+                if len(kept) >= wanted:
+                    break
+        return window(kept, since=since, limit=limit)
+
+    def poll(
+        self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
+    ) -> Iterator[Event]:
+        """Mail received since ``cursor``; a first poll looks back a day."""
+        scope, now = _scope(ref.id), int(self.clock())
+        until, seen = _cursor(cursor) or (now - LOOKBACK_S, {})
+        after = until - (OVERLAP_S if seen or _cursor(cursor) else 0)
+        fresh = [id for id in self._ids(scope, after - 1) if id not in seen][::-1]
+        if limit:
+            fresh = fresh[:limit]
+        found = [(id, *got) for id in fresh if (got := self._message(id))]
+        found.sort(key=lambda item: item[2])
+        events = []
+        for id, message, received in found:
+            until, seen = max(until, received), {**seen, id: received}
+            if scope.keeps(message):
+                events.append(
+                    Event(
+                        kind="message.created",
+                        channel=self.name,
+                        delivery_id=f"{self.name}:{id}",
+                        cursor=_encode_cursor(until, seen),
+                        message=message,
+                        payload={"gmail_id": id, "labels": message.native["labels"]},
+                    )
+                )
+        return with_final_cursor(events, _encode_cursor(until, seen))

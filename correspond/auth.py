@@ -1,4 +1,4 @@
-"""``correspond auth email``: the one-time OAuth consent for an email account that logs in with XOAUTH2.
+"""``correspond auth <channel>``: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).
 
 An operator command, never a tool: it opens a browser, so no agent surface (MCP, the skill)
 offers it. The mechanism is :mod:`correspond.channels._oauth`; this module only reads the
@@ -24,9 +24,11 @@ from typing import Any
 from correspond import settings as _settings
 from correspond.channels import _oauth
 from correspond.channels._http import urllib_http
+from correspond.channels.gdrive import READONLY_SCOPE as DRIVE_READONLY_SCOPE
 from correspond.channels.gforms import SCOPES
+from correspond.channels.gmail import READONLY_SCOPE as GMAIL_READONLY_SCOPE
 from correspond.errors import CorrespondError
-from correspond.registry import value
+from correspond.registry import accounts, info, value
 
 __all__ = ["AUTH_COMMANDS", "OPERATOR_COMMANDS", "auth_main", "store_secret", "usage"]
 
@@ -51,15 +53,31 @@ CONSENT = {
         False,
         "now set oauth_client under [gforms] (the client file's path)",
     ),
+    "gmail": (
+        GMAIL_READONLY_SCOPE,
+        True,
+        "now set oauth_client (the client file's path) under the channel or account",
+    ),
+    "gdrive": (
+        DRIVE_READONLY_SCOPE,
+        True,
+        'now set auth = "oauth" and oauth_client (the client file\'s path) under the channel or account',
+    ),
 }
+
+
+#: The channels whose consent can be for an account.
+ACCOUNT_CHANNELS = frozenset({"gmail", "gdrive"})
 
 
 def usage() -> str:
     return (
         "usage: correspond auth email [--client CLIENT.json] [--user ADDRESS]\n"
         "       correspond auth gforms [--client CLIENT.json]\n"
+        "       correspond auth gmail|gdrive [--account NAME] [--client CLIENT.json] [--user ADDRESS]\n"
         "Opens your browser for a one-time consent (loopback redirect, PKCE) and stores the\n"
         "refresh token; then set auth = xoauth2 under [email] (gforms: set oauth_client under [gforms]).\n"
+        "gmail and gdrive ask for read-only access; --account is an [accounts.NAME] of the config, one per mailbox.\n"
         "Prints only the token's length."
     )
 
@@ -105,7 +123,7 @@ def auth_main(
     data_dir: str | os.PathLike | None = None,
     out: Callable[[str], Any] = print,
 ) -> int:
-    """Run ``auth email`` or ``auth gforms``; the exit status (0 stored, 2 usage or a refusal)."""
+    """Run ``auth <channel>`` for a channel of :data:`CONSENT`; the exit status (0 stored, 2 usage or a refusal)."""
     args = list(argv)
     channel = args[0] if args else ""
     if channel not in CONSENT or any(a in ("-h", "--help") for a in args):
@@ -113,6 +131,8 @@ def auth_main(
         return 0 if args and args[-1] in ("-h", "--help") else 2
     scope, hinted, after = CONSENT[channel]
     flags = ("--client", "--user") if hinted else ("--client",)
+    if channel in ACCOUNT_CHANNELS:
+        flags += ("--account",)
     options: dict[str, str] = {}
     rest = args[1:]
     while rest:
@@ -122,6 +142,12 @@ def auth_main(
             return 2
         options[flag[2:]] = rest.pop(0)
     try:
+        base, channel = channel, options.get("account") or channel
+        if channel != base and accounts().get(channel) != base:
+            out(
+                f'no account {channel!r} of {base}: add [accounts.{channel}] with channel = "{base}" to the config first'
+            )
+            return 2
         client_path = options.get("client") or value(
             channel, "oauth_client", run=run, keychain=False
         )
@@ -145,7 +171,7 @@ def auth_main(
             run=run,
             data_dir=data_dir,
             token_file=f"{channel}-oauth/refresh_token",
-            env=f"CORRESPOND_{channel.upper()}_REFRESH_TOKEN",
+            env=info(channel).setting("refresh_token").env,
         )
     except CorrespondError as error:
         out(f"auth failed: {error}")

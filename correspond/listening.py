@@ -189,6 +189,21 @@ ROUTES: dict[str, tuple[ListenRoute, ...]] = {
             name="poll", kind="poll", note="reads the Mac app's local store; no network"
         ),
     ),
+    "gmail": (
+        ListenRoute(
+            name="poll",
+            kind="poll",
+            note="asks for the mail received since the last look",
+        ),
+        ListenRoute(
+            name="gmail-watch",
+            kind="push",
+            status="offered",
+            needs=_PUBSUB,
+            renewal="watch must be called again at least every 7 days (Google advises daily)",
+            note="a notification carries a history id, not the message; Google says it may be delayed or dropped, so polling stays as the fallback",
+        ),
+    ),
     "gdrive": (
         ListenRoute(
             name="poll",
