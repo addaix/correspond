@@ -97,7 +97,7 @@ from correspond.notify import with_copies
 from correspond.ops import run_scope, window, with_final_cursor
 from correspond.registry import require, value
 
-__all__ = ["LIST_LOCAL_PARTS", "Email", "authenticity"]
+__all__ = ["LIST_LOCAL_PARTS", "Email", "authenticity", "parse_message"]
 
 NAME = "email"
 ADDRESS_RE = re.compile(
@@ -617,15 +617,129 @@ def _internal_date(head: bytes) -> datetime | None:
         return None
 
 
-def _header_date(raw: bytes) -> datetime | None:
-    text = _header(raw, "Date")
+#: What stands for a message whose headers or parts the parser cannot read.
+UNPARSED = b"Subject: (this message could not be parsed)\r\n\r\n"
+
+
+def _parse_date(text: str | None) -> datetime | None:
+    """A ``Date`` header's time, or ``None``: its sender writes it, so nothing in it may raise.
+
+    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +0100").isoformat()
+    '2026-12-07T10:00:00+01:00'
+    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +" + "9" * 14), _parse_date("Fri, 31 Dec 9999 23:00:00 -1400")
+    (None, None)
+    """
     try:
         when = parsedate_to_datetime(text) if text else None
-    except (TypeError, ValueError):
+        if when is not None and when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if when is not None:
+            when.astimezone(
+                timezone.utc
+            )  # a time that has no UTC form breaks what reads it
+    except (TypeError, ValueError, OverflowError):
         return None
-    if when is not None and when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
     return when
+
+
+def _header_date(raw: bytes) -> datetime | None:
+    # the plain policy: the default one raises on a date out of range as soon as it is read
+    parsed = BytesParser(policy=policy.compat32).parsebytes(raw, headersonly=True)
+    return _parse_date(str(parsed.get("Date") or "").strip())
+
+
+def parse_message(raw: bytes, **options: Any) -> Message:
+    """:func:`_parse_message`, for any bytes a stranger may send: what cannot be parsed is a
+    message that says so (its ``fallback_id``, no sender), never an error that stops a read."""
+    try:
+        return _parse_message(raw, **options)
+    except Exception:  # the standard library's parser raises many kinds on odd headers
+        return _parse_message(UNPARSED, **options)
+
+
+def _parse_message(
+    raw: bytes,
+    *,
+    channel: str,
+    parse_ref: Callable[[str], ConversationRef],
+    user: str,
+    trusted: set[str],
+    fallback_id: str,
+    attachment_prefix: str,
+    is_self: bool | None = None,
+    native: Mapping[str, Any] | None = None,
+) -> Message:
+    """A raw RFC 5322 message as a :class:`Message` of ``channel``, however it was fetched.
+
+    ``parse_ref`` makes the conversation from the counterpart's address; ``fallback_id`` names
+    a message that has no ``Message-ID``; ``is_self`` says the account sent it, for a platform
+    that knows (else the From address is compared with ``user``); ``native`` is the platform's
+    own fields.
+    """
+    parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
+    senders = _addresses(parsed, "From")
+    name, address = senders[0] if senders else ("", "")
+    to = [a for _, a in _addresses(parsed, "To")]
+    cc = [a for _, a in _addresses(parsed, "Cc")]
+    if is_self is None:
+        is_self = bool(user) and address == user.lower()
+    counterpart = to[0] if is_self and to else address
+    try:
+        # escaped: an address may hold ? or %, which a reference reads as its own syntax
+        conversation = parse_ref(
+            quote(counterpart, safe=_ADDRESS_SAFE)
+            if ADDRESS_RE.match(counterpart or "")
+            else ""
+        )
+    except InvalidRef:  # one odd sender must never stop a whole read
+        conversation = parse_ref("")
+    sent_at = _header_date(raw) or datetime.fromtimestamp(0, tz=timezone.utc)
+    text, body, body_format = _body(parsed)
+    html = _other_html(parsed, body_format)
+    references = str(parsed.get("References") or "").split()
+    attachments = []
+    for index, part in enumerate(parsed.iter_attachments()):
+        data = part.get_payload(decode=True) or b""
+        attachments.append(
+            Attachment(
+                ref=f"{attachment_prefix}/{index}",
+                media_type=part.get_content_type(),
+                name=part.get_filename(),
+                size=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+                loader=lambda data=data: data,
+            )
+        )
+    inline = _inline_images(parsed)
+    return Message(
+        id=str(parsed.get("Message-ID") or "").strip() or fallback_id,
+        conversation=conversation,
+        author=ChannelIdentity(
+            channel=channel,
+            native_id=address,
+            handle=address or None,
+            display_name=name or None,
+            is_self=is_self,
+        ),
+        authenticity=authenticity(parsed, trusted),
+        sent_at=sent_at,
+        text=text,
+        body=body,
+        body_format=body_format,
+        attachments=tuple(attachments),
+        reply_to=str(parsed.get("In-Reply-To") or "").strip() or None,
+        thread_root=references[0] if references else None,
+        native={
+            "subject": str(parsed.get("Subject") or ""),
+            "to": to,
+            "cc": cc,
+            "references": references,
+            **({"html": html} if html is not None else {}),
+            **({"inline_images": inline} if inline else {}),
+            **_list_headers(parsed),
+            **(native or {}),
+        },
+    )
 
 
 def _account(user: str | None) -> Account | None:
@@ -956,81 +1070,15 @@ class Email:
     def _message(
         self, uid: int, raw: bytes, *, folder: str, user: str, trusted: set[str]
     ) -> Message:
-        parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
-        senders = _addresses(parsed, "From")
-        name, address = senders[0] if senders else ("", "")
-        to = [a for _, a in _addresses(parsed, "To")]
-        cc = [a for _, a in _addresses(parsed, "Cc")]
-        is_self = bool(user) and address == user.lower()
-        counterpart = to[0] if is_self and to else address
-        conversation = (
-            self.parse_ref(counterpart)
-            if counterpart and ADDRESS_RE.match(counterpart)
-            else self.parse_ref("")
-        )
-        message_id = (
-            str(parsed.get("Message-ID") or "").strip()
-            or f"<uid-{uid}@correspond.invalid>"
-        )
-        try:
-            sent_at = (
-                parsedate_to_datetime(str(parsed["Date"])) if parsed["Date"] else None
-            )
-        except (TypeError, ValueError):
-            sent_at = None
-        if sent_at is None:
-            sent_at = datetime.fromtimestamp(0, tz=timezone.utc)
-        elif sent_at.tzinfo is None:
-            sent_at = sent_at.replace(tzinfo=timezone.utc)
-        text, body, body_format = _body(parsed)
-        html = _other_html(parsed, body_format)
-        references = str(parsed.get("References") or "").split()
-        attachments = []
-        for index, part in enumerate(parsed.iter_attachments()):
-            data = part.get_payload(decode=True) or b""
-            attachments.append(
-                Attachment(
-                    ref=f"imap:{uid}/{index}",
-                    media_type=part.get_content_type(),
-                    name=part.get_filename(),
-                    size=len(data),
-                    sha256=hashlib.sha256(data).hexdigest(),
-                    loader=lambda data=data: data,
-                )
-            )
-        return Message(
-            id=message_id,
-            conversation=conversation,
-            author=ChannelIdentity(
-                channel=NAME,
-                native_id=address,
-                handle=address or None,
-                display_name=name or None,
-                is_self=is_self,
-            ),
-            authenticity=authenticity(parsed, trusted),
-            sent_at=sent_at,
-            text=text,
-            body=body,
-            body_format=body_format,
-            attachments=tuple(attachments),
-            reply_to=str(parsed.get("In-Reply-To") or "").strip() or None,
-            thread_root=references[0] if references else None,
-            native={
-                "subject": str(parsed.get("Subject") or ""),
-                "to": to,
-                "cc": cc,
-                "folder": folder,
-                "uid": uid,
-                "references": references,
-                **({"html": html} if html is not None else {}),
-                **(
-                    {"inline_images": inline}
-                    if (inline := _inline_images(parsed))
-                    else {}
-                ),
-                **_list_headers(parsed),
-            },
+        return parse_message(
+            raw,
+            channel=NAME,
+            parse_ref=self.parse_ref,
+            user=user,
+            trusted=trusted,
+            fallback_id=f"<uid-{uid}@correspond.invalid>",
+            attachment_prefix=f"imap:{uid}",
+            native={"folder": folder, "uid": uid},
         )
 
     def _context(self, scope: _Scope) -> tuple[str, str, set[str]]:

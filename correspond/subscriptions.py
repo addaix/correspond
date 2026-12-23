@@ -147,7 +147,7 @@ STORE_KINDS = {
 CONSUMING_LISTEN = frozenset({"signal", "telegram"})
 #: Channels whose messages carry a date the platform does not vouch for: an email's is its
 #: sender's to choose or leave out, a Drive file's is that of its last change.
-DATED_BY_OTHERS = frozenset({"email", "gdrive"})
+DATED_BY_OTHERS = frozenset({"email", "gdrive", "gmail"})
 #: Lower case only: on a case-insensitive disk ``Foo`` and ``foo`` would be one file.
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 #: Longer message keys are hashed, to keep file names short.

@@ -26,7 +26,9 @@ last changed the file, not who made it: do not let a rule trust a file because o
 
 Credentials are the host's: a service-account key file named by ``service_account_file``,
 used with the read-only Drive scope (share the folder with the account's ``client_email``),
-or an authenticated PyDrive2 ``GoogleDrive`` passed as ``drive=``. Needs the ``gdrive``
+your own consent (``auth = "oauth"``, then ``correspond auth gdrive``: it reads every folder
+you can open, with the same read-only scope), or an authenticated PyDrive2 ``GoogleDrive``
+passed as ``drive=``. Needs the ``gdrive``
 extra (pydrivedol), imported on first use, not when the channel is listed.
 
 >>> GoogleDrive().parse_ref("https://drive.google.com/drive/folders/0AbCdEfGhIjKlMnOp?usp=sharing").encoded
@@ -44,6 +46,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from correspond.channels._oauth import OAuthClient
 from correspond.errors import (
     ChannelError,
     CorrespondError,
@@ -67,7 +70,7 @@ from correspond.model import (
     parse_time,
 )
 from correspond.ops import window, with_final_cursor
-from correspond.registry import value
+from correspond.registry import info, require, value
 
 __all__ = ["GoogleDrive", "READONLY_SCOPE"]
 
@@ -96,6 +99,10 @@ _PLATFORM = Authenticity(
 
 def _error_kind(error: BaseException) -> str:
     """The kind of a Drive API failure, from its HTTP code (PyDrive2's ``ApiRequestError.error``, or an ``HttpError``'s status)."""
+    if any(cls.__name__ == "RefreshError" for cls in type(error).__mro__):
+        return (
+            "auth"  # google-auth's: the consent expired or was withdrawn; it has no code
+        )
     detail = getattr(error, "error", None)
     code = detail.get("code") if isinstance(detail, dict) else None
     if code is None:
@@ -105,6 +112,14 @@ def _error_kind(error: BaseException) -> str:
     except (TypeError, ValueError):
         return "unavailable"
     return _ERROR_KINDS.get(code, "unavailable")
+
+
+def _reason(error: BaseException, channel: str) -> str:
+    """What went wrong, and what to run when it is your own consent that no longer works."""
+    if any(cls.__name__ == "RefreshError" for cls in type(error).__mro__):
+        account = "" if channel == NAME else f" --account {channel}"
+        return f"your consent expired or was withdrawn: run `correspond auth gdrive{account}` again"
+    return str(error)
 
 
 def _time(item: Any, *keys: str) -> datetime:
@@ -135,31 +150,40 @@ def _folder_id(id: str) -> str:
 class GoogleDrive:
     """A Drive folder, read only: its files as messages, each carrying the file as an attachment."""
 
-    name = NAME
-
     def __init__(
         self,
         *,
+        name: str = NAME,
         drive: Any = None,
         run: Callable[..., Any] = subprocess.run,
         max_depth: int = MAX_DEPTH,
     ):
+        self.name = name  # another name is an account: its own settings
         self.run = run
         self.max_depth = max_depth
         self._drive = drive
 
     @property
     def drive(self) -> Any:
-        """The authenticated PyDrive2 ``GoogleDrive``: the one passed in, else one built from ``service_account_file`` with the read-only scope."""
+        """The authenticated PyDrive2 ``GoogleDrive``: the one passed in, else one built with the read-only scope from ``service_account_file``, or from your own consent with ``auth = oauth``."""
         if self._drive is None:
-            key_file = value(NAME, "service_account_file", run=self.run)
+            mode = (value(self.name, "auth", run=self.run) or "").strip().lower()
+            if mode == "oauth":
+                self._drive = self._own_drive()
+                return self._drive
+            if mode != "service_account":
+                raise ChannelError(
+                    f"[{self.name}] auth is service_account or oauth, not {mode!r}",
+                    kind="validation",
+                )
+            key_file = value(self.name, "service_account_file", run=self.run)
             if not key_file:
                 raise MissingRequirement(
-                    NAME,
+                    self.name,
                     "no service_account_file: the path of a Google service-account key (JSON)",
                     fix=(
                         "create a service account with the Drive API enabled, download its key, "
-                        "set CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE to its path, and share the "
+                        f"set {self._key_env} to its path, and share the "
                         "folder with the account's client_email (Viewer)"
                     ),
                 )
@@ -167,15 +191,15 @@ class GoogleDrive:
                 from pydrivedol import drive_from_service_account
             except ImportError:
                 raise MissingRequirement(
-                    NAME,
+                    self.name,
                     "pydrivedol is not installed",
                     fix="pip install 'correspond[gdrive]'",
                 ) from None
             if not os.path.isfile(key_file):
                 raise MissingRequirement(
-                    NAME,
+                    self.name,
                     f"no service-account key at {key_file}",
-                    fix="point CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE at the key's JSON file",
+                    fix=f"point {self._key_env} at the key's JSON file",
                     kind="validation",
                 )
             try:
@@ -190,10 +214,37 @@ class GoogleDrive:
         return self._drive
 
     @property
+    def _key_env(self) -> str:
+        return info(self.name).setting("service_account_file").env
+
+    def _own_drive(self) -> Any:
+        """A drive that reads as the person who ran ``correspond auth gdrive``."""
+        client = OAuthClient.load(require(self.name, "oauth_client", run=self.run))
+        refresh = require(self.name, "refresh_token", run=self.run)
+        try:
+            from google.oauth2.credentials import Credentials
+            from pydrivedol.base import drive_from_google_credentials
+        except ImportError:
+            raise MissingRequirement(
+                self.name,
+                "pydrivedol is not installed, or too old for auth = oauth",
+                fix="pip install -U 'correspond[gdrive]'",
+            ) from None
+        credentials = Credentials(
+            None,
+            refresh_token=refresh,
+            token_uri=client.token_uri,
+            client_id=client.client_id,
+            client_secret=client.client_secret or None,
+            scopes=[READONLY_SCOPE],
+        )
+        return drive_from_google_credentials(credentials)
+
+    @property
     def capabilities(self) -> Capabilities:
         """Read a folder's files, and say what changed in it."""
         return Capabilities(
-            channel=NAME,
+            channel=self.name,
             read=Support.FULL,
             listen=Support.FULL,
             listen_modes=built(NAME),
@@ -223,7 +274,7 @@ class GoogleDrive:
 
     def parse_ref(self, id: str) -> ConversationRef:
         """A folder id, or a folder URL normalised to its id."""
-        return ConversationRef(channel=NAME, id=_folder_id(id), kind="folder")
+        return ConversationRef(channel=self.name, id=_folder_id(id), kind="folder")
 
     # ----------------------------------------------------------------- audience
 
@@ -263,7 +314,7 @@ class GoogleDrive:
             else:
                 readers.append(
                     ChannelIdentity(
-                        channel=NAME,
+                        channel=self.name,
                         native_id=str(permission.get("id") or ""),
                         handle=permission.get("emailAddress") or None,
                         display_name=permission.get("name") or None,
@@ -298,7 +349,7 @@ class GoogleDrive:
             raise
         except Exception as error:  # pydrive2's ApiRequestError and friends
             raise ChannelError(
-                f"Google Drive could not list folder {folder_id}: {error}",
+                f"Google Drive could not list folder {folder_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
 
@@ -350,7 +401,7 @@ class GoogleDrive:
             raise
         except Exception as error:
             raise ChannelError(
-                f"Google Drive could not download {file_id}: {error}",
+                f"Google Drive could not download {file_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
 
@@ -381,7 +432,7 @@ class GoogleDrive:
             id=file_id,
             conversation=conversation,
             author=ChannelIdentity(
-                channel=NAME,
+                channel=self.name,
                 native_id=str(user.get("permissionId") or ""),
                 handle=user.get("emailAddress") or None,
                 display_name=user.get("displayName")
@@ -439,7 +490,7 @@ class GoogleDrive:
             trashed = (folder.get("labels") or {}).get("trashed")
         except Exception as error:
             raise ChannelError(
-                f"Google Drive no longer shows the folder {folder_id}: {error}",
+                f"Google Drive no longer shows the folder {folder_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
         if trashed:
@@ -473,8 +524,8 @@ class GoogleDrive:
             events.append(
                 Event(
                     kind=kind,
-                    channel=NAME,
-                    delivery_id=f"{NAME}:{ref.id}:{file_id}:{mark}",
+                    channel=self.name,
+                    delivery_id=f"{self.name}:{ref.id}:{file_id}:{mark}",
                     message=message,
                     payload={"message_id": file_id, "conversation": ref.encoded},
                 )

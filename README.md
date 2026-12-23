@@ -28,7 +28,8 @@ correspond knows no people. Linking `github:someone` to a person is a people reg
 | `webinbox` | `webinbox:<site>` | read, listen, audience | the ASGI collector below, and `dol` stores |
 | `apprise` | `apprise:<alias>` | send, audience | the `apprise` package, about 155 services (`pip install "correspond[apprise]"`) |
 | `webhook` | `webhook:<alias>` | send, audience | `urllib`: a JSON POST, HMAC-SHA256-signed when a secret is set |
-| `gdrive` | `gdrive:<folder id>` (or the folder's URL) | read (one message per file, the file attached, fetched on demand), listen (files added, changed, renamed, removed: the folder compared with its last listing), audience (the folder's sharing); nothing is ever written | pydrivedol and a service-account key, read-only scope (`pip install "correspond[gdrive]"`) |
+| `gmail` | `gmail:` (the whole mailbox), `gmail:someone@example.org` (every message it is in, both ways); either takes `?q=<Gmail search>`, `+` for a space | read, listen; it asks Google for read-only access, so it cannot send, mark or delete; several mailboxes are several accounts | an OAuth client and `correspond auth gmail` |
+| `gdrive` | `gdrive:<folder id>` (or the folder's URL) | read (one message per file, the file attached, fetched on demand), listen (files added, changed, renamed, removed: the folder compared with its last listing), audience (the folder's sharing); nothing is ever written | pydrivedol, and a service-account key or your own consent (`auth = "oauth"`, `correspond auth gdrive`), read-only scope (`pip install "correspond[gdrive]"`) |
 | `gforms` | `gforms:` (a new form), `gforms:<form id>` (or the form's address) | send (create a form: `--title`, `--native '{"questions": [...]}'`; answers with the form's id and responder link), read and listen (one message per response, the questions with their answers; `claimed` unless the form verifies the respondent), audience; no client library | an OAuth client file and `correspond auth gforms` (scopes `forms.body`, `forms.responses.readonly`) |
 | `whatsapp-linked` | `whatsapp-linked:*` (every chat), `whatsapp-linked:<jid>` (one chat) | read, listen (what WhatsApp delivers to a linked device; a quiet poll reads wacli's local change journal), audience; read only, nothing is ever sent | the `wacli` program (MIT, on whatsmeow), installed and linked to the phone by the operator; correspond runs it with `--read-only --json`. An unofficial client is against WhatsApp's terms of service, read-only use included |
 | `whatsapp` | `whatsapp:<chat>` (a name chosen at import) | read, audience (the senders seen), from chat exports imported with `correspond import-export <zip or _chat.txt> whatsapp:<chat>` into a local archive; overlapping exports add only what is new; read only | nothing (an export from the phone's *Export chat*) |
@@ -72,6 +73,28 @@ Its token is `CORRESPOND_ACME_TOKEN` or the Keychain item `correspond-acme-token
 The walk also reads **the replies inside threads** that have new ones: one `conversations.replies` request per thread whose parent says its latest reply is after the cursor (paged, waiting a short rate limit out; a thread that is gone or unreadable is skipped). `sweep_threads = false` turns that off. **A local archive** is opt-in per workspace (`archive = true` under `[slack]` or the account's table, no retention limit): every message a read, a sweep or a received event shows is appended, never rewritten, under `<data root>/slack-archive/<account>/<conversation id>/` as one JSON file per fact (`<ts>.created.json`, `<ts>.edited.<edit ts>.json`, `<ts>.deleted.json`), so repeated reads add nothing, edits and deletions are events, and `rg` over the folder finds a message by its time. A message read after an edit is archived as seen (with its edit marker), not as the original: the original wording is kept only when the events listener saw it.
 
 **Email without an app password (XOAUTH2).** For an account that cannot make an app password (a Workspace admin turned them off; Microsoft 365 has retired basic auth), set `auth = "xoauth2"` under `[email]` (default `password`: nothing changes), `oauth_client` to an installed-app OAuth client JSON, and run `correspond auth email` once: it opens your browser for the consent (a loopback redirect on 127.0.0.1 with PKCE, scope `https://mail.google.com/`), stores the refresh token in the Keychain item `correspond-email-refresh_token` (macOS) or a private file under the data root, and prints only the token's length. IMAP and SMTP then log in with SASL XOAUTH2, with an access token refreshed by one POST to the client's `token_uri` and kept in memory until it nearly expires. `correspond requirements email` lists the settings of the chosen mode only. On Gmail the scope is restricted, so a personal Cloud project shows the "unverified app" screen once, and while its consent screen is in Testing the refresh token expires after 7 days (publish it to Production to keep it). The consent is an operator command, not a tool: no MCP server or skill offers it.
+
+**Several Gmail mailboxes, read only.** `email` over IMAP needs Google's full-mail access. `gmail` asks for read-only access instead, one consent per mailbox:
+
+```toml
+[accounts.home]
+channel = "gmail"
+oauth_client = "~/.config/correspond/client.json"
+user = "ada@example.org"
+
+[accounts.club]
+channel = "gmail"
+oauth_client = "~/.config/correspond/client.json"
+user = "club@example.org"
+```
+
+```bash
+correspond auth gmail --account home     # opens the browser once
+correspond auth gmail --account club
+correspond read 'home:?q=category:primary' --limit 20
+```
+
+A mailbox that forwards to another holds the same message in both, under one `Message-ID`.
 
 ## Authenticity
 
