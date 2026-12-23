@@ -677,7 +677,9 @@ def mark(
     precondition (its text, or its 1-based number) to whether it is met; ``abandon`` ends
     the record. ``retry`` reopens a ``failed`` record whose send may have gone out, once
     the operator has checked it did not: its next send gets a new idempotency key (the old
-    one stays bound to the attempt that may have gone out). ``sent`` is the way out of a
+    one stays bound to the attempt that may have gone out). On any open record it also
+    dismisses the messages in Sent that stopped its send because they have its text: the
+    operator looked, and none is its copy (one found later stops it again). ``sent`` is the way out of a
     record the mailbox could not settle ("CHECK BY HAND") when the operator found that it
     went: the sent copy's ``Message-ID`` (``True`` keeps the draft's own, which a copy the
     mailbox could not match does not carry: give the copy's). The record becomes ``sent``
@@ -722,18 +724,22 @@ def mark(
         for p in matching:
             p["met"] = bool(value)
     if retry:
-        if record.get("state") != "failed":
+        copies = _copies_waiting(record)
+        if record.get("state") != "failed" and not copies:
             return _failure(
-                f"{draft_id} is {record.get('state')}: only a failed send is retried",
+                f"{draft_id} is {record.get('state')}: only a failed send is retried, or a draft stopped by a copy in Sent",
                 "validation",
             )
-        record["attempt"] = int(record.get("attempt") or 0) + 1
-        _set_state(
-            record,
-            "drafted",
-            current,
-            note="retry: the operator checked it did not go out",
-        )
+        note = "retry: the operator checked it did not go out"
+        if copies:
+            box = dict(record["mailbox"])
+            box["dismissed"] = sorted({*(box.get("dismissed") or ()), *copies})
+            record["mailbox"] = box
+        if record.get("state") == "failed":
+            record["attempt"] = int(record.get("attempt") or 0) + 1
+            _set_state(record, "drafted", current, note=note)
+        else:  # nothing was tried yet: the same draft, with its key and what it waits for
+            _set_state(record, record["state"], current, note=note)
     if sent and abandon:
         return _failure("a draft is either sent or abandoned, not both", "validation")
     if sent:
@@ -942,17 +948,23 @@ def send_draft(
     )
 
 
-def _copy_waits(record: Mapping[str, Any]) -> str | None:
-    """Why ``record`` may be out already: the last :func:`reconcile` found its text, to its people, in Sent and could not say it is its copy. ``None`` when nothing says so, or once the operator asked for a retry (they checked)."""
+def _copies_waiting(record: Mapping[str, Any]) -> list[str]:
+    """The messages in Sent that have ``record``'s text and went to its people, as :func:`reconcile` found them, without those the operator dismissed (``draft-mark --retry``)."""
     box = record.get("mailbox") or {}
-    seen = box.get("observed") or {}
-    if not seen.get("copy") or record.get("attempt"):
+    dismissed = set(box.get("dismissed") or ())
+    return [c for c in box.get("copies") or () if c not in dismissed]
+
+
+def _copy_waits(record: Mapping[str, Any]) -> str | None:
+    """Why ``record`` may be out already: the mailbox showed its text in Sent, to its people, and could not say it is its copy. ``None`` when nothing says so, or once the operator looked at those copies."""
+    copies = _copies_waiting(record)
+    if not copies:
         return None
     draft_id = record["id"]
     return (
-        f"it may have been sent already ({seen.get('reason')}; seen since {box.get('since')}), so nothing was sent: "
-        f"look in Sent, then `draft-mark {draft_id} --sent <Message-ID>` if that is its copy, else "
-        f"`draft-mark {draft_id} --abandon` and draft it again"
+        f"it may have been sent already ({len(copies)} message(s) in Sent with its text, to its recipients), so nothing was sent: "
+        f"look in Sent, then `draft-mark {draft_id} --sent <Message-ID>` if one is its copy, or "
+        f"`draft-mark {draft_id} --retry` if none is"
     )
 
 
@@ -1625,14 +1637,13 @@ def _keep_held(
             if others:
                 held["default_rules"] = True  # for its card
             if kept.get("state") == HELD:
-                if not kept["held"].get("key_hash"):  # its card is still to be shown
-                    before = {
-                        k: v for k, v in kept["held"].items() if k != "default_rules"
-                    }
-                    kept["held"] = {
-                        **before,
-                        **({"default_rules": True} if others else {}),
-                    }
+                before = kept["held"]
+                if not before.get(
+                    "key_hash"
+                ):  # its card is still to be shown: this hold's
+                    since = {"at": before.get("at") or held["at"]}
+                    old = {k: v for k, v in before.items() if k != "default_rules"}
+                    kept["held"] = {**old, **held, **since}
                 _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
             else:
                 kept["held"] = held
@@ -2274,8 +2285,9 @@ def _observe(
     key, or with no recipients to compare). Only a candidate a person can look at (a
     message that could be it, several matching, one matching several) is ``by_hand``, and so
     is a ``failed`` record gone from both folders: its send may have gone out with no copy in
-    Sent (not every server keeps one). ``copy`` says a message in Sent has its text and its
-    recipients; ``too_full``, that Sent held more than was compared.
+    Sent (not every server keeps one). ``copies`` (when Sent was compared) names every
+    message there with its text that went to one of its recipients at least, whatever else
+    differs (files, a thread, a date, a Cc); ``partial``, that Sent held more than was compared.
     """
     drafts_folder, sent_folder = seen.get("drafts_folder"), seen.get("sent_folder")
     # a copy whose Message-ID correspond knows (a record's, the send log's) is not another's
@@ -2287,6 +2299,7 @@ def _observe(
     ours = key_id(key)
     found: dict[str, dict] = {}
     pending: list[tuple[dict, list[dict], list[dict]]] = []
+    copies: dict[str, list[str]] = {}
     for record in records:
         rid, mid = record["id"], record.get("message_id")
 
@@ -2367,6 +2380,15 @@ def _observe(
                     )
                 )
             ]
+            copies[rid] = sorted(
+                {
+                    str(c["message_id"] or f"no Message-ID, stored {c['stored_at']}")
+                    for c in near
+                    if mine["text"]
+                    and c["text"] == mine["text"]
+                    and c["each"] & mine["each"]
+                }
+            )
             full = [
                 c
                 for c in near
@@ -2398,7 +2420,6 @@ def _observe(
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "copy": True,
                 "reason": f"a message in {sent_folder!r} has its text and recipients but is dated before "
                 "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand",
             }
@@ -2406,14 +2427,11 @@ def _observe(
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "copy": True,
                 "reason": f"one message in {sent_folder!r} matches {taken[full[0]['message_id']]} drafts: check by hand which one went",
             }
         elif len(full) == 1 and truncated:
             found[rid] = {
                 "state": "unknown",
-                "copy": True,
-                "too_full": True,
                 "reason": f"one message in {sent_folder!r} matches, but more messages were there since than were compared: the mailbox cannot settle it",
             }
         elif len(full) == 1:
@@ -2431,7 +2449,6 @@ def _observe(
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "copy": True,
                 "reason": f"{len(full)} messages in {sent_folder!r} match it: check by hand which one it is",
             }
         elif near:
@@ -2443,7 +2460,7 @@ def _observe(
         elif truncated:
             found[rid] = {
                 "state": "unknown",
-                "too_full": True,
+                **({"by_hand": True} if record.get("state") == "failed" else {}),
                 "reason": f"more messages in {sent_folder!r} since it was drafted than were compared: the mailbox cannot settle it",
             }
         elif record.get("state") == "failed":
@@ -2454,6 +2471,7 @@ def _observe(
             }
         else:
             found[rid] = {"state": "gone", "reason": _GONE}
+        found[rid].update(copies=copies[rid], partial=truncated)
     return found
 
 
@@ -2508,13 +2526,30 @@ def _apply(
 ) -> str:
     """Move ``record`` to what the mailbox shows; returns what happened (``sent``, ``discarded``, ``gone``, ``reopened``, ``rechecked``, ``unknown`` or ``unchanged``). When it leaves Drafts, ``last_read`` (the last run that found it there) is frozen into its ``mailbox`` field as ``last_in_drafts``: a sent copy is never dated before it."""
     state = seen.get("state")
-    observed = {k: seen[k] for k in ("state", "by", "reason", "copy") if seen.get(k)}
+    observed = {k: seen[k] for k in ("state", "by", "reason") if seen.get(k)}
     box = dict(record.get("mailbox") or {})
     if box.get("observed") != observed:
         was_draft = (box.get("observed") or {}).get("state") == "draft"
         if was_draft and state != "draft" and last_read is not None:
             box["last_in_drafts"] = last_read.isoformat()
         box.update(observed=observed, since=now.isoformat())
+    if (
+        state == "unknown"
+    ):  # since when nothing settled it, whatever the reason of the day
+        box.setdefault("unsettled_since", now.isoformat())
+    else:
+        box.pop("unsettled_since", None)
+    if state == "draft":
+        box.pop("copies", None)
+    elif "copies" in seen:  # a run that compared less than all of Sent takes none back
+        kept = {
+            *seen["copies"],
+            *((box.get("copies") or ()) if seen.get("partial") else ()),
+        }
+        box["copies"] = sorted(kept)
+        if not kept:
+            del box["copies"]
+    if box != (record.get("mailbox") or {}):
         record["mailbox"] = box
     if state == "gone" and record.get("state") == ABANDONED:
         return "unchanged"  # still discarded
@@ -2701,8 +2736,8 @@ def _adopt(
 
 
 def _unsettled_for(record: Mapping[str, Any], now: datetime) -> bool:
-    """Whether the mailbox has said the same of ``record`` for :data:`DISCARDED_FOLLOWED`: it will not settle on its own."""
-    since = parse_time((record.get("mailbox") or {}).get("since"))
+    """Whether no run has settled ``record`` for :data:`DISCARDED_FOLLOWED`: it will not settle on its own."""
+    since = parse_time((record.get("mailbox") or {}).get("unsettled_since"))
     return since is not None and now - since > DISCARDED_FOLLOWED
 
 
@@ -2890,7 +2925,7 @@ def reconcile(
             if what != "unchanged":
                 entry[what].append(record["id"])
             seen_now = observed.get(record["id"]) or {}
-            stuck = seen_now.get("too_full") and _unsettled_for(record, current)
+            stuck = seen_now.get("partial") and _unsettled_for(record, current)
             if seen_now.get("state") == "unknown" and (seen_now.get("by_hand") or stuck):
                 # every run until someone looks: an open record nothing will settle on its own
                 entry["by_hand"].append(
@@ -2942,6 +2977,11 @@ def reconcile(
                 )
                 failed(entry["problems"][-1], "validation")
                 break
+            if any(
+                r.get("message_id") == record["message_id"]
+                for r in list(records.values())
+            ):
+                continue  # another run adopted it while its text was de-identified
             while record["id"] in records:
                 record["id"] = "d" + secrets.token_hex(6)
             records[record["id"]] = record

@@ -13,6 +13,7 @@ operation the channel lacks, a platform error) comes back as ``ok: false`` with 
 
 from __future__ import annotations
 
+import errno
 import functools
 import hashlib
 import json
@@ -1115,7 +1116,7 @@ def draft_mark(
     retry: bool = False,
     sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy, `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
@@ -1145,7 +1146,7 @@ def send_draft(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
     from correspond import drafts as _drafts
 
     return _write_result(
@@ -1159,14 +1160,29 @@ def send_draft(
     )
 
 
+#: Disk errors that may be gone at the next run (a sync folder, a network disk, a busy file).
+_PASSING = frozenset(
+    {
+        errno.EIO,
+        errno.EAGAIN,
+        errno.EINTR,
+        errno.EBUSY,
+        errno.ETIMEDOUT,
+        errno.ESTALE,
+        errno.EDEADLK,
+    }
+)
+
+
 def _sync_failure(error: Exception) -> tuple[str, bool]:
-    """``(error kind, whether trying again may fix it)`` for a read-back that did not run: a transient disk error may pass (exit status 1), a refused permission or a mistake in the config needs the operator (2)."""
+    """``(error kind, whether trying again may fix it)`` for a read-back that did not run: a failure marked retryable, or a disk error known to pass (:data:`_PASSING`), may be tried again (exit status 1); anything else, an unreadable record or a full disk too, would fail the same way every time and needs the operator (2)."""
     from correspond.subscriptions import _error_kind
 
-    if isinstance(error, PermissionError):
-        return "permission", False
+    if isinstance(error, OSError):
+        kind = "permission" if isinstance(error, PermissionError) else "unavailable"
+        return kind, isinstance(error, TimeoutError) or error.errno in _PASSING
     kind, retryable = _error_kind(error)
-    return ("unavailable" if isinstance(error, OSError) else kind), retryable
+    return kind, retryable and isinstance(error, CorrespondError)
 
 
 def _drafts_report(report: dict) -> dict:

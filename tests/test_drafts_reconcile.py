@@ -1221,7 +1221,7 @@ def test_a_draft_whose_text_the_mailbox_shows_in_sent_is_not_sent_again(mailbox)
     for dry_run in (True, False):
         result = _send_draft(mailbox, record, smtp, dry_run=dry_run)
         assert (result.ok, result.error_kind) == (False, "unconfirmed"), result
-        assert "--sent" in result.error and "--abandon" in result.error
+        assert "--sent" in result.error and "--retry" in result.error
     assert smtp.sent == [] and mailbox["store"][record["id"]]["state"] == "ready"
     assert drafts.mark(record["id"], sent="<copy1@mail.example.org>", store=mailbox["store"],
                        sent_log=mailbox["log"], deidentify=None)["ok"]  # fmt: skip
@@ -1290,6 +1290,8 @@ def test_a_draft_another_run_adopted_meanwhile_is_not_adopted_twice(mailbox, mon
     [
         (OSError(5, "Input/output error"), True),
         (PermissionError(13, "Permission denied"), False),
+        (OSError(28, "No space left on device"), False),
+        (FileExistsError(17, "File exists"), False),
         (CorrespondError("not a key: restore it from a backup"), False),
         (ChannelError("run again", kind="unavailable", retryable=True), True),
     ],
@@ -1304,3 +1306,115 @@ def test_a_read_back_that_did_not_run_exits_1_when_trying_again_may_help(monkeyp
     for result in (tools.drafts_sync(), tools.sync(data_dir=str(tmp_path))):
         assert result["ok"] is False and result["needs_operator"] is not retryable
         assert exit_status(result) == (1 if retryable else 2)
+
+
+def test_a_record_that_cannot_be_read_needs_the_operator(tmp_path):
+    from correspond.render import exit_status
+
+    (tmp_path / "drafts").mkdir()
+    (tmp_path / "drafts" / "d1.json").write_text('{"id": "d1", "ref": ')
+    assert exit_status(tools.sync(data_dir=str(tmp_path))) == 2
+
+
+def _two_copies(m, record):
+    m["box"].take("[Gmail]/Drafts", record["message_id"])
+    for n in (1, 2):
+        m["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id=f"<copy{n}@mail.example.org>"))
+
+
+def _busy(m, n):
+    for i in range(n):
+        m["box"].put("[Gmail]/Sent Mail", _mail(f"Other {i}.", message_id=f"<o{i}@x.example.org>",
+                                                to="grace@example.org", date=NOW + timedelta(minutes=i)))  # fmt: skip
+
+
+@pytest.mark.parametrize("then", ["[Gmail]/Sent Mail", "[Gmail]/Drafts", "busy"])
+def test_a_read_back_that_learns_less_does_not_let_a_stopped_draft_go(mailbox, monkeypatch, then):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 3)
+    record, smtp = _made(mailbox), FakeSmtp()
+    _two_copies(mailbox, record)
+    _sync(mailbox)
+    if then == "busy":
+        _busy(mailbox, 4)
+    else:
+        mailbox["box"].broken = {then}
+    _sync(mailbox)
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+
+
+def test_a_complete_read_back_without_the_copies_lets_the_draft_go(mailbox):
+    record, smtp = _made(mailbox), FakeSmtp()
+    _two_copies(mailbox, record)
+    _sync(mailbox)
+    for n in (1, 2):
+        mailbox["box"].take("[Gmail]/Sent Mail", f"<copy{n}@mail.example.org>")
+    _sync(mailbox)
+    assert _send_draft(mailbox, record, smtp).ok and len(smtp.sent) == 1
+
+
+@pytest.mark.parametrize("state", ["ready", "failed", "held"])
+def test_a_retry_dismisses_the_copies_the_operator_looked_at_and_no_later_one(mailbox, state):
+    record, smtp = _made(mailbox), FakeSmtp()
+    _two_copies(mailbox, record)
+    held = {"held": {"at": NOW.isoformat(), "reason": "x"}} if state == "held" else {}
+    mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "state": state, **held}
+    _sync(mailbox)
+    marked = drafts.mark(record["id"], retry=True, store=mailbox["store"], registry=mailbox["registry"], now=LATER)
+    assert marked["ok"] and marked["draft"]["state"] == ("held" if state == "held" else "ready")
+    _sync(mailbox)
+    assert _send_draft(mailbox, record, smtp, dry_run=True).ok
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<copy3@mail.example.org>"))
+    _sync(mailbox)
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+
+
+@pytest.mark.parametrize("differs", ["no date", "a cc", "a file", "no thread"])
+def test_the_same_text_to_the_same_people_stops_a_draft_whatever_else_differs(mailbox, differs):
+    record = _made(mailbox, **({"reply_to": "<q1@example.org>"} if differs == "no thread" else {}))
+    smtp = FakeSmtp()
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    more = {"a cc": {"cc": "grace@example.org"}, "a file": {"attachment": b"%PDF"}}.get(differs, {})
+    copy = _mail("The export is fixed.", message_id="<c@mail.example.org>", **more)
+    if differs == "no date":
+        copy = b"\n".join(line for line in copy.split(b"\n") if not line.startswith(b"Date:"))
+    mailbox["box"].put("[Gmail]/Sent Mail", copy, stored=LATER)
+    assert _sync(mailbox)["accounts"][0]["by_hand"]
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+
+
+def test_a_month_unsettled_counts_the_runs_that_could_not_read_too(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 1)
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    _busy(mailbox, 3)
+    for day in range(32):
+        mailbox["box"].broken = {"[Gmail]/Sent Mail"} if day % 10 == 9 else set()
+        entry = _sync(mailbox, now=LATER + timedelta(days=day))["accounts"][0]
+    assert [i["id"] for i in entry["by_hand"]] == [record["id"]]
+
+
+def test_a_failed_send_in_neither_folder_is_by_hand_when_sent_is_busy_too(mailbox, monkeypatch):
+    from correspond.channels import mail
+
+    monkeypatch.setattr(mail, "FALLBACK_SCAN", 1)
+    record = _made(mailbox)
+    mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "state": "failed"}
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    _busy(mailbox, 3)
+    assert [i["id"] for i in _sync(mailbox)["accounts"][0]["by_hand"]] == [record["id"]]
+
+
+def test_a_draft_adopted_by_another_run_during_de_identification_is_not_adopted_twice(mailbox, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_EMAIL_ADOPT_DRAFTS", "true")
+    mailbox["box"].put("[Gmail]/Drafts", _mail("Hello Ada.", message_id="<theirs@mail.example.org>"))
+    other = {"message_id": "<theirs@mail.example.org>", "id": "dother", "state": "ready", "ref": "email:"}
+
+    def slow(texts, *, learn=True):
+        mailbox["store"].update(dother=other)
+        return list(texts)
+
+    assert _sync(mailbox, deidentify=slow)["accounts"][0]["adopted"] == [] and list(mailbox["store"]) == ["dother"]
