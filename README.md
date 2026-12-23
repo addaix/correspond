@@ -199,9 +199,9 @@ One scheduled job serves them all, each at its own pace: `whenthen intent-add --
 An interrupt is a rule you can say in one sentence: who, about what, on which channel, and for how long. It sends a notice with priority to one address, and ends by itself.
 
 ```console
-$ correspond interrupt family "tell me at once when family writes, for 3 days" --group family --lasting "3 days" --dry-run
+$ correspond interrupt family --said "tell me at once when family writes, for 3 days" --group family --lasting "3 days" --dry-run
 family would interrupt you when anyone in family writes, until Sat 26 Dec 2026, 18:00
-$ correspond interrupt lease "anything about the lease until new year" --about "the lease" --where email --until 2026-12-31
+$ correspond interrupt lease --said "anything about the lease until new year" --about "the lease" --where email --until 2026-12-31
 $ correspond interrupts            # those in force, when each last fired, and why one may stay silent
 $ correspond interrupts --old      # those that expired, were cancelled or changed
 $ correspond interrupt-cancel family

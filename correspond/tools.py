@@ -1906,8 +1906,8 @@ def _spoken(rule: Any, *, stores: Any, registry: Any = None) -> dict:
 @_as_result
 def interrupt(
     name: str,
-    said: str,
     *,
+    said: str,
     who: str | None = None,
     group: str | None = None,
     about: str | None = None,

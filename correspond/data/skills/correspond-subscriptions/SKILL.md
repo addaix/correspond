@@ -55,7 +55,7 @@ A watch is a subscription and a rule in one call, and acts only on messages that
 
 ## Interrupt rules: "tell me at once if X writes, until Friday"
 
-1. Read back first: `correspond interrupt <name> "<their words>" [--who a@b,Name] [--group family] [--about "a subject"] [--where email] [--lasting "3 days" | --until 2026-12-31] --dry-run`. Say the sentence it prints, and each line that starts with "but" (it says why the rule may stay silent).
+1. Read back first: `correspond interrupt <name> --said "<their words>" [--who a@b,Name] [--group family] [--about "a subject"] [--where email] [--lasting "3 days" | --until 2026-12-31] --dry-run`. Say the sentence it prints, and each line that starts with "but" (it says why the rule may stay silent).
 2. On their yes, the same without `--dry-run`. The same name changes a rule; the earlier one is kept.
 3. `correspond interrupts` lists those in force, `--old` those that ended, `correspond interrupt-cancel <name>` ends one.
 

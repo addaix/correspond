@@ -196,10 +196,10 @@ def test_the_notice_has_a_priority_and_never_the_message_or_what_was_said(world)
 def test_the_tool_reads_back_and_says_when_nothing_would_fire(world, tmp_path, config_file):
     config_file('interrupt_to = "ntfy:example-topic"\n[groups]\nfamily = ["ada"]\n')
     options = {"data_dir": str(tmp_path / "data")}
-    told = tools.interrupt("family", "tell me when family writes", group="family", lasting="3 days", dry_run=True, **options)
+    told = tools.interrupt("family", said="tell me when family writes", group="family", lasting="3 days", dry_run=True, **options)
     assert told["ok"] and "anyone in family" in told["text"] and "cannot fire" in told["text"]
     assert tools.interrupts(**options)["interrupts"] == []
-    assert tools.interrupt("family", "tell me when family writes", group="family", **options)["ok"]
+    assert tools.interrupt("family", said="tell me when family writes", group="family", **options)["ok"]
     assert "with no end" in tools.interrupts(**options)["text"]
     assert tools.interrupt_cancel("family", **options)["ok"]
     [old] = tools.interrupts(old=True, **options)["interrupts"]
