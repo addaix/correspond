@@ -1416,6 +1416,75 @@ def test_a_server_that_returns_less_than_it_listed_takes_no_copy_back(mailbox, w
     assert _send_draft(mailbox, record, FakeSmtp()).error_kind == "unconfirmed"
 
 
+def test_copies_are_seen_though_the_server_always_leaves_a_message_out(mailbox):
+    record, smtp = _made(mailbox), FakeSmtp()
+    _two_copies(mailbox, record)
+    _busy(mailbox, 1)
+    real = mailbox["box"].uid
+
+    def short(command, *args):
+        typ, data = real(command, *args)
+        if command == "FETCH" and "Sent" in str(mailbox["box"].selected) and "INTERNALDATE" in args[1]:
+            data = data[:4]
+        return typ, data
+
+    mailbox["box"].uid = short
+    entry = _sync(mailbox)["accounts"][0]
+    assert entry["by_hand"] and any("left out 1" in p for p in entry["problems"]), entry
+    assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
+
+
+@pytest.mark.parametrize("drafts_made", [1, 2])
+def test_one_match_without_a_message_id(mailbox, drafts_made):
+    made = [_made(mailbox) for _ in range(drafts_made)]
+    for r in made:
+        mailbox["box"].take("[Gmail]/Drafts", r["message_id"])
+    lines = _mail("The export is fixed.", message_id="<c@mail.example.org>").split(b"\n")
+    bare = b"\n".join(line for line in lines if not line.lower().startswith(b"message-id:"))
+    mailbox["box"].put("[Gmail]/Sent Mail", bare, stored=LATER)
+    assert _sync(mailbox)["ok"]
+    states = [mailbox["store"][r["id"]]["state"] for r in made]
+    assert states == (["sent"] if drafts_made == 1 else ["ready", "ready"])
+
+
+@pytest.mark.parametrize("how", ["twin abandoned", "other copy moved"])
+def test_what_the_operator_was_asked_no_later_run_answers(mailbox, how):
+    record, other = _made(mailbox), None
+    if how == "twin abandoned":
+        other = _made(mailbox)
+        mailbox["box"].take("[Gmail]/Drafts", other["message_id"])
+    _two_copies(mailbox, record)
+    if other:
+        mailbox["box"].take("[Gmail]/Sent Mail", "<copy2@mail.example.org>")
+    _sync(mailbox)
+    if other:
+        drafts.mark(other["id"], abandon=True, store=mailbox["store"])
+    else:
+        mailbox["box"].take("[Gmail]/Sent Mail", "<copy2@mail.example.org>")
+    assert [i["id"] for i in _sync(mailbox)["accounts"][0]["by_hand"]] == [record["id"]]
+    assert mailbox["store"][record["id"]]["state"] == "ready"
+
+
+def test_a_refusal_does_not_write_over_a_record_settled_meanwhile(mailbox):
+    record = _made(mailbox)
+    _two_copies(mailbox, record)
+    _sync(mailbox)
+
+    class Store(dict):
+        reads = 0
+
+        def __getitem__(self, key):
+            found = super().__getitem__(key)
+            self.reads += 1
+            if self.reads == 1:  # another process marks it sent right after this read
+                self[key] = {**found, "state": "sent"}
+            return found
+
+    store = Store(mailbox["store"])
+    assert not _send_draft({**mailbox, "store": store}, record, FakeSmtp()).ok
+    assert dict(store)[record["id"]]["state"] == "sent"
+
+
 def test_a_retried_draft_that_never_goes_is_listed_after_a_month(mailbox):
     record = _made(mailbox)
     mailbox["store"][record["id"]] = {**mailbox["store"][record["id"]], "state": "failed"}
@@ -1424,6 +1493,12 @@ def test_a_retried_draft_that_never_goes_is_listed_after_a_month(mailbox):
     assert _sync(mailbox, now=LATER + timedelta(days=29))["accounts"][0]["by_hand"] == []
     [item] = _sync(mailbox, now=LATER + timedelta(days=31))["accounts"][0]["by_hand"]
     assert "--abandon" in item["reason"] and "send-draft" in item["reason"]
+    copy = _mail("The export is fixed.", message_id="<c@mail.example.org>", cc="grace@example.org")
+    mailbox["box"].put("[Gmail]/Sent Mail", copy)
+    _sync(mailbox, now=LATER + timedelta(days=32))
+    mailbox["box"].take("[Gmail]/Sent Mail", "<c@mail.example.org>")
+    [item] = _sync(mailbox, now=LATER + timedelta(days=33))["accounts"][0]["by_hand"]  # once
+    assert "<c@mail.example.org>" in item["reason"]
 
 
 @pytest.mark.parametrize("state", ["ready", "failed", "held"])

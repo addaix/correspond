@@ -1023,7 +1023,9 @@ def _send(
     current = _now(now)
     if (why := _copy_waits(record)) is not None:
         if not dry_run:
-            records[draft_id] = _with_copies_shown(record)
+            latest = records.get(draft_id)
+            if latest == record:  # else settled or marked meanwhile: left as it is now
+                records[draft_id] = _with_copies_shown(record)
         return _not_sent(record, why, kind="unconfirmed", dry_run=dry_run)
     if record.get("state") not in ("stale", "failed", HELD) and (
         why := _moved(record, current)
@@ -2334,6 +2336,7 @@ def _observe(
     found: dict[str, dict] = {}
     pending: list[tuple[dict, list[dict], list[dict]]] = []
     copies: dict[str, list[str]] = {}
+    asked: dict[str, set[str]] = {}
     # every full match counts, an early one too: a copy is one draft's at most
     taken: dict[str, int] = {}
     for record in records:
@@ -2436,6 +2439,11 @@ def _observe(
             for c in full:
                 taken[c["id"]] = taken.get(c["id"], 0) + 1
             dismissed = set((record.get("mailbox") or {}).get("dismissed") or ())
+            # copies an earlier run could not settle: one not seen now (moved, deleted, not
+            # compared) may still have gone out, and what a person was asked, only a person
+            # answers, or another record that claims it
+            seen_before = (record.get("mailbox") or {}).get("copies") or ()
+            asked[rid] = {c for c in seen_before if c not in claimed | dismissed}
             near = [c for c in near if c["id"] not in dismissed]
             full = [c for c in full if c["id"] not in dismissed]
             # dated before it was last seen in Drafts by either clock: by hand, however the other says
@@ -2455,11 +2463,17 @@ def _observe(
                 "reason": f"a message in {sent_folder!r} has its text and recipients but is dated before "
                 "the draft was last seen in Drafts (a late phone, a clock, or another message): check by hand",
             }
-        elif len(full) == 1 and taken[full[0]["message_id"]] > 1:
+        elif len(full) == 1 and taken[full[0]["id"]] > 1:
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
-                "reason": f"one message in {sent_folder!r} matches {taken[full[0]['message_id']]} drafts: check by hand which one went",
+                "reason": f"one message in {sent_folder!r} matches {taken[full[0]['id']]} drafts: check by hand which one went",
+            }
+        elif len(full) == 1 and full[0]["id"] in asked[rid]:
+            found[rid] = {
+                "state": "unknown",
+                "by_hand": True,
+                "reason": f"one message in {sent_folder!r} matches, but it was one of several, or of several drafts, when it was seen first: check by hand",
             }
         elif len(full) == 1 and truncated:
             found[rid] = {
@@ -2503,11 +2517,7 @@ def _observe(
             }
         else:
             found[rid] = {"state": "gone", "reason": _GONE}
-        # one seen before and not now (moved, deleted, not compared) may still have gone out:
-        # only the operator, or another record that claims it, takes it back
-        before = (record.get("mailbox") or {}).get("copies") or ()
-        kept = {c for c in before if c not in claimed}
-        found[rid].update(copies=sorted({*copies[rid], *kept}), partial=truncated)
+        found[rid].update(copies=sorted({*copies[rid], *asked[rid]}), partial=truncated)
     return found
 
 
@@ -2963,7 +2973,9 @@ def reconcile(
                 seen_now.get("partial") and _unsettled_for(record, current)
             )
             retried = parse_time((record.get("mailbox") or {}).get("retried_at"))
-            if retried and what == "gone" and current - retried > DISCARDED_FOLLOWED:
+            waiting = _copies_waiting(record) and record.get("state") in OPEN_STATES
+            month_old = retried and current - retried > DISCARDED_FOLLOWED
+            if month_old and what == "gone" and not waiting:
                 entry["by_hand"].append(
                     {
                         "id": record["id"],
@@ -2971,7 +2983,6 @@ def reconcile(
                         f"`send-draft {record['id']}`, or `draft-mark {record['id']} --abandon`",
                     }
                 )
-            waiting = _copies_waiting(record) and record.get("state") in OPEN_STATES
             if waiting or (seen_now.get("state") == "unknown" and waits):
                 # every run until someone looks: an open record nothing will settle on its own
                 entry["by_hand"].append(

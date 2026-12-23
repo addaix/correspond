@@ -1771,12 +1771,6 @@ class Email:
             uids[-FALLBACK_SCAN:],
             "(UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (TO CC DATE)])",
         )
-        listed = uids[-FALLBACK_SCAN:]
-        if len(heads) < len(listed):  # a copy may be among those it left out
-            raise ChannelError(
-                f"the server returned {len(heads)} of the {len(listed)} sent messages it listed",
-                kind="unavailable",
-            )
         stored = {uid: at for uid, _, at in heads}
         kept = [
             uid
@@ -1786,10 +1780,16 @@ class Email:
             and (max((d for d in (_header_date(raw), at) if d), default=since) >= since)
         ]
         whole = self._fetch(conn, kept) if kept else []
-        if len(whole) < len(kept):
-            raise ChannelError(
-                f"the server returned {len(whole)} of the {len(kept)} sent messages asked for",
-                kind="unavailable",
+        # a copy may be among what the server left out: what it did return is compared, but
+        # settles nothing
+        left_out = len(compared - set(stored)) + len(
+            set(kept) - {uid for uid, _ in whole}
+        )
+        if left_out:
+            seen["truncated"] = True
+            seen["truncated_for"] = dict.fromkeys(floors, True)
+            seen["problems"].append(
+                f"the server left out {left_out} of the sent messages it listed: nothing is settled by what it returned"
             )
         for uid, raw in whole:
             parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
