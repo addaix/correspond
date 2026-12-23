@@ -9,8 +9,9 @@ each key did:
 
 - right before the real write the key is claimed (:data:`ATTEMPTED`), and after it the key
   is :data:`SENT`, with the result; a failure the platform reported before accepting
-  anything (:data:`NOTHING_POSTED_KINDS`) marks it :data:`FAILED`, which a new try may
-  claim again;
+  anything (:data:`NOTHING_POSTED_KINDS`), or of a read the adapter makes before it writes
+  (:func:`correspond.errors.nothing_posted_yet`), marks it :data:`FAILED`, which a new try
+  may claim again;
 - the same key after :data:`SENT` posts nothing and answers the stored result, marked a
   replay;
 - the same key after an attempt whose outcome is unknown (still :data:`ATTEMPTED`: a

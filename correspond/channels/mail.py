@@ -73,7 +73,12 @@ from urllib.parse import quote, unquote
 from correspond.channels._http import file_name, urllib_http
 from correspond.channels._oauth import OAuthClient, TokenSource, xoauth2_initial_response
 from correspond.channels._http import media_type as _media_type
-from correspond.errors import ChannelError, InvalidRef, NotSupported
+from correspond.errors import (
+    ChannelError,
+    InvalidRef,
+    NotSupported,
+    nothing_posted_yet,
+)
 from correspond.idempotency import text_hash
 from correspond.listening import built
 from correspond.model import (
@@ -949,7 +954,8 @@ class Email:
 
     @contextmanager
     def _smtp(self) -> Iterator[Any]:
-        server = self._smtp_factory()
+        with nothing_posted_yet():  # connecting and logging in
+            server = self._smtp_factory()
         try:
             yield server
         except smtplib.SMTPRecipientsRefused as error:

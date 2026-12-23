@@ -23,7 +23,7 @@ When you cannot tell who can read a conversation, treat it as world-readable. Th
 | `webinbox:<site>` | the operator | nothing |
 | `apprise:<alias>` | whoever the service behind the alias delivers to, from one device to a public channel; correspond cannot tell, so treat it as public | whatever that service keeps |
 
-Discord and Slack follow the same logic when their adapters land. A Discord channel whose permissions let everyone view it is readable by every member of the server. A Slack channel shared with another organisation has external readers, and workspace admins can export history.
+A Discord channel whose permissions let everyone view it is readable by every member of the server. A Slack channel shared with another organisation has external readers, and workspace admins can export history.
 
 ## Before any write
 
@@ -50,7 +50,7 @@ Discord and Slack follow the same logic when their adapters land. A Discord chan
   - ntfy: public unless the config says the server denies anonymous reads.
   - macOS and the web inbox: the operator.
   - Apprise: public, never complete; the service behind the alias is not asked.
-- Planned channels (Discord, Slack, Signal) answer public, defaulted.
+  - Slack: a channel is a group, its members never listed. A direct message (a `D…` id) is two people, the other one listed under the conversation's id because nobody looked them up; with a webhook set for it, it is a group, since a webhook posts to the conversation it was made for.
 - Unknown values resolve to public, and nothing is cached: ask again right before sending.
 
 ## Built: the `before_send` check
@@ -74,4 +74,4 @@ Discord and Slack follow the same logic when their adapters land. A Discord chan
 
 ## Not built yet
 
-- Audience readers for Discord, Slack, Signal and Apprise arrive with their adapters; until then they answer public, defaulted.
+- The members of a Slack channel, and who the other person of a direct message is, are not looked up.

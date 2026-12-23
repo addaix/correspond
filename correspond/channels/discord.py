@@ -50,7 +50,13 @@ from typing import Any
 
 from correspond.channels._discord_gateway import gateway_window
 from correspond.channels._http import urllib_http
-from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
+from correspond.errors import (
+    ChannelError,
+    InvalidRef,
+    MissingRequirement,
+    NotSupported,
+    nothing_posted_yet,
+)
 from correspond.listening import built
 from correspond.model import (
     AUDIENCE_GROUP,
@@ -759,7 +765,8 @@ class Discord:
         self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False
     ) -> SendResult:
         """Post ``draft.text`` (the title, if any, prepended in bold) to the channel."""
-        ref = self._resolved(ref)
+        with nothing_posted_yet():  # a named channel is looked up first
+            ref = self._resolved(ref)
         reply_to = _snowflake(draft.reply_to, "message") if draft.reply_to else None
         if draft.notify:
             raise NotSupported(

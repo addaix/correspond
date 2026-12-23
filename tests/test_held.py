@@ -603,6 +603,118 @@ def test_release_still_runs_the_rulebook(world, approvals):
     assert _release(world, world.runner.key, rulebook=[]).ok
 
 
+MENTIONS_A_FILE = "Hello Ada, I have attached the export."
+
+
+def test_a_write_held_with_no_rules_is_released_by_its_key_alone(world, approvals):
+    _send(world, MENTIONS_A_FILE, rulebook=(), idempotency_key="k-1")
+    record = _only(world.store)
+    assert record["rulebook"] == "none" and "no outbound rules" in world.runner.card
+    result = _release(world, world.runner.key)
+    assert result.ok, result.error
+    assert _release(world, world.runner.key).ok and _texts(world) == [MENTIONS_A_FILE]
+
+
+def test_a_write_held_with_the_default_rules_keeps_no_choice_and_meets_them_again(
+    world, approvals, monkeypatch
+):
+    _send(world, "Hey Ada, it is fixed.")
+    assert "rulebook" not in _only(world.store) and "rules" not in world.runner.card
+    greeting = rulebook.loads(GREETING)
+    monkeypatch.setattr(rulebook, "default_rulebook", lambda **_: greeting)
+    assert _release(world, world.runner.key).error_kind == "rulebook"
+    assert world.channel.sent == []
+
+
+def test_rules_given_as_code_fall_back_to_the_default_ones_and_the_release_says_so(
+    world, approvals
+):
+    greeting = rulebook.loads(GREETING).get("local.greeting")
+    _send(world, MENTIONS_A_FILE, rulebook=[greeting])
+    assert _only(world.store)["rulebook"] == "given"
+    assert "the default outbound rules" in world.runner.card
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook")
+    assert "the default rules ran" in result.error and world.channel.sent == []
+    assert result.plan["rulebook_note"] in result.error
+
+
+def test_a_release_whose_rulebook_does_not_load_does_not_say_that_it_ran(
+    world, approvals, monkeypatch
+):
+    _send(world, "Hello Ada.", rulebook=[rulebook.loads(GREETING).get("local.greeting")])
+
+    def broken(**_):
+        raise rulebook.RulebookUnavailable("no such file")
+
+    monkeypatch.setattr(rulebook, "default_rulebook", broken)
+    result = _release(world, world.runner.key)
+    assert result.error_kind == "rulebook_unavailable" and world.channel.sent == []
+    assert "rulebook_note" not in result.plan and "ran" not in result.error
+
+
+def test_a_choice_changed_since_the_card_was_shown_never_skips_the_rules(
+    world, approvals
+):
+    _send(world, "Hello Ada.", rulebook=[rulebook.loads(GREETING).get("local.greeting")])
+    record = _only(world.store)
+    world.store[record["id"]] = {**record, "rulebook": "none"}
+    result = _release(world, world.runner.key)
+    assert not result.ok and "changed since it was shown" in result.error
+    world.store[record["id"]] = {k: v for k, v in record.items() if k != "rulebook"}
+    assert "changed since it was shown" in _release(world, world.runner.key).error
+    assert world.channel.sent == []
+
+
+def test_the_same_write_held_with_other_rules_is_a_record_of_its_own(world, approvals):
+    _send(world)
+    _send(world, rulebook=())
+    assert sorted(r.get("rulebook", "") for r in world.store.values()) == ["", "none"]
+
+
+@pytest.mark.parametrize(
+    "options, rule",
+    [
+        ({"send_by": timedelta(hours=1)}, "expired"),
+        ({"preconditions": ["Ada has signed"]}, "precondition"),
+    ],
+)
+def test_a_draft_held_with_no_rules_still_meets_its_deadline_and_preconditions(
+    world, approvals, monkeypatch, options, rule
+):
+    """The rules of a draft say what may change between its hold and its approval."""
+    now = datetime.now(timezone.utc)  # a hold is dated by the clock
+    if "send_by" in options:
+        options = {"send_by": (now + options["send_by"]).isoformat()}
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry,
+                        **options)  # fmt: skip
+    draft_id = made["draft"]["id"]
+    _send_draft(world, draft_id, before_send=hold, rulebook=())
+    assert "rulebook" not in world.store[draft_id] and "no outbound rules" not in world.runner.card
+    assert "the default outbound rules" in world.runner.card
+
+    class TwoHoursLater(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now + timedelta(hours=2)
+
+    monkeypatch.setattr(rulebook, "datetime", TwoHoursLater)
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook") and rule in result.error, result.error
+    assert world.channel.sent == []
+
+
+def test_a_choice_this_version_does_not_know_falls_back_to_the_default_rules(
+    world, approvals, monkeypatch
+):
+    monkeypatch.setattr(drafts, "_rulebook_choice", lambda _: "strict")  # bound when shown
+    _send(world, MENTIONS_A_FILE, rulebook=())
+    monkeypatch.undo()
+    assert _only(world.store)["rulebook"] == "strict"
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook") and world.channel.sent == []
+
+
 def test_only_the_overrides_the_hold_used_are_kept_and_applied(world, approvals):
     """P11: an override for a rule that did not fire at the hold lifts nothing at release."""
     greeting = rulebook.loads(GREETING).get("local.greeting")

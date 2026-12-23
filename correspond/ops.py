@@ -1385,7 +1385,7 @@ def send(
 
     A real send the check holds (``needs_approval``) is kept as a ``held`` record of
     :mod:`correspond.drafts` (``drafts_store`` replaces the default store), with the options
-    that apply again when the operator releases it, and the plan names it (``held_draft``).
+    that apply again when the operator releases it (``rulebook=()``, no rules, among them), and the plan names it (``held_draft``).
     When the config names a ``held_command``, it is run (by ``held_runner``, default
     :func:`subprocess.run`) to show the write for approval: ``approval`` or
     ``approval_error`` in the plan. A dry run keeps nothing and runs nothing; a write
@@ -1558,6 +1558,7 @@ def send(
                 "idempotency_key": key,
                 "override": override,
                 "reason": reason,
+                "rulebook": rulebook,
             },
             record=record,
             store=drafts_store,
@@ -1567,9 +1568,12 @@ def send(
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
-    if not dry_run and (
-        result.ok or (result.error_kind in MAY_HAVE_GONE_OUT and not not_attempted)
-    ):
+    may_have_gone_out = (
+        result.error_kind in MAY_HAVE_GONE_OUT
+        and not not_attempted
+        and not result.plan.get("nothing_posted")
+    )
+    if not dry_run and (result.ok or may_have_gone_out):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
         claim = sends.get(key)
@@ -1636,7 +1640,8 @@ def _claiming(
     The rehearsal claims nothing. When someone claimed the key since it was first read (a
     retry that overlapped this call), nothing is written, and ``taken()`` answers instead.
     A failure the platform reported before accepting anything
-    (:data:`~correspond.idempotency.NOTHING_POSTED_KINDS`), and a mistake correspond raises
+    (:data:`~correspond.idempotency.NOTHING_POSTED_KINDS`), one the adapter marked
+    ``nothing_posted`` (a read before the write failed), and a mistake correspond raises
     before contacting it (``NotSupported``, ``InvalidRef``, ``MissingRequirement``), settle the key
     :data:`~correspond.idempotency.FAILED`; any other failure, and anything else raised,
     leaves it claimed, its outcome unknown.
@@ -1658,8 +1663,10 @@ def _claiming(
         try:
             result = write(False)
         except ChannelError as error:
-            if error.kind in NOTHING_POSTED_KINDS or isinstance(
-                error, MissingRequirement
+            if (
+                error.nothing_posted
+                or error.kind in NOTHING_POSTED_KINDS
+                or isinstance(error, MissingRequirement)
             ):
                 _release(sends, key, settled(record, FAILED, {"error_kind": error.kind}))
             raise
