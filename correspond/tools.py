@@ -1571,7 +1571,7 @@ def sync(
     limit: int | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules then act on their pending items (a command, a notice, an event), unless `no_process`. With `due`, only the subscriptions whose pace (`subscribe --every`) says so are asked, so one frequent job serves them all. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""
+    """Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules then act on their pending items (a command, a notice, an event), unless `no_process`. With `due`, only the subscriptions whose pace (`subscribe --every`) says so are asked, and only the rules with a pace of their own (`at_most`; every watch has one) act, so one frequent job serves them all. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""
     from correspond.reactions import default_actions
 
     subs = _subs()
@@ -1615,6 +1615,7 @@ def sync(
         f"synced {synced} of {len(results)} subscription(s): "
         f"{new} new, {changed} changed, {queued} queued for processing"
         + (f"; {len(report.not_due)} not due" if report.not_due else "")
+        + (f"; {len(report.waiting)} rule(s) wait" if report.waiting else "")
         + (f"; failed: {', '.join(failed)}" if failed else "")
         + (f"; {len(report.problems)} unreadable record(s)" if report.problems else "")
     )
@@ -1632,6 +1633,7 @@ def sync(
             )
     for c in report.commands:
         lines.append(f"rule {c.rule}: {'' if c.ok else 'FAILED: '}{c.note}")
+    lines += [f"rule {name}: {why}" for name, why in report.waiting.items()]
     lines += [f"problem: {p}" for p in report.problems]
     lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
     ok, needs_operator, attention = report.ok, report.needs_operator, False
@@ -1669,6 +1671,7 @@ def sync(
         "commands": [c.to_dict() for c in report.commands],
         "problems": report.problems,
         "not_due": report.not_due,
+        "waiting": report.waiting,
         "new": new,
         "changed": changed,
         "queued": queued,
@@ -1774,9 +1777,11 @@ def set_rule(
     notify: str | None = None,
     emit: str | None = None,
     subscription: str | None = None,
+    at_most: str | None = None,
+    tell: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. Without an action, an agent takes them with `pending` and settles them with `done`."""
+    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A message whose sender check failed is never acted on, and a command or event of a rule that matches on `author` takes proven senders only, unless `match` names a `grade`. Without an action, an agent takes them with `pending` and settles them with `done`."""
     found = _subs().set_rule(
         name,
         instructions,
@@ -1786,6 +1791,8 @@ def set_rule(
         notify=notify,
         emit=emit,
         subscription=subscription or "*",
+        at_most=at_most,
+        tell=tell,
         stores=_local(data_dir),
     )
     return {
@@ -1795,11 +1802,21 @@ def set_rule(
     }
 
 
+def _last_run(history: list[dict]) -> str:
+    if not history:
+        return ""
+    last = history[-1]
+    return (
+        f"\n  last acted {last['at']}: {'' if last['ok'] else 'FAILED: '}{last['note']}"
+    )
+
+
 def _does(rule: dict) -> str:
     """What a rule does with its messages, in words."""
     for field, verb in (("command", "runs"), ("notify", "notifies"), ("emit", "emits")):
         if rule.get(field):
-            return f"{verb} {rule[field]}"
+            told = f", telling {rule['tell']}" if rule.get("tell") else ""
+            return f"{verb} {rule[field]}{told}"
     return "for an agent to take"
 
 
@@ -1813,10 +1830,12 @@ def watch(
     command: str | None = None,
     emit: str | None = None,
     every: str | None = None,
+    at_most: str | None = None,
+    tell: str | None = None,
     instructions: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""
+    """Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `at_most` (default 5m) how often to act: a burst is one action; `tell` (needed with `command` and `emit`; default: the config's `tell`) is the reference told of each run, or `none`; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""
     found, rule = _subs().watch(
         ref,
         name=name,
@@ -1826,10 +1845,12 @@ def watch(
         notify=notify,
         emit=emit,
         every=every,
+        at_most=at_most or _subs().DEFAULT_AT_MOST,
+        tell=tell,
         stores=_local(data_dir),
     )
     pace = found.every or _subs().default_every()
-    summary = f"watch {rule.name}: {found.ref} every {pace}, match {rule.match}, {_does(rule.to_dict())}"
+    summary = f"watch {rule.name}: {found.ref} every {pace}, match {rule.match}, {_does(rule.to_dict())} (at most every {rule.at_most})"
     return {
         "ok": True,
         "subscription": found.to_dict(),
@@ -1846,7 +1867,7 @@ def _schedule_hint() -> str:
     import sys
 
     command = shlex.join([sys.executable, "-m", "correspond", "sync", "--due"])
-    return f'whenthen add correspond-due --command "{command}" --every 1m'
+    return f'whenthen add correspond-due --command "{command}" --every 1m --timeout 30m'
 
 
 @_as_result
@@ -1858,8 +1879,12 @@ def remove_rule(name: str, *, data_dir: str | None = None) -> dict:
 
 @_as_result
 def rules(*, data_dir: str | None = None) -> dict:
-    """The processing rules: each one's context, match pattern, instructions and command."""
-    found = [r.to_dict() for r in _subs().rules(stores=_local(data_dir))]
+    """The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`)."""
+    stores = _local(data_dir)
+    found = [
+        {**r.to_dict(), "history": _subs().rule_history(r.name, stores=stores)}
+        for r in _subs().rules(stores=stores)
+    ]
     return {
         "ok": True,
         "rules": found,
@@ -1868,7 +1893,9 @@ def rules(*, data_dir: str | None = None) -> dict:
             f"{r['name']}: context {r['context']}, match {r['match']}"
             + (f", on {r['subscription']}" if r["subscription"] != "*" else "")
             + f", {_does(r)}"
+            + (f", at most every {r['at_most']}" if r["at_most"] else "")
             + f"\n  {r['instructions']}"
+            + _last_run(r["history"])
             for r in found
         )
         or "no rules: `correspond set-rule <name> <instructions>` adds one",

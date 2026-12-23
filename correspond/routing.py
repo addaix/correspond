@@ -46,6 +46,7 @@ __all__ = [
     "RouteDecision",
     "binding_matches",
     "check_binding",
+    "condition_fields",
     "metadata_rule",
     "route",
 ]
@@ -97,6 +98,15 @@ def _conditions(query: str) -> list[tuple[str, str]]:
             field, _, glob = part.partition("=")
             pairs.append((unquote(field), unquote(glob)))
     return pairs
+
+
+def condition_fields(pattern: str) -> set[str]:
+    """The fields a pattern sets conditions on.
+
+    >>> sorted(condition_fields("github:example/app?author=github:ada&labels=bug"))
+    ['author', 'labels']
+    """
+    return {field for field, _ in _conditions(pattern.partition("?")[2])}
 
 
 def binding_matches(pattern: str, message: Message) -> str | None:

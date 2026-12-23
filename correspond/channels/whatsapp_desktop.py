@@ -46,6 +46,7 @@ import mimetypes
 import re
 import shutil
 import sqlite3
+import subprocess
 import tempfile
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -93,6 +94,9 @@ MEDIA_ROOT = "Message"
 APPLE_EPOCH = 978307200
 #: How many times a copy is retried when the app wrote to the store while it was copied.
 COPY_ATTEMPTS = 3
+#: The folder whose files macOS opens only for programs with permission, and how long to
+#: wait for it to say so (see :func:`_check_opens`).
+_PROTECTED, OPEN_TIMEOUT_S = "Group Containers", 10
 #: A temporary copy older than this was left by a process that died: it is removed.
 STALE_COPY = timedelta(hours=1)
 COPY_PREFIX = "correspond-wa-"
@@ -197,10 +201,36 @@ def _sweep_stale_copies() -> None:
             continue
 
 
+def _check_opens(source: Path, *, timeout: float = OPEN_TIMEOUT_S) -> None:
+    """An error when macOS leaves the opening of ``source`` waiting for a permission.
+
+    To a process nobody granted access (a scheduled job, say), macOS does not refuse: the
+    ``open`` waits for an answer on screen, for ever. Asked in a child process, which can be
+    stopped, so that one source never holds up the others of a sync.
+    """
+    try:
+        subprocess.run(
+            ["/usr/bin/head", "-c", "1", str(source)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise ChannelError(
+            f"macOS did not let this process open WhatsApp's data within {timeout:g} s: it is waiting for a permission. System Settings, Privacy & Security, Full Disk Access: turn it on for the program that starts correspond (for a scheduled job, the scheduler's), then start that program again",
+            kind="permission",
+        ) from None
+    except OSError:
+        return  # no such program here: the copy itself will tell
+
+
 def _copy(sources: list[Path], root: Path) -> tuple[Path, tuple]:
     """A consistent copy of *sources* in a fresh folder under *root*, with the files'
     signature it was made at; copied again while the app writes, a
     :class:`ChannelError` if it never holds still."""
+    if _PROTECTED in sources[0].parts:
+        _check_opens(sources[0])
     for attempt in range(COPY_ATTEMPTS):
         # each attempt in a fresh folder, so a write-ahead log from an earlier
         # attempt can never be replayed over a newer database

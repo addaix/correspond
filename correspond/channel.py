@@ -60,7 +60,7 @@ from typing import Any
 
 from correspond import ops
 from correspond.errors import CorrespondError
-from correspond.model import Event, Grade
+from correspond.model import PROVEN_GRADES, Event, Grade
 
 __all__ = [
     "APPROVE_GRADES",
@@ -97,7 +97,7 @@ FORWARDED_KINDS = ("message.created", "message.updated")
 #: Grades forwarded by default: everything but a failed verification.
 FORWARD_GRADES = frozenset(set(Grade) - {Grade.FORGED})
 #: Grades whose sender may approve tool use: the authenticated ones.
-APPROVE_GRADES = frozenset({Grade.PLATFORM, Grade.DOMAIN, Grade.BOUND, Grade.CRYPTO})
+APPROVE_GRADES = PROVEN_GRADES
 #: Where the channel server keeps its listen cursors, apart from ``correspond listen``'s.
 CURSOR_KIND = "channel-cursors"
 #: Seconds between polls, and how many delivery ids are remembered for deduplication.

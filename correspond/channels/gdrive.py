@@ -423,13 +423,31 @@ class GoogleDrive:
 
     # ---------------------------------------------------------------- listening
 
+    def _check_folder(self, folder_id: str) -> None:
+        """An error unless the folder itself can still be seen and is not in the trash."""
+        try:
+            folder = self.drive.CreateFile({"id": folder_id})
+            folder.FetchMetadata(fields="id,labels")
+            trashed = (folder.get("labels") or {}).get("trashed")
+        except Exception as error:
+            raise ChannelError(
+                f"Google Drive no longer shows the folder {folder_id}: {error}",
+                kind=_error_kind(error),
+            ) from None
+        if trashed:
+            raise ChannelError(
+                f"the Google Drive folder {folder_id} is in the trash", kind="not_found"
+            )
+
     def poll(
         self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
     ):
         """What changed in the folder since the listing ``cursor`` holds; a first poll reports the last day's modifications.
 
         The cursor moves only once every event was handed over, to a listing that leaves
-        out what ``limit`` held back, so the next poll reports the rest.
+        out what ``limit`` held back, so the next poll reports the rest. Files are reported
+        gone only while the folder itself can still be seen; those of a subfolder that is no
+        longer shared are.
         """
         known = _snapshot(cursor)
         cutoff = datetime.now(timezone.utc) - LISTEN_LOOKBACK
@@ -467,7 +485,10 @@ class GoogleDrive:
                 kind = "message.created" if not earlier else "message.updated"
                 report(kind, message.id, mark, message)
             after[message.id] = mark
-        for file_id in [f for f in after if f not in found]:
+        gone = [f for f in after if f not in found]
+        if gone:  # a folder no longer shared lists as empty: that is no deletion
+            self._check_folder(ref.id)
+        for file_id in gone:
             if full():
                 break
             report("message.deleted", file_id, f"gone-{after.pop(file_id)}", None)

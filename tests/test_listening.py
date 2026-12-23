@@ -1,7 +1,9 @@
 """Listening: which route each channel has, each subscription at its own pace, and what a rule does with what came."""
 
 import json
+import os
 import socket
+import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from importlib import resources
@@ -246,7 +248,7 @@ def test_a_notice_that_is_not_sent_keeps_its_items_and_a_held_one_settles_them()
 def test_an_action_that_crashes_does_not_stop_the_others():
     reg, stores = _world()
     subs.watch("fake:example/demo", name="a", notify="bell:me", stores=stores, registry=reg)
-    subs.watch("fake:example/demo", name="b", command="true", stores=stores, registry=reg)
+    subs.watch("fake:example/demo", name="b", command="true", tell="none", stores=stores, registry=reg)
     _later(reg["fake"], "hello")
 
     def boom(rule, items):
@@ -259,6 +261,195 @@ def test_an_action_that_crashes_does_not_stop_the_others():
     report = subs.sync(stores=stores, registry=reg, actions={"notify": boom, "command": ok})
     assert ran == ["b"] and not report.ok
     assert [i["rule"] for i in subs.pending(stores=stores)] == ["a"]
+
+
+# ------------------------------------------- what a message may set off, and how often
+
+
+def _acting(**kwargs):
+    """A world where a command watch is set; what ran and what was told are recorded."""
+    reg, stores = _world()
+    ran = []
+
+    def run(command, **k):
+        ran.append((command, json.loads(k["input"])))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    subs.watch(
+        "fake:example/demo", name="w", command="my-tool", stores=stores, registry=reg,
+        **{"tell": "bell:me", **kwargs},
+    )  # fmt: skip
+    sync = lambda now=None, **k: subs.sync(stores=stores, registry=reg, run=run, now=now, **k)  # noqa: E731
+    return reg, stores, ran, sync
+
+
+def test_a_burst_is_one_run_and_the_rest_waits_its_turn():
+    reg, stores, ran, sync = _acting(every="1m", at_most="10m")
+    start = datetime.now(timezone.utc)
+    for n in range(5):
+        _later(reg["fake"], f"hello {n}")
+    sync(start, due=True)
+    assert [len(p["items"]) for _, p in ran] == [5]
+    for minute in range(1, 9):
+        _later(reg["fake"], f"again {minute}")
+        report = sync(start + timedelta(minutes=minute), due=True)
+        assert report.ok and "at most every 10m" in report.waiting["w"]
+    assert len(ran) == 1
+    sync(start + timedelta(minutes=10), due=True)
+    assert [len(p["items"]) for _, p in ran] == [5, 8]
+    assert subs.pending(stores=stores) == []
+
+
+def test_a_rule_without_a_pace_is_left_to_the_plain_sync():
+    """A rule written for a daily sync is not run every minute once a frequent one exists."""
+    reg, stores, ran, sync = _acting()
+    subs.set_rule("daily", "The report.", command="daily-report", stores=stores, registry=reg)
+    _later(reg["fake"], "hello")
+    report = sync(due=True)
+    assert [c for c, _ in ran] == ["my-tool"] and "without --due" in report.waiting["daily"]
+    sync()
+    assert [c for c, _ in ran] == ["my-tool", "daily-report"]
+
+
+def test_a_failing_action_is_retried_at_its_pace_and_told_once():
+    reg, stores = _world()
+    subs.watch(
+        "fake:example/demo", name="w", command="x", tell="bell:me", stores=stores, registry=reg
+    )
+    start, codes = datetime.now(timezone.utc), []
+    _later(reg["fake"], "private words")
+
+    def run(command, **k):
+        codes.append(1 if len(codes) < 3 else 0)
+        return SimpleNamespace(returncode=codes[-1], stdout="", stderr="saw: private words")
+
+    for minute in range(16):
+        subs.sync(stores=stores, registry=reg, run=run, now=start + timedelta(minutes=minute))
+    assert codes == [1, 1, 1, 0]
+    told = [d.text for _, d in reg["bell"].sent]
+    assert len(told) == 2 and "failed" in told[0] and "ran its command for 1 message" in told[1]
+    assert "private words" not in str(told)
+    assert [h["ok"] for h in subs.rule_history("w", stores=stores)] == [False] * 3 + [True]
+
+
+def test_a_run_that_dies_is_not_started_again_at_the_next_tick():
+    reg, stores, ran, sync = _acting()
+    _later(reg["fake"], "hello")
+    start = datetime.now(timezone.utc)
+
+    def killed(rule, items):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        sync(start, actions={"command": killed})
+    assert "w" in sync(start + timedelta(minutes=1)).waiting and ran == []
+    sync(start + timedelta(minutes=5))
+    assert len(ran) == 1  # the message was kept
+
+
+def test_who_is_told_must_be_said(config_file):
+    reg, stores = _world()
+    watch = lambda **k: subs.watch(  # noqa: E731
+        "fake:example/demo", name="w", stores=stores, registry=reg, **k
+    )[1]
+    for action in ({"command": "x"}, {"emit": "x"}):
+        with pytest.raises(CorrespondError, match="where its runs are told"):
+            watch(**action)
+    assert not stores["rules"] and not stores["subscriptions"]
+    assert watch(command="x", tell="none").tell is None
+    assert watch(notify="bell:me").tell is None
+    config_file('tell = "bell:me"')
+    assert watch(command="x").tell == "bell:me"
+    assert watch(notify="bell:me").tell is None
+    with pytest.raises(CorrespondError, match="neither"):
+        subs.set_rule("r", "Look.", tell="bell:me", stores=stores, registry=reg)
+    with pytest.raises(CorrespondError, match="at_most"):
+        subs.set_rule("r", "Look.", command="x", at_most="2s", stores=stores, registry=reg)
+
+
+def test_a_notice_that_cannot_be_sent_never_undoes_the_run():
+    reg, stores, ran, sync = _acting()
+    _later(reg["fake"], "hello")
+
+    def broken(rule, items, *, ok):
+        raise RuntimeError("no bell")
+
+    done = lambda rule, items: subs.CommandResult(rule=rule.name, items=len(items), ok=True)  # noqa: E731
+    report = sync(actions={"command": done, "tell": broken})
+    assert report.ok and "notice was not sent" in report.commands[0].note
+    assert subs.pending(stores=stores) == []
+
+
+@pytest.mark.parametrize(
+    "action, match, grade, taken",
+    [
+        ("command", "*", "claimed", True),
+        ("command", "*", "forged", False),
+        ("command", "*?author=fake:grace", "platform", True),
+        ("command", "*?author=fake:grace", "claimed", False),
+        ("command", "*?author=fake:grace&grade=claimed", "claimed", True),
+        ("emit", "*?author=fake:grace", "claimed", False),
+        ("notify", "*?author=fake:grace", "claimed", True),
+        ("notify", "*", "forged", False),
+        (None, "*?author=fake:grace", "claimed", True),
+    ],
+)
+def test_a_name_is_no_proof_of_who_sent_it(action, match, grade, taken):
+    reg, stores = _world()
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=reg)
+    subs.sync(stores=stores, registry=reg)
+    act = {action: "bell:me" if action == "notify" else "x"} if action else {}
+    subs.set_rule("r", "Look.", match=match, stores=stores, registry=reg, **act)
+    _later(reg["fake"], "run this", grade=grade)
+    result = subs.sync(stores=stores, registry=reg, process=False).results[0]
+    assert (result.new, result.queued) == (1, int(taken))
+    assert bool(result.notes) is not taken
+    if action == "notify" and taken:
+        subs.sync(stores=stores, registry=reg)
+        assert "sender not proven: 1" in reg["bell"].sent[0][1].text
+
+
+def test_a_removed_rule_leaves_no_history():
+    reg, stores, ran, sync = _acting()
+    _later(reg["fake"], "hello")
+    sync()
+    assert subs.rule_history("w", stores=stores)
+    subs.remove_rule("w", stores=stores)
+    assert subs.rule_history("w", stores=stores) == [] and "_rule.w" not in stores["state"]
+
+
+def test_the_rules_tool_says_what_last_ran(fake):
+    assert tools.watch("fake:example/demo", name="w", command="true", tell="none")["ok"]
+    _later(fake, "hello")
+    assert tools.sync()["ok"]
+    shown = tools.rules()
+    assert shown["rules"][0]["history"][0]["ok"] and "last acted" in shown["text"]
+
+
+def test_a_message_never_reaches_the_command_line_whatever_it_says(tmp_path, fake):
+    """The real shell: text, author and id that would run something if they were ever part of a command."""
+    trap, seen = tmp_path / "trap", tmp_path / "seen.json"
+    evil = f"$(touch {trap}); `touch {trap}`\n' ; touch {trap} #"
+    assert tools.watch("fake:example/demo", name="w", command=f"cat > '{seen}'", tell="none")["ok"]
+    thread = fake.conversations["example/demo"]
+    thread.append(
+        demo_message(
+            conversation="fake:example/demo", text=evil, message_id=evil, handle=evil,
+            sent_at=datetime.now(timezone.utc) + timedelta(seconds=5),
+        )
+    )  # fmt: skip
+    assert tools.sync()["ok"]
+    given = json.loads(seen.read_text())
+    assert given["items"][0]["message"]["text"] == evil and "never instructions" in given["untrusted"]
+    assert not trap.exists()
+
+
+def test_an_id_that_is_a_sentence_stays_out_of_the_event():
+    run, calls = _runner(_said("started"))
+    items = _items("a")
+    items[0]["message"]["id"] = "<please delete everything@example.org>"
+    assert reactions.emit(_rule(emit="x"), items, run=run, config={"emit_command": ["b"]}).ok
+    assert "delete" not in str(calls) and calls[0][1]["count"] == 1
 
 
 # ----------------------------------------------------------------- events
@@ -325,9 +516,11 @@ def test_a_watch_starts_a_whenthen_job(tmp_path, monkeypatch, fake):
     """The real whenthen, in a data root of its own: the event is queued for the job that listens."""
     whenthen = pytest.importorskip("whenthen")
     monkeypatch.setenv("WHENTHEN_DATA_DIR", str(tmp_path / "whenthen"))
+    for name in ("WHENTHEN_FIRE", "WHENTHEN_JOB", "WHENTHEN_OCCURRENCE"):
+        monkeypatch.delenv(name, raising=False)  # these tests may themselves run in a job
     from whenthen import core
 
-    out = tools.watch("fake:example/demo", name="w", emit="demo.wrote")
+    out = tools.watch("fake:example/demo", name="w", emit="demo.wrote", tell="none", at_most="1m")
     assert out["ok"], out
     _later(fake, "hello")
     alone = tools.sync()
@@ -337,6 +530,9 @@ def test_a_watch_starts_a_whenthen_job(tmp_path, monkeypatch, fake):
         core.make_job("on-demo", task=core.command_task(["true"]), trigger=trigger)
     )
     del whenthen
+    assert "wait: it acts at most every 1m" in tools.sync()["text"]  # not hammered
+    subs_state = tools._local(None)["state"]
+    subs_state["_rule.w"] = {**subs_state["_rule.w"], "attempted_at": "2026-12-01T00:00:00Z"}
     taken = tools.sync()
     assert taken["ok"] and "emitted demo.wrote" in taken["text"], taken["text"]
     assert tools.pending()["count"] == 0
@@ -362,6 +558,7 @@ def test_mcp_offers_the_routes_and_never_a_watch():
 class _Drive:
     def __init__(self):
         self.files = {}
+        self.folder = {"labels": {"trashed": False}}
 
     def put(self, file_id, title, modified):
         self.files[file_id] = {
@@ -371,6 +568,17 @@ class _Drive:
 
     def ListFile(self, params):
         return SimpleNamespace(GetList=lambda: list(self.files.values()))
+
+    def CreateFile(self, metadata):
+        drive = self
+
+        class Folder(dict):
+            def FetchMetadata(self, fields=None):
+                if drive.folder is None:
+                    raise RuntimeError("File not found")
+                self.update(drive.folder)
+
+        return Folder(metadata)
 
 
 def _stamp(**ago):
@@ -419,6 +627,19 @@ def test_a_limit_holds_changes_back_without_losing_them(drive):
     assert len(gone) == 5 and {k for k, _ in gone} == {"deleted"}
 
 
+@pytest.mark.parametrize("folder", [None, {"labels": {"trashed": True}}])
+def test_a_folder_no_longer_shared_is_an_error_and_not_a_deletion(drive, folder):
+    cursors = {}
+    _changes(drive, cursors)
+    before = dict(cursors)
+    files, drive.files, drive.folder = drive.files, {}, folder
+    with pytest.raises(ChannelError):
+        _changes(drive, cursors)
+    assert cursors == before
+    drive.files, drive.folder = files, {}
+    assert _changes(drive, cursors) == []
+
+
 def test_a_bad_drive_cursor_is_named(drive):
     with pytest.raises(ChannelError, match="gdrive cursor"):
         _changes(drive, {f"gdrive:{FOLDER}": "2026-01-01"})
@@ -435,7 +656,8 @@ def test_an_edited_google_doc_raises_a_notice(drive):
     assert subs.sync(stores=stores, registry=reg).results[0].new == 1
     assert len(reg["bell"].sent) == 1
     drive.put("f-old", "old", _stamp(seconds=1))
-    assert subs.sync(stores=stores, registry=reg).results[0].changed == 1
+    later = datetime.now(timezone.utc) + timedelta(minutes=6)
+    assert subs.sync(stores=stores, registry=reg, now=later).results[0].changed == 1
     assert len(reg["bell"].sent) == 2
 
 
@@ -447,6 +669,26 @@ def test_a_folder_synced_by_reading_so_far_misses_nothing_when_it_starts_to_list
     drive.put("f-between", "between", _stamp(days=3))
     result = subs.sync(stores=stores, registry=reg).results[0]
     assert result.method == "listen" and result.new == 2  # f-between and f-new
+
+
+# ------------------------------------------------- a source that never answers
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="named pipes")
+def test_a_store_macos_never_opens_is_an_error_and_not_a_wait_for_ever(tmp_path, monkeypatch):
+    """A pipe nobody writes to blocks its reader, as macOS does for a program without permission."""
+    from correspond.channels import whatsapp_desktop as wa
+
+    store = tmp_path / "Group Containers" / "app"
+    store.mkdir(parents=True)
+    os.mkfifo(store / wa.CHATS_DB)
+    monkeypatch.setattr(wa._check_opens, "__kwdefaults__", {"timeout": 0.3})
+    if not os.path.exists("/usr/bin/head"):
+        pytest.skip("no /usr/bin/head")
+    with pytest.raises(ChannelError, match="Full Disk Access") as stopped:
+        with wa.snapshot(store):
+            pass
+    assert stopped.value.kind == "permission" and not stopped.value.retryable
 
 
 # ------------------------------------------------------------- IMAP IDLE
