@@ -15,6 +15,7 @@ correspond.channels.mail
    .. autosummary::
    
       authenticity
+      parse_message
    
    .. rubric:: Classes
 

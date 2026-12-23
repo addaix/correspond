@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -331,6 +331,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.gforms.html">correspond.channels.gforms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gmail.html">correspond.channels.gmail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
 <li class="toctree-l3 current active"><a aria-current="page" class="current reference internal" href="#">correspond.channels.mail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.ntfy.html">correspond.channels.ntfy</a></li>
@@ -498,6 +499,9 @@ sender (not every server strips those), so a result recorded lower down fails sa
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.channels.mail.authenticity" title="correspond.channels.mail.authenticity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">authenticity</span></code></a>(message, trusted_authserv_ids)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">domain</span></code> only when the topmost Authentication-Results comes from a trusted server and DMARC passed for the From domain.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.channels.mail.parse_message" title="correspond.channels.mail.parse_message"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_message</span></code></a>(raw, **options)</p></td>
+<td><p><code class="xref py py-func docutils literal notranslate"><span class="pre">_parse_message()</span></code>, for any bytes a stranger may send: what cannot be parsed is a message that says so (its <code class="docutils literal notranslate"><span class="pre">fallback_id</span></code>, no sender), never an error that stops a read.</p></td>
 </tr>
 </tbody>
 </table>
@@ -698,6 +702,18 @@ added to Cc (and so leaves Bcc, which would hide it); the plan lists it under
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.channels.mail.parse_message">
+<span class="sig-prename descclassname"><span class="pre">correspond.channels.mail.</span></span><span class="sig-name descname"><span class="pre">parse_message</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/mail.html#parse_message"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.mail.parse_message" title="Link to this definition">#</a></dt>
+<dd><p><code class="xref py py-func docutils literal notranslate"><span class="pre">_parse_message()</span></code>, for any bytes a stranger may send: what cannot be parsed is a
+message that says so (its <code class="docutils literal notranslate"><span class="pre">fallback_id</span></code>, no sender), never an error that stops a read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.Message" title="correspond.model.Message"><code class="xref py py-class docutils literal notranslate"><span class="pre">Message</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -763,6 +779,7 @@ added to Cc (and so leaves Bcc, which would hide it); the plan lists it under
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.LIST_LOCAL_PARTS"><code class="docutils literal notranslate"><span class="pre">LIST_LOCAL_PARTS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.authenticity"><code class="docutils literal notranslate"><span class="pre">authenticity()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.mail.parse_message"><code class="docutils literal notranslate"><span class="pre">parse_message()</span></code></a></li>
 </ul>
   </nav></div>
 

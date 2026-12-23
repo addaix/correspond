@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1430,7 +1430,51 @@ window.runMermaid = runMermaid;</script>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"gmail"</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">account_notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"one account per mailbox, each with its own consent: `correspond auth gmail --account &lt;name&gt;`"</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">summary</span><span class="o">=</span><span class="s2">"A Gmail mailbox over the Gmail API, read only (the gmail.readonly scope): it cannot send, mark or delete"</span><span class="p">,</span>
+        <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.gmail:Gmail"</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">=</span><span class="p">(</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"oauth_client"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GMAIL_OAUTH_CLIENT"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the path of an installed-app OAuth client JSON (client_id, token_uri, auth_uri, client_secret)"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"Google Cloud console: enable the Gmail API, then APIs and Services, Credentials, Create credentials, OAuth client ID, Desktop app, Download JSON"</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"refresh_token"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GMAIL_REFRESH_TOKEN"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the OAuth refresh token (from `correspond auth gmail`)"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"run `correspond auth gmail` once (--account NAME for an account); it stores the token in the Keychain (macOS) or a private file under the data root"</span><span class="p">,</span>
+                <span class="n">secret</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"user"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GMAIL_USER"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the mailbox's address, to hint the consent page"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"trusted_authserv_ids"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GMAIL_TRUSTED_AUTHSERV_IDS"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the servers whose topmost Authentication-Results header is believed; none: no server (a mailbox filled by import)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"mx.google.com"</span><span class="p">,</span>
+            <span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"gmail: is the whole mailbox (archived and sent mail too), gmail:&lt;address&gt; every message one address is in, ?q=&lt;search&gt; Gmail's own search"</span><span class="p">,</span>
+            <span class="s2">"no Google client library: plain HTTP with an OAuth refresh token; the email channel over IMAP needs the full-mail scope instead, and can send"</span><span class="p">,</span>
+            <span class="s2">"while the Cloud project's consent screen is in Testing the refresh token expires after 7 days (publish it to Production to keep it)"</span><span class="p">,</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="n">ChannelInfo</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="s2">"gdrive"</span><span class="p">,</span>
+        <span class="n">accounts</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">account_notes</span><span class="o">=</span><span class="p">(</span><span class="s2">"an account reads as another service account or another person"</span><span class="p">,),</span>
         <span class="n">summary</span><span class="o">=</span><span class="s2">"A Google Drive folder, read only: the files a conversation announces, each as a message with the file attached"</span><span class="p">,</span>
         <span class="n">factory</span><span class="o">=</span><span class="s2">"correspond.channels.gdrive:GoogleDrive"</span><span class="p">,</span>
         <span class="n">modules</span><span class="o">=</span><span class="p">(</span><span class="s2">"pydrivedol"</span><span class="p">,),</span>
@@ -1442,11 +1486,41 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">what</span><span class="o">=</span><span class="s2">"the path of a Google service-account key (JSON), used with the read-only Drive scope"</span><span class="p">,</span>
                 <span class="n">where</span><span class="o">=</span><span class="s2">"Google Cloud console: create a service account with the Drive API enabled, add a JSON key, then share each folder with its client_email as Viewer"</span><span class="p">,</span>
                 <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"service_account"</span><span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"auth"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GDRIVE_AUTH"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"who reads: service_account (folders shared with it), or oauth (you, every folder you can open)"</span><span class="p">,</span>
+                <span class="n">default</span><span class="o">=</span><span class="s2">"service_account"</span><span class="p">,</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"oauth_client"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GDRIVE_OAUTH_CLIENT"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the path of an installed-app OAuth client JSON"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"Google Cloud console: enable the Drive API, then APIs and Services, Credentials, Create credentials, OAuth client ID, Desktop app, Download JSON"</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"oauth"</span><span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"refresh_token"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GDRIVE_REFRESH_TOKEN"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"the OAuth refresh token (from `correspond auth gdrive`)"</span><span class="p">,</span>
+                <span class="n">where</span><span class="o">=</span><span class="s2">"run `correspond auth gdrive` once (--account NAME for an account)"</span><span class="p">,</span>
+                <span class="n">secret</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"oauth"</span><span class="p">),</span>
+            <span class="p">),</span>
+            <span class="n">Setting</span><span class="p">(</span>
+                <span class="n">key</span><span class="o">=</span><span class="s2">"user"</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="s2">"CORRESPOND_GDRIVE_USER"</span><span class="p">,</span>
+                <span class="n">what</span><span class="o">=</span><span class="s2">"your address, to hint the consent page"</span><span class="p">,</span>
+                <span class="n">when</span><span class="o">=</span><span class="p">(</span><span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"oauth"</span><span class="p">),</span>
             <span class="p">),</span>
         <span class="p">),</span>
         <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
             <span class="s2">"gdrive:&lt;folder id&gt; lists the folder and its subfolders; listen compares it with the last listing; it never writes"</span><span class="p">,</span>
-            <span class="s2">"the folder must be shared with the service account's client_email"</span><span class="p">,</span>
+            <span class="s2">"with a service account, the folder must be shared with its client_email; with auth = oauth, it reads what you can open, with the read-only scope"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="n">ChannelInfo</span><span class="p">(</span>

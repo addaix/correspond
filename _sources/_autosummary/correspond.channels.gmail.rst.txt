@@ -1,0 +1,18 @@
+correspond.channels.gmail
+=========================
+
+.. automodule:: correspond.channels.gmail
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      READONLY_SCOPE
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Gmail
+   

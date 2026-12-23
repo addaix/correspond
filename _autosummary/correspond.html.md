@@ -986,7 +986,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 
 | [`attachments`](correspond.attachments.html.md#module-correspond.attachments)                     | Save the files that came with a conversation's messages into a folder on this machine.                                           |
 |----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| [`auth`](correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.                              |
+| [`auth`](correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth <channel>`: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).     |
 | [`authored`](correspond.authored.html.md#module-correspond.authored)                           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
 | [`channel`](correspond.channel.html.md#module-correspond.channel)                             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
 | [`channels`](correspond.channels.html.md#module-correspond.channels)                           | The built-in channel adapters, one module each.                                                                                  |

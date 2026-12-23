@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -861,7 +861,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">CONSUMING_LISTEN</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"signal"</span><span class="p">,</span> <span class="s2">"telegram"</span><span class="p">})</span>
 <span class="c1">#: Channels whose messages carry a date the platform does not vouch for: an email's is its</span>
 <span class="c1">#: sender's to choose or leave out, a Drive file's is that of its last change.</span>
-<span class="n">DATED_BY_OTHERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"gdrive"</span><span class="p">})</span>
+<span class="n">DATED_BY_OTHERS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"email"</span><span class="p">,</span> <span class="s2">"gdrive"</span><span class="p">,</span> <span class="s2">"gmail"</span><span class="p">})</span>
 <span class="c1">#: Lower case only: on a case-insensitive disk ``Foo`` and ``foo`` would be one file.</span>
 <span class="n">_NAME_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[a-z0-9][a-z0-9._-]{0,63}$"</span><span class="p">)</span>
 <span class="c1">#: Longer message keys are hashed, to keep file names short.</span>

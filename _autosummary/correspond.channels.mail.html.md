@@ -58,8 +58,9 @@ sender (not every server strips those), so a result recorded lower down fails sa
 
 ### Functions
 
-| [`authenticity`](#correspond.channels.mail.authenticity)(message, trusted_authserv_ids)   | `domain` only when the topmost Authentication-Results comes from a trusted server and DMARC passed for the From domain.   |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| [`authenticity`](#correspond.channels.mail.authenticity)(message, trusted_authserv_ids)   | `domain` only when the topmost Authentication-Results comes from a trusted server and DMARC passed for the From domain.                                                  |
+|------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`parse_message`](#correspond.channels.mail.parse_message)(raw, \*\*options)               | `_parse_message()`, for any bytes a stranger may send: what cannot be parsed is a message that says so (its `fallback_id`, no sender), never an error that stops a read. |
 
 ### Classes
 
@@ -206,3 +207,11 @@ Words that, as a part of an address’s local part (`dev-team@`), mark it as a p
 
 * **Return type:**
   [`Authenticity`](correspond.model.html.md#correspond.model.Authenticity)
+
+### correspond.channels.mail.parse_message(raw, \*\*options)
+
+`_parse_message()`, for any bytes a stranger may send: what cannot be parsed is a
+message that says so (its `fallback_id`, no sender), never an error that stops a read.
+
+* **Return type:**
+  [`Message`](correspond.model.html.md#correspond.model.Message)

@@ -16,6 +16,7 @@ correspond.channels
    gforms
    github
    github_webhook
+   gmail
    macos
    mail
    ntfy

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -712,7 +712,7 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for correspond.auth</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""``correspond auth email``: the one-time OAuth consent for an email account that logs in with XOAUTH2.</span>
+<span></span><span class="sd">"""``correspond auth &lt;channel&gt;``: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).</span>
 
 <span class="sd">An operator command, never a tool: it opens a browser, so no agent surface (MCP, the skill)</span>
 <span class="sd">offers it. The mechanism is :mod:`correspond.channels._oauth`; this module only reads the</span>
@@ -738,9 +738,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels</span><span class="w"> </span><span class="kn">import</span> <span class="n">_oauth</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">urllib_http</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.gdrive</span><span class="w"> </span><span class="kn">import</span> <span class="n">READONLY_SCOPE</span> <span class="k">as</span> <span class="n">DRIVE_READONLY_SCOPE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.gforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">SCOPES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.gmail</span><span class="w"> </span><span class="kn">import</span> <span class="n">READONLY_SCOPE</span> <span class="k">as</span> <span class="n">GMAIL_READONLY_SCOPE</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">value</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">accounts</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">value</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"AUTH_COMMANDS"</span><span class="p">,</span> <span class="s2">"OPERATOR_COMMANDS"</span><span class="p">,</span> <span class="s2">"auth_main"</span><span class="p">,</span> <span class="s2">"store_secret"</span><span class="p">,</span> <span class="s2">"usage"</span><span class="p">]</span>
 
@@ -765,15 +767,31 @@ window.runMermaid = runMermaid;</script>
         <span class="kc">False</span><span class="p">,</span>
         <span class="s2">"now set oauth_client under [gforms] (the client file's path)"</span><span class="p">,</span>
     <span class="p">),</span>
+    <span class="s2">"gmail"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">GMAIL_READONLY_SCOPE</span><span class="p">,</span>
+        <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"now set oauth_client (the client file's path) under the channel or account"</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="s2">"gdrive"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">DRIVE_READONLY_SCOPE</span><span class="p">,</span>
+        <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">'now set auth = "oauth" and oauth_client (the client file</span><span class="se">\'</span><span class="s1">s path) under the channel or account'</span><span class="p">,</span>
+    <span class="p">),</span>
 <span class="p">}</span>
+
+
+<span class="c1">#: The channels whose consent can be for an account.</span>
+<span class="n">ACCOUNT_CHANNELS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"gmail"</span><span class="p">,</span> <span class="s2">"gdrive"</span><span class="p">})</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">usage</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="s2">"usage: correspond auth email [--client CLIENT.json] [--user ADDRESS]</span><span class="se">\n</span><span class="s2">"</span>
         <span class="s2">"       correspond auth gforms [--client CLIENT.json]</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"       correspond auth gmail|gdrive [--account NAME] [--client CLIENT.json] [--user ADDRESS]</span><span class="se">\n</span><span class="s2">"</span>
         <span class="s2">"Opens your browser for a one-time consent (loopback redirect, PKCE) and stores the</span><span class="se">\n</span><span class="s2">"</span>
         <span class="s2">"refresh token; then set auth = xoauth2 under [email] (gforms: set oauth_client under [gforms]).</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"gmail and gdrive ask for read-only access; --account is an [accounts.NAME] of the config, one per mailbox.</span><span class="se">\n</span><span class="s2">"</span>
         <span class="s2">"Prints only the token's length."</span>
     <span class="p">)</span>
 
@@ -824,7 +842,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">out</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Run ``auth email`` or ``auth gforms``; the exit status (0 stored, 2 usage or a refusal)."""</span>
+<span class="w">    </span><span class="sd">"""Run ``auth &lt;channel&gt;`` for a channel of :data:`CONSENT`; the exit status (0 stored, 2 usage or a refusal)."""</span>
     <span class="n">args</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
     <span class="n">channel</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">args</span> <span class="k">else</span> <span class="s2">""</span>
     <span class="k">if</span> <span class="n">channel</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">CONSENT</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">):</span>
@@ -832,6 +850,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">args</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"-h"</span><span class="p">,</span> <span class="s2">"--help"</span><span class="p">)</span> <span class="k">else</span> <span class="mi">2</span>
     <span class="n">scope</span><span class="p">,</span> <span class="n">hinted</span><span class="p">,</span> <span class="n">after</span> <span class="o">=</span> <span class="n">CONSENT</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span>
     <span class="n">flags</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"--client"</span><span class="p">,</span> <span class="s2">"--user"</span><span class="p">)</span> <span class="k">if</span> <span class="n">hinted</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"--client"</span><span class="p">,)</span>
+    <span class="k">if</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">ACCOUNT_CHANNELS</span><span class="p">:</span>
+        <span class="n">flags</span> <span class="o">+=</span> <span class="p">(</span><span class="s2">"--account"</span><span class="p">,)</span>
     <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">rest</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
     <span class="k">while</span> <span class="n">rest</span><span class="p">:</span>
@@ -841,6 +861,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="mi">2</span>
         <span class="n">options</span><span class="p">[</span><span class="n">flag</span><span class="p">[</span><span class="mi">2</span><span class="p">:]]</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
+        <span class="n">base</span><span class="p">,</span> <span class="n">channel</span> <span class="o">=</span> <span class="n">channel</span><span class="p">,</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"account"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">channel</span>
+        <span class="k">if</span> <span class="n">channel</span> <span class="o">!=</span> <span class="n">base</span> <span class="ow">and</span> <span class="n">accounts</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span> <span class="o">!=</span> <span class="n">base</span><span class="p">:</span>
+            <span class="n">out</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s1">'no account </span><span class="si">{</span><span class="n">channel</span><span class="si">!r}</span><span class="s1"> of </span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s1">: add [accounts.</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s1">] with channel = "</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s1">" to the config first'</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="mi">2</span>
         <span class="n">client_path</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"client"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span><span class="p">(</span>
             <span class="n">channel</span><span class="p">,</span> <span class="s2">"oauth_client"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span>
         <span class="p">)</span>
@@ -864,7 +890,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">,</span>
             <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">,</span>
             <span class="n">token_file</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">-oauth/refresh_token"</span><span class="p">,</span>
-            <span class="n">env</span><span class="o">=</span><span class="sa">f</span><span class="s2">"CORRESPOND_</span><span class="si">{</span><span class="n">channel</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_REFRESH_TOKEN"</span><span class="p">,</span>
+            <span class="n">env</span><span class="o">=</span><span class="n">info</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="s2">"refresh_token"</span><span class="p">)</span><span class="o">.</span><span class="n">env</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="n">CorrespondError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="n">out</span><span class="p">(</span><span class="sa">f</span><span class="s2">"auth failed: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

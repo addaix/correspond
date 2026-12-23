@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -331,6 +331,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.gforms.html">correspond.channels.gforms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gmail.html">correspond.channels.gmail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.mail.html">correspond.channels.mail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.ntfy.html">correspond.channels.ntfy</a></li>
@@ -461,7 +462,9 @@ changed, so a listing would follow anyway (<a class="reference internal" href="c
 last changed the file, not who made it: do not let a rule trust a file because of its author.</p>
 <p>Credentials are the host’s: a service-account key file named by <code class="docutils literal notranslate"><span class="pre">service_account_file</span></code>,
 used with the read-only Drive scope (share the folder with the account’s <code class="docutils literal notranslate"><span class="pre">client_email</span></code>),
-or an authenticated PyDrive2 <code class="docutils literal notranslate"><span class="pre">GoogleDrive</span></code> passed as <code class="docutils literal notranslate"><span class="pre">drive=</span></code>. Needs the <code class="docutils literal notranslate"><span class="pre">gdrive</span></code>
+your own consent (<code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">=</span> <span class="pre">&quot;oauth&quot;</span></code>, then <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">auth</span> <span class="pre">gdrive</span></code>: it reads every folder
+you can open, with the same read-only scope), or an authenticated PyDrive2 <code class="docutils literal notranslate"><span class="pre">GoogleDrive</span></code>
+passed as <code class="docutils literal notranslate"><span class="pre">drive=</span></code>. Needs the <code class="docutils literal notranslate"><span class="pre">gdrive</span></code>
 extra (pydrivedol), imported on first use, not when the channel is listed.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">GoogleDrive</span><span class="p">()</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="s2">"https://drive.google.com/drive/folders/0AbCdEfGhIjKlMnOp?usp=sharing"</span><span class="p">)</span><span class="o">.</span><span class="n">encoded</span>
 <span class="go">'gdrive:0AbCdEfGhIjKlMnOp'</span>
@@ -479,7 +482,7 @@ extra (pydrivedol), imported on first use, not when the channel is listed.</p>
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.channels.gdrive.GoogleDrive" title="correspond.channels.gdrive.GoogleDrive"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GoogleDrive</span></code></a>(*[, drive, run, max_depth])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.channels.gdrive.GoogleDrive" title="correspond.channels.gdrive.GoogleDrive"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GoogleDrive</span></code></a>(*[, name, drive, run, max_depth])</p></td>
 <td><p>A Drive folder, read only: its files as messages, each carrying the file as an attachment.</p></td>
 </tr>
 </tbody>
@@ -487,7 +490,7 @@ extra (pydrivedol), imported on first use, not when the channel is listed.</p>
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="correspond.channels.gdrive.GoogleDrive">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.channels.gdrive.</span></span><span class="sig-name descname"><span class="pre">GoogleDrive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/gdrive.html#GoogleDrive"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.gdrive.GoogleDrive" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">correspond.channels.gdrive.</span></span><span class="sig-name descname"><span class="pre">GoogleDrive</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'gdrive'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">drive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">run&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/gdrive.html#GoogleDrive"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.gdrive.GoogleDrive" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A Drive folder, read only: its files as messages, each carrying the file as an attachment.</p>
 <dl class="field-list simple">
@@ -515,7 +518,7 @@ members are not listed. Anyone who can read a file can download and keep a copy.
 <dl class="py property">
 <dt class="sig sig-object py" id="correspond.channels.gdrive.GoogleDrive.drive">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">drive</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span><a class="headerlink" href="#correspond.channels.gdrive.GoogleDrive.drive" title="Link to this definition">#</a></dt>
-<dd><p>the one passed in, else one built from <code class="docutils literal notranslate"><span class="pre">service_account_file</span></code> with the read-only scope.</p>
+<dd><p>the one passed in, else one built with the read-only scope from <code class="docutils literal notranslate"><span class="pre">service_account_file</span></code>, or from your own consent with <code class="docutils literal notranslate"><span class="pre">auth</span> <span class="pre">=</span> <span class="pre">oauth</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The authenticated PyDrive2 <code class="docutils literal notranslate"><span class="pre">GoogleDrive</span></code></p>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -740,7 +740,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">Credentials are the host's: a service-account key file named by ``service_account_file``,</span>
 <span class="sd">used with the read-only Drive scope (share the folder with the account's ``client_email``),</span>
-<span class="sd">or an authenticated PyDrive2 ``GoogleDrive`` passed as ``drive=``. Needs the ``gdrive``</span>
+<span class="sd">your own consent (``auth = "oauth"``, then ``correspond auth gdrive``: it reads every folder</span>
+<span class="sd">you can open, with the same read-only scope), or an authenticated PyDrive2 ``GoogleDrive``</span>
+<span class="sd">passed as ``drive=``. Needs the ``gdrive``</span>
 <span class="sd">extra (pydrivedol), imported on first use, not when the channel is listed.</span>
 
 <span class="sd">&gt;&gt;&gt; GoogleDrive().parse_ref("https://drive.google.com/drive/folders/0AbCdEfGhIjKlMnOp?usp=sharing").encoded</span>
@@ -758,6 +760,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._oauth</span><span class="w"> </span><span class="kn">import</span> <span class="n">OAuthClient</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ChannelError</span><span class="p">,</span>
     <span class="n">CorrespondError</span><span class="p">,</span>
@@ -781,7 +784,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">parse_time</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">value</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">info</span><span class="p">,</span> <span class="n">require</span><span class="p">,</span> <span class="n">value</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"GoogleDrive"</span><span class="p">,</span> <span class="s2">"READONLY_SCOPE"</span><span class="p">]</span>
 
@@ -810,6 +813,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The kind of a Drive API failure, from its HTTP code (PyDrive2's ``ApiRequestError.error``, or an ``HttpError``'s status)."""</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"RefreshError"</span> <span class="k">for</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">"auth"</span>  <span class="c1"># google-auth's: the consent expired or was withdrawn; it has no code</span>
+        <span class="p">)</span>
     <span class="n">detail</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">error</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">code</span> <span class="o">=</span> <span class="n">detail</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"code"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">detail</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">code</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -819,6 +826,14 @@ window.runMermaid = runMermaid;</script>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">"unavailable"</span>
     <span class="k">return</span> <span class="n">_ERROR_KINDS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="s2">"unavailable"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reason</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">,</span> <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What went wrong, and what to run when it is your own consent that no longer works."""</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"RefreshError"</span> <span class="k">for</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__mro__</span><span class="p">):</span>
+        <span class="n">account</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">channel</span> <span class="o">==</span> <span class="n">NAME</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">" --account </span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"your consent expired or was withdrawn: run `correspond auth gdrive</span><span class="si">{</span><span class="n">account</span><span class="si">}</span><span class="s2">` again"</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_time</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">keys</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span><span class="p">:</span>
@@ -851,31 +866,40 @@ window.runMermaid = runMermaid;</script>
 <span class="k">class</span><span class="w"> </span><span class="nc">GoogleDrive</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A Drive folder, read only: its files as messages, each carrying the file as an attachment."""</span>
 
-    <span class="n">name</span> <span class="o">=</span> <span class="n">NAME</span>
-
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">NAME</span><span class="p">,</span>
         <span class="n">drive</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
         <span class="n">max_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_DEPTH</span><span class="p">,</span>
     <span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>  <span class="c1"># another name is an account: its own settings</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">run</span> <span class="o">=</span> <span class="n">run</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_depth</span> <span class="o">=</span> <span class="n">max_depth</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_drive</span> <span class="o">=</span> <span class="n">drive</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">drive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The authenticated PyDrive2 ``GoogleDrive``: the one passed in, else one built from ``service_account_file`` with the read-only scope."""</span>
+<span class="w">        </span><span class="sd">"""The authenticated PyDrive2 ``GoogleDrive``: the one passed in, else one built with the read-only scope from ``service_account_file``, or from your own consent with ``auth = oauth``."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drive</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">key_file</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"service_account_file"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
+            <span class="n">mode</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"oauth"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_drive</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_own_drive</span><span class="p">()</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drive</span>
+            <span class="k">if</span> <span class="n">mode</span> <span class="o">!=</span> <span class="s2">"service_account"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">] auth is service_account or oauth, not </span><span class="si">{</span><span class="n">mode</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="n">key_file</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"service_account_file"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">key_file</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
-                    <span class="n">NAME</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                     <span class="s2">"no service_account_file: the path of a Google service-account key (JSON)"</span><span class="p">,</span>
                     <span class="n">fix</span><span class="o">=</span><span class="p">(</span>
                         <span class="s2">"create a service account with the Drive API enabled, download its key, "</span>
-                        <span class="s2">"set CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE to its path, and share the "</span>
+                        <span class="sa">f</span><span class="s2">"set </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_key_env</span><span class="si">}</span><span class="s2"> to its path, and share the "</span>
                         <span class="s2">"folder with the account's client_email (Viewer)"</span>
                     <span class="p">),</span>
                 <span class="p">)</span>
@@ -883,15 +907,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="kn">from</span><span class="w"> </span><span class="nn">pydrivedol</span><span class="w"> </span><span class="kn">import</span> <span class="n">drive_from_service_account</span>
             <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
-                    <span class="n">NAME</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                     <span class="s2">"pydrivedol is not installed"</span><span class="p">,</span>
                     <span class="n">fix</span><span class="o">=</span><span class="s2">"pip install 'correspond[gdrive]'"</span><span class="p">,</span>
                 <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">key_file</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
-                    <span class="n">NAME</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                     <span class="sa">f</span><span class="s2">"no service-account key at </span><span class="si">{</span><span class="n">key_file</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-                    <span class="n">fix</span><span class="o">=</span><span class="s2">"point CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE at the key's JSON file"</span><span class="p">,</span>
+                    <span class="n">fix</span><span class="o">=</span><span class="sa">f</span><span class="s2">"point </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_key_env</span><span class="si">}</span><span class="s2"> at the key's JSON file"</span><span class="p">,</span>
                     <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
@@ -906,10 +930,37 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drive</span>
 
     <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_key_env</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">info</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">setting</span><span class="p">(</span><span class="s2">"service_account_file"</span><span class="p">)</span><span class="o">.</span><span class="n">env</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_own_drive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A drive that reads as the person who ran ``correspond auth gdrive``."""</span>
+        <span class="n">client</span> <span class="o">=</span> <span class="n">OAuthClient</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"oauth_client"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">))</span>
+        <span class="n">refresh</span> <span class="o">=</span> <span class="n">require</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"refresh_token"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">google.oauth2.credentials</span><span class="w"> </span><span class="kn">import</span> <span class="n">Credentials</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">pydrivedol.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">drive_from_google_credentials</span>
+        <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">MissingRequirement</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="s2">"pydrivedol is not installed, or too old for auth = oauth"</span><span class="p">,</span>
+                <span class="n">fix</span><span class="o">=</span><span class="s2">"pip install -U 'correspond[gdrive]'"</span><span class="p">,</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="n">credentials</span> <span class="o">=</span> <span class="n">Credentials</span><span class="p">(</span>
+            <span class="kc">None</span><span class="p">,</span>
+            <span class="n">refresh_token</span><span class="o">=</span><span class="n">refresh</span><span class="p">,</span>
+            <span class="n">token_uri</span><span class="o">=</span><span class="n">client</span><span class="o">.</span><span class="n">token_uri</span><span class="p">,</span>
+            <span class="n">client_id</span><span class="o">=</span><span class="n">client</span><span class="o">.</span><span class="n">client_id</span><span class="p">,</span>
+            <span class="n">client_secret</span><span class="o">=</span><span class="n">client</span><span class="o">.</span><span class="n">client_secret</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">scopes</span><span class="o">=</span><span class="p">[</span><span class="n">READONLY_SCOPE</span><span class="p">],</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">drive_from_google_credentials</span><span class="p">(</span><span class="n">credentials</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">capabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Capabilities</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Read a folder's files, and say what changed in it."""</span>
         <span class="k">return</span> <span class="n">Capabilities</span><span class="p">(</span>
-            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">read</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">listen</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">listen_modes</span><span class="o">=</span><span class="n">built</span><span class="p">(</span><span class="n">NAME</span><span class="p">),</span>
@@ -941,7 +992,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.gdrive.html#correspond.channels.gdrive.GoogleDrive.parse_ref">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">parse_ref</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConversationRef</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A folder id, or a folder URL normalised to its id."""</span>
-        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">_folder_id</span><span class="p">(</span><span class="nb">id</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"folder"</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">ConversationRef</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">_folder_id</span><span class="p">(</span><span class="nb">id</span><span class="p">),</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"folder"</span><span class="p">)</span></div>
 
 
     <span class="c1"># ----------------------------------------------------------------- audience</span>
@@ -984,7 +1035,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">readers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="n">ChannelIdentity</span><span class="p">(</span>
-                        <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+                        <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                         <span class="n">native_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">permission</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                         <span class="n">handle</span><span class="o">=</span><span class="n">permission</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"emailAddress"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
                         <span class="n">display_name</span><span class="o">=</span><span class="n">permission</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
@@ -1020,7 +1071,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># pydrive2's ApiRequestError and friends</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Google Drive could not list folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Google Drive could not list folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_reason</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">),</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
@@ -1072,7 +1123,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Google Drive could not download </span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Google Drive could not download </span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_reason</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">),</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
@@ -1103,7 +1154,7 @@ window.runMermaid = runMermaid;</script>
             <span class="nb">id</span><span class="o">=</span><span class="n">file_id</span><span class="p">,</span>
             <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
             <span class="n">author</span><span class="o">=</span><span class="n">ChannelIdentity</span><span class="p">(</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+                <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">native_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"permissionId"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
                 <span class="n">handle</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"emailAddress"</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
                 <span class="n">display_name</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"displayName"</span><span class="p">)</span>
@@ -1164,7 +1215,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">trashed</span> <span class="o">=</span> <span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"trashed"</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Google Drive no longer shows the folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"Google Drive no longer shows the folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">_reason</span><span class="p">(</span><span class="n">error</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">),</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
         <span class="k">if</span> <span class="n">trashed</span><span class="p">:</span>
@@ -1200,8 +1251,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">Event</span><span class="p">(</span>
                     <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
-                    <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
-                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">NAME</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mark</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mark</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                     <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
                     <span class="n">payload</span><span class="o">=</span><span class="p">{</span><span class="s2">"message_id"</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span> <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">},</span>
                 <span class="p">)</span>

@@ -1,6 +1,6 @@
 # correspond.auth
 
-`correspond auth email`: the one-time OAuth consent for an email account that logs in with XOAUTH2.
+`correspond auth <channel>`: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).
 
 An operator command, never a tool: it opens a browser, so no agent surface (MCP, the skill)
 offers it. The mechanism is `correspond.channels._oauth`; this module only reads the
@@ -22,10 +22,10 @@ its length.
 
 ### Functions
 
-| [`auth_main`](#correspond.auth.auth_main)(argv, \*[, callback, http, run, ...])   | Run `auth email` or `auth gforms`; the exit status (0 stored, 2 usage or a refusal).   |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`store_secret`](#correspond.auth.store_secret)(service, secret, \*[, run, ...])     | Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file. |
-| `usage`()                                                                                          |                                                                                        |
+| [`auth_main`](#correspond.auth.auth_main)(argv, \*[, callback, http, run, ...])   | Run `auth <channel>` for a channel of `CONSENT`; the exit status (0 stored, 2 usage or a refusal).   |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`store_secret`](#correspond.auth.store_secret)(service, secret, \*[, run, ...])     | Keep `secret`: in the Keychain when it takes it (and reads it back), else a 0600 file.               |
+| `usage`()                                                                                          |                                                                                                      |
 
 ### correspond.auth.AUTH_COMMANDS *= frozenset({'auth'})*
 
@@ -45,7 +45,7 @@ write the operator approved.
 
 ### correspond.auth.auth_main(argv, \*, callback=None, http=<function urllib_http>, run=<function run>, data_dir=None, out=<built-in function print>)
 
-Run `auth email` or `auth gforms`; the exit status (0 stored, 2 usage or a refusal).
+Run `auth <channel>` for a channel of `CONSENT`; the exit status (0 stored, 2 usage or a refusal).
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)

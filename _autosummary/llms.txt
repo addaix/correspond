@@ -6,7 +6,7 @@
 
 - [correspond](correspond.html.md): correspond: a channel facade for AI agents.
 - [correspond.attachments](correspond.attachments.html.md): Save the files that came with a conversation’s messages into a folder on this machine.
-- [correspond.auth](correspond.auth.html.md): correspond auth email: the one-time OAuth consent for an email account that logs in with XOAUTH2.
+- [correspond.auth](correspond.auth.html.md): correspond auth &lt;channel&gt;: the one-time OAuth consent of a channel that logs in with OAuth (email, g...
 - [correspond.authored](correspond.authored.html.md): What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks,...
 - [correspond.channel](correspond.channel.html.md): Serve listeners as a Claude Code channel: new messages pushed into a running session, replies throug...
 - [correspond.channels](correspond.channels.html.md): The built-in channel adapters, one module each.
@@ -16,6 +16,7 @@
 - [correspond.channels.gforms](correspond.channels.gforms.html.md): Google Forms: send creates a form from a list of questions, read and listen return its responses.
 - [correspond.channels.github](correspond.channels.github.html.md): GitHub: issues, pull request conversations and discussions, through the gh CLI.
 - [correspond.channels.github_webhook](correspond.channels.github_webhook.html.md): GitHub webhook receiver: discussion_comment deliveries, so listen sees every discussion reply.
+- [correspond.channels.gmail](correspond.channels.gmail.html.md): Gmail over its own API, read only: a mailbox read with a key that cannot send, delete or mark anythi...
 - [correspond.channels.macos](correspond.channels.macos.html.md): macOS Notification Centre: a banner on this Mac (send only).
 - [correspond.channels.mail](correspond.channels.mail.html.md): Email: IMAP to read and listen, SMTP to send, with the standard library.
 - [correspond.channels.ntfy](correspond.channels.ntfy.html.md): ntfy: push notifications to a phone or a desktop through an ntfy server (send only).

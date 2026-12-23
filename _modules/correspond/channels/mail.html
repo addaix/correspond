@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -811,7 +811,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_scope</span><span class="p">,</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">require</span><span class="p">,</span> <span class="n">value</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"LIST_LOCAL_PARTS"</span><span class="p">,</span> <span class="s2">"Email"</span><span class="p">,</span> <span class="s2">"authenticity"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"LIST_LOCAL_PARTS"</span><span class="p">,</span> <span class="s2">"Email"</span><span class="p">,</span> <span class="s2">"authenticity"</span><span class="p">,</span> <span class="s2">"parse_message"</span><span class="p">]</span>
 
 <span class="n">NAME</span> <span class="o">=</span> <span class="s2">"email"</span>
 <span class="n">ADDRESS_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -1334,15 +1334,132 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">_header</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="s2">"Date"</span><span class="p">)</span>
+<span class="c1">#: What stands for a message whose headers or parts the parser cannot read.</span>
+<span class="n">UNPARSED</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"Subject: (this message could not be parsed)</span><span class="se">\r\n\r\n</span><span class="s2">"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_date</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A ``Date`` header's time, or ``None``: its sender writes it, so nothing in it may raise.</span>
+
+<span class="sd">    &gt;&gt;&gt; _parse_date("Mon, 07 Dec 2026 10:00:00 +0100").isoformat()</span>
+<span class="sd">    '2026-12-07T10:00:00+01:00'</span>
+<span class="sd">    &gt;&gt;&gt; _parse_date("Mon, 07 Dec 2026 10:00:00 +" + "9" * 14), _parse_date("Fri, 31 Dec 9999 23:00:00 -1400")</span>
+<span class="sd">    (None, None)</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">when</span> <span class="o">=</span> <span class="n">parsedate_to_datetime</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span> <span class="k">else</span> <span class="kc">None</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">when</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span>
+                <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span>
+            <span class="p">)</span>  <span class="c1"># a time that has no UTC form breaks what reads it</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="k">if</span> <span class="n">when</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">when</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># the plain policy: the default one raises on a date out of range as soon as it is read</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">compat32</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">headersonly</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_parse_date</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Date"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
+<div class="viewcode-block" id="parse_message">
+<a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.parse_message">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_message</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`_parse_message`, for any bytes a stranger may send: what cannot be parsed is a</span>
+<span class="sd">    message that says so (its ``fallback_id``, no sender), never an error that stops a read."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_parse_message</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># the standard library's parser raises many kinds on odd headers</span>
+        <span class="k">return</span> <span class="n">_parse_message</span><span class="p">(</span><span class="n">UNPARSED</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_parse_message</span><span class="p">(</span>
+    <span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">channel</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">parse_ref</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">ConversationRef</span><span class="p">],</span>
+    <span class="n">user</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">trusted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">fallback_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">attachment_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">is_self</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">native</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A raw RFC 5322 message as a :class:`Message` of ``channel``, however it was fetched.</span>
+
+<span class="sd">    ``parse_ref`` makes the conversation from the counterpart's address; ``fallback_id`` names</span>
+<span class="sd">    a message that has no ``Message-ID``; ``is_self`` says the account sent it, for a platform</span>
+<span class="sd">    that knows (else the From address is compared with ``user``); ``native`` is the platform's</span>
+<span class="sd">    own fields.</span>
+<span class="sd">    """</span>
+    <span class="n">parsed</span><span class="p">:</span> <span class="n">EmailMessage</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+    <span class="n">senders</span> <span class="o">=</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"From"</span><span class="p">)</span>
+    <span class="n">name</span><span class="p">,</span> <span class="n">address</span> <span class="o">=</span> <span class="n">senders</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">senders</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">to</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">)]</span>
+    <span class="n">cc</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">is_self</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">is_self</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">user</span><span class="p">)</span> <span class="ow">and</span> <span class="n">address</span> <span class="o">==</span> <span class="n">user</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="n">counterpart</span> <span class="o">=</span> <span class="n">to</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">is_self</span> <span class="ow">and</span> <span class="n">to</span> <span class="k">else</span> <span class="n">address</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="c1"># escaped: an address may hold ? or %, which a reference reads as its own syntax</span>
+        <span class="n">conversation</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span>
+            <span class="n">quote</span><span class="p">(</span><span class="n">counterpart</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="n">_ADDRESS_SAFE</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">ADDRESS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">counterpart</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">InvalidRef</span><span class="p">:</span>  <span class="c1"># one odd sender must never stop a whole read</span>
+        <span class="n">conversation</span> <span class="o">=</span> <span class="n">parse_ref</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
+    <span class="n">sent_at</span> <span class="o">=</span> <span class="n">_header_date</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">text</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">body_format</span> <span class="o">=</span> <span class="n">_body</span><span class="p">(</span><span class="n">parsed</span><span class="p">)</span>
+    <span class="n">html</span> <span class="o">=</span> <span class="n">_other_html</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">body_format</span><span class="p">)</span>
+    <span class="n">references</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"References"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="n">attachments</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">iter_attachments</span><span class="p">()):</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">get_payload</span><span class="p">(</span><span class="n">decode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span>
+        <span class="n">attachments</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">Attachment</span><span class="p">(</span>
+                <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">attachment_prefix</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">media_type</span><span class="o">=</span><span class="n">part</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">(),</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">part</span><span class="o">.</span><span class="n">get_filename</span><span class="p">(),</span>
+                <span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
+                <span class="n">sha256</span><span class="o">=</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span>
+                <span class="n">loader</span><span class="o">=</span><span class="k">lambda</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">:</span> <span class="n">data</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">inline</span> <span class="o">=</span> <span class="n">_inline_images</span><span class="p">(</span><span class="n">parsed</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Message</span><span class="p">(</span>
+        <span class="nb">id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Message-ID"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">fallback_id</span><span class="p">,</span>
+        <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
+        <span class="n">author</span><span class="o">=</span><span class="n">ChannelIdentity</span><span class="p">(</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">channel</span><span class="p">,</span>
+            <span class="n">native_id</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
+            <span class="n">handle</span><span class="o">=</span><span class="n">address</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">display_name</span><span class="o">=</span><span class="n">name</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">is_self</span><span class="o">=</span><span class="n">is_self</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">authenticity</span><span class="o">=</span><span class="n">authenticity</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">trusted</span><span class="p">),</span>
+        <span class="n">sent_at</span><span class="o">=</span><span class="n">sent_at</span><span class="p">,</span>
+        <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
+        <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+        <span class="n">body_format</span><span class="o">=</span><span class="n">body_format</span><span class="p">,</span>
+        <span class="n">attachments</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">attachments</span><span class="p">),</span>
+        <span class="n">reply_to</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"In-Reply-To"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">thread_root</span><span class="o">=</span><span class="n">references</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">references</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">native</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"subject"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Subject"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+            <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">,</span>
+            <span class="s2">"cc"</span><span class="p">:</span> <span class="n">cc</span><span class="p">,</span>
+            <span class="s2">"references"</span><span class="p">:</span> <span class="n">references</span><span class="p">,</span>
+            <span class="o">**</span><span class="p">({</span><span class="s2">"html"</span><span class="p">:</span> <span class="n">html</span><span class="p">}</span> <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}),</span>
+            <span class="o">**</span><span class="p">({</span><span class="s2">"inline_images"</span><span class="p">:</span> <span class="n">inline</span><span class="p">}</span> <span class="k">if</span> <span class="n">inline</span> <span class="k">else</span> <span class="p">{}),</span>
+            <span class="o">**</span><span class="n">_list_headers</span><span class="p">(</span><span class="n">parsed</span><span class="p">),</span>
+            <span class="o">**</span><span class="p">(</span><span class="n">native</span> <span class="ow">or</span> <span class="p">{}),</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_account</span><span class="p">(</span><span class="n">user</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1678,81 +1795,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_message</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">trusted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
-        <span class="n">parsed</span><span class="p">:</span> <span class="n">EmailMessage</span> <span class="o">=</span> <span class="n">BytesParser</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span><span class="o">.</span><span class="n">parsebytes</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
-        <span class="n">senders</span> <span class="o">=</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"From"</span><span class="p">)</span>
-        <span class="n">name</span><span class="p">,</span> <span class="n">address</span> <span class="o">=</span> <span class="n">senders</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">senders</span> <span class="k">else</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-        <span class="n">to</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">)]</span>
-        <span class="n">cc</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">)]</span>
-        <span class="n">is_self</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">user</span><span class="p">)</span> <span class="ow">and</span> <span class="n">address</span> <span class="o">==</span> <span class="n">user</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="n">counterpart</span> <span class="o">=</span> <span class="n">to</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">is_self</span> <span class="ow">and</span> <span class="n">to</span> <span class="k">else</span> <span class="n">address</span>
-        <span class="n">conversation</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">counterpart</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">counterpart</span> <span class="ow">and</span> <span class="n">ADDRESS_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">counterpart</span><span class="p">)</span>
-            <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">message_id</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Message-ID"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-            <span class="ow">or</span> <span class="sa">f</span><span class="s2">"&lt;uid-</span><span class="si">{</span><span class="n">uid</span><span class="si">}</span><span class="s2">@correspond.invalid&gt;"</span>
-        <span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">sent_at</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">parsedate_to_datetime</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="s2">"Date"</span><span class="p">]))</span> <span class="k">if</span> <span class="n">parsed</span><span class="p">[</span><span class="s2">"Date"</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">)</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-            <span class="n">sent_at</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">sent_at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">sent_at</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">sent_at</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">sent_at</span> <span class="o">=</span> <span class="n">sent_at</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-        <span class="n">text</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">body_format</span> <span class="o">=</span> <span class="n">_body</span><span class="p">(</span><span class="n">parsed</span><span class="p">)</span>
-        <span class="n">html</span> <span class="o">=</span> <span class="n">_other_html</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">body_format</span><span class="p">)</span>
-        <span class="n">references</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"References"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-        <span class="n">attachments</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">iter_attachments</span><span class="p">()):</span>
-            <span class="n">data</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">get_payload</span><span class="p">(</span><span class="n">decode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span>
-            <span class="n">attachments</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">Attachment</span><span class="p">(</span>
-                    <span class="n">ref</span><span class="o">=</span><span class="sa">f</span><span class="s2">"imap:</span><span class="si">{</span><span class="n">uid</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">index</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-                    <span class="n">media_type</span><span class="o">=</span><span class="n">part</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">(),</span>
-                    <span class="n">name</span><span class="o">=</span><span class="n">part</span><span class="o">.</span><span class="n">get_filename</span><span class="p">(),</span>
-                    <span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">),</span>
-                    <span class="n">sha256</span><span class="o">=</span><span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span>
-                    <span class="n">loader</span><span class="o">=</span><span class="k">lambda</span> <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">:</span> <span class="n">data</span><span class="p">,</span>
-                <span class="p">)</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">Message</span><span class="p">(</span>
-            <span class="nb">id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
-            <span class="n">conversation</span><span class="o">=</span><span class="n">conversation</span><span class="p">,</span>
-            <span class="n">author</span><span class="o">=</span><span class="n">ChannelIdentity</span><span class="p">(</span>
-                <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
-                <span class="n">native_id</span><span class="o">=</span><span class="n">address</span><span class="p">,</span>
-                <span class="n">handle</span><span class="o">=</span><span class="n">address</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-                <span class="n">display_name</span><span class="o">=</span><span class="n">name</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-                <span class="n">is_self</span><span class="o">=</span><span class="n">is_self</span><span class="p">,</span>
-            <span class="p">),</span>
-            <span class="n">authenticity</span><span class="o">=</span><span class="n">authenticity</span><span class="p">(</span><span class="n">parsed</span><span class="p">,</span> <span class="n">trusted</span><span class="p">),</span>
-            <span class="n">sent_at</span><span class="o">=</span><span class="n">sent_at</span><span class="p">,</span>
-            <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
-            <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
-            <span class="n">body_format</span><span class="o">=</span><span class="n">body_format</span><span class="p">,</span>
-            <span class="n">attachments</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">attachments</span><span class="p">),</span>
-            <span class="n">reply_to</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"In-Reply-To"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">thread_root</span><span class="o">=</span><span class="n">references</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">references</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">native</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">"subject"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Subject"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-                <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">,</span>
-                <span class="s2">"cc"</span><span class="p">:</span> <span class="n">cc</span><span class="p">,</span>
-                <span class="s2">"folder"</span><span class="p">:</span> <span class="n">folder</span><span class="p">,</span>
-                <span class="s2">"uid"</span><span class="p">:</span> <span class="n">uid</span><span class="p">,</span>
-                <span class="s2">"references"</span><span class="p">:</span> <span class="n">references</span><span class="p">,</span>
-                <span class="o">**</span><span class="p">({</span><span class="s2">"html"</span><span class="p">:</span> <span class="n">html</span><span class="p">}</span> <span class="k">if</span> <span class="n">html</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}),</span>
-                <span class="o">**</span><span class="p">(</span>
-                    <span class="p">{</span><span class="s2">"inline_images"</span><span class="p">:</span> <span class="n">inline</span><span class="p">}</span>
-                    <span class="k">if</span> <span class="p">(</span><span class="n">inline</span> <span class="o">:=</span> <span class="n">_inline_images</span><span class="p">(</span><span class="n">parsed</span><span class="p">))</span>
-                    <span class="k">else</span> <span class="p">{}</span>
-                <span class="p">),</span>
-                <span class="o">**</span><span class="n">_list_headers</span><span class="p">(</span><span class="n">parsed</span><span class="p">),</span>
-            <span class="p">},</span>
+        <span class="k">return</span> <span class="n">parse_message</span><span class="p">(</span>
+            <span class="n">raw</span><span class="p">,</span>
+            <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+            <span class="n">parse_ref</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">,</span>
+            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+            <span class="n">trusted</span><span class="o">=</span><span class="n">trusted</span><span class="p">,</span>
+            <span class="n">fallback_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"&lt;uid-</span><span class="si">{</span><span class="n">uid</span><span class="si">}</span><span class="s2">@correspond.invalid&gt;"</span><span class="p">,</span>
+            <span class="n">attachment_prefix</span><span class="o">=</span><span class="sa">f</span><span class="s2">"imap:</span><span class="si">{</span><span class="n">uid</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">native</span><span class="o">=</span><span class="p">{</span><span class="s2">"folder"</span><span class="p">:</span> <span class="n">folder</span><span class="p">,</span> <span class="s2">"uid"</span><span class="p">:</span> <span class="n">uid</span><span class="p">},</span>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_context</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scope</span><span class="p">:</span> <span class="n">_Scope</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>

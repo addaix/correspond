@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -331,6 +331,7 @@
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.gforms.html">correspond.channels.gforms</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github.html">correspond.channels.github</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.github_webhook.html">correspond.channels.github_webhook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="correspond.channels.gmail.html">correspond.channels.gmail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.macos.html">correspond.channels.macos</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.mail.html">correspond.channels.mail</a></li>
 <li class="toctree-l3"><a class="reference internal" href="correspond.channels.ntfy.html">correspond.channels.ntfy</a></li>
@@ -1806,7 +1807,7 @@ text (its name is not prose), so only the rules over attachments and a record ap
 <td><p>Save the files that came with a conversation's messages into a folder on this machine.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="correspond.auth.html#module-correspond.auth" title="correspond.auth"><code class="xref py py-obj docutils literal notranslate"><span class="pre">auth</span></code></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">auth</span> <span class="pre">email</span></code>: the one-time OAuth consent for an email account that logs in with XOAUTH2.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">auth</span> <span class="pre">&lt;channel&gt;</span></code>: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="correspond.authored.html#module-correspond.authored" title="correspond.authored"><code class="xref py py-obj docutils literal notranslate"><span class="pre">authored</span></code></a></p></td>
 <td><p>What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers.</p></td>

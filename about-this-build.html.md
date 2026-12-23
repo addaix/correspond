@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 17:36 UTC** from commit 0515237 on branch main, for **correspond 0.0.114** (from pyproject.toml).
+This documentation was built on **2026-12-23 19:13 UTC** from commit 2a598c8 on branch main, for **correspond 0.0.115** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0515237e9569cd94b98b7992f634de13f305f71c |
+| Commit              | 2a598c80e429b9c0a5b007d8314902624de96e74 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51394605236                                                                   |
+| Run          | 51415564565                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0515237e9569cd94b98b7992f634de13f305f71c (in the history of the built commit) |
+| Event commit | 2a598c80e429b9c0a5b007d8314902624de96e74 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.114, the same as the documented version.
+Latest release: 0.0.115, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 0515237e9569cd94b98b7992f634de13f305f71c
+git checkout 2a598c80e429b9c0a5b007d8314902624de96e74
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

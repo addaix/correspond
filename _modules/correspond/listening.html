@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=3893778a"></script>
+    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.114" />
+  <meta name="docsearch:version" content="0.0.115" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -904,6 +904,21 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"whatsapp-desktop"</span><span class="p">:</span> <span class="p">(</span>
         <span class="n">ListenRoute</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="s2">"poll"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"poll"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"reads the Mac app's local store; no network"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="s2">"gmail"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">ListenRoute</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"poll"</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"poll"</span><span class="p">,</span>
+            <span class="n">note</span><span class="o">=</span><span class="s2">"asks for the mail received since the last look"</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">ListenRoute</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"gmail-watch"</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"push"</span><span class="p">,</span>
+            <span class="n">status</span><span class="o">=</span><span class="s2">"offered"</span><span class="p">,</span>
+            <span class="n">needs</span><span class="o">=</span><span class="n">_PUBSUB</span><span class="p">,</span>
+            <span class="n">renewal</span><span class="o">=</span><span class="s2">"watch must be called again at least every 7 days (Google advises daily)"</span><span class="p">,</span>
+            <span class="n">note</span><span class="o">=</span><span class="s2">"a notification carries a history id, not the message; Google says it may be delayed or dropped, so polling stays as the fallback"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">),</span>
     <span class="s2">"gdrive"</span><span class="p">:</span> <span class="p">(</span>

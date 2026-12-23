@@ -28,7 +28,9 @@ last changed the file, not who made it: do not let a rule trust a file because o
 
 Credentials are the host’s: a service-account key file named by `service_account_file`,
 used with the read-only Drive scope (share the folder with the account’s `client_email`),
-or an authenticated PyDrive2 `GoogleDrive` passed as `drive=`. Needs the `gdrive`
+your own consent (`auth = "oauth"`, then `correspond auth gdrive`: it reads every folder
+you can open, with the same read-only scope), or an authenticated PyDrive2 `GoogleDrive`
+passed as `drive=`. Needs the `gdrive`
 extra (pydrivedol), imported on first use, not when the channel is listed.
 
 ```pycon
@@ -43,10 +45,10 @@ extra (pydrivedol), imported on first use, not when the channel is listed.
 
 ### Classes
 
-| [`GoogleDrive`](#correspond.channels.gdrive.GoogleDrive)(\*[, drive, run, max_depth])   | A Drive folder, read only: its files as messages, each carrying the file as an attachment.   |
-|---------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| [`GoogleDrive`](#correspond.channels.gdrive.GoogleDrive)(\*[, name, drive, run, max_depth])   | A Drive folder, read only: its files as messages, each carrying the file as an attachment.   |
+|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 
-### *class* correspond.channels.gdrive.GoogleDrive(\*, drive=None, run=<function run>, max_depth=5)
+### *class* correspond.channels.gdrive.GoogleDrive(\*, name='gdrive', drive=None, run=<function run>, max_depth=5)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -69,7 +71,7 @@ Read a folder’s files, and say what changed in it.
 
 #### *property* drive *: [Any](https://docs.python.org/3/library/typing.html#typing.Any)*
 
-the one passed in, else one built from `service_account_file` with the read-only scope.
+the one passed in, else one built with the read-only scope from `service_account_file`, or from your own consent with `auth = oauth`.
 
 * **Type:**
   The authenticated PyDrive2 `GoogleDrive`
