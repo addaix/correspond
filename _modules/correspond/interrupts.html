@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ab1379f9"></script>
+    <script src="../../_static/documentation_options.js?v=0f6bfde0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.116" />
+  <meta name="docsearch:version" content="0.0.117" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -748,6 +748,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">itertools</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
@@ -760,7 +761,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">subscriptions</span> <span class="k">as</span> <span class="n">subs</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span><span class="p">,</span> <span class="n">InvalidRef</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span><span class="p">,</span> <span class="n">Support</span><span class="p">,</span> <span class="n">format_time</span><span class="p">,</span> <span class="n">parse_time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">CHANNELS</span><span class="p">,</span> <span class="n">load_factory</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.subscriptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">INTERRUPT_PREFIX</span><span class="p">,</span> <span class="n">Rule</span><span class="p">,</span> <span class="n">Subscription</span><span class="p">,</span> <span class="n">_now</span>
@@ -808,6 +809,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">JUDGE_TRIES</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="c1">#: How long an ended rule waits for a source that cannot be read, and for a notice that fails.</span>
 <span class="n">LAST_LOOK</span><span class="p">,</span> <span class="n">LAST_NOTICE</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">7</span><span class="p">),</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: How many rules there can be, and how many of them with a subject (a model call for each).</span>
+<span class="n">MAX_RULES</span><span class="p">,</span> <span class="n">MAX_SUBJECTS</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">5</span>
 <span class="c1">#: The longest name of a rule.</span>
 <span class="n">MAX_NAME</span> <span class="o">=</span> <span class="mi">40</span>
 <span class="c1">#: How far an end may be.</span>
@@ -974,7 +977,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">load_factory</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">reference</span><span class="p">))</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">JUDGE_KEY</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">reference</span><span class="si">!r}</span><span class="s2"> in the config file does not load (</span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">JUDGE_KEY</span><span class="si">}</span><span class="s2"> in the config file does not load (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span></div>
 
 
@@ -1141,10 +1144,13 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="bp">self</span><span class="p">,</span> <span class="n">items</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">chosen</span> <span class="o">=</span> <span class="n">on_topic</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">about</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
             <span class="n">past</span><span class="p">[</span><span class="s2">"judge_tries"</span><span class="p">]</span> <span class="o">=</span> <span class="n">past</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"judge_tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="n">past</span><span class="p">[</span><span class="s2">"judge_tries"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">JUDGE_TRIES</span><span class="p">:</span>
-                <span class="k">raise</span>
+                <span class="c1"># only what kind: a judge's own words may quote a message, and this is kept</span>
+                <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"its subject could not be judged (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
             <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">instructions</span><span class="si">}</span><span class="s2"> (nobody could check the subject)"</span>
             <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">instructions</span><span class="o">=</span><span class="n">text</span><span class="p">),</span> <span class="n">items</span>
         <span class="k">if</span> <span class="n">past</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"judge_tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">):</span>  <span class="c1"># the last run on record is no longer that failure</span>
@@ -1210,16 +1216,18 @@ window.runMermaid = runMermaid;</script>
     <span class="n">where</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">for_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Interrupt</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Add an interrupt rule, or change the one called ``name`` (the earlier one is kept as old).</span>
+<span class="w">    </span><span class="sd">"""Add an interrupt rule, or with ``replace`` change the one called ``name`` (the earlier one is kept as old).</span>
 
 <span class="sd">    ``said`` is what the operator said, word for word. At least one condition is needed: a rule</span>
-<span class="sd">    without any would interrupt for every message. A changed rule still takes what was sent</span>
+<span class="sd">    without any would interrupt for every message. A name in use is refused without ``replace``,</span>
+<span class="sd">    so that a rule is never lost by accident, or by a trick. A changed rule still takes what was sent</span>
 <span class="sd">    since it was first set and not seen yet. ``dry_run`` checks it all and keeps nothing.</span>
 <span class="sd">    """</span>
     <span class="n">stores</span><span class="p">,</span> <span class="n">config</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">_stores</span><span class="p">(</span><span class="n">stores</span><span class="p">),</span> <span class="n">_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
@@ -1256,10 +1264,27 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"say who, about what or where: a rule without any would interrupt for every message"</span>
         <span class="p">)</span>
     <span class="n">end</span> <span class="o">=</span> <span class="n">end_of</span><span class="p">(</span><span class="n">for_</span><span class="o">=</span><span class="n">for_</span><span class="p">,</span> <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
-    <span class="n">target</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">_sendable</span><span class="p">(</span><span class="n">_target</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">_sendable</span><span class="p">(</span><span class="n">_target</span><span class="p">(</span><span class="n">config</span><span class="p">),</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">InvalidRef</span><span class="p">:</span>  <span class="c1"># its message would show the address, which can be a secret</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">TARGET_KEY</span><span class="si">}</span><span class="s2"> in the config is no reference"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="n">ranked</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">capabilities</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span><span class="o">.</span><span class="n">priority</span>
     <span class="n">store</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">stores</span><span class="p">,</span> <span class="s2">"interrupts"</span><span class="p">)</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">interrupts</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">name</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">others</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_RULES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"there are </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">others</span><span class="p">)</span><span class="si">}</span><span class="s2"> interrupt rules already, the most there can be: cancel one first"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">about</span> <span class="ow">and</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">bool</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">about</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">others</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_SUBJECTS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"at most </span><span class="si">{</span><span class="n">MAX_SUBJECTS</span><span class="si">}</span><span class="s2"> rules can have a subject, since a model reads the messages for each: cancel one first"</span>
+        <span class="p">)</span>
     <span class="n">earlier</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">store</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">earlier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">replace</span><span class="p">:</span>
+        <span class="n">now_means</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span><span class="n">subs</span><span class="o">.</span><span class="n">_from</span><span class="p">(</span><span class="n">Interrupt</span><span class="p">,</span> <span class="n">earlier</span><span class="p">))</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="n">INTERRUPT_PREFIX</span><span class="p">)</span><span class="si">}</span><span class="s2"> is a rule already: it interrupts </span><span class="si">{</span><span class="n">now_means</span><span class="si">}</span><span class="s2">. To put another in its place, say so (replace)"</span>
+        <span class="p">)</span>
     <span class="n">rule</span> <span class="o">=</span> <span class="n">Interrupt</span><span class="p">(</span>
         <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
         <span class="n">instructions</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Interrupt rule: </span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="n">INTERRUPT_PREFIX</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
@@ -1337,10 +1362,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">store</span><span class="p">,</span> <span class="n">found</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">subs</span><span class="o">.</span><span class="n">_stores</span><span class="p">(</span><span class="n">stores</span><span class="p">),</span> <span class="s2">"old_interrupts"</span><span class="p">),</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">store</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]))</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">key</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">])))</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>  <span class="c1"># one unreadable record hides no other</span>
             <span class="k">continue</span>
-    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ended_at"</span><span class="p">)),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+    <span class="n">found</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">kept</span><span class="p">:</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">kept</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ended_at"</span><span class="p">)),</span> <span class="n">kept</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">record</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span></div>
 
 
 
@@ -1353,7 +1379,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">record</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">_store</span><span class="p">(</span><span class="n">stores</span><span class="p">,</span> <span class="s2">"interrupts"</span><span class="p">)[</span><span class="n">name</span><span class="p">])</span>
-    <span class="n">_store</span><span class="p">(</span><span class="n">stores</span><span class="p">,</span> <span class="s2">"old_interrupts"</span><span class="p">)[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">now</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%S%f</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">stores</span><span class="p">,</span> <span class="s2">"old_interrupts"</span><span class="p">)</span>
+    <span class="c1"># a coarse clock can end two in one instant: the later never takes the place of the earlier</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">now</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%S%f</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">itertools</span><span class="o">.</span><span class="n">count</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">k</span> <span class="o">:=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">first</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">old</span><span class="p">)</span>
+    <span class="n">old</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="o">**</span><span class="n">record</span><span class="p">,</span>
         <span class="s2">"ended_at"</span><span class="p">:</span> <span class="n">format_time</span><span class="p">(</span><span class="n">now</span><span class="p">),</span>
         <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">,</span>

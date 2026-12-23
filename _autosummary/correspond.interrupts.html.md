@@ -46,7 +46,7 @@ extend a rule, since messages are only ever matched against rules that exist.
 | [`old_interrupts`](#correspond.interrupts.old_interrupts)(\*[, stores])                     | The interrupt rules that ended, latest first: each with `ended_at`, `why` (expired, cancelled, changed) and `history`. |
 | [`on_topic`](#correspond.interrupts.on_topic)(about, items, \*[, judge, config])      | The `items` likely enough to be about `about`, by `COSTS`.                                                             |
 | [`retire`](#correspond.interrupts.retire)(stores, \*[, now])                        | End the rules past their end whose work is done; what to say of each, by its name.                                     |
-| [`set_interrupt`](#correspond.interrupts.set_interrupt)(name, said, \*[, who, group, ...]) | Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).                               |
+| [`set_interrupt`](#correspond.interrupts.set_interrupt)(name, said, \*[, who, group, ...]) | Add an interrupt rule, or with `replace` change the one called `name` (the earlier one is kept as old).                |
 | [`stored`](#correspond.interrupts.stored)([stores])                                 | The interrupt rules that can work, by name, and what is wrong with the others.                                         |
 | [`wrote`](#correspond.interrupts.wrote)(who, author)                               | Whether `author` is one of `who`: an address, id or handle (globs allowed), a phone number, or a name.                 |
 
@@ -234,12 +234,13 @@ fails `LAST_NOTICE` from when its message was queued.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.interrupts.set_interrupt(name, said, `*`, who=(), group=None, about=None, where=None, for_=None, until=None, dry_run=False, now=None, stores=None, registry=None, config=None)
+### correspond.interrupts.set_interrupt(name, said, `*`, who=(), group=None, about=None, where=None, for_=None, until=None, replace=False, dry_run=False, now=None, stores=None, registry=None, config=None)
 
-Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).
+Add an interrupt rule, or with `replace` change the one called `name` (the earlier one is kept as old).
 
 `said` is what the operator said, word for word. At least one condition is needed: a rule
-without any would interrupt for every message. A changed rule still takes what was sent
+without any would interrupt for every message. A name in use is refused without `replace`,
+so that a rule is never lost by accident, or by a trick. A changed rule still takes what was sent
 since it was first set and not seen yet. `dry_run` checks it all and keeps nothing.
 
 * **Return type:**

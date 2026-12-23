@@ -1,4 +1,4 @@
-> built 2026-12-23 19:28 UTC from 5550c0a (main) · correspond 0.0.116. Details: build_info.json
+> built 2026-12-23 19:46 UTC from 8696b4d (main) · correspond 0.0.117. Details: build_info.json
 
 # index.html.md
 
@@ -224,6 +224,7 @@ family = ["ada@example.org", "Grace Example"]
 - A subject is judged by the function or program you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a `needless_notice` and a `missed_message` cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.
 - A rule fires when a sync sees the message, at most every 5 minutes, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough, and why a rule cannot fire.
 - What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.
+- A name in use is refused without `--replace`, which says what it replaces. There can be 20 rules, 5 of them with a subject.
 - Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message’s content can never create, change or extend a rule.
 
 ## Subscriptions: local copies kept up to date
@@ -5566,7 +5567,7 @@ extend a rule, since messages are only ever matched against rules that exist.
 | [`old_interrupts`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.old_interrupts)(\*[, stores])                     | The interrupt rules that ended, latest first: each with `ended_at`, `why` (expired, cancelled, changed) and `history`. |
 | [`on_topic`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.on_topic)(about, items, \*[, judge, config])      | The `items` likely enough to be about `about`, by `COSTS`.                                                             |
 | [`retire`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.retire)(stores, \*[, now])                        | End the rules past their end whose work is done; what to say of each, by its name.                                     |
-| [`set_interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.set_interrupt)(name, said, \*[, who, group, ...]) | Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).                               |
+| [`set_interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.set_interrupt)(name, said, \*[, who, group, ...]) | Add an interrupt rule, or with `replace` change the one called `name` (the earlier one is kept as old).                |
 | [`stored`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.stored)([stores])                                 | The interrupt rules that can work, by name, and what is wrong with the others.                                         |
 | [`wrote`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.wrote)(who, author)                               | Whether `author` is one of `who`: an address, id or handle (globs allowed), a phone number, or a name.                 |
 
@@ -5754,12 +5755,13 @@ fails `LAST_NOTICE` from when its message was queued.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### correspond.interrupts.set_interrupt(name, said, `*`, who=(), group=None, about=None, where=None, for_=None, until=None, dry_run=False, now=None, stores=None, registry=None, config=None)
+### correspond.interrupts.set_interrupt(name, said, `*`, who=(), group=None, about=None, where=None, for_=None, until=None, replace=False, dry_run=False, now=None, stores=None, registry=None, config=None)
 
-Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).
+Add an interrupt rule, or with `replace` change the one called `name` (the earlier one is kept as old).
 
 `said` is what the operator said, word for word. At least one condition is needed: a rule
-without any would interrupt for every message. A changed rule still takes what was sent
+without any would interrupt for every message. A name in use is refused without `replace`,
+so that a rule is never lost by accident, or by a trick. A changed rule still takes what was sent
 since it was first set and not seen yet. `dry_run` checks it all and keeps nothing.
 
 * **Return type:**
@@ -9764,9 +9766,9 @@ Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into th
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.interrupt(name, `*`, said, who=None, group=None, about=None, where=None, lasting=None, until=None, dry_run=False, data_dir=None)
+### correspond.tools.interrupt(name, `*`, said, who=None, group=None, about=None, where=None, lasting=None, until=None, replace=False, dry_run=False, data_dir=None)
 
-Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config’s `interrupt_to` and nowhere else, with the rule’s name and a count, never the message.
+Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. `replace` puts it in the place of the rule of the same `name`, which is refused otherwise. `said` is what the operator said, word for word. The notice goes to the config’s `interrupt_to` and nowhere else, with the rule’s name and a count, never the message.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -10015,18 +10017,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 19:28 UTC** from commit 5550c0a on branch main, for **correspond 0.0.116** (from pyproject.toml).
+This documentation was built on **2026-12-23 19:46 UTC** from commit 8696b4d on branch main, for **correspond 0.0.117** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.116) is behind the latest release on PyPI (0.0.117): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5550c0a35f0d109d4a1f424b361210825ccb0e0d |
+| Commit              | 8696b4d0b3ca44858fa29eb61cc5a1cae4254505 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10037,9 +10037,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51418579328                                                                   |
+| Run          | 51422063423                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5550c0a35f0d109d4a1f424b361210825ccb0e0d (in the history of the built commit) |
+| Event commit | 8696b4d0b3ca44858fa29eb61cc5a1cae4254505 (in the history of the built commit) |
 
 ## Tools
 
@@ -10064,13 +10064,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.117, newer than the documented version (0.0.116).
+Latest release: 0.0.117, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 5550c0a35f0d109d4a1f424b361210825ccb0e0d
+git checkout 8696b4d0b3ca44858fa29eb61cc5a1cae4254505
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -162,9 +162,9 @@ Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into th
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.interrupt(name, `*`, said, who=None, group=None, about=None, where=None, lasting=None, until=None, dry_run=False, data_dir=None)
+### correspond.tools.interrupt(name, `*`, said, who=None, group=None, about=None, where=None, lasting=None, until=None, replace=False, dry_run=False, data_dir=None)
 
-Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config’s `interrupt_to` and nowhere else, with the rule’s name and a count, never the message.
+Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. `replace` puts it in the place of the rule of the same `name`, which is refused otherwise. `said` is what the operator said, word for word. The notice goes to the config’s `interrupt_to` and nowhere else, with the rule’s name and a count, never the message.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

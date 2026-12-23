@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ab1379f9"></script>
+    <script src="_static/documentation_options.js?v=0f6bfde0"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.116" />
+  <meta name="docsearch:version" content="0.0.117" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -641,6 +641,7 @@ correspond<span class="w"> </span>watch<span class="w"> </span>gdrive:&lt;folder
 <li><p>A subject is judged by the function or program you name, on the queued messages (de-identified when your copies are). <code class="docutils literal notranslate"><span class="pre">[interrupt_costs]</span></code> sets what a <code class="docutils literal notranslate"><span class="pre">needless_notice</span></code> and a <code class="docutils literal notranslate"><span class="pre">missed_message</span></code> cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.</p></li>
 <li><p>A rule fires when a sync sees the message, at most every 5 minutes, so schedule <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">sync</span> <span class="pre">--due</span></code> every few minutes and give the subscription a short pace. <code class="docutils literal notranslate"><span class="pre">interrupts</span></code> says when nothing looks there often enough, and why a rule cannot fire.</p></li>
 <li><p>What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.</p></li>
+<li><p>A name in use is refused without <code class="docutils literal notranslate"><span class="pre">--replace</span></code>, which says what it replaces. There can be 20 rules, 5 of them with a subject.</p></li>
 <li><p>Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by <code class="docutils literal notranslate"><span class="pre">correspond-mcp</span></code>: a message’s content can never create, change or extend a rule.</p></li>
 </ul>
 </section>
@@ -811,7 +812,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 19:28 UTC from <a href="https://github.com/addaix/correspond/commit/5550c0a35f0d109d4a1f424b361210825ccb0e0d">5550c0a</a> (main) · correspond 0.0.116 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 19:46 UTC from <a href="https://github.com/addaix/correspond/commit/8696b4d0b3ca44858fa29eb61cc5a1cae4254505">8696b4d</a> (main) · correspond 0.0.117 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

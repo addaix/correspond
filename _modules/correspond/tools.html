@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ab1379f9"></script>
+    <script src="../../_static/documentation_options.js?v=0f6bfde0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.116" />
+  <meta name="docsearch:version" content="0.0.117" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2727,13 +2727,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">where</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">lasting</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""</span>
+<span class="w">    </span><span class="sd">"""Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. `replace` puts it in the place of the rule of the same `name`, which is refused otherwise. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span> <span class="k">as</span> <span class="n">_interrupts</span>
 
     <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
+    <span class="n">now_there</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">label</span><span class="p">:</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">interrupts</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="n">rule</span> <span class="o">=</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">set_interrupt</span><span class="p">(</span>
         <span class="n">name</span><span class="p">,</span>
         <span class="n">said</span><span class="p">,</span>
@@ -2743,12 +2745,16 @@ window.runMermaid = runMermaid;</script>
         <span class="n">where</span><span class="o">=</span><span class="n">where</span><span class="p">,</span>
         <span class="n">for_</span><span class="o">=</span><span class="n">lasting</span><span class="p">,</span>
         <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span>
+        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
         <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
         <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">told</span> <span class="o">=</span> <span class="n">_spoken</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
     <span class="n">does</span> <span class="o">=</span> <span class="s2">"would interrupt you"</span> <span class="k">if</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="s2">"interrupts you"</span>
     <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">does</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">told</span><span class="p">[</span><span class="s1">'means'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">now_there</span><span class="p">:</span>
+        <span class="n">gone</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"it </span><span class="si">{</span><span class="s1">'would replace'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">dry_run</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'replaced'</span><span class="si">}</span><span class="s2"> the rule that interrupts you </span><span class="si">{</span><span class="n">_interrupts</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">now_there</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">told</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">gone</span><span class="p">,</span> <span class="o">*</span><span class="n">told</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]]</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">,</span>
