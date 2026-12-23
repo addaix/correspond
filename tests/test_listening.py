@@ -988,9 +988,12 @@ def test_a_message_never_reaches_the_command_line_whatever_it_says(tmp_path, fak
     """The real shell: text, author and id that would run something if they were ever part of a command."""
     trap, seen = tmp_path / "trap", tmp_path / "seen.json"
     evil = f"$(touch {trap}); `touch {trap}`\n' ; touch {trap} #"
-    assert tools.watch(
-        "fake:example/demo", name="w", command=f"cat > '{seen}'", tell="none"
-    )["ok"]
+    keep = tmp_path / "keep.py"
+    keep.write_text(
+        f"import pathlib, sys\npathlib.Path({str(seen)!r}).write_bytes(sys.stdin.buffer.read())"
+    )
+    command = f'"{sys.executable}" "{keep}"'
+    assert tools.watch("fake:example/demo", name="w", command=command, tell="none")["ok"]
     thread = fake.conversations["example/demo"]
     thread.append(
         demo_message(
@@ -1312,6 +1315,7 @@ def test_an_edited_google_doc_raises_a_notice(drive):
     subs.watch(
         f"gdrive:{FOLDER}", name="docs", notify="bell:me", stores=stores, registry=reg
     )
+    time.sleep(1.1)  # times are kept to the second
     subs.sync(stores=stores, registry=reg)
     assert reg["bell"].sent == []
     drive.put("f-old", "old", _stamp(minutes=1))
