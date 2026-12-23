@@ -220,6 +220,7 @@ family = ["ada@example.org", "Grace Example"]
 - A subject is judged by the function or program you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a `needless_notice` and a `missed_message` cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.
 - A rule fires when a sync sees the message, at most every 5 minutes, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough, and why a rule cannot fire.
 - What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.
+- A name in use is refused without `--replace`, which says what it replaces. There can be 20 rules, 5 of them with a subject.
 - Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message's content can never create, change or extend a rule.
 
 ## Subscriptions: local copies kept up to date

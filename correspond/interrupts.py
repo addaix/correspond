@@ -46,7 +46,7 @@ from typing import Any
 
 from correspond import ops
 from correspond import subscriptions as subs
-from correspond.errors import CorrespondError
+from correspond.errors import CorrespondError, InvalidRef
 from correspond.model import Message, Support, format_time, parse_time
 from correspond.registry import CHANNELS, load_factory
 from correspond.subscriptions import INTERRUPT_PREFIX, Rule, Subscription, _now
@@ -94,6 +94,8 @@ JUDGE_TIMEOUT_S = 600
 JUDGE_TRIES = 2
 #: How long an ended rule waits for a source that cannot be read, and for a notice that fails.
 LAST_LOOK, LAST_NOTICE = timedelta(days=7), timedelta(days=1)
+#: How many rules there can be, and how many of them with a subject (a model call for each).
+MAX_RULES, MAX_SUBJECTS = 20, 5
 #: The longest name of a rule.
 MAX_NAME = 40
 #: How far an end may be.
@@ -249,7 +251,7 @@ def configured_judge(
         return load_factory(str(reference))
     except (ImportError, AttributeError, ValueError) as error:
         raise CorrespondError(
-            f"{JUDGE_KEY} = {reference!r} in the config file does not load ({error})"
+            f"{JUDGE_KEY} in the config file does not load ({type(error).__name__})"
         ) from None
 
 
@@ -399,10 +401,13 @@ class Interrupt(Rule):
             return self, items
         try:
             chosen = on_topic(self.about, items)
-        except Exception:
+        except Exception as error:
             past["judge_tries"] = past.get("judge_tries", 0) + 1
             if past["judge_tries"] < JUDGE_TRIES:
-                raise
+                # only what kind: a judge's own words may quote a message, and this is kept
+                raise CorrespondError(
+                    f"its subject could not be judged ({type(error).__name__})"
+                ) from None
             text = f"{self.instructions} (nobody could check the subject)"
             return dataclasses.replace(self, instructions=text), items
         if past.pop("judge_tries", 0):  # the last run on record is no longer that failure
@@ -461,16 +466,18 @@ def set_interrupt(
     where: str | None = None,
     for_: str | None = None,
     until: str | None = None,
+    replace: bool = False,
     dry_run: bool = False,
     now: datetime | None = None,
     stores: Mapping[str, MutableMapping] | None = None,
     registry: Mapping[str, Any] | None = None,
     config: Mapping[str, Any] | None = None,
 ) -> Interrupt:
-    """Add an interrupt rule, or change the one called ``name`` (the earlier one is kept as old).
+    """Add an interrupt rule, or with ``replace`` change the one called ``name`` (the earlier one is kept as old).
 
     ``said`` is what the operator said, word for word. At least one condition is needed: a rule
-    without any would interrupt for every message. A changed rule still takes what was sent
+    without any would interrupt for every message. A name in use is refused without ``replace``,
+    so that a rule is never lost by accident, or by a trick. A changed rule still takes what was sent
     since it was first set and not seen yet. ``dry_run`` checks it all and keeps nothing.
     """
     stores, config = subs._stores(stores), _config(config)
@@ -507,10 +514,27 @@ def set_interrupt(
             "say who, about what or where: a rule without any would interrupt for every message"
         )
     end = end_of(for_=for_, until=until, now=now)
-    target = subs._sendable(_target(config), registry=registry)
+    try:
+        target = subs._sendable(_target(config), registry=registry)
+    except InvalidRef:  # its message would show the address, which can be a secret
+        raise CorrespondError(f"{TARGET_KEY} in the config is no reference") from None
     ranked = ops.capabilities(target.partition(":")[0], registry=registry).priority
     store = _store(stores, "interrupts")
+    others = [r for r in interrupts(stores=stores) if r.name != name]
+    if len(others) >= MAX_RULES:
+        raise CorrespondError(
+            f"there are {len(others)} interrupt rules already, the most there can be: cancel one first"
+        )
+    if about and sum(bool(r.about) for r in others) >= MAX_SUBJECTS:
+        raise CorrespondError(
+            f"at most {MAX_SUBJECTS} rules can have a subject, since a model reads the messages for each: cancel one first"
+        )
     earlier = store[name] if name in store else None
+    if earlier is not None and not replace:
+        now_means = describe(subs._from(Interrupt, earlier))
+        raise CorrespondError(
+            f"{name.removeprefix(INTERRUPT_PREFIX)} is a rule already: it interrupts {now_means}. To put another in its place, say so (replace)"
+        )
     rule = Interrupt(
         name=name,
         instructions=f"Interrupt rule: {name.removeprefix(INTERRUPT_PREFIX)}",
