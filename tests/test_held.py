@@ -704,6 +704,43 @@ def test_a_draft_held_with_no_rules_still_meets_its_deadline_and_preconditions(
     assert world.channel.sent == []
 
 
+@pytest.mark.parametrize("first, then, said", [(None, (), True), ((), None, False)])
+def test_a_draft_shown_again_has_the_rules_line_of_the_send_it_is_shown_for(
+    world, approvals, first, then, said
+):
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)
+    draft_id, works = made["draft"]["id"], world.runner
+
+    def fails(*args, **kwargs):
+        raise OSError("no such command")
+
+    world.runner = fails
+    _send_draft(world, draft_id, before_send=hold, rulebook=first)
+    world.runner = works
+    _send_draft(world, draft_id, before_send=hold, rulebook=then)
+    assert ("the default outbound rules" in works.card) is said
+
+
+def test_a_card_shown_again_gives_the_reason_of_this_hold(world, approvals):
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)
+    draft_id, works = made["draft"]["id"], world.runner
+
+    def because(reason):
+        def check(ref, draft, audience, **context):
+            raise NeedsApproval(reason)
+
+        return check
+
+    def fails(*args, **kwargs):
+        raise OSError("no such command")
+
+    world.runner = fails
+    _send_draft(world, draft_id, before_send=because("reason one"))
+    world.runner = works
+    _send_draft(world, draft_id, before_send=because("reason two"))
+    assert "reason two" in works.card and "reason one" not in works.card
+
+
 def test_a_choice_this_version_does_not_know_falls_back_to_the_default_rules(
     world, approvals, monkeypatch
 ):

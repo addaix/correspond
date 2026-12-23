@@ -1594,7 +1594,7 @@ class Email:
     ) -> dict:
         """What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by :func:`correspond.drafts.reconcile`. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
-        - Each ``candidates`` entry also carries ``stored_at``: when the server stored the copy (INTERNALDATE, which the sender's clock cannot move), ``None`` when it says nothing.
+        - Each ``candidates`` entry also carries ``stand_in``, a name for a copy that has no ``Message-ID``, and ``stored_at``: when the server stored the copy (INTERNALDATE, which the sender's clock cannot move), ``None`` when it says nothing.
         - ``in_drafts``: every ``Message-ID`` in Drafts, with its UIDs, and the folder's
           ``drafts_uidvalidity``. A FETCH that returns fewer drafts than the SEARCH listed
           makes Drafts unreadable rather than some drafts gone.
@@ -1612,7 +1612,7 @@ class Email:
           by UID, read by their headers first, kept when ``fallback_match(their To and Cc)`` says so, each as
           ``{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
           attachments}`` (``attachments``: their SHA-256s); ``truncated`` when Sent held
-          more since then, and ``truncated_for`` (``{Message-ID: bool}``): whether a message
+          more since then, or left out some it listed, and ``truncated_for`` (``{Message-ID: bool}``): whether a message
           Sent holds since that draft's own floor was left out of the comparison (asked of
           the server, by UID: a message's Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.
 
@@ -1779,7 +1779,19 @@ class Email:
             # the later of the two dates: a sender's clock far behind cannot hide a copy the server stored now
             and (max((d for d in (_header_date(raw), at) if d), default=since) >= since)
         ]
-        for uid, raw in self._fetch(conn, kept) if kept else ():
+        whole = self._fetch(conn, kept) if kept else []
+        # a copy may be among what the server left out: what it did return is compared, but
+        # settles nothing
+        left_out = len(compared - set(stored)) + len(
+            set(kept) - {uid for uid, _ in whole}
+        )
+        if left_out:
+            seen["truncated"] = True
+            seen["truncated_for"] = dict.fromkeys(floors, True)
+            seen["problems"].append(
+                f"the server left out {left_out} of the sent messages it listed: nothing is settled by what it returned"
+            )
+        for uid, raw in whole:
             parsed: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)
             seen["candidates"].append(
                 {
@@ -1787,6 +1799,8 @@ class Email:
                     "sent_at": _header_date(raw),
                     # when the server stored the copy (INTERNALDATE), which no sender's clock changes
                     "stored_at": stored.get(uid),
+                    # what names a copy that has no Message-ID
+                    "stand_in": f"no Message-ID, UID {uid}, {hashlib.sha256(raw).hexdigest()[:12]}",
                     "to": [a for _, a in _addresses(parsed, "To")],
                     "cc": [a for _, a in _addresses(parsed, "Cc")],
                     "in_reply_to": str(parsed.get("In-Reply-To") or "").strip() or None,

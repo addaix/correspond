@@ -50,7 +50,9 @@ A Discord channel whose permissions let everyone view it is readable by every me
   - ntfy: public unless the config says the server denies anonymous reads.
   - macOS and the web inbox: the operator.
   - Apprise: public, never complete; the service behind the alias is not asked.
-  - Slack: a channel is a group, its members never listed. A direct message (a `D…` id) is two people, the other one listed under the conversation's id because nobody looked them up; with a webhook set for it, it is a group, since a webhook posts to the conversation it was made for.
+  - Slack: a channel is a group, its members never listed. A direct message (a `D…` id) is two people, the other one listed under the conversation's id because nobody looked them up; when it would go by a webhook (one in the environment, or one in the Keychain when there is no token), it is a group, since a webhook posts to the conversation it was made for.
+  - Discord: a direct message or a group direct message lists its people; anything else is a group, a channel that could not be looked up included.
+  - Signal: a person is named; a group lists its members, and is public when it has an invite link.
 - Unknown values resolve to public, and nothing is cached: ask again right before sending.
 
 ## Built: the `before_send` check

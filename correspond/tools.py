@@ -13,6 +13,7 @@ operation the channel lacks, a platform error) comes back as ``ok: false`` with 
 
 from __future__ import annotations
 
+import errno
 import functools
 import hashlib
 import json
@@ -1115,7 +1116,7 @@ def draft_mark(
     retry: bool = False,
     sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy (copies not named to them yet are named first: ask again once they looked), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
@@ -1145,7 +1146,7 @@ def send_draft(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
     from correspond import drafts as _drafts
 
     return _write_result(
@@ -1157,6 +1158,33 @@ def send_draft(
             reason=reason or None,
         )
     )
+
+
+#: Disk errors that may be gone at the next run (a sync folder, a network disk, a busy file).
+_PASSING = frozenset(
+    {
+        errno.EIO,
+        errno.EAGAIN,
+        errno.EINTR,
+        errno.EBUSY,
+        errno.ETIMEDOUT,
+        errno.ESTALE,
+        errno.EDEADLK,
+    }
+)
+
+
+def _sync_failure(error: Exception) -> tuple[str, bool]:
+    """``(error kind, whether trying again may fix it)`` for a read-back that did not run: a failure marked retryable, or a disk error known to pass (:data:`_PASSING`), may be tried again (exit status 1); anything else, an unreadable record or a full disk too, would fail the same way every time and needs the operator (2)."""
+    from correspond.subscriptions import _error_kind
+
+    if isinstance(error, OSError):
+        kind = "permission" if isinstance(error, PermissionError) else "unavailable"
+        return kind, (
+            isinstance(error, (TimeoutError, ConnectionError)) or error.errno in _PASSING
+        )
+    kind, retryable = _error_kind(error)
+    return kind, retryable and isinstance(error, CorrespondError)
 
 
 def _drafts_report(report: dict) -> dict:
@@ -1227,15 +1255,16 @@ def _drafts_report(report: dict) -> dict:
 
 @_as_result
 def drafts_sync(account: str | None = None) -> dict:
-    """Bring the outbound records up to date with what the mailbox shows (email: the Drafts and Sent folders over IMAP). Reads only; it changes correspond's records, never the mailbox. A draft whose Message-ID is in Sent, or that one message in Sent matches by thread, recipients, date and text, is marked sent (its log entry settled, so `replies --to draft:<id>` works); one gone from Drafts with nothing in Sent becomes abandoned (discarded), never sent; anything the mailbox cannot settle (a folder unreadable, an ambiguous match) is reported unknown and left as it was; one only a person can settle (a copy that could be it) is listed CHECK BY HAND on every run, with `needs_operator` true (nothing failed, so the exit status stays 0, as for a REPORTED draft). With `adopt_drafts = true` under [email] in the config, a draft another tool saved is adopted: a record with keyed hashes and the ids of the rules that fire (its subject and recipients through the configured de-identifier; its text stays in the mailbox), and a draft the rulebook blocks is REPORTED on every run while it is in Drafts. `account` names one channel (default: every one with records to follow or adoption on). `python -m correspond sync` runs it too."""
+    """Bring the outbound records up to date with what the mailbox shows (email: the Drafts and Sent folders over IMAP). Reads only; it changes correspond's records, never the mailbox. A draft whose Message-ID is in Sent, or that one message in Sent matches by thread, recipients, date and text, is marked sent (its log entry settled, so `replies --to draft:<id>` works); one gone from Drafts with nothing in Sent becomes abandoned (discarded), never sent (one marked `--retry` is still to go, and stays); anything the mailbox cannot settle (a folder unreadable, an ambiguous match) is reported unknown and left as it was; one only a person can settle (a copy that could be it) is listed CHECK BY HAND on every run, with `needs_operator` true (nothing failed, so the exit status stays 0, as for a REPORTED draft). With `adopt_drafts = true` under [email] in the config, a draft another tool saved is adopted: a record with keyed hashes and the ids of the rules that fire (its subject and recipients through the configured de-identifier; its text stays in the mailbox), and a draft the rulebook blocks is REPORTED on every run while it is in Drafts. `account` names one channel (default: every one with records to follow or adoption on). `python -m correspond sync` runs it too."""
     from correspond import drafts as _drafts
 
     try:
         report = _drafts.reconcile(account or None)
-    except (CorrespondError, OSError) as error:
+    except Exception as error:  # noqa: BLE001 - as the whole sync does: a record that cannot be read too
         summary = f"drafts-sync did not run: {error}"
-        return {**_failure(error, "validation"), "summary": summary, "text": summary,
-                "needs_operator": True}  # fmt: skip
+        kind, retryable = _sync_failure(error)
+        return {**_failure(error, kind, retryable=retryable), "summary": summary,
+                "text": summary, "needs_operator": not retryable}  # fmt: skip
     shown = _drafts_report(report)
     return {
         "ok": report["ok"],
@@ -1657,9 +1686,10 @@ def sync(
                 )
             )
         except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
-            shown = {"lines": [f"drafts: FAILED: {type(error).__name__}: {error}"],
+            retryable = _sync_failure(error)[1]
+            shown = {"lines": [f"drafts: FAILED{' (retryable)' if retryable else ''}: {type(error).__name__}: {error}"],
                      "summary": "drafts: did not run", "failed": ["drafts"],
-                     "needs_operator": True, "blocked": True, "attention": False, "counts": {}}  # fmt: skip
+                     "needs_operator": not retryable, "blocked": not retryable, "attention": False, "counts": {}}  # fmt: skip
         lines += shown["lines"]
         needs_operator = (
             needs_operator or shown["blocked"]
