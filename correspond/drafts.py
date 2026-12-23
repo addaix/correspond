@@ -1621,9 +1621,18 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
-            if options.get("rulebook") is not None:
-                held["default_rules"] = True  # for its card: this send had others
+            others = options.get("rulebook") is not None  # this send had rules of its own
+            if others:
+                held["default_rules"] = True  # for its card
             if kept.get("state") == HELD:
+                if not kept["held"].get("key_hash"):  # its card is still to be shown
+                    before = {
+                        k: v for k, v in kept["held"].items() if k != "default_rules"
+                    }
+                    kept["held"] = {
+                        **before,
+                        **({"default_rules": True} if others else {}),
+                    }
                 _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
             else:
                 kept["held"] = held
