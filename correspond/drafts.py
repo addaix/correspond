@@ -56,7 +56,8 @@ follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with t
 versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only). A held write
 adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``rests_on``,
 ``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those),
-``rulebook`` (only when its send named one: :data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`) and
+``rulebook`` (only on a send kept when the check held it, and only when that send named one:
+:data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and
 ``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text
 went to the conversation lately; ``key_hash`` and ``binding`` when it was shown; ``approval``
 or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one
@@ -1164,6 +1165,8 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
         )
     if record.get("rulebook") == RULEBOOK_NONE:
         checks.append("no outbound rules (its send turned them off)")
+    elif record.get("rulebook"):
+        checks.append("the default outbound rules (not those its send was given)")
     if checks:
         lines.append(f"Checks at release: {'; '.join(checks)}")
     if masked:
@@ -1358,13 +1361,6 @@ def _rulebook_choice(rulebook: Any) -> str | None:
         return RULEBOOK_GIVEN
 
 
-def _with_rulebook_choice(record: dict, rulebook: Any) -> None:
-    """Keep :func:`_rulebook_choice` on ``record``; the default leaves no field."""
-    record.pop("rulebook", None)
-    if (choice := _rulebook_choice(rulebook)) is not None:
-        record["rulebook"] = choice
-
-
 def _held_record(
     adapter: Any,
     ref: ConversationRef,
@@ -1403,7 +1399,8 @@ def _held_record(
         override_reason=options.get("reason") if used else None,
         held=held,
     )
-    _with_rulebook_choice(record, options.get("rulebook"))
+    if (choice := _rulebook_choice(options.get("rulebook"))) is not None:
+        record["rulebook"] = choice
     if "rulebook" in plan:
         record["check"] = {
             "when": "send",
@@ -1572,7 +1569,8 @@ def _keep_held(
 
     Called by :func:`correspond.ops.send` on a real send stopped with ``needs_approval``.
     ``record`` is the draft's own record when the send is a :func:`send_draft`: it becomes
-    ``held`` in place. Otherwise the open ``held`` record of the same write, with the same
+    ``held`` in place, and meets the default rules when it is released (its deadline and its
+    preconditions are among them), whatever ``rulebook`` this send had. Otherwise the open ``held`` record of the same write, with the same
     options (:func:`_bound`), is reused (a hold with other options is a record of its own),
     else a new record is made. A text that went to this conversation within
     :data:`HELD_RESEND_DAYS` is kept and shown like any other, its card saying so.
@@ -1603,8 +1601,6 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
-            if not (kept.get("state") == HELD and kept["held"].get("key_hash")):
-                _with_rulebook_choice(kept, options.get("rulebook"))  # else: as shown
             if kept.get("state") == HELD:
                 _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
             else:
@@ -1861,8 +1857,8 @@ def release(
     which the plan names) to :func:`correspond.ops.send`; no option of ``send``,
     ``send-draft`` or any tool lets a caller skip the check. Everything else runs again:
     the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-    the overrides the held send's verdict used, and only those; the rules are the ones its
-    send chose, none for ``rulebook=()``, else the default ones, and ``rulebook`` here
+    the overrides the held send's verdict used, and only those; no rules for a send that was
+    given ``rulebook=()``, the default ones for any other and for a draft; ``rulebook`` here
     replaces both), the record's ``audience``
     policy, ``seen_through``. The send-log entry's ``approval`` is ``released with its key
     (<id>)``.
@@ -1937,7 +1933,7 @@ def release(
         approval=f"{RELEASED_BY} ({draft_id})",
         sent_note=RELEASED_BY,
     )
-    if choice in (None, RULEBOOK_NONE):
+    if choice in (None, RULEBOOK_NONE) or "rulebook" not in result.plan:
         return result
     note = (
         "its send was given rules of its own, which are not kept: the default rules ran"

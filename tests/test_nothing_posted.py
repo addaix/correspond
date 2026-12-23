@@ -6,9 +6,11 @@ from correspond import drafts, ops
 from correspond.channels.discord import Discord
 from correspond.channels.github import GitHub
 from correspond.channels.mail import Email
+from correspond.channels.slack import Slack
 from correspond.idempotency import ATTEMPTED, FAILED, SENT
 from tests.test_discord import FakeBackend
 from tests.test_github import REPO, WHOAMI, ScriptedGh, _issue
+from tests.test_slack import CHANNEL, TOKEN, FakeSlackApi
 
 REF = f"github:{REPO}#4"
 BAD_GATEWAY = (502, {"message": "Bad Gateway"})
@@ -150,6 +152,19 @@ def test_a_discord_channel_that_cannot_be_looked_up_leaves_the_key_free():
     )
     assert not failed.ok and failed.plan["nothing_posted"] is True, failed
     assert stores[0]["k-1"]["state"] == FAILED and backend.sent == []
+
+
+def test_a_slack_channel_that_cannot_be_looked_up_leaves_the_key_free(monkeypatch):
+    monkeypatch.setenv("CORRESPOND_SLACK_TOKEN", TOKEN)
+    channels = [{"id": CHANNEL, "name": "dev"}]
+    api = FakeSlackApi(channels=channels, errors={"conversations.list": "internal_error"})
+    registry, stores = {"slack": Slack(http=api, keychain=lambda service: "")}, ({}, {})
+    failed = _send(registry, stores, "slack:dev")
+    assert not failed.ok and failed.plan["nothing_posted"] is True, failed
+    assert stores[0]["k-1"]["state"] == FAILED
+    api.errors.clear()
+    _send(registry, stores, "slack:dev")
+    assert [name for name, _ in api.calls].count("chat.postMessage") == 1
 
 
 def test_a_draft_whose_read_failed_before_the_write_stays_ready_and_goes_next_time():

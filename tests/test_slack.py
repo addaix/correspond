@@ -6,7 +6,7 @@ import pytest
 
 import correspond
 from correspond.channels._http import Response
-from correspond.channels.slack import MAX_TEXT_CHARS, Slack, to_mrkdwn
+from correspond.channels.slack import MAX_TEXT_CHARS, Slack, to_mrkdwn, webhook_env
 from correspond.errors import InvalidRef, NotSupported
 
 WEBHOOK = "https://hooks.slack.com/services/T000/B000/example-secret-part"
@@ -186,8 +186,22 @@ def test_the_audience_is_the_channels_members_never_listed():
 def test_the_audience_of_a_direct_message_is_its_two_people(ref):
     audience = correspond.audience(f"slack:{ref}", registry=_registry())
     assert (audience.scope.value, audience.complete) == ("named", False)
-    assert not audience.defaulted and audience.classes == ()
-    assert set(audience.widening) == {"forwarding"}, "nobody can join a direct message"
+    assert not audience.defaulted
+    assert set(audience.widening) == {"forwarding", "joiners_read_history"}
+
+
+def test_a_policy_sees_that_the_other_person_of_a_direct_message_is_not_identified():
+    audience = correspond.audience("slack:D0123456789", registry=_registry())
+    assert [r.address for r in audience.readers] == ["slack:D0123456789"]
+    [unlisted] = audience.classes
+    assert "does not look up" in unlisted
+
+
+def test_a_direct_message_posted_through_a_webhook_is_not_taken_for_two_people(monkeypatch):
+    """A webhook posts to the conversation it was made for, whatever its name here."""
+    monkeypatch.setenv(webhook_env("D0123456789"), "https://hooks.slack.com/services/T0/B0/x")
+    audience = correspond.audience("slack:D0123456789", registry=_registry())
+    assert audience.scope.value == "group"
 
 
 @pytest.mark.parametrize("ref", ["C0123456789", "G0123456789", "d0123456789"])

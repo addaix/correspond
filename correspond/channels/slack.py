@@ -64,7 +64,13 @@ from correspond.channels._http import retry_after_seconds, urllib_http
 from correspond.channels._slack_archive import ARCHIVE_KIND, SlackArchive
 from correspond.channels._slack_hosts import API_BASE, api_base, on_slack_host
 from correspond.channels._slack_socket import socket_window
-from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
+from correspond.errors import (
+    ChannelError,
+    InvalidRef,
+    MissingRequirement,
+    NotSupported,
+    nothing_posted_yet,
+)
 from correspond import conversation_audience
 from correspond.listening import built
 from correspond.model import (
@@ -1980,24 +1986,38 @@ class Slack:
     # ----------------------------------------------------------------- audience
 
     def audience(self, ref: ConversationRef, *, draft: Draft | None = None) -> Audience:
-        """The two people of a direct message (a ``D…`` id); else the channel's members, never listed (a shared channel reaches other workspaces)."""
+        """The two people of a direct message (a ``D…`` id); else the channel's members, never listed (a shared channel reaches other workspaces).
+
+        The other person of a direct message is not looked up: they are listed under the
+        conversation's own id, so that a policy sees a reader nobody has identified. A
+        direct message with a webhook set for it stays a group: a webhook posts to the
+        conversation it was made for, whatever its name here.
+        """
         if ref.id == WORKSPACE:
             raise InvalidRef(
                 f"{self.name}:* is every conversation, for reading; write to one: {self.name}:<channel>"
             )
-        if ref.audience == AUDIENCE_ONE:
+        webhook = os.environ.get(webhook_env(self._where(ref)[0]), "").strip()
+        if ref.audience == AUDIENCE_ONE and not webhook:
             return Audience(
                 ref=ref.encoded,
                 scope=Scope.NAMED,
+                readers=(
+                    ChannelIdentity(channel=self.name, native_id=self._where(ref)[0]),
+                ),
                 complete=False,
+                classes=(
+                    "the other person of the direct message, whom correspond does not look up",
+                ),
                 durability=(
                     "copies_pushed",
                     "archived_by_others",
                     "edit_history_visible",
                 ),
-                widening=("forwarding",),
+                # "Add people" can take the history along, to a new group conversation
+                widening=("joiners_read_history", "forwarding"),
                 evidence=(
-                    "a Slack direct message, from its id: two members, whom correspond does not look up",
+                    "a Slack direct message, from its id: two members; the reader listed is the conversation's id, not a person's",
                 ),
             )
         return Audience(
@@ -2181,7 +2201,8 @@ class Slack:
         token: str,
         plan: dict,
     ) -> SendResult:
-        channel = self._channel_id(ref, token)
+        with nothing_posted_yet():  # a named channel is looked up first
+            channel = self._channel_id(ref, token)
         data = self._api(
             "chat.postMessage",
             {

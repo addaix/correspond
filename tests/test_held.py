@@ -632,13 +632,14 @@ def test_rules_given_as_code_fall_back_to_the_default_ones_and_the_release_says_
     greeting = rulebook.loads(GREETING).get("local.greeting")
     _send(world, MENTIONS_A_FILE, rulebook=[greeting])
     assert _only(world.store)["rulebook"] == "given"
+    assert "the default outbound rules" in world.runner.card
     result = _release(world, world.runner.key)
     assert (result.ok, result.error_kind) == (False, "rulebook")
     assert "the default rules ran" in result.error and world.channel.sent == []
     assert result.plan["rulebook_note"] in result.error
 
 
-def test_a_choice_changed_or_unknown_since_the_card_was_shown_never_skips_the_rules(
+def test_a_choice_changed_since_the_card_was_shown_never_skips_the_rules(
     world, approvals
 ):
     _send(world, "Hello Ada.", rulebook=[rulebook.loads(GREETING).get("local.greeting")])
@@ -657,16 +658,46 @@ def test_the_same_write_held_with_other_rules_is_a_record_of_its_own(world, appr
     assert sorted(r.get("rulebook", "") for r in world.store.values()) == ["", "none"]
 
 
-def test_a_draft_held_in_place_keeps_the_choice_its_card_was_shown_with(world, approvals):
-    made = drafts.draft(REF, MENTIONS_A_FILE, store=world.store, rulebook=(),
-                        registry=world.registry)  # fmt: skip
+@pytest.mark.parametrize(
+    "options, rule",
+    [
+        ({"send_by": timedelta(hours=1)}, "expired"),
+        ({"preconditions": ["Ada has signed"]}, "precondition"),
+    ],
+)
+def test_a_draft_held_with_no_rules_still_meets_its_deadline_and_preconditions(
+    world, approvals, monkeypatch, options, rule
+):
+    """The rules of a draft say what may change between its hold and its approval."""
+    now = datetime.now(timezone.utc)  # a hold is dated by the clock
+    if "send_by" in options:
+        options = {"send_by": (now + options["send_by"]).isoformat()}
+    made = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry,
+                        **options)  # fmt: skip
     draft_id = made["draft"]["id"]
     _send_draft(world, draft_id, before_send=hold, rulebook=())
-    key = world.runner.key
-    greeting = rulebook.loads(GREETING).get("local.greeting")
-    _send_draft(world, draft_id, before_send=hold, rulebook=[greeting])
-    assert world.store[draft_id]["rulebook"] == "none" and len(world.runner.calls) == 1
-    assert _release(world, key).ok and _texts(world) == [MENTIONS_A_FILE]
+    assert "rulebook" not in world.store[draft_id] and "no outbound rules" not in world.runner.card
+
+    class TwoHoursLater(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now + timedelta(hours=2)
+
+    monkeypatch.setattr(rulebook, "datetime", TwoHoursLater)
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook") and rule in result.error, result.error
+    assert world.channel.sent == []
+
+
+def test_a_choice_this_version_does_not_know_falls_back_to_the_default_rules(
+    world, approvals, monkeypatch
+):
+    monkeypatch.setattr(drafts, "_rulebook_choice", lambda _: "strict")  # bound when shown
+    _send(world, MENTIONS_A_FILE, rulebook=())
+    monkeypatch.undo()
+    assert _only(world.store)["rulebook"] == "strict"
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook") and world.channel.sent == []
 
 
 def test_only_the_overrides_the_hold_used_are_kept_and_applied(world, approvals):
