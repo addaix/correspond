@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import itertools
 import json
 import re
 import subprocess
@@ -603,10 +604,11 @@ def old_interrupts(*, stores: Mapping[str, MutableMapping] | None = None) -> lis
     store, found = _store(subs._stores(stores), "old_interrupts"), []
     for key in store:
         try:
-            found.append(dict(store[key]))
+            found.append((key, dict(store[key])))
         except (ValueError, TypeError):  # one unreadable record hides no other
             continue
-    return sorted(found, key=lambda r: str(r.get("ended_at")), reverse=True)
+    found.sort(key=lambda kept: (str(kept[1].get("ended_at")), kept[0]), reverse=True)
+    return [record for _, record in found]
 
 
 def _keep_as_old(
@@ -618,7 +620,11 @@ def _keep_as_old(
     note: str = "",
 ) -> None:
     record = dict(_store(stores, "interrupts")[name])
-    _store(stores, "old_interrupts")[f"{name}.{now:%Y%m%dT%H%M%S%f}"] = {
+    old = _store(stores, "old_interrupts")
+    # a coarse clock can end two in one instant: the later never takes the place of the earlier
+    first = f"{name}.{now:%Y%m%dT%H%M%S%f}"
+    key = next(k for n in itertools.count() if (k := f"{first}.{n:03d}") not in old)
+    old[key] = {
         **record,
         "ended_at": format_time(now),
         "why": why,

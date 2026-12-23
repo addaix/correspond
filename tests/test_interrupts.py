@@ -204,6 +204,16 @@ def test_changing_and_cancelling_keep_the_earlier_rule(world):
     assert dict(world.stores["queue"]) == {}
 
 
+def test_two_ends_in_one_instant_are_both_kept(world, monkeypatch):
+    instant = NOW()
+    monkeypatch.setattr(interrupts, "_now", lambda: instant)
+    for n in range(12):
+        world.rule("ada", who=[f"ada{n}"], replace=True)
+    interrupts.cancel_interrupt("ada", stores=world.stores)
+    old = interrupts.old_interrupts(stores=world.stores)
+    assert [r["who"] for r in old] == [[f"ada{n}"] for n in reversed(range(12))]
+
+
 def test_a_change_that_is_refused_leaves_the_rule_in_force(world, config_file):
     world.rule("ada", who=["ada"])
     config_file('interrupt_to = "nowhere:x"')
