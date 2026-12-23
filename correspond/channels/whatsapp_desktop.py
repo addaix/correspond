@@ -24,6 +24,11 @@ out unless the ``system`` setting is true. Media come as attachments whose ``ref
 ``whatsapp-desktop-media:<path inside the app's media folder>`` (never an absolute path, which
 would name the home folder), read in place only when asked for, never copied.
 
+Permission: macOS shows a window ("... would like to access data from other apps") the first
+time a program opens this folder. Only a person at a terminal is ever shown it: any other run
+(a schedule, an agent, a server) needs Full Disk Access beforehand, and without it is refused
+here before the folder is touched (:func:`may_open`).
+
 Times: Core Data counts seconds from 2001-01-01 UTC (:data:`APPLE_EPOCH`).
 
 The schema was read from a current store; WhatsApp-Chat-Exporter
@@ -47,6 +52,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -96,7 +102,9 @@ APPLE_EPOCH = 978307200
 COPY_ATTEMPTS = 3
 #: The folder whose files macOS opens only for programs with permission, and how long to
 #: wait for it to say so (see :func:`_check_opens`).
-_PROTECTED, OPEN_TIMEOUT_S = "Group Containers", 10
+_PROTECTED, OPEN_TIMEOUT_S = "Group Containers", 60
+#: Only a program with Full Disk Access can open this; macOS refuses the others without a window.
+_NEEDS_FULL_ACCESS = "~/Library/Application Support/com.apple.TCC/TCC.db"
 #: A temporary copy older than this was left by a process that died: it is removed.
 STALE_COPY = timedelta(hours=1)
 COPY_PREFIX = "correspond-wa-"
@@ -199,6 +207,29 @@ def _sweep_stale_copies() -> None:
                 shutil.rmtree(folder, ignore_errors=True)
         except OSError:
             continue
+
+
+def _has_full_disk_access() -> bool:
+    try:
+        with open(Path(_NEEDS_FULL_ACCESS).expanduser(), "rb"):
+            return True
+    except OSError:
+        return False
+
+
+def _at_a_terminal() -> bool:
+    try:
+        return sys.stdin.isatty() and sys.stderr.isatty()
+    except (AttributeError, ValueError):  # no such stream, or a closed one
+        return False
+
+
+def may_open(store: Path) -> bool:
+    """Whether opening ``store`` can raise no window that nobody asked for.
+
+    True outside other apps' folders, with Full Disk Access, or for a person at a terminal.
+    """
+    return _PROTECTED not in store.parts or _has_full_disk_access() or _at_a_terminal()
 
 
 def _check_opens(source: Path, *, timeout: float = OPEN_TIMEOUT_S) -> None:
@@ -447,6 +478,10 @@ class WhatsAppDesktop:
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
         store = self.store
+        if not may_open(
+            store
+        ):  # before anything there is looked at, even whether it exists
+            raise self._blocked()
         try:  # Python before 3.13 raises here when macOS refuses; 3.13 says False
             present, folder = (store / CHATS_DB).exists(), store.exists()
         except PermissionError:
@@ -485,8 +520,8 @@ class WhatsAppDesktop:
     def _blocked(self) -> MissingRequirement:
         return MissingRequirement(
             self.name,
-            f"macOS did not let this process read {_shown(self.store)}",
-            fix="System Settings > Privacy & Security > Full Disk Access: turn it on for the terminal (or app) that runs correspond, then restart it",
+            f"this process has no permission to read {_shown(self.store)}, and correspond does not make macOS ask for it from a run nobody is watching",
+            fix="System Settings > Privacy & Security > Full Disk Access: turn it on for the terminal (or app) that runs correspond, then restart it; every program that app starts gets it too. Or run the command yourself in a terminal",
             kind="auth",
         )
 
@@ -664,6 +699,8 @@ class WhatsAppDesktop:
 
     def _media(self, path: str) -> bytes:
         """A media file's bytes, read in place from the app's store; never outside its media folder."""
+        if not may_open(self.store):
+            raise self._blocked()
         root = (self.store / MEDIA_ROOT).resolve()
         target = (root / path).resolve()
         if not target.is_relative_to(root):

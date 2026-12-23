@@ -1244,6 +1244,32 @@ def test_a_store_macos_never_opens_is_an_error_and_not_a_wait_for_ever(
     assert stopped.value.kind == "permission" and not stopped.value.retryable
 
 
+def test_a_run_nobody_watches_never_touches_another_apps_folder(tmp_path, monkeypatch):
+    from correspond.channels import whatsapp_desktop as wa
+
+    store = tmp_path / "Group Containers" / "app"
+
+    def touched(*args, **kwargs):
+        raise AssertionError("the folder was opened")
+
+    adapter = wa.WhatsAppDesktop(store=store, open_store=touched)
+    reg = {"whatsapp-desktop": adapter}
+    monkeypatch.setattr(wa, "_has_full_disk_access", lambda: False)
+    monkeypatch.setattr(wa, "_at_a_terminal", lambda: False)
+    monkeypatch.setattr(wa.Path, "exists", touched)
+    for ask in (
+        ops.read,
+        lambda ref, registry: list(ops.listen(ref, cursors={}, registry=registry)),
+    ):
+        with pytest.raises(CorrespondError, match="nobody is watching"):
+            ask("whatsapp-desktop:*", registry=reg)
+    for allowed in ("_has_full_disk_access", "_at_a_terminal"):
+        with monkeypatch.context() as patch:
+            patch.setattr(wa, allowed, lambda: True)
+            assert wa.may_open(store)
+    assert not wa.may_open(store) and wa.may_open(tmp_path)
+
+
 # ------------------------------------------------------------- IMAP IDLE
 
 
