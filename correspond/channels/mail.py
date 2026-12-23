@@ -75,6 +75,7 @@ from correspond.channels._oauth import OAuthClient, TokenSource, xoauth2_initial
 from correspond.channels._http import media_type as _media_type
 from correspond.errors import ChannelError, InvalidRef, NotSupported
 from correspond.idempotency import text_hash
+from correspond.listening import built
 from correspond.model import (
     Account,
     Attachment,
@@ -93,7 +94,7 @@ from correspond.model import (
     Support,
 )
 from correspond.notify import with_copies
-from correspond.ops import window, with_final_cursor
+from correspond.ops import run_scope, window, with_final_cursor
 from correspond.registry import require, value
 
 __all__ = ["LIST_LOCAL_PARTS", "Email", "authenticity"]
@@ -137,6 +138,8 @@ MAX_ATTACHMENTS = 20
 FETCH_BATCH = 50
 DEFAULT_READ_LIMIT = 50
 LISTEN_LOOKBACK = timedelta(days=1)
+#: With ``delivery = idle``: how long a listen waits by default, and at most (RFC 2177: re-issue IDLE every 29 minutes).
+DEFAULT_IDLE_WAIT_S, MAX_IDLE_WAIT_S = 25, 29 * 60
 #: How many messages in Sent, newest first, ``read_drafts`` looks at for the fallback match of a draft.
 FALLBACK_SCAN = 200
 TIMEOUT_S = 60
@@ -412,6 +415,60 @@ def _addresses(message: EmailMessage, header: str) -> list[tuple[str, str]]:
     ]
 
 
+#: A DMARC clause that ended up inside a comment or a quoted value.
+_HIDDEN_CLAUSE_RE = re.compile(r";\s*dmarc\s*[=/]", re.I)
+
+
+def _dmarc(results: str) -> tuple[str, str]:
+    """``(result, header.from)`` of the one DMARC clause of an Authentication-Results value (RFC 8601).
+
+    The header repeats words the sender chose (the envelope address, a DKIM identity), so
+    only a clause that *begins* with ``dmarc=`` counts, outside comments. Anything a sender
+    could use to end a value early (a stray quote or backslash, brackets that do not match, a
+    second DMARC clause, a whole one inside a comment or quotes) makes the answer ``("unclear", "")``.
+
+    >>> _dmarc("mx.example.net; spf=pass (ok) smtp.mailfrom=a@example.org; dmarc=pass (p=NONE) header.from=example.org")
+    ('pass', 'example.org')
+    >>> _dmarc("mx.example.net; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail header.from=example.org")
+    ('fail', 'example.org')
+    """
+    plain, hidden, depth, quoted = [], [], 0, False
+    for char in results:
+        if (
+            char == "\\"
+            or (char == '"' and depth)
+            or (char == ")" and not (depth or quoted))
+        ):
+            return "unclear", ""
+        if depth or quoted:
+            hidden.append(char)
+        if char == '"':
+            quoted = not quoted
+        elif quoted:  # nothing in a quoted value ends it, or looks like a clause
+            plain.append("_" if char in " ;=()" else char)
+        elif char in "()":
+            depth += 1 if char == "(" else -1
+            plain.append(" ")
+        else:
+            plain.append(" " if depth else char)
+    # (Gmail repeats a forwarder's "dmarc=pass" in a comment; a whole clause hidden is another matter)
+    if depth or quoted or _HIDDEN_CLAUSE_RE.search("".join(hidden)):
+        return "unclear", ""
+    clauses = [c.split() for c in "".join(plain).split(";")[1:]]
+    found = [c for c in clauses if c and c[0].lower().startswith(("dmarc=", "dmarc/"))]
+    if not found:
+        return "none", ""
+    if len(found) > 1:
+        return "unclear", ""
+    result = found[0][0].partition("=")[2].lower()
+    domains = [
+        w.partition("=")[2].lower()
+        for w in found[0][1:]
+        if w.lower().startswith("header.from=")
+    ]
+    return result, domains[0] if len(domains) == 1 else ""
+
+
 def authenticity(
     message: EmailMessage, trusted_authserv_ids: Iterable[str]
 ) -> Authenticity:
@@ -437,11 +494,9 @@ def authenticity(
                 "reason": "the topmost Authentication-Results header is not from a trusted server",
             },
         )
-    dmarc = re.search(r"\bdmarc=([a-z]+)", top, re.I)
-    header_from = re.search(r"\bheader\.from=\"?([^\s;\"]+)", top, re.I)
+    dmarc, header_from = _dmarc(top)
     domain = senders[0][1].rpartition("@")[2] if len(senders) == 1 else ""
-    evidence["dmarc"] = dmarc.group(1).lower() if dmarc else "none"
-    evidence["header_from"] = header_from.group(1).lower() if header_from else ""
+    evidence["dmarc"], evidence["header_from"] = dmarc, header_from
     if domain and evidence["dmarc"] == "pass" and evidence["header_from"] == domain:
         return Authenticity(grade=Grade.DOMAIN, evidence=evidence)
     return Authenticity(
@@ -591,8 +646,10 @@ class Email:
         run: Callable[..., Any] = subprocess.run,
         http: Callable[..., Any] = urllib_http,
         clock: Callable[[], float] = time.time,
+        monotonic: Callable[[], float] = time.monotonic,
     ):
         self.run = run
+        self.monotonic = monotonic
         self.http, self.clock = http, clock
         self._tokens: TokenSource | None = None
         self._imap_factory = imap or self._connect_imap
@@ -615,7 +672,7 @@ class Email:
             upload=Support.FULL,
             max_attachments=MAX_ATTACHMENTS,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll",),
+            listen_modes=built("email"),
             grades=(Grade.DOMAIN, Grade.CLAIMED),
             formats=("plain", "html"),
             max_upload_bytes=MAX_ATTACHMENT_BYTES,
@@ -639,7 +696,7 @@ class Email:
                 "a reference with ? or & must be quoted on a command line",
                 "?gmail=<search> adds Gmail's search syntax (X-GM-RAW) on a server advertising X-GM-EXT-1 (one CAPABILITY call to check), NotSupported elsewhere; + is a space, as in Gmail's addresses; it narrows ?folder= and ?from=, and the exact From check still applies",
                 "listen with ?gmail= delivers a message only if it matches when the listen first passes it: a search whose answer changes over time (is:starred, a label added later, is:unread) misses mail that comes to match after newer mail moved the cursor on",
-                "listen polls by UID; IMAP IDLE is not used",
+                "listen polls by UID; with delivery = idle, a listen that finds nothing new then waits up to listen_wait_s seconds on IMAP IDLE (a second connection, NotSupported where the server does not advertise it) and polls again when the server announces mail; `sync` never waits",
                 "upload emails the file to the address as an attachment, its name as the subject (up to 18 MB, about 25 MB once encoded; a server may take less); a send carries the draft's attachments the same way",
                 "priority sets Importance and X-Priority, which mail clients may ignore",
                 "native html is the HTML part when plain text won as the body (an HTML body is in body only); inline_images lists the image parts that carry a Content-ID, as {cid, size}, which the outbound rulebook reads for a pasted screenshot; list_id, list_unsubscribe and list_post are the List-* headers when present",
@@ -1046,7 +1103,93 @@ class Email:
     def poll(
         self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
     ):
-        """New messages since ``cursor`` (``<uidvalidity>:<uid>``); a first poll, or a changed UIDVALIDITY, looks back a day."""
+        """New messages since ``cursor`` (``<uidvalidity>:<uid>``); a first poll, or a changed UIDVALIDITY, looks back a day.
+
+        With ``delivery = idle``, a resumed poll that finds nothing waits on IMAP IDLE for
+        the server to announce mail, then looks once more. A sync (:func:`ops.one_run`)
+        does not wait: it holds the lock every other subscription's sync needs.
+        """
+        waits = self._idles() and run_scope() is None
+        events, final, uidnext = self._look(ref, cursor, limit)
+        if waits and cursor and not events and uidnext is not None:
+            if self._wait_for_mail(ref, uidnext):
+                seen = final or cursor
+                events, final, _ = self._look(ref, seen, limit)
+                final = final or seen
+        return with_final_cursor(events, final)
+
+    def _idles(self) -> bool:
+        """Whether ``delivery`` is ``idle`` rather than ``poll`` (the default)."""
+        delivery = (
+            str(value(NAME, "delivery", run=self.run, keychain=False) or "poll")
+            .strip()
+            .lower()
+        )
+        if delivery not in ("poll", "idle"):
+            raise ChannelError(
+                f"email delivery is poll or idle, not {delivery!r}", kind="validation"
+            )
+        return delivery == "idle"
+
+    def _wait_for_mail(self, ref: ConversationRef, uidnext: int) -> bool:
+        """Wait on IMAP IDLE (RFC 2177) until the folder may hold a UID from ``uidnext`` on, or the window ends.
+
+        On a connection of its own, dropped afterwards: a read that timed out leaves
+        ``imaplib``'s buffered reader unusable, so there is nothing to resume with ``DONE``.
+        """
+        text = value(NAME, "listen_wait_s", run=self.run, keychain=False)
+        try:
+            wait = float(text or DEFAULT_IDLE_WAIT_S)
+        except ValueError:
+            wait = -1
+        if not 0 < wait <= MAX_IDLE_WAIT_S:
+            raise ChannelError(
+                f"email listen_wait_s is a number of seconds up to {MAX_IDLE_WAIT_S}, not {text!r}",
+                kind="validation",
+            )
+        folder, _, _ = self._context(_scope(ref.id))
+        with self._imap() as conn:
+            _, listed = conn.capability()
+            if b"IDLE" not in b" ".join(x for x in listed if x).upper().split():
+                raise NotSupported(
+                    "idle",
+                    NAME,
+                    alternatives=("delivery = poll: this server has no IDLE",),
+                )
+            _, now_next = self._select(conn, self._resolve(conn, folder))
+            if now_next is not None and now_next > uidnext:
+                return True  # it arrived between the poll and this connection
+            deadline = self.monotonic() + wait
+            try:
+                conn.send(b"idle1 IDLE\r\n")
+                while (left := deadline - self.monotonic()) > 0:
+                    conn.sock.settimeout(left)
+                    line = conn.readline().strip().upper()
+                    if not line:
+                        raise ChannelError(
+                            "the IMAP server closed the connection while idling",
+                            kind="network",
+                            retryable=True,
+                        )
+                    if line.startswith(b"IDLE1 "):  # NO or BAD: it will not idle here
+                        raise ChannelError(
+                            f"the IMAP server refused IDLE: {line!r}", kind="unavailable"
+                        )
+                    if line.startswith(b"* ") and line.endswith(b" EXISTS"):
+                        return True
+                return False
+            except TimeoutError:
+                return False
+            finally:
+                try:  # not a LOGOUT: its answer could not be read on this connection
+                    conn.shutdown()
+                except (OSError, imaplib.IMAP4.error):
+                    pass
+
+    def _look(
+        self, ref: ConversationRef, cursor: str | None, limit: int | None
+    ) -> tuple[list[Event], str | None, int | None]:
+        """One look at the folder: the events since ``cursor``, where to resume, and the folder's UIDNEXT."""
         scope = _scope(ref.id)
         folder, user, trusted = self._context(scope)
         seen_validity, _, seen_uid = (cursor or "").partition(":")
@@ -1095,7 +1238,7 @@ class Email:
             final = f"{validity}:{uids[-1]}"
         elif not resume and uidnext:
             final = f"{validity}:{uidnext - 1}"
-        return with_final_cursor(events, final)
+        return events, final, uidnext
 
     def audience(self, ref: ConversationRef, *, draft: Draft | None = None) -> Audience:
         """Who reads an email: its address plus the draft's ``cc`` and ``bcc``, asked of nothing but the config.

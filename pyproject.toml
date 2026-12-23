@@ -58,6 +58,10 @@ correspond-slack-events = "correspond.channels.slack_events:serve_main"
 [project.entry-points."hatchway.profiles"]
 correspond = "correspond.data.hatchway"
 
+# The scheduled commands correspond offers whenthen (a file it reads; correspond is not imported).
+[project.entry-points."whenthen.intents"]
+correspond = "correspond.data:intents.json"
+
 [project.optional-dependencies]
 # MCP over stdio (correspond-mcp) and the Claude Code channel (correspond-channel) are
 # optional surfaces, so their dependency is an extra.

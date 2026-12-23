@@ -234,6 +234,18 @@ CHANNELS: tuple[ChannelInfo, ...] = (
                 default="INBOX",
             ),
             Setting(
+                key="delivery",
+                env="CORRESPOND_EMAIL_DELIVERY",
+                what="how listen learns of new mail: poll (ask once) or idle (when there is nothing new, wait on IMAP IDLE for the server to announce mail)",
+                default="poll",
+            ),
+            Setting(
+                key="listen_wait_s",
+                env="CORRESPOND_EMAIL_LISTEN_WAIT_S",
+                what="with delivery = idle, how many seconds a listen waits for mail before it returns (at most 1740: servers drop an IDLE of 30 minutes)",
+                default="25",
+            ),
+            Setting(
                 key="drafts_folder",
                 env="CORRESPOND_EMAIL_DRAFTS_FOLDER",
                 what="the folder `correspond draft` saves drafts in (default: the one the server marks \\Drafts, else Drafts)",
@@ -710,7 +722,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             ),
         ),
         notes=(
-            "gdrive:<folder id> lists the folder and its subfolders; it never listens or writes",
+            "gdrive:<folder id> lists the folder and its subfolders; listen compares it with the last listing; it never writes",
             "the folder must be shared with the service account's client_email",
         ),
     ),

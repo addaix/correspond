@@ -37,6 +37,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 from correspond.channels._http import classify, urllib_http
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
+from correspond.listening import built
 from correspond.model import (
     AUDIENCE_GROUP,
     AUDIENCE_ONE,
@@ -172,6 +173,7 @@ class Signal:
             channel=NAME,
             read=Support.PARTIAL,
             listen=Support.FULL,
+            listen_modes=built("signal"),
             send=Support.FULL,
             audience=Support.PARTIAL,
             initiate=Support.FULL,

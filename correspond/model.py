@@ -212,6 +212,10 @@ class Grade(StrEnum):
     __lt__ = __le__ = __gt__ = __ge__ = _not_ranked
 
 
+#: The grades that prove who sent a message: neither ``claimed`` nor ``forged``.
+PROVEN_GRADES = frozenset({Grade.PLATFORM, Grade.DOMAIN, Grade.BOUND, Grade.CRYPTO})
+
+
 class Support(StrEnum):
     """How well a channel does something: ``full``, ``partial`` (with limits in ``notes``), or ``none``."""
 

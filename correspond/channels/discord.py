@@ -51,6 +51,7 @@ from typing import Any
 from correspond.channels._discord_gateway import gateway_window
 from correspond.channels._http import urllib_http
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
+from correspond.listening import built
 from correspond.model import (
     AUDIENCE_GROUP,
     AUDIENCE_ONE,
@@ -268,7 +269,7 @@ class Discord:
             reply=Support.FULL,
             verify=Support.FULL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll", "gateway"),
+            listen_modes=built("discord"),
             grades=(Grade.PLATFORM, Grade.CRYPTO),
             max_text_length=MAX_TEXT_CHARS,
             formats=("markdown",),

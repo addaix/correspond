@@ -30,6 +30,7 @@ from typing import Any
 
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement
 from correspond import conversation_audience
+from correspond.listening import built
 from correspond.model import (
     Attachment,
     Audience,
@@ -112,7 +113,7 @@ class WhatsAppLinked:
             listen=Support.PARTIAL,
             audience=Support.PARTIAL,
             history_depth=HistoryDepth.SINCE_LINK,
-            listen_modes=("poll",),
+            listen_modes=built("whatsapp-linked"),
             grades=(Grade.PLATFORM,),
             native_fields=("chat_name", "from_me", "media_type", "forwarded", "revoked"),
             notes=(

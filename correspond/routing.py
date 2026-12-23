@@ -48,6 +48,7 @@ __all__ = [
     "check_binding",
     "metadata_rule",
     "route",
+    "split_grades",
 ]
 
 #: The order the chain runs in.
@@ -97,6 +98,19 @@ def _conditions(query: str) -> list[tuple[str, str]]:
             field, _, glob = part.partition("=")
             pairs.append((unquote(field), unquote(glob)))
     return pairs
+
+
+def split_grades(pattern: str) -> tuple[str, list[str]]:
+    """``pattern`` without its ``grade`` conditions, and their globs.
+
+    >>> split_grades("github:example/app?author=github:ada&grade=claimed")
+    ('github:example/app?author=github:ada', ['claimed'])
+    """
+    place, _, query = pattern.partition("?")
+    parts = [p for p in query.split("&") if p]
+    rest = [p for p in parts if _conditions(p)[0][0] != "grade"]
+    grades = [_conditions(p)[0][1] for p in parts if p not in rest]
+    return place + ("?" + "&".join(rest) if rest else ""), grades
 
 
 def binding_matches(pattern: str, message: Message) -> str | None:

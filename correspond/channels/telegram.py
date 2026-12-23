@@ -58,6 +58,7 @@ from correspond.channels._http import (
 )
 from correspond.errors import ChannelError, InvalidRef, NotSupported
 from correspond import conversation_audience
+from correspond.listening import built
 from correspond.model import (
     Attachment,
     Account,
@@ -368,7 +369,7 @@ class Telegram:
             reply=Support.FULL,
             notify=Support.PARTIAL,
             history_depth=HistoryDepth.BUFFER_24H,
-            listen_modes=DELIVERIES,
+            listen_modes=built("telegram"),
             native_fields=("chat_type", "chat_title", "message_thread_id", "media"),
             grades=(Grade.PLATFORM, Grade.FORGED),
             max_text_length=MAX_TEXT_CHARS,

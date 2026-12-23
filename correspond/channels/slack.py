@@ -66,6 +66,7 @@ from correspond.channels._slack_hosts import API_BASE, api_base, on_slack_host
 from correspond.channels._slack_socket import socket_window
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
 from correspond import conversation_audience
+from correspond.listening import built
 from correspond.model import (
     Account,
     Attachment,
@@ -607,7 +608,7 @@ class Slack:
             initiate=Support.FULL,
             reply=Support.FULL,
             history_depth=HistoryDepth.FULL,
-            listen_modes=("poll", "push"),
+            listen_modes=built("slack"),
             grades=(Grade.PLATFORM, Grade.CRYPTO, Grade.FORGED),
             max_text_length=MAX_TEXT_CHARS,
             formats=("mrkdwn",),
