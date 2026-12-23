@@ -783,7 +783,10 @@ table (where TOML puts a line written after one), raise <code class="xref py py-
 precondition (its text, or its 1-based number) to whether it is met; <code class="docutils literal notranslate"><span class="pre">abandon</span></code> ends
 the record. <code class="docutils literal notranslate"><span class="pre">retry</span></code> reopens a <code class="docutils literal notranslate"><span class="pre">failed</span></code> record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
-one stays bound to the attempt that may have gone out). <code class="docutils literal notranslate"><span class="pre">sent</span></code> is the way out of a
+one stays bound to the attempt that may have gone out). On any open record it also
+dismisses the messages in Sent that stopped its send because they have its text: the
+operator looked, and none is its copy (one found later stops it again). Copies that no
+refusal has named yet are named first, and nothing changes until it is asked again. <code class="docutils literal notranslate"><span class="pre">sent</span></code> is the way out of a
 record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
 went: the sent copy’s <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> (<code class="docutils literal notranslate"><span class="pre">True</span></code> keeps the draft’s own, which a copy the
 mailbox could not match does not carry: give the copy’s). The record becomes <code class="docutils literal notranslate"><span class="pre">sent</span></code>
@@ -812,14 +815,20 @@ dropped, its send-log entry settled (or one made, <code class="docutils literal 
 <li><p>still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);</p></li>
 <li><p>gone from Drafts with nothing in Sent that could be it: <code class="docutils literal notranslate"><span class="pre">abandoned</span></code> with
 <code class="docutils literal notranslate"><span class="pre">discarded</span></code> once it has stayed so for <code class="xref py py-data docutils literal notranslate"><span class="pre">DISCARD_AFTER</span></code> (listed <code class="docutils literal notranslate"><span class="pre">gone</span></code> until
-then), never <code class="docutils literal notranslate"><span class="pre">sent</span></code>; it is looked for in Sent by its <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> alone for
+then), never <code class="docutils literal notranslate"><span class="pre">sent</span></code> (one marked <code class="docutils literal notranslate"><span class="pre">--retry</span></code> is still to go, and one with a possible
+copy waits for the operator: neither is discarded); it is looked for in Sent by its <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> alone for
 <code class="xref py py-data docutils literal notranslate"><span class="pre">DISCARDED_FOLLOWED</span></code>, and reopened if it turns up in Drafts again. A <code class="docutils literal notranslate"><span class="pre">failed</span></code></p>
 <blockquote>
 <div><p>record stays failed: its send may have gone out with no copy in Sent;</p>
 </div></blockquote>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">unknown</span></code> (a folder not read, an ambiguous match): said in the record’s <code class="docutils literal notranslate"><span class="pre">mailbox</span></code>
-field and the report, and nothing else changes.</p></li>
+field and the report, and nothing else changes. One that only a person can settle is
+also listed <code class="docutils literal notranslate"><span class="pre">by_hand</span></code>, on every run: a message in Sent that could be it, a failed send
+gone from both folders, and one that stayed unknown for <code class="xref py py-data docutils literal notranslate"><span class="pre">DISCARDED_FOLLOWED</span></code>
+because Sent held more messages than are compared;</p></li>
+<li><p>changed by something else (a send, <code class="docutils literal notranslate"><span class="pre">draft-mark</span></code>, another run) while the mailbox was
+read: left as it is now, for the next run.</p></li>
 </ul>
 <p>With <code class="docutils literal notranslate"><span class="pre">adopt_drafts</span></code>, a draft in Drafts whose <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> no record knows becomes a
 record with <code class="docutils literal notranslate"><span class="pre">origin</span></code> <code class="docutils literal notranslate"><span class="pre">adopted</span></code>: keyed hashes (<a class="reference internal" href="#correspond.drafts.hash_key" title="correspond.drafts.hash_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">hash_key()</span></code></a>) of whom, which
@@ -908,6 +917,9 @@ finds the answers. Once sent, the record names the send’s log entry and keeps 
 it again leaves it <code class="docutils literal notranslate"><span class="pre">held</span></code>, shown no second time. A draft whose check holds it becomes
 <code class="docutils literal notranslate"><span class="pre">held</span></code> (and is shown for approval where a <code class="docutils literal notranslate"><span class="pre">held_command</span></code> is configured;
 <code class="docutils literal notranslate"><span class="pre">held_runner</span></code> runs it).</p>
+<p>A draft whose text <a class="reference internal" href="#correspond.drafts.reconcile" title="correspond.drafts.reconcile"><code class="xref py py-func docutils literal notranslate"><span class="pre">reconcile()</span></code></a> last found in Sent, to its people, without being
+able to say it is its copy, is not sent (<code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>): the operator may have sent it
+from the mail client.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>

@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-23 21:11 UTC** from commit <a href="https://github.com/addaix/correspond/commit/661ab7a71a8ac7b50e6034c5364076562a9ef415"><code>661ab7a</code></a> on branch <code>main</code>, for **correspond 0.0.119** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-23 21:56 UTC** from commit <a href="https://github.com/addaix/correspond/commit/ee5472883a9ff37124963807f1c52e21b2629065"><code>ee54728</code></a> on branch <code>main</code>, for **correspond 0.0.119** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,9 +15,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/correspond/commit/661ab7a71a8ac7b50e6034c5364076562a9ef415"><code>661ab7a71a8ac7b50e6034c5364076562a9ef415</code></a> |
+| Commit | <a href="https://github.com/addaix/correspond/commit/ee5472883a9ff37124963807f1c52e21b2629065"><code>ee5472883a9ff37124963807f1c52e21b2629065</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | <code>0.0.119</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/addaix/correspond</code> |
 
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/correspond</code> |
-| Run | <a href="https://github.com/addaix/correspond/actions/runs/51438504643">51438504643</a> |
+| Run | <a href="https://github.com/addaix/correspond/actions/runs/51446971791">51446971791</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>827516b55b176b9d1eb0b53d4f1346f1f38ab230</code> (in the history of the built commit) |
+| Event commit | <code>ee5472883a9ff37124963807f1c52e21b2629065</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -59,7 +59,7 @@ Latest release: <a href="https://pypi.org/project/correspond/0.0.119/">0.0.119</
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 661ab7a71a8ac7b50e6034c5364076562a9ef415
+git checkout ee5472883a9ff37124963807f1c52e21b2629065
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

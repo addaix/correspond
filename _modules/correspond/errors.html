@@ -775,7 +775,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"network"</span><span class="p">,</span>  <span class="c1"># the platform could not be reached</span>
     <span class="s2">"validation"</span><span class="p">,</span>  <span class="c1"># the input was rejected (by the platform, or by correspond on its behalf)</span>
     <span class="s2">"unavailable"</span><span class="p">,</span>  <span class="c1"># the platform failed, or something local (a binary, the OS) is missing</span>
-    <span class="s2">"unconfirmed"</span><span class="p">,</span>  <span class="c1"># an earlier send with the same idempotency key may have gone out: check before sending again</span>
+    <span class="s2">"unconfirmed"</span><span class="p">,</span>  <span class="c1"># an earlier send with the same idempotency key, or a draft whose text is in Sent, may have gone out: check before sending again</span>
 <span class="p">)</span>
 
 <span class="c1">#: Why the ``before_send`` check stopped a write. Nothing was sent; a retry of the same draft changes nothing,</span>

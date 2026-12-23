@@ -1,4 +1,4 @@
-> built 2026-12-23 21:11 UTC from 661ab7a (main) · correspond 0.0.119. Details: build_info.json
+> built 2026-12-23 21:56 UTC from ee54728 (main) · correspond 0.0.119. Details: build_info.json
 
 # index.html.md
 
@@ -47,7 +47,7 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 
 **Webhook** posts a draft as JSON (`{"text", "title", "priority"}`, unset keys left out) to an operator-configured URL. As with Apprise, a reference names an *alias* (`a-z`, `0-9`, `-`), never the URL, which is often a bearer secret: the URL comes from `CORRESPOND_WEBHOOK_URL_<ALIAS>` or the Keychain item `correspond-webhook-url-<alias>`. Only `http` and `https` URLs without embedded credentials are accepted, a redirect is never followed (the send is `unconfirmed`: the receiver may have accepted it), and a URL is kept out of plans and error messages (a dry run reads it, from the environment or the Keychain, to name only its host). With a secret (`CORRESPOND_WEBHOOK_SECRET_<ALIAS>`, else `CORRESPOND_WEBHOOK_SECRET`, else the Keychain) the exact body bytes are signed with HMAC-SHA256 and the header named by `signature_header` (default `X-Signature`) carries `sha256=<hex>`. `timeout` (seconds, default 30) is a setting too. The signature carries no timestamp, so a receiver that must refuse replays keeps what it has seen. Its audience is `public` and never `complete`: what the receiver does with the message is not asked.
 
-**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed|held] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry] [--sent <Message-ID>]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell; once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and changes nothing (the server’s own storage time, INTERNALDATE, only widens what a person is asked to check, next to the sender’s `Date`: neither decides alone, and a copy with no date at all is left to be checked by hand; and `draft-mark <id> --sent <Message-ID>` is how the operator settles it once they have: the record becomes `sent`, its log entry settled). A record only a person can settle is reported as `attention` by `sync` (shown, never failing the run; only a problem retrying cannot fix is `blocked`), and by `drafts-sync` as `needs_operator` with exit 0. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
+**Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed|held] [--expects-reply]` lists the records without their text; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry] [--sent <Message-ID>]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell (or, when `drafts-sync` saw possible copies in Sent, names them); once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (one marked `--retry` is still to go and stays open; for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and settles nothing, but once the draft has left Drafts, a message in Sent with its text, to one of its recipients at least, stops `send-draft` (`unconfirmed`) until the operator has looked: `draft-mark <id> --sent <Message-ID>` when it is its copy, `--retry` when none is (it dismisses only copies already named to them; the server’s own storage time, INTERNALDATE, only widens what a person is asked to check, next to the sender’s `Date`: neither decides alone, and a copy with no date at all is left to be checked by hand; and `draft-mark <id> --sent <Message-ID>` is how the operator settles it once they have: the record becomes `sent`, its log entry settled). A failed send found in neither folder, and a record nothing has settled for 30 days because Sent holds more than is compared, are left to a person too. A record only a person can settle is reported as `attention` by `sync` (shown, never failing the run; only a problem retrying cannot fix is `blocked`), and by `drafts-sync` as `needs_operator` with exit 0. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
 
 **Held writes, kept for the operator’s approval.** A real `send` that the `before_send` check holds (`needs_approval`) is not lost: it is kept as a draft record in state `held`, with everything needed to send it later exactly as it was (text, title, reply, priority, copies, native fields, `notify`, files pinned by hash, and the send’s `audience`, `require_check`, `seen_through`, `rests_on`, `idempotency_key`, and the rulebook overrides its verdict used). The result still answers `needs_approval` with the check’s reason, and its plan names the record (`held_draft`). No platform draft is made for it (nothing is saved in a mailbox), a dry run keeps nothing, and a write refused, stopped by the rulebook or a policy, or whose conversation moved is not kept. The same write held again with the same options is one record; with other options (a stricter audience, say) it is a record of its own. A text that already went to the conversation in the last 7 days is kept and shown like any other, its card and its result saying `Same text already sent here: <date> (<where>)`. A draft whose own `send-draft` is held becomes `held` in place. Only `send` is kept: an edit, a reaction, an upload or a close the check holds is not. With `held_command` set (see Configuration), the write is shown on the operator’s approval surface with a fresh key; the operator’s Approve runs `correspond release <key>`, which sends it once, without asking the `before_send` check again (its answer was the hold) while the rulebook, the `audience` policy and `seen_through` run again. The key is a secret between correspond and the approval surface: whoever holds it can send the write, so the record keeps only its hash, no listing or log shows it, and a write held without a `held_command` cannot be released this way. A record changed since it was shown (its text, its files, its options) is not released. What the key proves, and its limit: it keeps a held write from being released by anything that only sees listings or goes through a confined tool surface (the MCP tools, a session allowed only some commands); a process running as the operator that wraps the send or replaces the config can obtain it, as it could already send without the check. So the send log records `released with its key (<draft id>)`, not who released it. `release` is a command-line command only, never an MCP tool: it is the operator’s act, not the agent’s. An approval given through the check itself works too: `send-draft` on a held record asks the check again, and any send of the same text to the same conversation that goes out settles the held record as sent, so a later release posts nothing. Declining needs no call: a held write nobody releases expires after 7 days, ended when a write is next kept or a release is asked: one kept from a plain `send` becomes `abandoned`, its text dropped; a draft you made with `correspond draft`, held in place, goes back to `drafted` with its text, its key cleared. `correspond draft-mark <id> --abandon` ends one at once. `correspond drafts --state held` shows how long each has waited, and `held (expired)` for one past its time; listing never changes a record.
 
@@ -149,7 +149,7 @@ scope: public
 
 ## Writing: dry run first
 
-- `--dry-run` on `send`, `edit` and `react` sends nothing and changes nothing. It checks the reference and the draft against the channel’s capabilities and prints the plan, with secrets such as an ntfy topic masked. A dry run reads only the environment and the config file, plus the audience lookup (a `gh api` call for GitHub, `getChat` with the bot token for Telegram): a value kept in the Keychain or on a remote host is otherwise looked up when sending, and the plan says so (the one exception is a webhook’s URL, read to name its host).
+- `--dry-run` on `send`, `edit` and `react` sends nothing and changes nothing. It checks the reference and the draft against the channel’s capabilities and prints the plan, with secrets such as an ntfy topic masked. A dry run reads only the environment and the config file, plus the audience lookup (a `gh api` call for GitHub, `getChat` with the bot token for Telegram, the token and the webhook of a Slack direct message, whose audience depends on which of them posts): a value kept in the Keychain or on a remote host is otherwise looked up when sending, and the plan says so (the one exception is a webhook’s URL, read to name its host).
 - `--cc` and `--bcc` (comma-separated) copy further recipients on channels that grade `cc` (email); elsewhere they are refused by name. Bcc addresses go on the envelope only, never in a header, and they count in the audience.
 - `--notify` (comma-separated, `notify=` in Python) names who must be notified, and the writer guarantees it: on GitHub (and Telegram, for a member of the chat with a public username) a mention (`@octocat`) the text lacks is added on a closing `cc` line; on email an address that is neither To nor Cc goes in Cc, and so counts in the audience. The plan shows what was added (`mentions_added`, `cc_added`). A channel that cannot guarantee it refuses the draft with `NotSupported("notify")` rather than sending without it.
 - **Files.** `correspond upload <ref> <path>` sends one file; `correspond send <ref> "text" --attach a.pdf,b.csv` sends files with the text (email: each attached; Telegram: one, the text its caption). Paths are read only when they are regular files outside hidden folders (`--include-hidden` to allow one), and the plan names each file’s real path. `--idempotency-key` keeps a retried upload from posting twice, and on Telegram `--native '{"as_document": true}'` sends an image as the file it is.
@@ -3120,7 +3120,7 @@ Messages in the reference’s folder (from its address or senders, if it names a
 
 What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by [`correspond.drafts.reconcile()`](_autosummary/correspond.drafts.html.md#correspond.drafts.reconcile). Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
-- Each `candidates` entry also carries `stored_at`: when the server stored the copy (INTERNALDATE, which the sender’s clock cannot move), `None` when it says nothing.
+- Each `candidates` entry also carries `stand_in`, a name for a copy that has no `Message-ID`, and `stored_at`: when the server stored the copy (INTERNALDATE, which the sender’s clock cannot move), `None` when it says nothing.
 - `in_drafts`: every `Message-ID` in Drafts, with its UIDs, and the folder’s
   `drafts_uidvalidity`. A FETCH that returns fewer drafts than the SEARCH listed
   makes Drafts unreadable rather than some drafts gone.
@@ -3138,7 +3138,7 @@ What the Drafts and Sent folders hold, as observations: which state each draft i
   by UID, read by their headers first, kept when `fallback_match(their To and Cc)` says so, each as
   `{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
   attachments}` (`attachments`: their SHA-256s); `truncated` when Sent held
-  more since then, and `truncated_for` (`{Message-ID: bool}`): whether a message
+  more since then, or left out some it listed, and `truncated_for` (`{Message-ID: bool}`): whether a message
   Sent holds since that draft’s own floor was left out of the comparison (asked of
   the server, by UID: a message’s Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.
 
@@ -5070,7 +5070,10 @@ Record what an agent or the operator established about a draft, and recompute it
 precondition (its text, or its 1-based number) to whether it is met; `abandon` ends
 the record. `retry` reopens a `failed` record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
-one stays bound to the attempt that may have gone out). `sent` is the way out of a
+one stays bound to the attempt that may have gone out). On any open record it also
+dismisses the messages in Sent that stopped its send because they have its text: the
+operator looked, and none is its copy (one found later stops it again). Copies that no
+refusal has named yet are named first, and nothing changes until it is asked again. `sent` is the way out of a
 record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
 went: the sent copy’s `Message-ID` (`True` keeps the draft’s own, which a copy the
 mailbox could not match does not carry: give the copy’s). The record becomes `sent`
@@ -5096,11 +5099,17 @@ reports what Drafts and Sent hold and `_observe()` decides, record by record:
 - still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);
 - gone from Drafts with nothing in Sent that could be it: `abandoned` with
   `discarded` once it has stayed so for `DISCARD_AFTER` (listed `gone` until
-  then), never `sent`; it is looked for in Sent by its `Message-ID` alone for
+  then), never `sent` (one marked `--retry` is still to go, and one with a possible
+  copy waits for the operator: neither is discarded); it is looked for in Sent by its `Message-ID` alone for
   `DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A `failed`
   > record stays failed: its send may have gone out with no copy in Sent;
 - `unknown` (a folder not read, an ambiguous match): said in the record’s `mailbox`
-  field and the report, and nothing else changes.
+  field and the report, and nothing else changes. One that only a person can settle is
+  also listed `by_hand`, on every run: a message in Sent that could be it, a failed send
+  gone from both folders, and one that stayed unknown for `DISCARDED_FOLLOWED`
+  because Sent held more messages than are compared;
+- changed by something else (a send, `draft-mark`, another run) while the mailbox was
+  read: left as it is now, for the next run.
 
 With `adopt_drafts`, a draft in Drafts whose `Message-ID` no record knows becomes a
 record with `origin` `adopted`: keyed hashes ([`hash_key()`](_autosummary/correspond.drafts.html.md#correspond.drafts.hash_key)) of whom, which
@@ -5189,6 +5198,10 @@ A `held` record asks the check again: an approval given through the check itself
 it again leaves it `held`, shown no second time. A draft whose check holds it becomes
 `held` (and is shown for approval where a `held_command` is configured;
 `held_runner` runs it).
+
+A draft whose text [`reconcile()`](_autosummary/correspond.drafts.html.md#correspond.drafts.reconcile) last found in Sent, to its people, without being
+able to say it is its copy, is not sent (`unconfirmed`): the operator may have sent it
+from the mail client.
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -10062,7 +10075,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 21:11 UTC** from commit 661ab7a on branch main, for **correspond 0.0.119** (from pyproject.toml).
+This documentation was built on **2026-12-23 21:56 UTC** from commit ee54728 on branch main, for **correspond 0.0.119** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10071,9 +10084,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 661ab7a71a8ac7b50e6034c5364076562a9ef415 |
+| Commit              | ee5472883a9ff37124963807f1c52e21b2629065 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.119                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/correspond     |
 
@@ -10082,9 +10095,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51438504643                                                                   |
+| Run          | 51446971791                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 827516b55b176b9d1eb0b53d4f1346f1f38ab230 (in the history of the built commit) |
+| Event commit | ee5472883a9ff37124963807f1c52e21b2629065 (in the history of the built commit) |
 
 ## Tools
 
@@ -10115,7 +10128,7 @@ Latest release: 0.0.119, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 661ab7a71a8ac7b50e6034c5364076562a9ef415
+git checkout ee5472883a9ff37124963807f1c52e21b2629065
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T21:11:32Z",
+  "built_at": "2026-12-23T21:56:24Z",
   "package": {
     "name": "correspond",
     "version": "0.0.119",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "661ab7a71a8ac7b50e6034c5364076562a9ef415",
-    "short_commit": "661ab7a",
+    "commit": "ee5472883a9ff37124963807f1c52e21b2629065",
+    "short_commit": "ee54728",
     "branch": "main",
-    "tags": [
-      "0.0.119"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/correspond",
-    "commit_url": "https://github.com/addaix/correspond/commit/661ab7a71a8ac7b50e6034c5364076562a9ef415",
+    "commit_url": "https://github.com/addaix/correspond/commit/ee5472883a9ff37124963807f1c52e21b2629065",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/correspond",
-    "sha": "827516b55b176b9d1eb0b53d4f1346f1f38ab230",
+    "sha": "ee5472883a9ff37124963807f1c52e21b2629065",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51438504643",
-    "run_url": "https://github.com/addaix/correspond/actions/runs/51438504643",
+    "run_id": "51446971791",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/51446971791",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 661ab7a71a8ac7b50e6034c5364076562a9ef415\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout ee5472883a9ff37124963807f1c52e21b2629065\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

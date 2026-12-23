@@ -267,7 +267,10 @@ Record what an agent or the operator established about a draft, and recompute it
 precondition (its text, or its 1-based number) to whether it is met; `abandon` ends
 the record. `retry` reopens a `failed` record whose send may have gone out, once
 the operator has checked it did not: its next send gets a new idempotency key (the old
-one stays bound to the attempt that may have gone out). `sent` is the way out of a
+one stays bound to the attempt that may have gone out). On any open record it also
+dismisses the messages in Sent that stopped its send because they have its text: the
+operator looked, and none is its copy (one found later stops it again). Copies that no
+refusal has named yet are named first, and nothing changes until it is asked again. `sent` is the way out of a
 record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
 went: the sent copy’s `Message-ID` (`True` keeps the draft’s own, which a copy the
 mailbox could not match does not carry: give the copy’s). The record becomes `sent`
@@ -293,11 +296,17 @@ reports what Drafts and Sent hold and `_observe()` decides, record by record:
 - still in Drafts: unchanged (an adopted one whose UID changed is read and checked again);
 - gone from Drafts with nothing in Sent that could be it: `abandoned` with
   `discarded` once it has stayed so for `DISCARD_AFTER` (listed `gone` until
-  then), never `sent`; it is looked for in Sent by its `Message-ID` alone for
+  then), never `sent` (one marked `--retry` is still to go, and one with a possible
+  copy waits for the operator: neither is discarded); it is looked for in Sent by its `Message-ID` alone for
   `DISCARDED_FOLLOWED`, and reopened if it turns up in Drafts again. A `failed`
   > record stays failed: its send may have gone out with no copy in Sent;
 - `unknown` (a folder not read, an ambiguous match): said in the record’s `mailbox`
-  field and the report, and nothing else changes.
+  field and the report, and nothing else changes. One that only a person can settle is
+  also listed `by_hand`, on every run: a message in Sent that could be it, a failed send
+  gone from both folders, and one that stayed unknown for `DISCARDED_FOLLOWED`
+  because Sent held more messages than are compared;
+- changed by something else (a send, `draft-mark`, another run) while the mailbox was
+  read: left as it is now, for the next run.
 
 With `adopt_drafts`, a draft in Drafts whose `Message-ID` no record knows becomes a
 record with `origin` `adopted`: keyed hashes ([`hash_key()`](#correspond.drafts.hash_key)) of whom, which
@@ -386,6 +395,10 @@ A `held` record asks the check again: an approval given through the check itself
 it again leaves it `held`, shown no second time. A draft whose check holds it becomes
 `held` (and is shown for approval where a `held_command` is configured;
 `held_runner` runs it).
+
+A draft whose text [`reconcile()`](#correspond.drafts.reconcile) last found in Sent, to its people, without being
+able to say it is its copy, is not sent (`unconfirmed`): the operator may have sent it
+from the mail client.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
