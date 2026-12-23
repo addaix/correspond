@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../_static/documentation_options.js?v=3893778a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.listening.html">correspond.listening</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
@@ -356,6 +357,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.promises.html">correspond.promises</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.reactions.html">correspond.reactions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -439,8 +441,7 @@
 <p>Google Drive: a shared folder, read only, where files that a conversation announces arrive.</p>
 <p>A message often says “uploaded, it’s the one dated Tuesday” about a file that is not
 attached to it: the folder is the payload and the message is the notification. This
-channel lets one facade read both ends. It reads, and does nothing else: no listening, no
-writing.</p>
+channel lets one facade read both ends. It reads and listens; it never writes.</p>
 <p>Reference: <code class="docutils literal notranslate"><span class="pre">gdrive:&lt;folder</span> <span class="pre">id&gt;</span></code> (a folder’s URL, <code class="docutils literal notranslate"><span class="pre">https://drive.google.com/drive/folders/&lt;id&gt;</span></code>,
 is accepted and normalised to its id).</p>
 <p><code class="docutils literal notranslate"><span class="pre">read</span></code> returns one <a class="reference internal" href="correspond.model.html#correspond.model.Message" title="correspond.model.Message"><code class="xref py py-class docutils literal notranslate"><span class="pre">Message</span></code></a> per file in the folder and its
@@ -450,6 +451,14 @@ the author Drive’s last modifying user, and the file itself the message’s on
 <code class="docutils literal notranslate"><span class="pre">limit</span></code> mean what they mean everywhere, and “the file Ada mentioned on Tuesday” lines up
 with “the file modified on Tuesday”. A Google Docs, Sheets or Slides file has no bytes of its
 own; its attachment says so when fetched.</p>
+<p><code class="docutils literal notranslate"><span class="pre">listen</span></code> lists the folder and compares it with the last listing, which the cursor holds
+(one short fingerprint per file). So it also sees what a modification time cannot show: a
+file moved in or uploaded with its old date (<code class="docutils literal notranslate"><span class="pre">message.created</span></code>), a rename
+(<code class="docutils literal notranslate"><span class="pre">message.updated</span></code>), and a file trashed or moved out (<code class="docutils literal notranslate"><span class="pre">message.deleted</span></code>). A first listen
+reports what was modified in the last day. Drive can push too (<code class="docutils literal notranslate"><span class="pre">changes.watch</span></code>), but only
+to a public HTTPS address, on a channel that ends within a week, and without saying what
+changed, so a listing would follow anyway (<a class="reference internal" href="correspond.listening.html#module-correspond.listening" title="correspond.listening"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.listening</span></code></a>). The author is who
+last changed the file, not who made it: do not let a rule trust a file because of its author.</p>
 <p>Credentials are the host’s: a service-account key file named by <code class="docutils literal notranslate"><span class="pre">service_account_file</span></code>,
 used with the read-only Drive scope (share the folder with the account’s <code class="docutils literal notranslate"><span class="pre">client_email</span></code>),
 or an authenticated PyDrive2 <code class="docutils literal notranslate"><span class="pre">GoogleDrive</span></code> passed as <code class="docutils literal notranslate"><span class="pre">drive=</span></code>. Needs the <code class="docutils literal notranslate"><span class="pre">gdrive</span></code>
@@ -500,7 +509,7 @@ members are not listed. Anyone who can read a file can download and keep a copy.
 <dl class="py property">
 <dt class="sig sig-object py" id="correspond.channels.gdrive.GoogleDrive.capabilities">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">capabilities</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="correspond.model.html#correspond.model.Capabilities" title="correspond.model.Capabilities"><span class="pre">Capabilities</span></a></span><a class="headerlink" href="#correspond.channels.gdrive.GoogleDrive.capabilities" title="Link to this definition">#</a></dt>
-<dd><p>Read a folder’s files, and nothing else.</p>
+<dd><p>Read a folder’s files, and say what changed in it.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -522,6 +531,18 @@ members are not listed. Anyone who can read a file can download and keep a copy.
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.ConversationRef" title="correspond.model.ConversationRef"><code class="xref py py-class docutils literal notranslate"><span class="pre">ConversationRef</span></code></a></span></p>
 </dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="correspond.channels.gdrive.GoogleDrive.poll">
+<span class="sig-name descname"><span class="pre">poll</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cursor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/channels/gdrive.html#GoogleDrive.poll"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.channels.gdrive.GoogleDrive.poll" title="Link to this definition">#</a></dt>
+<dd><p>What changed in the folder since the listing <code class="docutils literal notranslate"><span class="pre">cursor</span></code> holds; a first poll reports the last day’s modifications.</p>
+<p>The cursor moves only once every event was handed over, to a listing that leaves
+out what <code class="docutils literal notranslate"><span class="pre">limit</span></code> held back, so the next poll reports the rest. Files are reported
+gone only while the folder itself can still be seen; those of a subfolder that is no
+longer shared are.</p>
+<dl class="field-list simple">
 </dl>
 </dd></dl>
 
@@ -603,6 +624,7 @@ members are not listed. Anyone who can read a file can download and keep a copy.
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.gdrive.GoogleDrive.capabilities"><code class="docutils literal notranslate"><span class="pre">GoogleDrive.capabilities</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.gdrive.GoogleDrive.drive"><code class="docutils literal notranslate"><span class="pre">GoogleDrive.drive</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.gdrive.GoogleDrive.parse_ref"><code class="docutils literal notranslate"><span class="pre">GoogleDrive.parse_ref()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.gdrive.GoogleDrive.poll"><code class="docutils literal notranslate"><span class="pre">GoogleDrive.poll()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.channels.gdrive.GoogleDrive.read"><code class="docutils literal notranslate"><span class="pre">GoogleDrive.read()</span></code></a></li>
 </ul>
 </li>

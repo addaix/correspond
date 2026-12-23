@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -996,6 +996,37 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
     <span class="p">}</span></div>
 
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">listen_routes</span><span class="p">(</span><span class="n">channel</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How news of a channel (or of every built-in channel) can arrive: `poll` (correspond asks, at a scheduler's pace), `held` (an outgoing connection the service speaks on) or `push` (the service calls an address of yours), whether correspond implements the route (`built`) or only the service has it (`offered`), what it needs and what must be renewed, the setting that selects it, and which is in use. Contacts nothing."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.listening</span><span class="w"> </span><span class="kn">import</span> <span class="n">ROUTES</span><span class="p">,</span> <span class="n">describe</span>
+
+    <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="k">if</span> <span class="n">channel</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">ROUTES</span><span class="p">)</span>
+    <span class="n">routes</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">describe</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span>
+    <span class="n">silent</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"channel"</span><span class="p">]</span> <span class="o">==</span> <span class="n">n</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">routes</span><span class="p">)]</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">routes</span><span class="p">:</span>
+        <span class="n">select</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'select'</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'select'</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"select"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'channel'</span><span class="p">]</span><span class="si">:</span><span class="s2">&lt;17</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'kind'</span><span class="p">]</span><span class="si">:</span><span class="s2">&lt;5</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">}{</span><span class="n">select</span><span class="si">}</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="s2">"  [in use]"</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"in_use"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">&lt;18</span><span class="si">}{</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"needs"</span><span class="p">,</span> <span class="s2">"renewal"</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="n">label</span><span class="p">]</span>
+        <span class="p">]</span>
+    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;17</span><span class="si">}</span><span class="s2"> never listens"</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">silent</span><span class="p">]</span>
+    <span class="n">in_use</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'channel'</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'kind'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">routes</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"in_use"</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"routes"</span><span class="p">:</span> <span class="n">routes</span><span class="p">,</span>
+        <span class="s2">"never_listen"</span><span class="p">:</span> <span class="n">silent</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="s2">"in use: "</span> <span class="o">+</span> <span class="p">(</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">in_use</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">),</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="ref">
@@ -2246,11 +2277,17 @@ window.runMermaid = runMermaid;</script>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">context</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""</span>
+<span class="w">    </span><span class="sd">"""Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can; `every` (5m, 6h, 1d; default: the config's `sync_every`, else 1h) is its pace under `sync --due`. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root."""</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">subscribe</span><span class="p">(</span>
-        <span class="n">ref</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="n">context</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">context</span><span class="o">=</span><span class="n">context</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span>
+        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
+        <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
@@ -2282,12 +2319,12 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.subscriptions">[docs]</a>
 <span class="nd">@_as_result</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">subscriptions</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, and its last error."""</span>
+<span class="w">    </span><span class="sd">"""The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`."""</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">))</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">:</span><span class="s2">&lt;24</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'ref'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"  [</span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'context'</span><span class="p">]</span><span class="si">}</span><span class="s2">]"</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"context"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-        <span class="o">+</span> <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'count'</span><span class="p">]</span><span class="si">}</span><span class="s2"> message(s), synced </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'synced_at'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'never'</span><span class="si">}</span><span class="s2">"</span>
+        <span class="o">+</span> <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'count'</span><span class="p">]</span><span class="si">}</span><span class="s2"> message(s), synced </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'synced_at'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'never'</span><span class="si">}</span><span class="s2">, every </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'pace'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"  ERROR </span><span class="si">{</span><span class="n">s</span><span class="p">[</span><span class="s1">'last_error'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">s</span><span class="p">[</span><span class="s2">"last_error"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span>
     <span class="p">]</span>
@@ -2301,28 +2338,58 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Where the pace of reading the outbound drafts back is kept: no subscription can have this name.</span>
+<span class="n">_DRAFTS_STATE</span> <span class="o">=</span> <span class="s2">"_drafts"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_drafts_due</span><span class="p">(</span><span class="n">states</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a ``sync --due`` reads the outbound drafts back now, at the default pace; when it does, notes it."""</span>
+    <span class="n">subs</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">(),</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">states</span><span class="p">[</span><span class="n">_DRAFTS_STATE</span><span class="p">]</span> <span class="k">if</span> <span class="n">_DRAFTS_STATE</span> <span class="ow">in</span> <span class="n">states</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">subs</span><span class="o">.</span><span class="n">is_due</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">subs</span><span class="o">.</span><span class="n">default_every</span><span class="p">(),</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">states</span><span class="p">[</span><span class="n">_DRAFTS_STATE</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"attempted_at"</span><span class="p">:</span> <span class="n">format_time</span><span class="p">(</span><span class="n">now</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
 <div class="viewcode-block" id="sync">
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.sync">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">sync</span><span class="p">(</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
+    <span class="n">due</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">no_process</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules' commands then run on their pending items, unless `no_process`. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""</span>
+<span class="w">    </span><span class="sd">"""Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules then act on their pending items (a command, a notice, an event), unless `no_process`. With `due`, only the subscriptions whose pace (`subscribe --every`) says so are asked, and only the rules with a pace of their own (`at_most`; every watch has one) act, so one frequent job serves them all. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.reactions</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_actions</span>
+
     <span class="n">subs</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">arrival_stamps</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">arrival_stamps</span><span class="p">,</span> <span class="n">draft_store</span><span class="p">,</span> <span class="n">sent_store</span>
 
+        <span class="k">if</span> <span class="n">due</span><span class="p">:</span>
+            <span class="n">subs</span><span class="o">.</span><span class="n">default_every</span><span class="p">()</span>  <span class="c1"># a pace nobody can read is said before anything is done</span>
         <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
+        <span class="n">send</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span>
+            <span class="n">ops</span><span class="o">.</span><span class="n">send</span><span class="p">,</span>
+            <span class="n">sent_log</span><span class="o">=</span><span class="n">sent_store</span><span class="p">(</span><span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">),</span>
+            <span class="n">drafts_store</span><span class="o">=</span><span class="n">draft_store</span><span class="p">(</span><span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">),</span>
+        <span class="p">)</span>
         <span class="k">with</span> <span class="n">arrival_stamps</span><span class="p">(</span><span class="s2">"subscriptions"</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">)</span><span class="o">.</span><span class="n">hold</span><span class="p">():</span>
             <span class="n">report</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">sync</span><span class="p">(</span>
                 <span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">if</span> <span class="n">name</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">due</span><span class="o">=</span><span class="n">due</span><span class="p">,</span>
                 <span class="n">process</span><span class="o">=</span><span class="ow">not</span> <span class="n">no_process</span><span class="p">,</span>
                 <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span>
                 <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span>
+                <span class="n">actions</span><span class="o">=</span><span class="n">default_actions</span><span class="p">(</span><span class="n">send</span><span class="o">=</span><span class="n">send</span><span class="p">),</span>
             <span class="p">)</span>
+            <span class="n">read_drafts</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">due</span> <span class="ow">or</span> <span class="n">_drafts_due</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]))</span>
     <span class="k">except</span> <span class="p">(</span><span class="n">CorrespondError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># the request itself, or the data root</span>
         <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"sync did not run: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="p">{</span>
@@ -2343,6 +2410,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">summary</span> <span class="o">=</span> <span class="p">(</span>
         <span class="sa">f</span><span class="s2">"synced </span><span class="si">{</span><span class="n">synced</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="si">}</span><span class="s2"> subscription(s): "</span>
         <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">new</span><span class="si">}</span><span class="s2"> new, </span><span class="si">{</span><span class="n">changed</span><span class="si">}</span><span class="s2"> changed, </span><span class="si">{</span><span class="n">queued</span><span class="si">}</span><span class="s2"> queued for processing"</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">not_due</span><span class="p">)</span><span class="si">}</span><span class="s2"> not due"</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">not_due</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">waiting</span><span class="p">)</span><span class="si">}</span><span class="s2"> rule(s) wait"</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">waiting</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; failed: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">failed</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">failed</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span><span class="si">}</span><span class="s2"> unreadable record(s)"</span> <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">problems</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
     <span class="p">)</span>
@@ -2360,10 +2429,11 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
     <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">commands</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">c</span><span class="o">.</span><span class="n">rule</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">c</span><span class="o">.</span><span class="n">ok</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'FAILED: '</span><span class="si">}{</span><span class="n">c</span><span class="o">.</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">waiting</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"problem: </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">problems</span><span class="p">]</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"note: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">notes</span><span class="p">})]</span>
     <span class="n">ok</span><span class="p">,</span> <span class="n">needs_operator</span><span class="p">,</span> <span class="n">attention</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">needs_operator</span><span class="p">,</span> <span class="kc">False</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>  <span class="c1"># the whole sync reads the outbound drafts back too (#177)</span>
+    <span class="k">if</span> <span class="n">read_drafts</span><span class="p">:</span>  <span class="c1"># the whole sync reads the outbound drafts back too (#177)</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
 
         <span class="k">try</span><span class="p">:</span>
@@ -2396,6 +2466,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"results"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">],</span>
         <span class="s2">"commands"</span><span class="p">:</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">commands</span><span class="p">],</span>
         <span class="s2">"problems"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">problems</span><span class="p">,</span>
+        <span class="s2">"not_due"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">not_due</span><span class="p">,</span>
+        <span class="s2">"waiting"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">waiting</span><span class="p">,</span>
         <span class="s2">"new"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span>
         <span class="s2">"changed"</span><span class="p">:</span> <span class="n">changed</span><span class="p">,</span>
         <span class="s2">"queued"</span><span class="p">:</span> <span class="n">queued</span><span class="p">,</span>
@@ -2510,24 +2582,109 @@ window.runMermaid = runMermaid;</script>
     <span class="n">context</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">match</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">notify</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">emit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">subscription</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">at_most</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">tell</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">own</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Without one, an agent takes them with `pending` and settles them with `done`."""</span>
+<span class="w">    </span><span class="sd">"""Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A command or event needs one (or the config's `tell`, or `none`). A message whose sender check failed is never acted on, and a command or event takes proven senders only, unless `match` names a `grade`: the others are held as pending. Your own messages set no action off unless `own`. Without an action, an agent takes them with `pending` and settles them with `done`."""</span>
+    <span class="n">acts</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">command</span> <span class="ow">or</span> <span class="n">emit</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">acts</span><span class="p">:</span>
+        <span class="n">tell</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">tell_target</span><span class="p">(</span><span class="n">tell</span><span class="p">)</span>
     <span class="n">found</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">set_rule</span><span class="p">(</span>
         <span class="n">name</span><span class="p">,</span>
         <span class="n">instructions</span><span class="p">,</span>
         <span class="n">context</span><span class="o">=</span><span class="n">context</span> <span class="ow">or</span> <span class="s2">"*"</span><span class="p">,</span>
         <span class="n">match</span><span class="o">=</span><span class="n">match</span> <span class="ow">or</span> <span class="s2">"*"</span><span class="p">,</span>
         <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
+        <span class="n">notify</span><span class="o">=</span><span class="n">notify</span><span class="p">,</span>
+        <span class="n">emit</span><span class="o">=</span><span class="n">emit</span><span class="p">,</span>
+        <span class="n">subscription</span><span class="o">=</span><span class="n">subscription</span> <span class="ow">or</span> <span class="s2">"*"</span><span class="p">,</span>
+        <span class="n">at_most</span><span class="o">=</span><span class="n">at_most</span><span class="p">,</span>
+        <span class="n">tell</span><span class="o">=</span><span class="n">tell</span><span class="p">,</span>
+        <span class="n">proven</span><span class="o">=</span><span class="n">acts</span><span class="p">,</span>
+        <span class="n">own</span><span class="o">=</span><span class="n">own</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">acts</span><span class="p">,</span>
         <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="o">**</span><span class="n">found</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
-        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: context </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">context</span><span class="si">}</span><span class="s2">, match </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">match</span><span class="si">}</span><span class="s2">"</span>
-        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">", runs </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">command</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">command</span> <span class="k">else</span> <span class="s2">", for an agent to take"</span><span class="p">),</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: context </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">context</span><span class="si">}</span><span class="s2">, match </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">match</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_does</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_last_run</span><span class="p">(</span><span class="n">history</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">history</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">  last acted </span><span class="si">{</span><span class="n">last</span><span class="p">[</span><span class="s1">'at'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">last</span><span class="p">[</span><span class="s1">'ok'</span><span class="p">]</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'FAILED: '</span><span class="si">}{</span><span class="n">last</span><span class="p">[</span><span class="s1">'note'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_does</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a rule does with its messages, in words."""</span>
+    <span class="k">for</span> <span class="n">field</span><span class="p">,</span> <span class="n">verb</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"command"</span><span class="p">,</span> <span class="s2">"runs"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"notify"</span><span class="p">,</span> <span class="s2">"notifies"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"emit"</span><span class="p">,</span> <span class="s2">"emits"</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">field</span><span class="p">):</span>
+            <span class="n">told</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", telling </span><span class="si">{</span><span class="n">rule</span><span class="p">[</span><span class="s1">'tell'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tell"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">verb</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">rule</span><span class="p">[</span><span class="n">field</span><span class="p">]</span><span class="si">}{</span><span class="n">told</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="s2">"for an agent to take"</span>
+
+
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">watch</span><span class="p">(</span>
+    <span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">match</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">notify</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">emit</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">at_most</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">tell</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">own</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">instructions</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `at_most` (default 5m) how often to act: a burst is one action; `tell` (needed with `command` and `emit`; default: the config's `tell`) is the reference told of each run, or `none`; your own messages set nothing off unless `own`; a command or event takes proven senders only, unless `match` names a `grade`; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""</span>
+    <span class="n">found</span><span class="p">,</span> <span class="n">rule</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">watch</span><span class="p">(</span>
+        <span class="n">ref</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">instructions</span><span class="o">=</span><span class="n">instructions</span><span class="p">,</span>
+        <span class="n">match</span><span class="o">=</span><span class="n">match</span> <span class="ow">or</span> <span class="s2">"*"</span><span class="p">,</span>
+        <span class="n">command</span><span class="o">=</span><span class="n">command</span><span class="p">,</span>
+        <span class="n">notify</span><span class="o">=</span><span class="n">notify</span><span class="p">,</span>
+        <span class="n">emit</span><span class="o">=</span><span class="n">emit</span><span class="p">,</span>
+        <span class="n">every</span><span class="o">=</span><span class="n">every</span><span class="p">,</span>
+        <span class="n">at_most</span><span class="o">=</span><span class="n">at_most</span> <span class="ow">or</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">DEFAULT_AT_MOST</span><span class="p">,</span>
+        <span class="n">tell</span><span class="o">=</span><span class="n">tell</span><span class="p">,</span>
+        <span class="n">own</span><span class="o">=</span><span class="n">own</span><span class="p">,</span>
+        <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">pace</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">every</span> <span class="ow">or</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">default_every</span><span class="p">()</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"watch </span><span class="si">{</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">found</span><span class="o">.</span><span class="n">ref</span><span class="si">}</span><span class="s2"> every </span><span class="si">{</span><span class="n">pace</span><span class="si">}</span><span class="s2">, match </span><span class="si">{</span><span class="n">rule</span><span class="o">.</span><span class="n">match</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">_does</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span><span class="si">}</span><span class="s2"> (at most every </span><span class="si">{</span><span class="n">rule</span><span class="o">.</span><span class="n">at_most</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"subscription"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+        <span class="s2">"rule"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+        <span class="s2">"pace"</span><span class="p">:</span> <span class="n">pace</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">summary</span><span class="si">}</span><span class="se">\n</span><span class="s2">it runs when `correspond sync --due` does; one scheduled job serves every watch: </span><span class="si">{</span><span class="n">_schedule_hint</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_schedule_hint</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one job that keeps every subscription at its own pace, with the interpreter pinned."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+    <span class="n">command</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"correspond"</span><span class="p">,</span> <span class="s2">"sync"</span><span class="p">,</span> <span class="s2">"--due"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s1">'whenthen add correspond-due --command "</span><span class="si">{</span><span class="n">command</span><span class="si">}</span><span class="s1">" --every 1m --timeout 30m'</span>
 
 
 <div class="viewcode-block" id="remove_rule">
@@ -2544,16 +2701,23 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.rules">[docs]</a>
 <span class="nd">@_as_result</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">rules</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The processing rules: each one's context, match pattern, instructions and command."""</span>
-    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">rules</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">))]</span>
+<span class="w">    </span><span class="sd">"""The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`)."""</span>
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span><span class="o">**</span><span class="n">r</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"history"</span><span class="p">:</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">rule_history</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)}</span>
+        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">rules</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
+    <span class="p">]</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
         <span class="s2">"rules"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
         <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> rule(s)"</span><span class="p">,</span>
         <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">: context </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'context'</span><span class="p">]</span><span class="si">}</span><span class="s2">, match </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'match'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">", command </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'command'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"command"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">", on </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'subscription'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"subscription"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"*"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="o">+</span> <span class="sa">f</span><span class="s2">", </span><span class="si">{</span><span class="n">_does</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">", at most every </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'at_most'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"at_most"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
             <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">  </span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'instructions'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="o">+</span> <span class="n">_last_run</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"history"</span><span class="p">])</span>
             <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span>
         <span class="p">)</span>
         <span class="ow">or</span> <span class="s2">"no rules: `correspond set-rule &lt;name&gt; &lt;instructions&gt;` adds one"</span><span class="p">,</span>
@@ -2662,6 +2826,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">channels</span><span class="p">,</span>
     <span class="n">requirements</span><span class="p">,</span>
     <span class="n">capabilities</span><span class="p">,</span>
+    <span class="n">listen_routes</span><span class="p">,</span>
     <span class="n">ref</span><span class="p">,</span>
     <span class="n">read</span><span class="p">,</span>
     <span class="n">conversations</span><span class="p">,</span>
@@ -2699,6 +2864,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">search</span><span class="p">,</span>
     <span class="n">thread</span><span class="p">,</span>
     <span class="n">window</span><span class="p">,</span>
+    <span class="n">watch</span><span class="p">,</span>
     <span class="n">set_rule</span><span class="p">,</span>
     <span class="n">remove_rule</span><span class="p">,</span>
     <span class="n">rules</span><span class="p">,</span>
@@ -2708,10 +2874,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: What each tool touches, for surfaces deciding what to expose. ``read`` stays on this</span>
 <span class="c1">#: machine (``import_export`` writes only the local archive under the data root); ``external-read`` reads a remote service (``listen`` also stores its cursor</span>
-<span class="c1">#: locally; ``sync`` also writes the local copies and runs the commands the operator set on</span>
-<span class="c1">#: processing rules); ``external`` writes to a remote service, where people see it;</span>
+<span class="c1">#: locally; ``sync`` also writes the local copies and runs the actions the operator set on</span>
+<span class="c1">#: processing rules: commands, notices, events); ``external`` writes to a remote service, where people see it;</span>
 <span class="c1">#: ``local`` changes only correspond's own state under the data root (subscriptions, work</span>
-<span class="c1">#: items); ``local-exec`` sets something correspond will later execute (a rule's command),</span>
+<span class="c1">#: items); ``local-exec`` sets something correspond will later execute or send (a rule's command, notice or event),</span>
 <span class="c1">#: so no MCP server exposes it: the operator sets rules from the command line;</span>
 <span class="c1">#: ``local-file`` writes files into a folder on this machine that the caller names, so no MCP</span>
 <span class="c1">#: server exposes it either.</span>
@@ -2719,6 +2885,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"channels"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"requirements"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"capabilities"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+    <span class="s2">"listen_routes"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"read"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
     <span class="s2">"conversations"</span><span class="p">:</span> <span class="s2">"external-read"</span><span class="p">,</span>
@@ -2756,6 +2923,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"search"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"thread"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"window"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+    <span class="s2">"watch"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>
     <span class="s2">"set_rule"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>
     <span class="s2">"remove_rule"</span><span class="p">:</span> <span class="s2">"local"</span><span class="p">,</span>
     <span class="s2">"rules"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>

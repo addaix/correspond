@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -776,6 +776,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._asgi</span><span class="w"> </span><span class="kn">import</span> <span class="n">TOO_LARGE</span><span class="p">,</span> <span class="n">lifespan</span><span class="p">,</span> <span class="n">read_body</span><span class="p">,</span> <span class="n">respond</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">MissingRequirement</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.listening</span><span class="w"> </span><span class="kn">import</span> <span class="n">built</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Attachment</span><span class="p">,</span>
     <span class="n">Audience</span><span class="p">,</span>
@@ -1442,7 +1443,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">listen</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">audience</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">history_depth</span><span class="o">=</span><span class="n">HistoryDepth</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
-            <span class="n">listen_modes</span><span class="o">=</span><span class="p">(</span><span class="s2">"poll"</span><span class="p">,),</span>
+            <span class="n">listen_modes</span><span class="o">=</span><span class="n">built</span><span class="p">(</span><span class="s2">"webinbox"</span><span class="p">),</span>
             <span class="n">grades</span><span class="o">=</span><span class="p">(</span><span class="n">Grade</span><span class="o">.</span><span class="n">CLAIMED</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">BOUND</span><span class="p">),</span>
             <span class="n">native_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">"page"</span><span class="p">,</span> <span class="s2">"context"</span><span class="p">,</span> <span class="s2">"contact"</span><span class="p">),</span>
             <span class="n">formats</span><span class="o">=</span><span class="p">(</span><span class="s2">"plain"</span><span class="p">,),</span>

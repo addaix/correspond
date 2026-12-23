@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -774,7 +774,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrespondError</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">Event</span><span class="p">,</span> <span class="n">Grade</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROVEN_GRADES</span><span class="p">,</span> <span class="n">Event</span><span class="p">,</span> <span class="n">Grade</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"APPROVE_GRADES"</span><span class="p">,</span>
@@ -811,7 +811,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Grades forwarded by default: everything but a failed verification.</span>
 <span class="n">FORWARD_GRADES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">Grade</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="n">Grade</span><span class="o">.</span><span class="n">FORGED</span><span class="p">})</span>
 <span class="c1">#: Grades whose sender may approve tool use: the authenticated ones.</span>
-<span class="n">APPROVE_GRADES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="n">Grade</span><span class="o">.</span><span class="n">PLATFORM</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">DOMAIN</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">BOUND</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">CRYPTO</span><span class="p">})</span>
+<span class="n">APPROVE_GRADES</span> <span class="o">=</span> <span class="n">PROVEN_GRADES</span>
 <span class="c1">#: Where the channel server keeps its listen cursors, apart from ``correspond listen``'s.</span>
 <span class="n">CURSOR_KIND</span> <span class="o">=</span> <span class="s2">"channel-cursors"</span>
 <span class="c1">#: Seconds between polls, and how many delivery ids are remembered for deduplication.</span>

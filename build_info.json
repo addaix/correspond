@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T17:27:21Z",
+  "built_at": "2026-12-23T17:36:48Z",
   "package": {
     "name": "correspond",
-    "version": "0.0.113",
+    "version": "0.0.114",
     "display_name": "correspond",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "f6769554b4b78d7c715c0cd4525e2e7db5109219",
-    "short_commit": "f676955",
+    "commit": "0515237e9569cd94b98b7992f634de13f305f71c",
+    "short_commit": "0515237",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/correspond",
-    "commit_url": "https://github.com/addaix/correspond/commit/f6769554b4b78d7c715c0cd4525e2e7db5109219",
+    "commit_url": "https://github.com/addaix/correspond/commit/0515237e9569cd94b98b7992f634de13f305f71c",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/correspond",
-    "sha": "f6769554b4b78d7c715c0cd4525e2e7db5109219",
+    "sha": "0515237e9569cd94b98b7992f634de13f305f71c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51393339446",
-    "run_url": "https://github.com/addaix/correspond/actions/runs/51393339446",
+    "run_id": "51394605236",
+    "run_url": "https://github.com/addaix/correspond/actions/runs/51394605236",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,21 +55,19 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 45,
-    "objects_documented": 714
+    "modules_documented": 47,
+    "objects_documented": 755
   },
   "pypi": {
     "checked": true,
     "latest": "0.0.114",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout f6769554b4b78d7c715c0cd4525e2e7db5109219\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/correspond && cd correspond\ngit checkout 0515237e9569cd94b98b7992f634de13f305f71c\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.113) is behind the latest release on PyPI (0.0.114): `pip install correspond` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

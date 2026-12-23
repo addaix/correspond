@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-23 17:27 UTC** from commit f676955 on branch main, for **correspond 0.0.113** (from pyproject.toml).
+This documentation was built on **2026-12-23 17:36 UTC** from commit 0515237 on branch main, for **correspond 0.0.114** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.113) is behind the latest release on PyPI (0.0.114): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f6769554b4b78d7c715c0cd4525e2e7db5109219 |
+| Commit              | 0515237e9569cd94b98b7992f634de13f305f71c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51393339446                                                                   |
+| Run          | 51394605236                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f6769554b4b78d7c715c0cd4525e2e7db5109219 (in the history of the built commit) |
+| Event commit | 0515237e9569cd94b98b7992f634de13f305f71c (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.114, newer than the documented version (0.0.113).
+Latest release: 0.0.114, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout f6769554b4b78d7c715c0cd4525e2e7db5109219
+git checkout 0515237e9569cd94b98b7992f634de13f305f71c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

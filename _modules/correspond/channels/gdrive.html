@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -716,8 +716,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">A message often says "uploaded, it's the one dated Tuesday" about a file that is not</span>
 <span class="sd">attached to it: the folder is the payload and the message is the notification. This</span>
-<span class="sd">channel lets one facade read both ends. It reads, and does nothing else: no listening, no</span>
-<span class="sd">writing.</span>
+<span class="sd">channel lets one facade read both ends. It reads and listens; it never writes.</span>
 
 <span class="sd">Reference: ``gdrive:&lt;folder id&gt;`` (a folder's URL, ``https://drive.google.com/drive/folders/&lt;id&gt;``,</span>
 <span class="sd">is accepted and normalised to its id).</span>
@@ -730,6 +729,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">with "the file modified on Tuesday". A Google Docs, Sheets or Slides file has no bytes of its</span>
 <span class="sd">own; its attachment says so when fetched.</span>
 
+<span class="sd">``listen`` lists the folder and compares it with the last listing, which the cursor holds</span>
+<span class="sd">(one short fingerprint per file). So it also sees what a modification time cannot show: a</span>
+<span class="sd">file moved in or uploaded with its old date (``message.created``), a rename</span>
+<span class="sd">(``message.updated``), and a file trashed or moved out (``message.deleted``). A first listen</span>
+<span class="sd">reports what was modified in the last day. Drive can push too (``changes.watch``), but only</span>
+<span class="sd">to a public HTTPS address, on a channel that ends within a week, and without saying what</span>
+<span class="sd">changed, so a listing would follow anyway (:mod:`correspond.listening`). The author is who</span>
+<span class="sd">last changed the file, not who made it: do not let a rule trust a file because of its author.</span>
+
 <span class="sd">Credentials are the host's: a service-account key file named by ``service_account_file``,</span>
 <span class="sd">used with the read-only Drive scope (share the folder with the account's ``client_email``),</span>
 <span class="sd">or an authenticated PyDrive2 ``GoogleDrive`` passed as ``drive=``. Needs the ``gdrive``</span>
@@ -741,11 +749,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -754,6 +764,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">InvalidRef</span><span class="p">,</span>
     <span class="n">MissingRequirement</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.listening</span><span class="w"> </span><span class="kn">import</span> <span class="n">built</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Attachment</span><span class="p">,</span>
     <span class="n">Audience</span><span class="p">,</span>
@@ -761,6 +772,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">Capabilities</span><span class="p">,</span>
     <span class="n">ChannelIdentity</span><span class="p">,</span>
     <span class="n">ConversationRef</span><span class="p">,</span>
+    <span class="n">Event</span><span class="p">,</span>
     <span class="n">Grade</span><span class="p">,</span>
     <span class="n">HistoryDepth</span><span class="p">,</span>
     <span class="n">Message</span><span class="p">,</span>
@@ -768,7 +780,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">Support</span><span class="p">,</span>
     <span class="n">parse_time</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">window</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">value</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"GoogleDrive"</span><span class="p">,</span> <span class="s2">"READONLY_SCOPE"</span><span class="p">]</span>
@@ -784,6 +796,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">SHORTCUT_MIME</span> <span class="o">=</span> <span class="s2">"application/vnd.google-apps.shortcut"</span>
 <span class="c1">#: Google-native files (Docs, Sheets, Slides...) have no bytes of their own to download.</span>
 <span class="n">NATIVE_MIME_PREFIX</span> <span class="o">=</span> <span class="s2">"application/vnd.google-apps."</span>
+<span class="c1">#: How far back a first listen reports.</span>
+<span class="n">LISTEN_LOOKBACK</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="c1">#: How deep ``read`` follows subfolders.</span>
 <span class="n">MAX_DEPTH</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="c1">#: The Drive API's HTTP codes, as correspond's error kinds.</span>
@@ -893,10 +907,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">capabilities</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Capabilities</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Read a folder's files, and nothing else."""</span>
+<span class="w">        </span><span class="sd">"""Read a folder's files, and say what changed in it."""</span>
         <span class="k">return</span> <span class="n">Capabilities</span><span class="p">(</span>
             <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
             <span class="n">read</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
+            <span class="n">listen</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
+            <span class="n">listen_modes</span><span class="o">=</span><span class="n">built</span><span class="p">(</span><span class="n">NAME</span><span class="p">),</span>
             <span class="n">audience</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">PARTIAL</span><span class="p">,</span>
             <span class="n">history_depth</span><span class="o">=</span><span class="n">HistoryDepth</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">grades</span><span class="o">=</span><span class="p">(</span><span class="n">Grade</span><span class="o">.</span><span class="n">PLATFORM</span><span class="p">,),</span>
@@ -908,11 +924,13 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"md5"</span><span class="p">,</span>
                 <span class="s2">"google_native"</span><span class="p">,</span>
                 <span class="s2">"shortcut"</span><span class="p">,</span>
+                <span class="s2">"version"</span><span class="p">,</span>
             <span class="p">),</span>
             <span class="n">notes</span><span class="o">=</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"read lists the folder and its subfolders (up to </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_depth</span><span class="si">}</span><span class="s2"> deep): one message per file, its text the path in the folder (native path_parts keeps a title holding /), sent_at its last modification, the file as its attachment; a file in several of these folders is listed once"</span><span class="p">,</span>
                 <span class="s2">"a shortcut is read as the file it points to (native shortcut: true); a shortcut to a folder is followed like a subfolder"</span><span class="p">,</span>
-                <span class="s2">"only what is in the folder now: a file deleted or moved out is gone, and a file's earlier versions are not read"</span><span class="p">,</span>
+                <span class="s2">"listen compares the folder with the last listing, kept in the cursor: a file added (whatever its date), changed, renamed, and one trashed or moved out (message.deleted); a file changed twice between two listens is reported once"</span><span class="p">,</span>
+                <span class="s2">"read sees only what is in the folder now: a file deleted or moved out is gone, and a file's earlier versions are not read"</span><span class="p">,</span>
                 <span class="s2">"a Google Docs, Sheets or Slides file has no bytes of its own: its attachment refuses to download (export is not supported)"</span><span class="p">,</span>
                 <span class="s2">"read only: correspond asks for the drive.readonly scope and never writes to Drive"</span><span class="p">,</span>
                 <span class="s2">"audience is the folder's sharing: anyone (with the link) is public, a domain is org, otherwise the people it is shared with; never complete (a group's members and a shared drive's members are not listed, and Drive may cut the sharing list); an account that may not list the sharing gets public, defaulted"</span><span class="p">,</span>
@@ -1017,7 +1035,14 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""``(path parts in the folder, Drive file resource)`` for every file, depth first, each file once."""</span>
         <span class="n">seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span> <span class="k">if</span> <span class="n">seen</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seen</span>
-        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_list</span><span class="p">(</span><span class="n">folder_id</span><span class="p">,</span> <span class="n">since</span><span class="p">):</span>
+        <span class="c1"># in a fixed order, shortcuts last: a file reachable by two paths keeps the same one</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_list</span><span class="p">(</span><span class="n">folder_id</span><span class="p">,</span> <span class="n">since</span><span class="p">),</span>
+            <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mimeType"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".shortcut"</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span>
+            <span class="p">),</span>
+        <span class="p">):</span>
             <span class="n">here</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">parts</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
             <span class="n">mime</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mimeType"</span><span class="p">)</span>
             <span class="n">target</span> <span class="o">=</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shortcutDetails"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
@@ -1107,6 +1132,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"md5"</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">shortcut</span> <span class="k">else</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"md5Checksum"</span><span class="p">),</span>
                 <span class="s2">"google_native"</span><span class="p">:</span> <span class="n">native</span><span class="p">,</span>
                 <span class="s2">"shortcut"</span><span class="p">:</span> <span class="n">shortcut</span><span class="p">,</span>
+                <span class="c1"># what tells two states of a file apart when its name and size do not</span>
+                <span class="s2">"version"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"modifiedDate"</span><span class="p">),</span>
             <span class="p">},</span>
         <span class="p">)</span>
 
@@ -1125,8 +1152,110 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">parts</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_items</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">)</span>
         <span class="p">]</span>
         <span class="k">return</span> <span class="n">window</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span></div>
+
+
+    <span class="c1"># ---------------------------------------------------------------- listening</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_folder</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""An error unless the folder itself can still be seen and is not in the trash."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">folder</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">drive</span><span class="o">.</span><span class="n">CreateFile</span><span class="p">({</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">folder_id</span><span class="p">})</span>
+            <span class="n">folder</span><span class="o">.</span><span class="n">FetchMetadata</span><span class="p">(</span><span class="n">fields</span><span class="o">=</span><span class="s2">"id,labels"</span><span class="p">)</span>
+            <span class="n">trashed</span> <span class="o">=</span> <span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"trashed"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Google Drive no longer shows the folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">),</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+        <span class="k">if</span> <span class="n">trashed</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"the Google Drive folder </span><span class="si">{</span><span class="n">folder_id</span><span class="si">}</span><span class="s2"> is in the trash"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"not_found"</span>
+            <span class="p">)</span>
+
+<div class="viewcode-block" id="GoogleDrive.poll">
+<a class="viewcode-back" href="../../../_autosummary/correspond.channels.gdrive.html#correspond.channels.gdrive.GoogleDrive.poll">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""What changed in the folder since the listing ``cursor`` holds; a first poll reports the last day's modifications.</span>
+
+<span class="sd">        The cursor moves only once every event was handed over, to a listing that leaves</span>
+<span class="sd">        out what ``limit`` held back, so the next poll reports the rest. Files are reported</span>
+<span class="sd">        gone only while the folder itself can still be seen; those of a subfolder that is no</span>
+<span class="sd">        longer shared are.</span>
+<span class="sd">        """</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="n">_snapshot</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
+        <span class="n">cutoff</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span>
+        <span class="n">after</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">known</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">known</span><span class="p">)</span>
+        <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Message</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">parts</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_items</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">):</span>
+            <span class="n">message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">parts</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">message</span>
+        <span class="n">events</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Event</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">full</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">limit</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">events</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">limit</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">file_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mark</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">Event</span><span class="p">(</span>
+                    <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+                    <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span>
+                    <span class="n">delivery_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">NAME</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">file_id</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">mark</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">message</span><span class="o">=</span><span class="n">message</span><span class="p">,</span>
+                    <span class="n">payload</span><span class="o">=</span><span class="p">{</span><span class="s2">"message_id"</span><span class="p">:</span> <span class="n">file_id</span><span class="p">,</span> <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">},</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">sent_at</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">id</span><span class="p">)):</span>
+            <span class="n">mark</span> <span class="o">=</span> <span class="n">_fingerprint</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+            <span class="n">earlier</span> <span class="o">=</span> <span class="n">after</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">earlier</span> <span class="o">==</span> <span class="n">mark</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">old_news</span> <span class="o">=</span> <span class="n">known</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">message</span><span class="o">.</span><span class="n">sent_at</span> <span class="o">&lt;</span> <span class="n">cutoff</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">old_news</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">full</span><span class="p">():</span>
+                    <span class="c1"># held back: unknown, or known as it was, so the next poll reports it</span>
+                    <span class="k">continue</span>
+                <span class="n">kind</span> <span class="o">=</span> <span class="s2">"message.created"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">earlier</span> <span class="k">else</span> <span class="s2">"message.updated"</span>
+                <span class="n">report</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">mark</span><span class="p">,</span> <span class="n">message</span><span class="p">)</span>
+            <span class="n">after</span><span class="p">[</span><span class="n">message</span><span class="o">.</span><span class="n">id</span><span class="p">]</span> <span class="o">=</span> <span class="n">mark</span>
+        <span class="n">gone</span> <span class="o">=</span> <span class="p">[</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">after</span> <span class="k">if</span> <span class="n">f</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">found</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">gone</span><span class="p">:</span>  <span class="c1"># a folder no longer shared lists as empty: that is no deletion</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_folder</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">file_id</span> <span class="ow">in</span> <span class="n">gone</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">full</span><span class="p">():</span>
+                <span class="k">break</span>
+            <span class="n">report</span><span class="p">(</span><span class="s2">"message.deleted"</span><span class="p">,</span> <span class="n">file_id</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"gone-</span><span class="si">{</span><span class="n">after</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">file_id</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span>
+            <span class="n">events</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"v"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">:</span> <span class="n">after</span><span class="p">},</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">","</span><span class="p">,</span> <span class="s2">":"</span><span class="p">))</span>
+        <span class="p">)</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fingerprint</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A short mark of a file's state: its modification time and its path in the folder."""</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'version'</span><span class="p">)</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">12</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_snapshot</span><span class="p">(</span><span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The listing a cursor holds (file id to fingerprint), or ``None`` for a first poll.</span>
+
+<span class="sd">    &gt;&gt;&gt; _snapshot('{"v":1,"files":{"f1":"abc"}}'), _snapshot(None)</span>
+<span class="sd">    ({'f1': 'abc'}, None)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cursor</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">files</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">cursor</span><span class="p">)[</span><span class="s2">"files"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">files</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+            <span class="s2">"a gdrive cursor is the listing a listen stored; delete it to start again"</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 </pre></div>
 
                 </article>

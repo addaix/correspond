@@ -95,6 +95,7 @@
    drafts
    errors
    idempotency
+   listening
    mcp
    model
    notify
@@ -102,6 +103,7 @@
    outbound
    policies
    promises
+   reactions
    registry
    render
    routing

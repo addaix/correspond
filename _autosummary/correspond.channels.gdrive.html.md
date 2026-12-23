@@ -4,8 +4,7 @@ Google Drive: a shared folder, read only, where files that a conversation announ
 
 A message often says “uploaded, it’s the one dated Tuesday” about a file that is not
 attached to it: the folder is the payload and the message is the notification. This
-channel lets one facade read both ends. It reads, and does nothing else: no listening, no
-writing.
+channel lets one facade read both ends. It reads and listens; it never writes.
 
 Reference: `gdrive:<folder id>` (a folder’s URL, `https://drive.google.com/drive/folders/<id>`,
 is accepted and normalised to its id).
@@ -17,6 +16,15 @@ the author Drive’s last modifying user, and the file itself the message’s on
 `limit` mean what they mean everywhere, and “the file Ada mentioned on Tuesday” lines up
 with “the file modified on Tuesday”. A Google Docs, Sheets or Slides file has no bytes of its
 own; its attachment says so when fetched.
+
+`listen` lists the folder and compares it with the last listing, which the cursor holds
+(one short fingerprint per file). So it also sees what a modification time cannot show: a
+file moved in or uploaded with its old date (`message.created`), a rename
+(`message.updated`), and a file trashed or moved out (`message.deleted`). A first listen
+reports what was modified in the last day. Drive can push too (`changes.watch`), but only
+to a public HTTPS address, on a channel that ends within a week, and without saying what
+changed, so a listing would follow anyway ([`correspond.listening`](correspond.listening.html.md#module-correspond.listening)). The author is who
+last changed the file, not who made it: do not let a rule trust a file because of its author.
 
 Credentials are the host’s: a service-account key file named by `service_account_file`,
 used with the read-only Drive scope (share the folder with the account’s `client_email`),
@@ -57,7 +65,7 @@ members are not listed. Anyone who can read a file can download and keep a copy.
 
 #### *property* capabilities *: [Capabilities](correspond.model.html.md#correspond.model.Capabilities)*
 
-Read a folder’s files, and nothing else.
+Read a folder’s files, and say what changed in it.
 
 #### *property* drive *: [Any](https://docs.python.org/3/library/typing.html#typing.Any)*
 
@@ -72,6 +80,15 @@ A folder id, or a folder URL normalised to its id.
 
 * **Return type:**
   [`ConversationRef`](correspond.model.html.md#correspond.model.ConversationRef)
+
+#### poll(ref, `*`, cursor=None, limit=None)
+
+What changed in the folder since the listing `cursor` holds; a first poll reports the last day’s modifications.
+
+The cursor moves only once every event was handed over, to a listing that leaves
+out what `limit` held back, so the next poll reports the rest. Files are reported
+gone only while the folder itself can still be seen; those of a subfolder that is no
+longer shared are.
 
 #### read(ref, `*`, since=None, limit=None)
 

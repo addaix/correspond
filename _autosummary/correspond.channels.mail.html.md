@@ -63,10 +63,10 @@ sender (not every server strips those), so a result recorded lower down fails sa
 
 ### Classes
 
-| [`Email`](#correspond.channels.mail.Email)(\*[, imap, smtp, run, http, clock])   | A mailbox over IMAP and SMTP.   |
-|----------------------------------------------------------------------------------------------|---------------------------------|
+| [`Email`](#correspond.channels.mail.Email)(\*[, imap, smtp, run, http, clock, ...])   | A mailbox over IMAP and SMTP.   |
+|---------------------------------------------------------------------------------------------------|---------------------------------|
 
-### *class* correspond.channels.mail.Email(\*, imap=None, smtp=None, run=<function run>, http=<function urllib_http>, clock=<built-in function time>)
+### *class* correspond.channels.mail.Email(\*, imap=None, smtp=None, run=<function run>, http=<function urllib_http>, clock=<built-in function time>, monotonic=<built-in function monotonic>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -115,6 +115,10 @@ there, or unknown). Never raises: the message already went out.
 #### poll(ref, `*`, cursor=None, limit=None)
 
 New messages since `cursor` (`<uidvalidity>:<uid>`); a first poll, or a changed UIDVALIDITY, looks back a day.
+
+With `delivery = idle`, a resumed poll that finds nothing waits on IMAP IDLE for
+the server to announce mail, then looks once more. A sync (`ops.one_run()`)
+does not wait: it holds the lock every other subscription’s sync needs.
 
 #### prepare(ref, draft)
 

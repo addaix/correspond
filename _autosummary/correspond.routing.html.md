@@ -45,6 +45,7 @@ True
 | [`check_binding`](#correspond.routing.check_binding)(pattern, \*[, registry])       | What would make a binding never match, found when bindings are loaded instead of by messages quietly going unrouted. |
 | [`metadata_rule`](#correspond.routing.metadata_rule)(target, \*[, name])            | A rule sending messages to `target` when every `field=glob` condition holds.                                         |
 | [`route`](#correspond.routing.route)(message, \*[, bindings, threads, ...]) | Run the chain (bindings, thread continuity, metadata rules, classifier) and return the first decision, or `None`.    |
+| [`split_grades`](#correspond.routing.split_grades)(pattern)                        | `pattern` without its `grade` conditions, and their globs.                                                           |
 
 ### Classes
 
@@ -126,3 +127,15 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 
 * **Return type:**
   [`RouteDecision`](#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.routing.split_grades(pattern)
+
+`pattern` without its `grade` conditions, and their globs.
+
+```pycon
+>>> split_grades("github:example/app?author=github:ada&grade=claimed")
+('github:example/app?author=github:ada', ['claimed'])
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

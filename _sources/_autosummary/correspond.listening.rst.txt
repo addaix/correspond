@@ -1,0 +1,25 @@
+correspond.listening
+====================
+
+.. automodule:: correspond.listening
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ROUTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      built
+      describe
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ListenRoute
+   

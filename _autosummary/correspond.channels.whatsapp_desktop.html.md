@@ -26,6 +26,11 @@ out unless the `system` setting is true. Media come as attachments whose `ref` i
 `whatsapp-desktop-media:<path inside the app's media folder>` (never an absolute path, which
 would name the home folder), read in place only when asked for, never copied.
 
+Permission: macOS shows a window (”… would like to access data from other apps”) the first
+time a program opens this folder. Only a person at a terminal is ever shown it: any other run
+(a schedule, an agent, a server) needs Full Disk Access beforehand, and without it is refused
+here before the folder is touched (`may_open()`).
+
 Times: Core Data counts seconds from 2001-01-01 UTC (`APPLE_EPOCH`).
 
 The schema was read from a current store; WhatsApp-Chat-Exporter

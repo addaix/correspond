@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -762,6 +762,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"check_binding"</span><span class="p">,</span>
     <span class="s2">"metadata_rule"</span><span class="p">,</span>
     <span class="s2">"route"</span><span class="p">,</span>
+    <span class="s2">"split_grades"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: The order the chain runs in.</span>
@@ -817,6 +818,22 @@ window.runMermaid = runMermaid;</script>
             <span class="n">field</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">glob</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
             <span class="n">pairs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">unquote</span><span class="p">(</span><span class="n">field</span><span class="p">),</span> <span class="n">unquote</span><span class="p">(</span><span class="n">glob</span><span class="p">)))</span>
     <span class="k">return</span> <span class="n">pairs</span>
+
+
+<div class="viewcode-block" id="split_grades">
+<a class="viewcode-back" href="../../_autosummary/correspond.routing.html#correspond.split_grades">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_grades</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``pattern`` without its ``grade`` conditions, and their globs.</span>
+
+<span class="sd">    &gt;&gt;&gt; split_grades("github:example/app?author=github:ada&amp;grade=claimed")</span>
+<span class="sd">    ('github:example/app?author=github:ada', ['claimed'])</span>
+<span class="sd">    """</span>
+    <span class="n">place</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">query</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"?"</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">query</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"&amp;"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="p">]</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">_conditions</span><span class="p">(</span><span class="n">p</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"grade"</span><span class="p">]</span>
+    <span class="n">grades</span> <span class="o">=</span> <span class="p">[</span><span class="n">_conditions</span><span class="p">(</span><span class="n">p</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">place</span> <span class="o">+</span> <span class="p">(</span><span class="s2">"?"</span> <span class="o">+</span> <span class="s2">"&amp;"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="k">if</span> <span class="n">rest</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span> <span class="n">grades</span></div>
+
 
 
 <div class="viewcode-block" id="binding_matches">

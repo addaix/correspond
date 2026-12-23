@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -789,6 +789,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">media_type</span> <span class="k">as</span> <span class="n">_media_type</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">ChannelError</span><span class="p">,</span> <span class="n">InvalidRef</span><span class="p">,</span> <span class="n">NotSupported</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_hash</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.listening</span><span class="w"> </span><span class="kn">import</span> <span class="n">built</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.model</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">Account</span><span class="p">,</span>
     <span class="n">Attachment</span><span class="p">,</span>
@@ -807,7 +808,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">Support</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.notify</span><span class="w"> </span><span class="kn">import</span> <span class="n">with_copies</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_scope</span><span class="p">,</span> <span class="n">window</span><span class="p">,</span> <span class="n">with_final_cursor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">require</span><span class="p">,</span> <span class="n">value</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"LIST_LOCAL_PARTS"</span><span class="p">,</span> <span class="s2">"Email"</span><span class="p">,</span> <span class="s2">"authenticity"</span><span class="p">]</span>
@@ -851,6 +852,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">FETCH_BATCH</span> <span class="o">=</span> <span class="mi">50</span>
 <span class="n">DEFAULT_READ_LIMIT</span> <span class="o">=</span> <span class="mi">50</span>
 <span class="n">LISTEN_LOOKBACK</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="c1">#: With ``delivery = idle``: how long a listen waits by default, and at most (RFC 2177: re-issue IDLE every 29 minutes).</span>
+<span class="n">DEFAULT_IDLE_WAIT_S</span><span class="p">,</span> <span class="n">MAX_IDLE_WAIT_S</span> <span class="o">=</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">29</span> <span class="o">*</span> <span class="mi">60</span>
 <span class="c1">#: How many messages in Sent, newest first, ``read_drafts`` looks at for the fallback match of a draft.</span>
 <span class="n">FALLBACK_SCAN</span> <span class="o">=</span> <span class="mi">200</span>
 <span class="n">TIMEOUT_S</span> <span class="o">=</span> <span class="mi">60</span>
@@ -1126,6 +1129,60 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
 
 
+<span class="c1">#: A DMARC clause that ended up inside a comment or a quoted value.</span>
+<span class="n">_HIDDEN_CLAUSE_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">";\s*dmarc\s*[=/]"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_dmarc</span><span class="p">(</span><span class="n">results</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(result, header.from)`` of the one DMARC clause of an Authentication-Results value (RFC 8601).</span>
+
+<span class="sd">    The header repeats words the sender chose (the envelope address, a DKIM identity), so</span>
+<span class="sd">    only a clause that *begins* with ``dmarc=`` counts, outside comments. Anything a sender</span>
+<span class="sd">    could use to end a value early (a stray quote or backslash, brackets that do not match, a</span>
+<span class="sd">    second DMARC clause, a whole one inside a comment or quotes) makes the answer ``("unclear", "")``.</span>
+
+<span class="sd">    &gt;&gt;&gt; _dmarc("mx.example.net; spf=pass (ok) smtp.mailfrom=a@example.org; dmarc=pass (p=NONE) header.from=example.org")</span>
+<span class="sd">    ('pass', 'example.org')</span>
+<span class="sd">    &gt;&gt;&gt; _dmarc("mx.example.net; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail header.from=example.org")</span>
+<span class="sd">    ('fail', 'example.org')</span>
+<span class="sd">    """</span>
+    <span class="n">plain</span><span class="p">,</span> <span class="n">hidden</span><span class="p">,</span> <span class="n">depth</span><span class="p">,</span> <span class="n">quoted</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">char</span> <span class="o">==</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">char</span> <span class="o">==</span> <span class="s1">'"'</span> <span class="ow">and</span> <span class="n">depth</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">char</span> <span class="o">==</span> <span class="s2">")"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">depth</span> <span class="ow">or</span> <span class="n">quoted</span><span class="p">))</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"unclear"</span><span class="p">,</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">depth</span> <span class="ow">or</span> <span class="n">quoted</span><span class="p">:</span>
+            <span class="n">hidden</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">char</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">char</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+            <span class="n">quoted</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">quoted</span>
+        <span class="k">elif</span> <span class="n">quoted</span><span class="p">:</span>  <span class="c1"># nothing in a quoted value ends it, or looks like a clause</span>
+            <span class="n">plain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"_"</span> <span class="k">if</span> <span class="n">char</span> <span class="ow">in</span> <span class="s2">" ;=()"</span> <span class="k">else</span> <span class="n">char</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">char</span> <span class="ow">in</span> <span class="s2">"()"</span><span class="p">:</span>
+            <span class="n">depth</span> <span class="o">+=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">char</span> <span class="o">==</span> <span class="s2">"("</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+            <span class="n">plain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">plain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span> <span class="k">if</span> <span class="n">depth</span> <span class="k">else</span> <span class="n">char</span><span class="p">)</span>
+    <span class="c1"># (Gmail repeats a forwarder's "dmarc=pass" in a comment; a whole clause hidden is another matter)</span>
+    <span class="k">if</span> <span class="n">depth</span> <span class="ow">or</span> <span class="n">quoted</span> <span class="ow">or</span> <span class="n">_HIDDEN_CLAUSE_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">hidden</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="s2">"unclear"</span><span class="p">,</span> <span class="s2">""</span>
+    <span class="n">clauses</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plain</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]]</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">clauses</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">and</span> <span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"dmarc="</span><span class="p">,</span> <span class="s2">"dmarc/"</span><span class="p">))]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"none"</span><span class="p">,</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"unclear"</span><span class="p">,</span> <span class="s2">""</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="n">domains</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">w</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span>
+        <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"header.from="</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="n">domains</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">domains</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+
+
 <div class="viewcode-block" id="authenticity">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.authenticity">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">authenticity</span><span class="p">(</span>
@@ -1153,11 +1210,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"the topmost Authentication-Results header is not from a trusted server"</span><span class="p">,</span>
             <span class="p">},</span>
         <span class="p">)</span>
-    <span class="n">dmarc</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bdmarc=([a-z]+)"</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
-    <span class="n">header_from</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\bheader\.from=</span><span class="se">\"</span><span class="s2">?([^\s;</span><span class="se">\"</span><span class="s2">]+)"</span><span class="p">,</span> <span class="n">top</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
+    <span class="n">dmarc</span><span class="p">,</span> <span class="n">header_from</span> <span class="o">=</span> <span class="n">_dmarc</span><span class="p">(</span><span class="n">top</span><span class="p">)</span>
     <span class="n">domain</span> <span class="o">=</span> <span class="n">senders</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">senders</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
-    <span class="n">evidence</span><span class="p">[</span><span class="s2">"dmarc"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dmarc</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">dmarc</span> <span class="k">else</span> <span class="s2">"none"</span>
-    <span class="n">evidence</span><span class="p">[</span><span class="s2">"header_from"</span><span class="p">]</span> <span class="o">=</span> <span class="n">header_from</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="n">header_from</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">evidence</span><span class="p">[</span><span class="s2">"dmarc"</span><span class="p">],</span> <span class="n">evidence</span><span class="p">[</span><span class="s2">"header_from"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dmarc</span><span class="p">,</span> <span class="n">header_from</span>
     <span class="k">if</span> <span class="n">domain</span> <span class="ow">and</span> <span class="n">evidence</span><span class="p">[</span><span class="s2">"dmarc"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"pass"</span> <span class="ow">and</span> <span class="n">evidence</span><span class="p">[</span><span class="s2">"header_from"</span><span class="p">]</span> <span class="o">==</span> <span class="n">domain</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Authenticity</span><span class="p">(</span><span class="n">grade</span><span class="o">=</span><span class="n">Grade</span><span class="o">.</span><span class="n">DOMAIN</span><span class="p">,</span> <span class="n">evidence</span><span class="o">=</span><span class="n">evidence</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Authenticity</span><span class="p">(</span>
@@ -1310,8 +1365,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
         <span class="n">http</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">urllib_http</span><span class="p">,</span>
         <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">,</span>
+        <span class="n">monotonic</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">run</span> <span class="o">=</span> <span class="n">run</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">monotonic</span> <span class="o">=</span> <span class="n">monotonic</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span> <span class="o">=</span> <span class="n">http</span><span class="p">,</span> <span class="n">clock</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span><span class="p">:</span> <span class="n">TokenSource</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_imap_factory</span> <span class="o">=</span> <span class="n">imap</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connect_imap</span>
@@ -1334,7 +1391,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">upload</span><span class="o">=</span><span class="n">Support</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
             <span class="n">max_attachments</span><span class="o">=</span><span class="n">MAX_ATTACHMENTS</span><span class="p">,</span>
             <span class="n">history_depth</span><span class="o">=</span><span class="n">HistoryDepth</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
-            <span class="n">listen_modes</span><span class="o">=</span><span class="p">(</span><span class="s2">"poll"</span><span class="p">,),</span>
+            <span class="n">listen_modes</span><span class="o">=</span><span class="n">built</span><span class="p">(</span><span class="s2">"email"</span><span class="p">),</span>
             <span class="n">grades</span><span class="o">=</span><span class="p">(</span><span class="n">Grade</span><span class="o">.</span><span class="n">DOMAIN</span><span class="p">,</span> <span class="n">Grade</span><span class="o">.</span><span class="n">CLAIMED</span><span class="p">),</span>
             <span class="n">formats</span><span class="o">=</span><span class="p">(</span><span class="s2">"plain"</span><span class="p">,</span> <span class="s2">"html"</span><span class="p">),</span>
             <span class="n">max_upload_bytes</span><span class="o">=</span><span class="n">MAX_ATTACHMENT_BYTES</span><span class="p">,</span>
@@ -1358,7 +1415,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"a reference with ? or &amp; must be quoted on a command line"</span><span class="p">,</span>
                 <span class="s2">"?gmail=&lt;search&gt; adds Gmail's search syntax (X-GM-RAW) on a server advertising X-GM-EXT-1 (one CAPABILITY call to check), NotSupported elsewhere; + is a space, as in Gmail's addresses; it narrows ?folder= and ?from=, and the exact From check still applies"</span><span class="p">,</span>
                 <span class="s2">"listen with ?gmail= delivers a message only if it matches when the listen first passes it: a search whose answer changes over time (is:starred, a label added later, is:unread) misses mail that comes to match after newer mail moved the cursor on"</span><span class="p">,</span>
-                <span class="s2">"listen polls by UID; IMAP IDLE is not used"</span><span class="p">,</span>
+                <span class="s2">"listen polls by UID; with delivery = idle, a listen that finds nothing new then waits up to listen_wait_s seconds on IMAP IDLE (a second connection, NotSupported where the server does not advertise it) and polls again when the server announces mail; `sync` never waits"</span><span class="p">,</span>
                 <span class="s2">"upload emails the file to the address as an attachment, its name as the subject (up to 18 MB, about 25 MB once encoded; a server may take less); a send carries the draft's attachments the same way"</span><span class="p">,</span>
                 <span class="s2">"priority sets Importance and X-Priority, which mail clients may ignore"</span><span class="p">,</span>
                 <span class="s2">"native html is the HTML part when plain text won as the body (an HTML body is in body only); inline_images lists the image parts that carry a Content-ID, as {cid, size}, which the outbound rulebook reads for a pasted screenshot; list_id, list_unsubscribe and list_post are the List-* headers when present"</span><span class="p">,</span>
@@ -1773,7 +1830,94 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">poll</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">"""New messages since ``cursor`` (``&lt;uidvalidity&gt;:&lt;uid&gt;``); a first poll, or a changed UIDVALIDITY, looks back a day."""</span>
+<span class="w">        </span><span class="sd">"""New messages since ``cursor`` (``&lt;uidvalidity&gt;:&lt;uid&gt;``); a first poll, or a changed UIDVALIDITY, looks back a day.</span>
+
+<span class="sd">        With ``delivery = idle``, a resumed poll that finds nothing waits on IMAP IDLE for</span>
+<span class="sd">        the server to announce mail, then looks once more. A sync (:func:`ops.one_run`)</span>
+<span class="sd">        does not wait: it holds the lock every other subscription's sync needs.</span>
+<span class="sd">        """</span>
+        <span class="n">waits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_idles</span><span class="p">()</span> <span class="ow">and</span> <span class="n">run_scope</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">,</span> <span class="n">uidnext</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_look</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">cursor</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">waits</span> <span class="ow">and</span> <span class="n">cursor</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">events</span> <span class="ow">and</span> <span class="n">uidnext</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_for_mail</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">uidnext</span><span class="p">):</span>
+                <span class="n">seen</span> <span class="o">=</span> <span class="n">final</span> <span class="ow">or</span> <span class="n">cursor</span>
+                <span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_look</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">seen</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+                <span class="n">final</span> <span class="o">=</span> <span class="n">final</span> <span class="ow">or</span> <span class="n">seen</span>
+        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_idles</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether ``delivery`` is ``idle`` rather than ``poll`` (the default)."""</span>
+        <span class="n">delivery</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"delivery"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"poll"</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">delivery</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"poll"</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"email delivery is poll or idle, not </span><span class="si">{</span><span class="n">delivery</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">delivery</span> <span class="o">==</span> <span class="s2">"idle"</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_wait_for_mail</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">uidnext</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Wait on IMAP IDLE (RFC 2177) until the folder may hold a UID from ``uidnext`` on, or the window ends.</span>
+
+<span class="sd">        On a connection of its own, dropped afterwards: a read that timed out leaves</span>
+<span class="sd">        ``imaplib``'s buffered reader unusable, so there is nothing to resume with ``DONE``.</span>
+<span class="sd">        """</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">value</span><span class="p">(</span><span class="n">NAME</span><span class="p">,</span> <span class="s2">"listen_wait_s"</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="n">keychain</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">wait</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="n">DEFAULT_IDLE_WAIT_S</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="n">wait</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">wait</span> <span class="o">&lt;=</span> <span class="n">MAX_IDLE_WAIT_S</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"email listen_wait_s is a number of seconds up to </span><span class="si">{</span><span class="n">MAX_IDLE_WAIT_S</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">folder</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">(</span><span class="n">_scope</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">))</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_imap</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">listed</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">capability</span><span class="p">()</span>
+            <span class="k">if</span> <span class="sa">b</span><span class="s2">"IDLE"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="sa">b</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">listed</span> <span class="k">if</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="n">NotSupported</span><span class="p">(</span>
+                    <span class="s2">"idle"</span><span class="p">,</span>
+                    <span class="n">NAME</span><span class="p">,</span>
+                    <span class="n">alternatives</span><span class="o">=</span><span class="p">(</span><span class="s2">"delivery = poll: this server has no IDLE"</span><span class="p">,),</span>
+                <span class="p">)</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">now_next</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_select</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">folder</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">now_next</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now_next</span> <span class="o">&gt;</span> <span class="n">uidnext</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># it arrived between the poll and this connection</span>
+            <span class="n">deadline</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">conn</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="sa">b</span><span class="s2">"idle1 IDLE</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
+                <span class="k">while</span> <span class="p">(</span><span class="n">left</span> <span class="o">:=</span> <span class="n">deadline</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">monotonic</span><span class="p">())</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">conn</span><span class="o">.</span><span class="n">sock</span><span class="o">.</span><span class="n">settimeout</span><span class="p">(</span><span class="n">left</span><span class="p">)</span>
+                    <span class="n">line</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">readline</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                            <span class="s2">"the IMAP server closed the connection while idling"</span><span class="p">,</span>
+                            <span class="n">kind</span><span class="o">=</span><span class="s2">"network"</span><span class="p">,</span>
+                            <span class="n">retryable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                        <span class="p">)</span>
+                    <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">"IDLE1 "</span><span class="p">):</span>  <span class="c1"># NO or BAD: it will not idle here</span>
+                        <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">"the IMAP server refused IDLE: </span><span class="si">{</span><span class="n">line</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span>
+                        <span class="p">)</span>
+                    <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">"* "</span><span class="p">)</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">" EXISTS"</span><span class="p">):</span>
+                        <span class="k">return</span> <span class="kc">True</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">except</span> <span class="ne">TimeoutError</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>  <span class="c1"># not a LOGOUT: its answer could not be read on this connection</span>
+                    <span class="n">conn</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">):</span>
+                    <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_look</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Event</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""One look at the folder: the events since ``cursor``, where to resume, and the folder's UIDNEXT."""</span>
         <span class="n">scope</span> <span class="o">=</span> <span class="n">_scope</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
         <span class="n">folder</span><span class="p">,</span> <span class="n">user</span><span class="p">,</span> <span class="n">trusted</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_context</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
         <span class="n">seen_validity</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">seen_uid</span> <span class="o">=</span> <span class="p">(</span><span class="n">cursor</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
@@ -1822,8 +1966,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">final</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">validity</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">uids</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="n">resume</span> <span class="ow">and</span> <span class="n">uidnext</span><span class="p">:</span>
             <span class="n">final</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">validity</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">uidnext</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span>
-        <span class="k">return</span> <span class="n">with_final_cursor</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">)</span></div>
-
+        <span class="k">return</span> <span class="n">events</span><span class="p">,</span> <span class="n">final</span><span class="p">,</span> <span class="n">uidnext</span>
 
 <div class="viewcode-block" id="Email.audience">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email.audience">[docs]</a>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../_static/documentation_options.js?v=3893778a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.listening.html">correspond.listening</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
@@ -356,6 +357,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.promises.html">correspond.promises</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.reactions.html">correspond.reactions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -1827,26 +1829,32 @@ text (its name is not prose), so only the rules over attachments and a record ap
 <tr class="row-odd"><td><p><a class="reference internal" href="correspond.idempotency.html#module-correspond.idempotency" title="correspond.idempotency"><code class="xref py py-obj docutils literal notranslate"><span class="pre">idempotency</span></code></a></p></td>
 <td><p>Idempotent sends: an <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code> keeps a message from going out twice.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.mcp.html#module-correspond.mcp" title="correspond.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.listening.html#module-correspond.listening" title="correspond.listening"><code class="xref py py-obj docutils literal notranslate"><span class="pre">listening</span></code></a></p></td>
+<td><p>How each channel can tell that something happened: by push, over a held connection, or only when asked.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.mcp.html#module-correspond.mcp" title="correspond.mcp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.model.html#module-correspond.model" title="correspond.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.model.html#module-correspond.model" title="correspond.model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model</span></code></a></p></td>
 <td><p>The data model every channel is described in.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.notify.html#module-correspond.notify" title="correspond.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.notify.html#module-correspond.notify" title="correspond.notify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notify</span></code></a></p></td>
 <td><p>Make a draft's <code class="docutils literal notranslate"><span class="pre">notify</span></code> list a property of sending, not a rule a sender can forget.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ops</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.ops.html#module-correspond.ops" title="correspond.ops"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ops</span></code></a></p></td>
 <td><p>The operations: small protocols an adapter implements a subset of, and the verbs that call them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.outbound.html#module-correspond.outbound" title="correspond.outbound"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outbound</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.outbound.html#module-correspond.outbound" title="correspond.outbound"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outbound</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check: what every write runs, with the conversation's audience, before anything leaves.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correspond.policies.html#module-correspond.policies" title="correspond.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.policies.html#module-correspond.policies" title="correspond.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a></p></td>
 <td><p>Named audience policies: a caller's promise about who may read what it writes, enforced at send time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correspond.promises.html#module-correspond.promises" title="correspond.promises"><code class="xref py py-obj docutils literal notranslate"><span class="pre">promises</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correspond.promises.html#module-correspond.promises" title="correspond.promises"><code class="xref py py-obj docutils literal notranslate"><span class="pre">promises</span></code></a></p></td>
 <td><p>What a sent message promised: short gists with a resolved date, never the text.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="correspond.reactions.html#module-correspond.reactions" title="correspond.reactions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reactions</span></code></a></p></td>
+<td><p>What a processing rule does with new messages: run a command, send a notice, or emit an event.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="correspond.registry.html#module-correspond.registry" title="correspond.registry"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry</span></code></a></p></td>
 <td><p>Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.</p></td>

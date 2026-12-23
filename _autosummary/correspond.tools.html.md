@@ -42,14 +42,14 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 | [`remove_rule`](#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                                                          |
 | [`reopen`](#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                                                            |
 | [`requirements`](#correspond.tools.requirements)(channel, \*[, probe])                 | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                                        |
-| [`rules`](#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions and command.                                                                                                                                                                       |
+| [`rules`](#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`).                                                                                                                    |
 | [`save_attachments`](#correspond.tools.save_attachments)(ref, out, \*[, since, ...])       | Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`. |
 | [`search`](#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                                                                       |
 | [`send`](#correspond.tools.send)(ref, text, \*[, title, reply_to, ...])        | Send a message to a conversation.                                                                                                                                                                                                                        |
-| [`set_rule`](#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule: what should happen to new messages of a context.                                                                                                                                                                       |
+| [`set_rule`](#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context.                                                                                                                         |
 | [`subscribe`](#correspond.tools.subscribe)(ref, \*[, name, context, since, ...])    | Follow a conversation: `correspond sync` then keeps a local copy of it up to date.                                                                                                                                                                       |
-| [`subscriptions`](#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, and its last error.                                                                                                                 |
-| [`sync`](#correspond.tools.sync)([name, no_process, limit, data_dir])          | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                                                          |
+| [`subscriptions`](#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`.                                                                |
+| [`sync`](#correspond.tools.sync)([name, due, no_process, limit, data_dir])     | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                                                          |
 | [`thread`](#correspond.tools.thread)(name, message_id, \*[, conversation, ...])  | A message and the rest of its thread (its replies, and what it answers), oldest first, from the local copy of subscription `name`; nothing is contacted, so only what `sync` copied is there.                                                            |
 | [`unlabel`](#correspond.tools.unlabel)(ref, labels, \*[, dry_run, require_check]) | Remove labels (comma-separated; a label name may not itself contain a comma) from a conversation.                                                                                                                                                        |
 | [`unsubscribe`](#correspond.tools.unsubscribe)(name, \*[, delete_copy, data_dir])     | Stop following a subscription (by name, or by its reference).                                                                                                                                                                                            |
@@ -66,19 +66,19 @@ the command line has them, no tool list (and so no MCP server) does.
 * **Type:**
   Commands only the operator runs
 
-### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'check': 'read', 'close': 'external', 'conversations': 'external-read', 'delete_webhook': 'external', 'done': 'local', 'draft': 'external', 'draft_mark': 'local', 'drafts': 'read', 'drafts_sync': 'external-read', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'save_attachments': 'local-file', 'search': 'read', 'search_channel': 'external-read', 'send': 'external', 'send_draft': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unanswered': 'external-read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'webhook_info': 'external-read', 'window': 'read'}*
+### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'check': 'read', 'close': 'external', 'conversations': 'external-read', 'delete_webhook': 'external', 'done': 'local', 'draft': 'external', 'draft_mark': 'local', 'drafts': 'read', 'drafts_sync': 'external-read', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'listen_routes': 'read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'save_attachments': 'local-file', 'search': 'read', 'search_channel': 'external-read', 'send': 'external', 'send_draft': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unanswered': 'external-read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'watch': 'local-exec', 'webhook_info': 'external-read', 'window': 'read'}*
 
 What each tool touches, for surfaces deciding what to expose. `read` stays on this
 machine (`import_export` writes only the local archive under the data root); `external-read` reads a remote service (`listen` also stores its cursor
-locally; `sync` also writes the local copies and runs the commands the operator set on
-processing rules); `external` writes to a remote service, where people see it;
+locally; `sync` also writes the local copies and runs the actions the operator set on
+processing rules: commands, notices, events); `external` writes to a remote service, where people see it;
 `local` changes only correspond’s own state under the data root (subscriptions, work
-items); `local-exec` sets something correspond will later execute (a rule’s command),
+items); `local-exec` sets something correspond will later execute or send (a rule’s command, notice or event),
 so no MCP server exposes it: the operator sets rules from the command line;
 `local-file` writes files into a folder on this machine that the caller names, so no MCP
 server exposes it either.
 
-### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function ref>, <function read>, <function conversations>, <function unanswered>, <function search_channel>, <function save_attachments>, <function listen>, <function audience>, <function check>, <function send>, <function draft>, <function drafts>, <function draft_mark>, <function send_draft>, <function drafts_sync>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
+### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function listen_routes>, <function ref>, <function read>, <function conversations>, <function unanswered>, <function search_channel>, <function save_attachments>, <function listen>, <function audience>, <function check>, <function send>, <function draft>, <function drafts>, <function draft_mark>, <function send_draft>, <function drafts_sync>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function watch>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
 
 Every tool, in the order surfaces list them.
 
@@ -231,7 +231,7 @@ What a channel needs (install command, binaries, platform, each setting and wher
 
 ### correspond.tools.rules(`*`, data_dir=None)
 
-The processing rules: each one’s context, match pattern, instructions and command.
+The processing rules: each one’s context, match pattern, instructions, action, how often it may act, and its latest runs (`history`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -257,9 +257,9 @@ Send a message to a conversation. Run it with `dry_run` first and show the plan,
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.set_rule(name, instructions, `*`, context=None, match=None, command=None, data_dir=None)
+### correspond.tools.set_rule(name, instructions, `*`, context=None, match=None, command=None, notify=None, emit=None, subscription=None, at_most=None, tell=None, own=False, data_dir=None)
 
-Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions’ contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule’s pending items, as JSON on stdin; exit 0 marks them done. Without one, an agent takes them with `pending` and settles them with `done`.
+Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions’ contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule’s pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message’s text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A command or event needs one (or the config’s `tell`, or `none`). A message whose sender check failed is never acted on, and a command or event takes proven senders only, unless `match` names a `grade`: the others are held as pending. Your own messages set no action off unless `own`. Without an action, an agent takes them with `pending` and settles them with `done`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -271,23 +271,23 @@ Have a channel’s platform POST every update to `url` (HTTPS) instead of being 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.subscribe(ref, `*`, name=None, context=None, since=None, data_dir=None)
+### correspond.tools.subscribe(ref, `*`, name=None, context=None, since=None, every=None, data_dir=None)
 
-Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root.
+Follow a conversation: `correspond sync` then keeps a local copy of it up to date. `name` (lower case; default: made from the reference) is what `sync`, `search` and `unsubscribe` take, and a name already following another reference is refused; `context` (e.g. cosmograph) groups subscriptions for the processing rules; `since` (ISO 8601) is how far back the first sync reads, where the channel can; `every` (5m, 6h, 1d; default: the config’s `sync_every`, else 1h) is its pace under `sync --due`. Subscribing again under the same name updates it. Reads nothing yet; writes only under the data root.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.tools.subscriptions(`*`, data_dir=None)
 
-The subscriptions: each one’s name, reference, context, how many messages its local copy holds, when it last synced, and its last error.
+The subscriptions: each one’s name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.sync(name=None, `*`, no_process=False, limit=None, data_dir=None)
+### correspond.tools.sync(name=None, `*`, due=False, no_process=False, limit=None, data_dir=None)
 
-Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules’ commands then run on their pending items, unless `no_process`. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced).
+Bring the local copy of every subscription (or the one named, by name or reference) up to date. Idempotent and non-interactive: it reads the channels and writes only under the data root, and runs wait their turn, so a scheduler can run it at any frequency. New and changed messages a processing rule matches are queued; the rules then act on their pending items (a command, a notice, an event), unless `no_process`. With `due`, only the subscriptions whose pace (`subscribe --every`) says so are asked, and only the rules with a pace of their own (`at_most`; every watch has one) act, so one frequent job serves them all. `needs_operator` says whether something failed that retrying will not fix (the CLI exits 2; 1 when every failure can be retried; 0 when all synced).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

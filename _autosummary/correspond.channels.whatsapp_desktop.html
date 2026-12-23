@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../_static/documentation_options.js?v=3893778a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -349,6 +349,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.drafts.html">correspond.drafts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.errors.html">correspond.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.listening.html">correspond.listening</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
@@ -356,6 +357,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.outbound.html">correspond.outbound</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.policies.html">correspond.policies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.promises.html">correspond.promises</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.reactions.html">correspond.reactions</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.registry.html">correspond.registry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.render.html">correspond.render</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.routing.html">correspond.routing</a></li>
@@ -457,6 +459,10 @@ current stores, which is why a join on it alone finds no names.)</p>
 out unless the <code class="docutils literal notranslate"><span class="pre">system</span></code> setting is true. Media come as attachments whose <code class="docutils literal notranslate"><span class="pre">ref</span></code> is
 <code class="docutils literal notranslate"><span class="pre">whatsapp-desktop-media:&lt;path</span> <span class="pre">inside</span> <span class="pre">the</span> <span class="pre">app's</span> <span class="pre">media</span> <span class="pre">folder&gt;</span></code> (never an absolute path, which
 would name the home folder), read in place only when asked for, never copied.</p>
+<p>Permission: macOS shows a window (”… would like to access data from other apps”) the first
+time a program opens this folder. Only a person at a terminal is ever shown it: any other run
+(a schedule, an agent, a server) needs Full Disk Access beforehand, and without it is refused
+here before the folder is touched (<code class="xref py py-func docutils literal notranslate"><span class="pre">may_open()</span></code>).</p>
 <p>Times: Core Data counts seconds from 2001-01-01 UTC (<code class="xref py py-data docutils literal notranslate"><span class="pre">APPLE_EPOCH</span></code>).</p>
 <p>The schema was read from a current store; WhatsApp-Chat-Exporter
 (MIT, on GitHub and PyPI as whatsapp-chat-exporter) reads the same iOS-family store and

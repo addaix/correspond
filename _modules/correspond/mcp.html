@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f31ae747"></script>
+    <script src="../../_static/documentation_options.js?v=3893778a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.113" />
+  <meta name="docsearch:version" content="0.0.114" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -777,6 +777,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: (it still queues their work items), whatever a model reading message text asks for.</span>
 <span class="n">FIXED_ARGUMENTS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"sync"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"no_process"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}}</span>
 <span class="n">HIDDEN_PARAMETERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"data_dir"</span><span class="p">,</span> <span class="s2">"require_check"</span><span class="p">)</span>
+<span class="c1">#: Tools that could give a rule that acts (a command, a notice, an event) other messages than</span>
+<span class="c1">#: the operator chose, or cancel what it owes: refused over MCP when they touch such a rule.</span>
+<span class="n">GUARDED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"subscribe"</span><span class="p">,</span> <span class="s2">"unsubscribe"</span><span class="p">,</span> <span class="s2">"remove_rule"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">)</span>
 <span class="c1">#: Defaults that differ over MCP from the tools' own (keyed by parameter, so a new write tool</span>
 <span class="c1">#: gets them too): a write a model calls without saying ``dry_run`` only plans. The tools keep</span>
 <span class="c1">#: ``dry_run=False`` for the CLI and Python callers, who type the send themselves.</span>
@@ -867,6 +870,47 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_touches_an_acting_rule</span><span class="p">(</span><span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">given</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The refusal when the call touches a rule that acts, else ``None``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">subscriptions</span> <span class="k">as</span> <span class="n">subs</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local</span>
+
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">acting</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">subs</span><span class="o">.</span><span class="n">rules</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">action</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">tool</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"remove_rule"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">):</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span> <span class="k">if</span> <span class="n">tool</span> <span class="o">==</span> <span class="s2">"remove_rule"</span> <span class="k">else</span> <span class="s2">"rule"</span><span class="p">)</span>
+        <span class="n">touched</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">acting</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">named</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="n">acting</span><span class="p">:</span>  <span class="c1"># it would add to, or take from, what such a rule is given</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">tool</span> <span class="o">==</span> <span class="s2">"unsubscribe"</span><span class="p">:</span>
+                <span class="n">about</span> <span class="o">=</span> <span class="p">[</span><span class="n">subs</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)]</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># both what it would become and what it is now</span>
+                <span class="n">ref</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">ops</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">))</span>
+                <span class="n">name</span> <span class="o">=</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">subs</span><span class="o">.</span><span class="n">default_name</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">)</span>
+                <span class="n">about</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">subs</span><span class="o">.</span><span class="n">subscriptions</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">name</span><span class="p">]</span>
+                <span class="n">about</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">subs</span><span class="o">.</span><span class="n">Subscription</span><span class="p">(</span>
+                        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+                        <span class="n">ref</span><span class="o">=</span><span class="n">subs</span><span class="o">.</span><span class="n">stable_ref</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span>
+                        <span class="n">context</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"context"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the tool itself says what is wrong with the call</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">touched</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">acting</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">follows</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">about</span><span class="p">)]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">touched</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">touched</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">touched</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s2">"error_kind"</span><span class="p">:</span> <span class="s2">"permission"</span><span class="p">,</span>
+        <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"the operator set the rule(s) </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2"> to act on such messages: only the command line may change what they are given"</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"not over MCP: it touches the rule(s) </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
     <span class="n">module</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
@@ -897,6 +941,10 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">naming</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">_channel_of</span><span class="p">(</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">served</span><span class="p">:</span>
                     <span class="k">return</span> <span class="n">_refusal</span><span class="p">(</span><span class="n">served</span><span class="p">,</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">func</span><span class="o">.</span><span class="vm">__name__</span> <span class="ow">in</span> <span class="n">GUARDED</span><span class="p">:</span>
+            <span class="n">given</span> <span class="o">=</span> <span class="n">signature</span><span class="o">.</span><span class="n">bind_partial</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">call</span><span class="p">)</span><span class="o">.</span><span class="n">arguments</span>
+            <span class="k">if</span> <span class="n">refusal</span> <span class="o">:=</span> <span class="n">_touches_an_acting_rule</span><span class="p">(</span><span class="n">func</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">given</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">refusal</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">call</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">served</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">func</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"channels"</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_only_listed</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">served</span><span class="p">)</span>

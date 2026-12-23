@@ -19,6 +19,7 @@ correspond.routing
       check_binding
       metadata_rule
       route
+      split_grades
    
    .. rubric:: Classes
 

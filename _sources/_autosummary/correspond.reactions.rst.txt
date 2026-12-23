@@ -1,0 +1,26 @@
+correspond.reactions
+====================
+
+.. automodule:: correspond.reactions
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      KINDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      channel_of
+      check_event_type
+      default_actions
+      emit
+      emit_command
+      notice_text
+      notify
+      run_command
+      tell
+   

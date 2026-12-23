@@ -32,6 +32,7 @@
 - [correspond.drafts](correspond.drafts.html.md): Outbound drafts: one record per message, from the draft to the send.
 - [correspond.errors](correspond.errors.html.md): What correspond raises, and the vocabulary a failed write reports.
 - [correspond.idempotency](correspond.idempotency.html.md): Idempotent sends: an idempotency_key keeps a message from going out twice.
+- [correspond.listening](correspond.listening.html.md): How each channel can tell that something happened: by push, over a held connection, or only when ask...
 - [correspond.mcp](correspond.mcp.html.md): MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.
 - [correspond.model](correspond.model.html.md): The data model every channel is described in.
 - [correspond.notify](correspond.notify.html.md): Make a draft’s notify list a property of sending, not a rule a sender can forget.
@@ -39,6 +40,7 @@
 - [correspond.outbound](correspond.outbound.html.md): The before_send check: what every write runs, with the conversation’s audience, before anything leav...
 - [correspond.policies](correspond.policies.html.md): Named audience policies: a caller’s promise about who may read what it writes, enforced at send time...
 - [correspond.promises](correspond.promises.html.md): What a sent message promised: short gists with a resolved date, never the text.
+- [correspond.reactions](correspond.reactions.html.md): What a processing rule does with new messages: run a command, send a notice, or emit an event.
 - [correspond.registry](correspond.registry.html.md): Which channels exist: the built-in channel table, the registry built from it, and what each channel ...
 - [correspond.render](correspond.render.html.md): Turning a tool’s result into terminal output: (stdout, stderr, exit code).
 - [correspond.routing](correspond.routing.html.md): Deciding what a message is about: a transparent rule chain.
