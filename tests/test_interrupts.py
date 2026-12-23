@@ -187,14 +187,14 @@ def test_a_notice_that_fails_is_tried_for_a_day_and_its_loss_is_said(world):
 def test_a_changed_rule_still_takes_what_waited(world):
     world.rule("ada", who=["ada"])
     world.write("before the change, not seen yet")
-    world.rule("ada", said="until friday", who=["ada"], for_="2 days")
+    world.rule("ada", said="until friday", who=["ada"], for_="2 days", replace=True)
     world.sync()
     assert [s[:2] for s in world.sent] == [("ada", 1)]
 
 
 def test_changing_and_cancelling_keep_the_earlier_rule(world):
     world.rule("ada", who=["ada"])
-    world.rule("ada", said="only until friday", who=["ada"], for_="2 days")
+    world.rule("ada", said="only until friday", who=["ada"], for_="2 days", replace=True)
     assert len(interrupts.interrupts(stores=world.stores)) == 1
     world.write("hello")
     world.failing = True
@@ -204,11 +204,21 @@ def test_changing_and_cancelling_keep_the_earlier_rule(world):
     assert dict(world.stores["queue"]) == {}
 
 
+def test_two_ends_in_one_instant_are_both_kept(world, monkeypatch):
+    instant = NOW()
+    monkeypatch.setattr(interrupts, "_now", lambda: instant)
+    for n in range(12):
+        world.rule("ada", who=[f"ada{n}"], replace=True)
+    interrupts.cancel_interrupt("ada", stores=world.stores)
+    old = interrupts.old_interrupts(stores=world.stores)
+    assert [r["who"] for r in old] == [[f"ada{n}"] for n in reversed(range(12))]
+
+
 def test_a_change_that_is_refused_leaves_the_rule_in_force(world, config_file):
     world.rule("ada", who=["ada"])
     config_file('interrupt_to = "nowhere:x"')
     with pytest.raises(CorrespondError):
-        world.rule("ada", who=["grace"])
+        world.rule("ada", who=["grace"], replace=True)
     [rule] = interrupts.interrupts(stores=world.stores)
     assert rule.who == ["ada"] and _old(world) == []
 
@@ -280,7 +290,7 @@ def test_what_cannot_be_meant_is_refused_and_nothing_is_kept(world, asked, why):
 def test_a_trial_run_keeps_nothing_and_changes_nothing(world):
     world.rule("ada", who=["ada"])
     before = dict(world.stores["interrupts"])
-    world.rule("ada", who=["grace"], dry_run=True)
+    world.rule("ada", who=["grace"], replace=True, dry_run=True)
     assert dict(world.stores["interrupts"]) == before and not world.stores["old_interrupts"]
 
 
@@ -323,6 +333,43 @@ def test_the_tool_reads_back_and_says_when_nothing_would_fire(world, tmp_path, c
     assert tools.interrupt_cancel("family", **options)["ok"]
     [old] = tools.interrupts(old=True, **options)["interrupts"]
     assert old["why"] == "cancelled"
+
+
+def test_a_name_in_use_is_refused_unless_told_to_replace_and_says_what_goes(world, tmp_path, config_file):
+    world.rule("family", group="family")
+    with pytest.raises(CorrespondError, match="anyone in family writes"):
+        world.rule("family", who=["nobody@example.org"])
+    config_file('interrupt_to = "ntfy:example-topic"')
+    given = {"said": "x", "data_dir": str(tmp_path / "data")}
+    assert tools.interrupt("ada", who="ada", **given)["ok"]
+    assert "when ada writes" in tools.interrupt("ada", who="grace", **given)["error"]
+    told = tools.interrupt("ada", who="grace", replace=True, dry_run=True, **given)
+    assert "would replace the rule that interrupts you when ada writes" in told["text"]
+
+
+def test_there_is_a_most_of_rules_and_of_subjects(world):
+    for n in range(interrupts.MAX_SUBJECTS):
+        world.rule(f"s{n}", about="the lease")
+    with pytest.raises(CorrespondError, match="a model reads"):
+        world.rule("more", about="the lease")
+    for n in range(interrupts.MAX_RULES - interrupts.MAX_SUBJECTS):
+        world.rule(f"r{n}", who=["ada"])
+    with pytest.raises(CorrespondError, match="cancel one first"):
+        world.rule("more", who=["ada"])
+    assert world.rule("r0", who=["grace"], replace=True)
+
+
+def test_what_a_judge_says_when_it_fails_is_not_kept(world, monkeypatch):
+    def quoting(about, items):
+        raise RuntimeError(items[0]["message"]["text"])
+
+    monkeypatch.setattr(sys.modules["judge_of_tests"], "judge", quoting)
+    world.rule("lease", about="the lease")
+    world.write("a private sentence")
+    world.sync()
+    [rule] = interrupts.interrupts(stores=world.stores)
+    said = " ".join(interrupts.coverage(rule, stores=world.stores))
+    assert "RuntimeError" in said and "private sentence" not in said
 
 
 def test_a_judge_can_be_a_program(world, config_file):

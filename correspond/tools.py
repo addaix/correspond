@@ -1915,13 +1915,15 @@ def interrupt(
     where: str | None = None,
     lasting: str | None = None,
     until: str | None = None,
+    replace: bool = False,
     dry_run: bool = False,
     data_dir: str | None = None,
 ) -> dict:
-    """Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""
+    """Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. `replace` puts it in the place of the rule of the same `name`, which is refused otherwise. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""
     from correspond import interrupts as _interrupts
 
     stores = _local(data_dir)
+    now_there = {r.label: r for r in _interrupts.interrupts(stores=stores)}.get(name)
     rule = _interrupts.set_interrupt(
         name,
         said,
@@ -1931,12 +1933,16 @@ def interrupt(
         where=where,
         for_=lasting,
         until=until,
+        replace=replace,
         dry_run=dry_run,
         stores=stores,
     )
     told = _spoken(rule, stores=stores)
     does = "would interrupt you" if dry_run else "interrupts you"
     summary = f"{name} {does} {told['means']}"
+    if now_there:
+        gone = f"it {'would replace' if dry_run else 'replaced'} the rule that interrupts you {_interrupts.describe(now_there)}"
+        told["warnings"] = [gone, *told["warnings"]]
     return {
         "ok": True,
         "dry_run": dry_run,

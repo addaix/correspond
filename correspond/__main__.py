@@ -70,6 +70,7 @@ HELP = {
         "where": {"help": "a channel: email, slack, whatsapp"},
         "lasting": {"help": "how long: 3 days, 12h, 2 weeks"},
         "until": {"help": "a date (to the end of that day) or a time"},
+        "replace": {"help": "put it in the place of the rule of the same name"},
         "dry_run": {"help": "say what the rule would be, and keep nothing"},
     },
     "ref": {"ref": _REF},
