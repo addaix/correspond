@@ -61,6 +61,17 @@ HELP = {
         },
         "instructions": {"help": "the words of the notice"},
     },
+    "interrupt": {
+        "name": {"help": "a short name: family, lease"},
+        "said": {"help": "what the operator said, word for word"},
+        "who": {"help": "addresses, handles or names, comma-separated"},
+        "group": {"help": "a group of the config's [groups]"},
+        "about": {"help": "a subject in plain words, judged by a model"},
+        "where": {"help": "a channel: email, slack, whatsapp"},
+        "lasting": {"help": "how long: 3 days, 12h, 2 weeks"},
+        "until": {"help": "a date (to the end of that day) or a time"},
+        "dry_run": {"help": "say what the rule would be, and keep nothing"},
+    },
     "ref": {"ref": _REF},
     "read": {
         "ref": _REF,

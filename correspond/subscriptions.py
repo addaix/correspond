@@ -82,7 +82,14 @@ import shlex
 import subprocess
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from collections.abc import (
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
@@ -92,6 +99,7 @@ from urllib.parse import quote
 
 from correspond import ops, reactions
 from correspond.errors import ChannelError, CorrespondError, InvalidRef, NotSupported
+from correspond.interrupts import configured_groups, on_topic, wrote
 from correspond.model import (
     PROVEN_GRADES,
     Grade,
@@ -129,6 +137,8 @@ __all__ = [
     "subscribe",
     "subscriptions",
     "sync",
+    "archive_rule",
+    "old_rules",
     "thread",
     "unsubscribe",
     "watch",
@@ -142,6 +152,7 @@ STORE_KINDS = {
     "copies": "copies",
     "state": "sync-state",
     "queue": "queue",
+    "old_rules": "old-rules",
 }
 #: Channels whose listen hands each message to one consumer only: sync reads them instead.
 CONSUMING_LISTEN = frozenset({"signal", "telegram"})
@@ -169,6 +180,8 @@ DEFAULT_AT_MOST = "5m"
 TELL_KEY, TELL_NOBODY = "tell", "none"
 #: How many of its latest runs a rule remembers.
 HISTORY_LENGTH = 20
+#: How long a rule past its end is kept in force for what it could not act on yet.
+LAST_ITEMS_GRACE = timedelta(days=1)
 #: How often a notice that could not be sent is tried by itself; then only with the rule's next run.
 MAX_TELL_TRIES = 5
 _EVERY_UNITS = {"m": 60, "min": 60, "h": 3600, "d": 86400, "w": 604800}
@@ -230,6 +243,18 @@ class Rule:
     #: Whether its command or event takes proven senders only (:func:`watch` and the
     #: ``set-rule`` command switch it on; a rule stored before it existed has it off).
     proven: bool = False
+    #: When it ends: it takes nothing that comes after, and is then kept as old.
+    until: str | None = None
+    #: Whose messages (see :func:`correspond.interrupts.wrote`); empty: anybody's.
+    who: list[str] = field(default_factory=list)
+    #: Built-in channels it is limited to, whichever account; empty: all.
+    channels: list[str] = field(default_factory=list)
+    #: A subject in plain words, judged when the rule acts (:func:`correspond.interrupts.on_topic`).
+    about: str | None = None
+    #: The priority of its notices, where the channel has one.
+    priority: str | None = None
+    #: What the operator said, for a rule made by :func:`correspond.interrupts.set_interrupt`.
+    said: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -244,6 +269,8 @@ class Rule:
         """What tells the items queued for this rule from those of an earlier one of the same name."""
         match = split_grades(self.match)[0]  # naming a grade releases what waited for it
         parts = [match, self.context, self.subscription, self.ref, self.action]
+        if narrowed := [self.who, self.channels, self.about]:
+            parts += narrowed if any(narrowed) else []
         return sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
 
     def trusts(self, grade: str) -> bool:
@@ -278,9 +305,31 @@ class Rule:
                 return False
         return _latest(message) < since
 
-    def applies(self, subscription: Subscription, message: Message) -> bool:
-        """Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when)."""
+    def ended(self, at: datetime) -> bool:
+        """Whether the rule's end is past at ``at``."""
+        return bool(self.until) and parse_time(self.until) <= at
+
+    def applies(
+        self,
+        subscription: Subscription,
+        message: Message,
+        *,
+        groups: Mapping[str, Sequence[str]] | None = None,
+    ) -> bool:
+        """Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when).
+
+        ``groups`` holds the members of the groups its ``who`` names; ``about`` is judged later.
+        """
         if not self.follows(subscription):
+            return False
+        channel = _base_channel(message.conversation.channel)
+        if self.channels and channel not in self.channels:
+            return False
+        if self.until and self.ended(
+            _now() if channel in DATED_BY_OTHERS else _latest(message)
+        ):
+            return False
+        if self.who and not wrote(self.who, message.author, groups=groups):
             return False
         # acting on our own message, or on a notice, could go on for ever
         if message.author.is_self and (self.notify or not self.own):
@@ -356,6 +405,8 @@ class SyncReport:
     not_due: list[str] = field(default_factory=list)
     #: Rules with items that wait: the rule's name, and why it did not act now.
     waiting: dict[str, str] = field(default_factory=dict)
+    #: The rules past their end, moved to the old ones.
+    expired: list[str] = field(default_factory=list)
 
     @property
     def failures(self) -> list:
@@ -634,6 +685,12 @@ def set_rule(
     ref: str | None = None,
     own: bool = True,
     proven: bool = False,
+    until: str | None = None,
+    who: Iterable[str] = (),
+    channels: Iterable[str] = (),
+    about: str | None = None,
+    priority: str | None = None,
+    said: str | None = None,
     stores: Mapping[str, MutableMapping] | None = None,
     registry: Mapping[str, Any] | None = None,
 ) -> Rule:
@@ -644,9 +701,14 @@ def set_rule(
     is how often it may act, and lets ``sync(due=True)`` run it; ``tell`` is where a notice of
     each run of its command or event goes. ``ref`` ties it to the subscription following that
     reference, ``own=False`` leaves your own messages out, and ``proven=True`` holds back from a command or
-    event the messages whose sender is not proven.
+    event the messages whose sender is not proven. ``until``, ``who``, ``channels``, ``about``,
+    ``priority`` and ``said`` are what an interrupt rule adds (see :mod:`correspond.interrupts`).
     """
     _check_name(name, "rule")
+    if until is not None:
+        parse_time(until)
+    if about and not (command or notify or emit):
+        raise CorrespondError("a subject is judged when a rule acts: this one does not")
     if not (instructions or "").strip():
         raise CorrespondError(
             "a rule needs instructions: what to extract, what to update"
@@ -702,6 +764,12 @@ def set_rule(
         ref=ref,
         own=own,
         proven=proven,
+        until=until,
+        who=list(who),
+        channels=list(channels),
+        about=about or None,
+        priority=priority,
+        said=said,
     )
     _stores(stores)["rules"][name] = rule.to_dict()
     return rule
@@ -847,16 +915,71 @@ def rules(*, stores: Mapping[str, MutableMapping] | None = None) -> list[Rule]:
 
 
 def remove_rule(name: str, *, stores: Mapping[str, MutableMapping] | None = None) -> Rule:
-    """Delete a processing rule (its pending work items stay)."""
+    """End a processing rule (its pending work items stay); it is kept among :func:`old_rules`."""
     stores = _stores(stores)
     store = stores["rules"]
     if _check_name(name, "rule") not in store:
         raise CorrespondError(f"no rule {name!r}")
-    rule = _from(Rule, store[name])
+    return archive_rule(name, "cancelled", stores=stores)
+
+
+def archive_rule(
+    name: str,
+    why: str,
+    *,
+    stores: Mapping[str, MutableMapping] | None = None,
+    now: datetime | None = None,
+) -> Rule:
+    """Move a rule to the old ones, with when and ``why`` it ended and its latest runs."""
+    stores, now = _stores(stores), now or _now()
+    store = stores["rules"]
+    record = dict(store[name])
+    rule = _from(Rule, record)
+    old = stores.get("old_rules")  # written first: a rule is never in neither place
+    if old is not None:
+        history = rule_history(name, stores=stores)
+        old[f"{name}.{now:%Y%m%dT%H%M%S%f}"] = {
+            **record,
+            "ended_at": format_time(now),
+            "why": why,
+            "history": history,
+        }
     del store[name]
     if _rule_key(name) in stores["state"]:
         del stores["state"][_rule_key(name)]
     return rule
+
+
+def old_rules(*, stores: Mapping[str, MutableMapping] | None = None) -> list[dict]:
+    """The rules that ended, latest first: each as it was, with ``ended_at``, ``why`` and ``history``."""
+    store = _stores(stores).get("old_rules") or {}
+    found = []
+    for key in store:
+        try:
+            found.append(dict(store[key]))
+        except (ValueError, TypeError):  # one unreadable record hides no other
+            continue
+    return sorted(found, key=lambda r: str(r.get("ended_at")), reverse=True)
+
+
+def _expire(
+    active_rules: list[Rule],
+    stores: Mapping[str, MutableMapping],
+    now: datetime,
+) -> list[str]:
+    """Move the rules past their end to the old ones, once they acted on what came before it."""
+    expired = []
+    for rule in active_rules:
+        if not rule.ended(now) or rule.name not in stores["rules"]:
+            continue
+        left = pending(rule.name, stores=stores)
+        if left and not rule.ended(now - LAST_ITEMS_GRACE):
+            continue
+        if left:
+            done(rule.name, [i["key"] for i in left], stores=stores)
+        archive_rule(rule.name, "expired", stores=stores, now=now)
+        expired.append(rule.name)
+    return expired
 
 
 # --------------------------------------------------------------------------- sync
@@ -1294,6 +1417,7 @@ def sync(
             clock=lambda: now + timedelta(seconds=time.monotonic() - began),
             report=report,
         )
+        report.expired = _expire(active_rules, stores, now)
     return report
 
 
@@ -1339,6 +1463,7 @@ def _store(
     *,
     caught_up_at: str | None = None,
 ) -> None:
+    groups = configured_groups() if any(r.who for r in active_rules) else {}
     left_out: Counter[str] = Counter()
     copies, queue = stores["copies"], stores["queue"]
     seen: set[str] = set()
@@ -1424,7 +1549,7 @@ def _store(
         if fresh and key not in placeholders:  # queued before the copy is written
             for rule in active_rules:
                 # the original message, before it is de-identified
-                if rule.applies(subscription, message):
+                if rule.applies(subscription, message, groups=groups):
                     if rule.predates(message, caught_up_at=caught_up_at):
                         left_out[rule.name] += 1
                         continue
@@ -1520,6 +1645,17 @@ def _act(
             outcomes += _tell(rule, [], None, past, actions, stores)
             continue
         try:
+            if rule.about:
+                likely = on_topic(rule.about, items)
+                chosen = {i["key"] for i in likely}
+                aside = {
+                    i["key"]: i.get("queued_at") for i in items if i["key"] not in chosen
+                }
+                if aside:
+                    done(rule.name, list(aside), expected=aside, stores=stores)
+                items = likely
+            if not items:
+                continue
             outcome = actions[kind](rule, items)
         except Exception as error:  # noqa: BLE001 - one rule's failure never stops the others
             retryable = _error_kind(error)[1]

@@ -180,7 +180,9 @@ def notice_text(rule: Any, items: list[dict]) -> str:
 
 def notify(rule: Any, items: list[dict], *, send: Callable[..., Any]):
     """One notice about the items, sent to the rule's reference."""
-    return _sent(rule, items, send(rule.notify, notice_text(rule, items)))
+    priority = getattr(rule, "priority", None)
+    options = {"priority": priority} if priority else {}
+    return _sent(rule, items, send(rule.notify, notice_text(rule, items), **options))
 
 
 def tell(rule: Any, runs: list[dict], *, send: Callable[..., Any]):

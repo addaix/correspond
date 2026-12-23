@@ -70,6 +70,9 @@ __all__ = [
     "ref",
     "release",
     "remove_rule",
+    "interrupt",
+    "interrupt_cancel",
+    "interrupts",
     "reopen",
     "requirements",
     "rules",
@@ -1887,6 +1890,116 @@ def remove_rule(name: str, *, data_dir: str | None = None) -> dict:
     return {"ok": True, **found.to_dict(), "summary": f"removed rule {found.name}"}
 
 
+def _spoken(rule: Any, *, stores: Any, registry: Any = None) -> dict:
+    from correspond import interrupts as _interrupts
+
+    return {
+        "name": rule.name,
+        "means": _interrupts.describe(rule),
+        "said": rule.said,
+        "until": rule.until,
+        "notice_to": rule.notify,
+        "warnings": _interrupts.coverage(rule, stores=stores),
+    }
+
+
+@_as_result
+def interrupt(
+    name: str,
+    said: str,
+    *,
+    who: str | None = None,
+    group: str | None = None,
+    about: str | None = None,
+    where: str | None = None,
+    lasting: str | None = None,
+    until: str | None = None,
+    dry_run: bool = False,
+    data_dir: str | None = None,
+) -> dict:
+    """Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""
+    from correspond import interrupts as _interrupts
+
+    stores = _local(data_dir)
+    rule = _interrupts.set_interrupt(
+        name,
+        said,
+        who=(who or "").split(","),
+        group=group,
+        about=about,
+        where=where,
+        for_=lasting,
+        until=until,
+        dry_run=dry_run,
+        stores=stores,
+    )
+    told = _spoken(rule, stores=stores)
+    done = "would interrupt you" if dry_run else "interrupts you"
+    lines = [f"{name} {done} {told['means']}", *(f"but {w}" for w in told["warnings"])]
+    return {
+        "ok": True,
+        "dry_run": dry_run,
+        **told,
+        "summary": lines[0],
+        "text": "\n".join(lines),
+    }
+
+
+@_as_result
+def interrupts(*, old: bool = False, data_dir: str | None = None) -> dict:
+    """The interrupt rules in force: what each means, what the operator said, when it ends, when it last fired, and why it may stay silent. `old` lists those that ended instead: expired, cancelled or changed."""
+    from correspond import interrupts as _interrupts
+
+    stores, subs = _local(data_dir), _subs()
+    found = []
+    if old:
+        for record in _interrupts.old_interrupts(stores=stores):
+            rule = subs._from(subs.Rule, record)
+            found.append(
+                {
+                    **_spoken(rule, stores=stores),
+                    "warnings": [],
+                    "history": record.get("history") or [],
+                    "ended_at": record.get("ended_at"),
+                    "why": record.get("why"),
+                }
+            )
+    else:
+        for rule in _interrupts.interrupts(stores=stores):
+            history = subs.rule_history(rule.name, stores=stores)
+            found.append({**_spoken(rule, stores=stores), "history": history})
+    lines = []
+    for r in found:
+        fired = [h for h in r["history"] if h.get("ok")]
+        line = f"{r['name']}: {r['means']}"
+        if old:
+            line += f"; {r['why']} {r['ended_at']}"
+        line += f"; last fired {fired[-1]['at']}" if fired else "; never fired"
+        lines.append("\n  but ".join([line, *r["warnings"]]))
+    kind = "old interrupt rule(s)" if old else "interrupt rule(s) in force"
+    return {
+        "ok": True,
+        "interrupts": found,
+        "summary": f"{len(found)} {kind}",
+        "text": "\n".join([f"{len(found)} {kind}", *lines]),
+    }
+
+
+@_as_result
+def interrupt_cancel(name: str, *, data_dir: str | None = None) -> dict:
+    """End an interrupt rule now. It stays among the old ones, so it can be set again."""
+    from correspond import interrupts as _interrupts
+
+    rule = _interrupts.cancel_interrupt(name, stores=_local(data_dir))
+    means = _interrupts.describe(rule)
+    return {
+        "ok": True,
+        "name": name,
+        "means": means,
+        "summary": f"{name} no longer interrupts you (it did {means})",
+    }
+
+
 @_as_result
 def rules(*, data_dir: str | None = None) -> dict:
     """The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`)."""
@@ -2045,6 +2158,9 @@ TOOLS = [
     watch,
     set_rule,
     remove_rule,
+    interrupt,
+    interrupts,
+    interrupt_cancel,
     rules,
     pending,
     done,
@@ -2104,6 +2220,9 @@ SIDE_EFFECTS = {
     "watch": "local-exec",
     "set_rule": "local-exec",
     "remove_rule": "local",
+    "interrupt": "local-exec",  # it sends a notice later: set on the operator's word only
+    "interrupts": "read",
+    "interrupt_cancel": "local-exec",  # as deliberate as setting one
     "rules": "read",
     "pending": "read",
     "done": "local",
