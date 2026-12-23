@@ -181,7 +181,7 @@ def test_the_notice_has_a_priority_and_never_the_message_or_what_was_said(world)
 
     def send(ref, text, **options):
         calls.append((ref, text, options))
-        return SendResult(ok=True, conversation=ref)
+        return SendResult(ok=True, conversation=ref, channel="fake")
 
     rule = world.rule("family", said="when my sister writes", group="family")
     rule = subs.dataclasses.replace(rule, priority="high")

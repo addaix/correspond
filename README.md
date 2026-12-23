@@ -194,6 +194,32 @@ A watch is a subscription and a rule (below) in one call, from now on. `--notify
 
 One scheduled job serves them all, each at its own pace: `whenthen intent-add --discovered watch-correspondences`, then `whenthen add correspond-due --intent watch-correspondences --every 1m --timeout 30m` (`correspond watch` prints the same job as one command). It runs `correspond sync --due`, which acts only on rules that have an `--at-most` (every watch does): a rule made with `set-rule` for a daily `sync` stays with that one. The reasons, and a table per channel, are in the [listening design note](https://github.com/addaix/correspond/discussions/219).
 
+## Interrupt rules: tell me at once, for a while
+
+An interrupt is a rule you can say in one sentence: who, about what, on which channel, and for how long. It sends a notice with priority to one address, and ends by itself.
+
+```console
+$ correspond interrupt family "tell me at once when family writes, for 3 days" --group family --lasting "3 days" --dry-run
+family would interrupt you when anyone in family writes, until Sat 26 Dec 2026, 18:00
+$ correspond interrupt lease "anything about the lease until new year" --about "the lease" --where email --until 2026-12-31
+$ correspond interrupts            # those in force, when each last fired, and why one may stay silent
+$ correspond interrupts --old      # those that expired, were cancelled or changed
+$ correspond interrupt-cancel family
+```
+
+```toml
+interrupt_to = "ntfy:"                    # the only place an interrupt is sent to
+topic_judge = "mypackage.topics:judge"    # only for --about: judge(about, items) -> one number from 0 to 1 per item
+[groups]
+family = ["ada@example.org", "Grace Example"]
+```
+
+- All the conditions given must hold, and at least one is needed. A name matches the sender's display name, which anybody can choose on email: prefer an address. The notice says when a sender is not proven.
+- The notice gives the rule's name and how many messages came, never a message or what you said.
+- A subject is judged by the function you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a needless notice and a missed message cost (1 and 2 by default), from which the threshold follows.
+- A rule fires when a sync sees the message, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough.
+- Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message's content can never create, change or extend a rule.
+
 ## Subscriptions: local copies kept up to date
 
 ```bash
