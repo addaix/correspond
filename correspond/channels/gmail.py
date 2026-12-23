@@ -20,8 +20,8 @@ attachments), so a reader need not care which of the two it came through. ``nati
 Gmail's own ``labels``, ``thread_id`` and ``gmail_id``. The topmost ``Authentication-Results``
 header of a message Gmail received is Google's, so a sender whose domain passes DMARC is
 graded ``domain``. A message put in the mailbox another way (copied in over IMAP, or migrated)
-carries whatever header it came with: set ``trusted_authserv_ids`` to a name that matches
-nothing (``none``) for a mailbox filled like that.
+carries whatever header it came with: for a mailbox filled like that, set
+``trusted_authserv_ids`` to ``none``, and no sender is graded ``domain``.
 
 ``listen`` asks for the mail received since the last look, going back
 :data:`OVERLAP_S` more seconds and skipping what it already delivered, by the time Google
@@ -43,14 +43,14 @@ import re
 import subprocess
 import time
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
 from correspond.channels._http import classify, urllib_http
 from correspond.channels._oauth import OAuthClient, TokenSource
-from correspond.channels.mail import ADDRESS_RE, parse_message
+from correspond.channels.mail import ADDRESS_RE, _csv, parse_message
 from correspond.errors import ChannelError, InvalidRef
 from correspond.listening import built
 from correspond.model import (
@@ -88,6 +88,8 @@ MAX_PAGES = 40
 LOOKBACK_S = 24 * 3600
 #: How far before the last message a resumed listen looks again: mail Google files a little late is not lost.
 OVERLAP_S = 600
+#: The ``trusted_authserv_ids`` that trusts no server (never a server's name: it could be forged).
+TRUST_NOBODY = "none"
 #: Delivered ids are remembered this much longer than they can be listed again.
 MEMORY_MARGIN_S = 60
 HTTP_TIMEOUT_S = 60
@@ -294,6 +296,11 @@ class Gmail:
             kind="validation",
         )
 
+    def _trusted(self) -> set[str]:
+        """The servers whose verdict on a sender counts; none at all when the setting says ``none``."""
+        names = {n.lower() for n in _csv(value(self.name, "trusted_authserv_ids"))}
+        return set() if TRUST_NOBODY in names else names
+
     def _fetch(self, id: str, format: str) -> tuple[Mapping[str, Any], int] | None:
         """``(the API's message, received at)``, or ``None`` when it was deleted since it was listed."""
         try:
@@ -332,11 +339,7 @@ class Gmail:
             channel=self.name,
             parse_ref=self.parse_ref,
             user="",
-            trusted={
-                part.strip().lower()
-                for part in (value(self.name, "trusted_authserv_ids") or "").split(",")
-                if part.strip()
-            },
+            trusted=self._trusted(),
             fallback_id=f"<gmail-{id}@correspond.invalid>",
             attachment_prefix=f"gmail:{id}",
             is_self="SENT" in labels,  # Gmail knows; a From header can be forged
@@ -346,6 +349,9 @@ class Gmail:
                 "labels": labels,
             },
         )
+        if message.sent_at.timestamp() == 0:  # no usable Date: Google's is the next best
+            at = datetime.fromtimestamp(received, tz=timezone.utc)
+            message = replace(message, sent_at=at)
         return message, received
 
     # --------------------------------------------------------------------- shape

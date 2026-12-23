@@ -276,6 +276,38 @@ def test_an_odd_sender_address_stops_nothing_and_keeps_its_own_conversation(serv
     assert Gmail().parse_ref(ref.id) == ref and len(listen(channel(server), ref.encoded)[0]) == 1
 
 
+@pytest.mark.parametrize("date", ["Mon, 07 Dec 2026 10:00:00 +99999999999999", "Fri, 31 Dec 9999 23:00:00 -1400", "never"])
+def test_a_date_no_clock_can_hold_stops_nothing(server, date):
+    import re
+
+    server.add("a", NOW - 5, re.sub(rb"(?m)^Date: .*$", b"Date: " + date.encode(), raw()))
+    server.add("b", NOW - 4)
+    events, _ = listen(channel(server))
+    assert [int(e.message.sent_at.timestamp()) for e in events][0] == int(NOW - 5)
+    assert len(events) == 2
+
+
+def test_a_message_nobody_can_parse_is_delivered_as_such(server, monkeypatch):
+    from correspond.channels import mail
+
+    body = mail._body
+    monkeypatch.setattr(mail, "_body", lambda m: 1 / 0 if m["Subject"] == "odd" else body(m))
+    server.add("a", NOW - 5, raw(subject="odd"))
+    server.add("b", NOW - 4)
+    events, _ = listen(channel(server))
+    assert len(events) == 2
+    assert "could not be parsed" in events[0].message.native["subject"]
+
+
+def test_trusting_nobody_cannot_be_forged(server, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_GMAIL_TRUSTED_AUTHSERV_IDS", "none")
+    forged = b"Authentication-Results: none; dmarc=pass header.from=example.org\r\n" + raw()
+    server.add("a", NOW - 5, forged)
+    gmail = channel(server)
+    [message] = gmail.read(gmail.parse_ref(""))
+    assert message.authenticity.grade == "claimed"
+
+
 def test_a_forged_from_is_never_the_owners_own(two_accounts, server):
     server.add("a", NOW - 5, raw(frm="home@example.org", to="ada@example.org"))
     [message] = channel(server, name="home").read(Gmail(name="home").parse_ref(""))
@@ -383,12 +415,13 @@ def test_drive_as_yourself_is_built_from_the_consent_read_only(two_accounts, mon
 
 
 def test_an_expired_consent_is_an_auth_error():
-    from correspond.channels.gdrive import _error_kind
+    from correspond.channels.gdrive import _error_kind, _reason
 
     class RefreshError(Exception):
         """google-auth's, which carries no HTTP code."""
 
     assert _error_kind(RefreshError("invalid_grant")) == "auth"
+    assert "correspond auth gdrive --account files" in _reason(RefreshError("x"), "files")
 
 
 def test_an_accounts_missing_key_names_the_accounts_own_variable(config_file):

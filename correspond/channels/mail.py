@@ -617,18 +617,47 @@ def _internal_date(head: bytes) -> datetime | None:
         return None
 
 
-def _header_date(raw: bytes) -> datetime | None:
-    text = _header(raw, "Date")
+#: What stands for a message whose headers or parts the parser cannot read.
+UNPARSED = b"Subject: (this message could not be parsed)\r\n\r\n"
+
+
+def _parse_date(text: str | None) -> datetime | None:
+    """A ``Date`` header's time, or ``None``: its sender writes it, so nothing in it may raise.
+
+    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +0100").isoformat()
+    '2026-12-07T10:00:00+01:00'
+    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +99999999999999"), _parse_date("Fri, 31 Dec 9999 23:00:00 -1400")
+    (None, None)
+    """
     try:
         when = parsedate_to_datetime(text) if text else None
-    except (TypeError, ValueError):
+        if when is not None and when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if when is not None:
+            when.astimezone(
+                timezone.utc
+            )  # a time that has no UTC form breaks what reads it
+    except (TypeError, ValueError, OverflowError):
         return None
-    if when is not None and when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
     return when
 
 
-def parse_message(
+def _header_date(raw: bytes) -> datetime | None:
+    # the plain policy: the default one raises on a date out of range as soon as it is read
+    parsed = BytesParser(policy=policy.compat32).parsebytes(raw, headersonly=True)
+    return _parse_date(str(parsed.get("Date") or "").strip())
+
+
+def parse_message(raw: bytes, **options: Any) -> Message:
+    """:func:`_parse_message`, for any bytes a stranger may send: what cannot be parsed is a
+    message that says so (its ``fallback_id``, no sender), never an error that stops a read."""
+    try:
+        return _parse_message(raw, **options)
+    except Exception:  # the standard library's parser raises many kinds on odd headers
+        return _parse_message(UNPARSED, **options)
+
+
+def _parse_message(
     raw: bytes,
     *,
     channel: str,
@@ -664,14 +693,7 @@ def parse_message(
         )
     except InvalidRef:  # one odd sender must never stop a whole read
         conversation = parse_ref("")
-    try:
-        sent_at = parsedate_to_datetime(str(parsed["Date"])) if parsed["Date"] else None
-    except (TypeError, ValueError):
-        sent_at = None
-    if sent_at is None:
-        sent_at = datetime.fromtimestamp(0, tz=timezone.utc)
-    elif sent_at.tzinfo is None:
-        sent_at = sent_at.replace(tzinfo=timezone.utc)
+    sent_at = _header_date(raw) or datetime.fromtimestamp(0, tz=timezone.utc)
     text, body, body_format = _body(parsed)
     html = _other_html(parsed, body_format)
     references = str(parsed.get("References") or "").split()

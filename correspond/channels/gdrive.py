@@ -114,6 +114,14 @@ def _error_kind(error: BaseException) -> str:
     return _ERROR_KINDS.get(code, "unavailable")
 
 
+def _reason(error: BaseException, channel: str) -> str:
+    """What went wrong, and what to run when it is your own consent that no longer works."""
+    if any(cls.__name__ == "RefreshError" for cls in type(error).__mro__):
+        account = "" if channel == NAME else f" --account {channel}"
+        return f"your consent expired or was withdrawn: run `correspond auth gdrive{account}` again"
+    return str(error)
+
+
 def _time(item: Any, *keys: str) -> datetime:
     """The first of ``keys`` that parses as a time, else the epoch: one odd date does not break a read."""
     for key in keys:
@@ -341,7 +349,7 @@ class GoogleDrive:
             raise
         except Exception as error:  # pydrive2's ApiRequestError and friends
             raise ChannelError(
-                f"Google Drive could not list folder {folder_id}: {error}",
+                f"Google Drive could not list folder {folder_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
 
@@ -393,7 +401,7 @@ class GoogleDrive:
             raise
         except Exception as error:
             raise ChannelError(
-                f"Google Drive could not download {file_id}: {error}",
+                f"Google Drive could not download {file_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
 
@@ -482,7 +490,7 @@ class GoogleDrive:
             trashed = (folder.get("labels") or {}).get("trashed")
         except Exception as error:
             raise ChannelError(
-                f"Google Drive no longer shows the folder {folder_id}: {error}",
+                f"Google Drive no longer shows the folder {folder_id}: {_reason(error, self.name)}",
                 kind=_error_kind(error),
             ) from None
         if trashed:

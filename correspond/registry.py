@@ -738,7 +738,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             Setting(
                 key="trusted_authserv_ids",
                 env="CORRESPOND_GMAIL_TRUSTED_AUTHSERV_IDS",
-                what="the servers whose topmost Authentication-Results header is believed",
+                what="the servers whose topmost Authentication-Results header is believed; none: no server (a mailbox filled by import)",
                 default="mx.google.com",
             ),
         ),
