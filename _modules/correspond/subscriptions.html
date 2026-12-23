@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
+    <script src="../../_static/documentation_options.js?v=ab1379f9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.115" />
+  <meta name="docsearch:version" content="0.0.116" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -856,6 +856,8 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"copies"</span><span class="p">:</span> <span class="s2">"copies"</span><span class="p">,</span>
     <span class="s2">"state"</span><span class="p">:</span> <span class="s2">"sync-state"</span><span class="p">,</span>
     <span class="s2">"queue"</span><span class="p">:</span> <span class="s2">"queue"</span><span class="p">,</span>
+    <span class="s2">"interrupts"</span><span class="p">:</span> <span class="s2">"interrupts"</span><span class="p">,</span>
+    <span class="s2">"old_interrupts"</span><span class="p">:</span> <span class="s2">"old-interrupts"</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="c1">#: Channels whose listen hands each message to one consumer only: sync reads them instead.</span>
 <span class="n">CONSUMING_LISTEN</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"signal"</span><span class="p">,</span> <span class="s2">"telegram"</span><span class="p">})</span>
@@ -881,6 +883,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">DEFAULT_AT_MOST</span> <span class="o">=</span> <span class="s2">"5m"</span>
 <span class="c1">#: The config key naming where the runs a message set off are told, and the value for nowhere.</span>
 <span class="n">TELL_KEY</span><span class="p">,</span> <span class="n">TELL_NOBODY</span> <span class="o">=</span> <span class="s2">"tell"</span><span class="p">,</span> <span class="s2">"none"</span>
+<span class="c1">#: What the names of interrupt rules (:mod:`correspond.interrupts`) start with in the queue.</span>
+<span class="n">INTERRUPT_PREFIX</span> <span class="o">=</span> <span class="s2">"interrupt."</span>
 <span class="c1">#: How many of its latest runs a rule remembers.</span>
 <span class="n">HISTORY_LENGTH</span> <span class="o">=</span> <span class="mi">20</span>
 <span class="c1">#: How often a notice that could not be sent is tried by itself; then only with the rule's next run.</span>
@@ -949,6 +953,8 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: Whether its command or event takes proven senders only (:func:`watch` and the</span>
     <span class="c1">#: ``set-rule`` command switch it on; a rule stored before it existed has it off).</span>
     <span class="n">proven</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="c1">#: The priority of its notices, where the channel has one.</span>
+    <span class="n">priority</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -984,6 +990,23 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">grade</span> <span class="ow">in</span> <span class="p">{</span><span class="n">g</span><span class="o">.</span><span class="n">value</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">PROVEN_GRADES</span><span class="p">}</span></div>
 
 
+<div class="viewcode-block" id="Rule.withdrawn">
+<a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.Rule.withdrawn">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">withdrawn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether it was taken back since the sync began (an interrupt rule may be, by voice)."""</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
+
+
+<div class="viewcode-block" id="Rule.screen">
+<a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.Rule.screen">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">screen</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">past</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Rule</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""The items to act on, and the rule to act with: a last look at the queue before acting.</span>
+
+<span class="sd">        What it leaves out is settled. ``past`` is the rule's own state, kept after the run.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="p">,</span> <span class="n">items</span></div>
+
+
 <div class="viewcode-block" id="Rule.predates">
 <a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.Rule.predates">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">predates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">caught_up_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1005,8 +1028,17 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="Rule.applies">
 <a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.Rule.applies">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">applies</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subscription</span><span class="p">:</span> <span class="n">Subscription</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when)."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">applies</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">subscription</span><span class="p">:</span> <span class="n">Subscription</span><span class="p">,</span>
+        <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">caught_up_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when).</span>
+
+<span class="sd">        ``caught_up_at`` is when the source was last read to its end.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">follows</span><span class="p">(</span><span class="n">subscription</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="c1"># acting on our own message, or on a notice, could go on for ever</span>
@@ -1096,6 +1128,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">not_due</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
     <span class="c1">#: Rules with items that wait: the rule's name, and why it did not act now.</span>
     <span class="n">waiting</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="c1">#: The interrupt rules that ended with this sync, each with what it says of it.</span>
+    <span class="n">ended</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">failures</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
@@ -1429,6 +1463,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">given</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"a rule acts in one way, not </span><span class="si">{</span><span class="s1">' and '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">given</span><span class="p">)</span><span class="si">}</span><span class="s2">: set one rule for each"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">INTERRUPT_PREFIX</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"names starting with </span><span class="si">{</span><span class="n">INTERRUPT_PREFIX</span><span class="si">!r}</span><span class="s2"> are those of interrupt rules (`correspond interrupt`)"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">notify</span><span class="p">:</span>
         <span class="n">notify</span> <span class="o">=</span> <span class="n">_sendable</span><span class="p">(</span><span class="n">notify</span><span class="p">,</span> <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">)</span>
@@ -1992,7 +2030,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">due</span><span class="p">:</span>
         <span class="n">chosen</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">not_due</span> <span class="o">=</span> <span class="n">_due</span><span class="p">(</span><span class="n">chosen</span><span class="p">,</span> <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">now</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span>
     <span class="n">active_rules</span><span class="p">,</span> <span class="n">rule_problems</span> <span class="o">=</span> <span class="n">_records</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="s2">"rules"</span><span class="p">],</span> <span class="n">Rule</span><span class="p">,</span> <span class="s2">"rule"</span><span class="p">)</span>
-    <span class="n">report</span><span class="o">.</span><span class="n">problems</span> <span class="o">+=</span> <span class="n">rule_problems</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span>  <span class="c1"># they are rules: it imports this module</span>
+
+    <span class="n">interrupting</span><span class="p">,</span> <span class="n">interrupt_problems</span> <span class="o">=</span> <span class="n">interrupts</span><span class="o">.</span><span class="n">stored</span><span class="p">(</span><span class="n">stores</span><span class="p">)</span>
+    <span class="n">active_rules</span> <span class="o">+=</span> <span class="n">interrupting</span>
+    <span class="n">report</span><span class="o">.</span><span class="n">problems</span> <span class="o">+=</span> <span class="n">rule_problems</span> <span class="o">+</span> <span class="n">interrupt_problems</span>
     <span class="k">with</span> <span class="p">(</span>
         <span class="n">ops</span><span class="o">.</span><span class="n">one_run</span><span class="p">()</span>
     <span class="p">):</span>  <span class="c1"># one copy of a local store for every fetch, gone before commands run</span>
@@ -2076,6 +2118,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">clock</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">now</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">began</span><span class="p">),</span>
             <span class="n">report</span><span class="o">=</span><span class="n">report</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">report</span><span class="o">.</span><span class="n">ended</span> <span class="o">=</span> <span class="n">interrupts</span><span class="o">.</span><span class="n">retire</span><span class="p">(</span><span class="n">stores</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">report</span></div>
 
 
@@ -2207,7 +2250,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">fresh</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">placeholders</span><span class="p">:</span>  <span class="c1"># queued before the copy is written</span>
             <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">active_rules</span><span class="p">:</span>
                 <span class="c1"># the original message, before it is de-identified</span>
-                <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">applies</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">message</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">applies</span><span class="p">(</span><span class="n">subscription</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">caught_up_at</span><span class="o">=</span><span class="n">caught_up_at</span><span class="p">):</span>
                     <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">predates</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">caught_up_at</span><span class="o">=</span><span class="n">caught_up_at</span><span class="p">):</span>
                         <span class="n">left_out</span><span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
                         <span class="k">continue</span>
@@ -2261,7 +2304,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">outcomes</span><span class="p">,</span> <span class="n">waiting</span> <span class="o">=</span> <span class="p">[],</span> <span class="n">report</span><span class="o">.</span><span class="n">waiting</span>
     <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">active_rules</span><span class="p">:</span>
         <span class="n">kind</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">action</span><span class="p">,</span> <span class="n">clock</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">rule</span><span class="o">.</span><span class="n">withdrawn</span><span class="p">(</span><span class="n">stores</span><span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">queued</span> <span class="o">=</span> <span class="n">pending</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
         <span class="n">items</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">queued</span> <span class="k">if</span> <span class="n">_still_for</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">i</span><span class="p">)]</span>
@@ -2303,7 +2346,16 @@ window.runMermaid = runMermaid;</script>
             <span class="n">outcomes</span> <span class="o">+=</span> <span class="n">_tell</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="p">[],</span> <span class="kc">None</span><span class="p">,</span> <span class="n">past</span><span class="p">,</span> <span class="n">actions</span><span class="p">,</span> <span class="n">stores</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">outcome</span> <span class="o">=</span> <span class="n">actions</span><span class="p">[</span><span class="n">kind</span><span class="p">](</span><span class="n">rule</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
+            <span class="n">acting</span><span class="p">,</span> <span class="n">chosen</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">screen</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">past</span><span class="p">)</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">}</span>
+            <span class="n">aside</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]:</span> <span class="n">i</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"queued_at"</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span> <span class="k">if</span> <span class="n">i</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">aside</span><span class="p">:</span>
+                <span class="n">done</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">aside</span><span class="p">),</span> <span class="n">expected</span><span class="o">=</span><span class="n">aside</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
+            <span class="n">items</span> <span class="o">=</span> <span class="n">chosen</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">items</span><span class="p">:</span>
+                <span class="n">stores</span><span class="p">[</span><span class="s2">"state"</span><span class="p">][</span><span class="n">_rule_key</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="n">past</span>
+                <span class="k">continue</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="n">actions</span><span class="p">[</span><span class="n">kind</span><span class="p">](</span><span class="n">acting</span><span class="p">,</span> <span class="n">items</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - one rule's failure never stops the others</span>
             <span class="n">retryable</span> <span class="o">=</span> <span class="n">_error_kind</span><span class="p">(</span><span class="n">error</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
             <span class="n">outcome</span> <span class="o">=</span> <span class="n">CommandResult</span><span class="p">(</span>

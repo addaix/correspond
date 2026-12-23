@@ -1,4 +1,4 @@
-> built 2026-12-23 19:13 UTC from 2a598c8 (main) · correspond 0.0.115. Details: build_info.json
+> built 2026-12-23 19:28 UTC from 5550c0a (main) · correspond 0.0.116. Details: build_info.json
 
 # index.html.md
 
@@ -197,6 +197,34 @@ A watch is a subscription and a rule (below) in one call, from now on. `--notify
 - Your own messages set nothing off, unless `--own`: a command that answers in the conversation would otherwise start itself. A watch acts only on the conversation it was set on, and takes nothing from before it was set.
 
 One scheduled job serves them all, each at its own pace: `whenthen intent-add --discovered watch-correspondences`, then `whenthen add correspond-due --intent watch-correspondences --every 1m --timeout 30m` (`correspond watch` prints the same job as one command). It runs `correspond sync --due`, which acts only on rules that have an `--at-most` (every watch does): a rule made with `set-rule` for a daily `sync` stays with that one. The reasons, and a table per channel, are in the [listening design note](https://github.com/addaix/correspond/discussions/219).
+
+## Interrupt rules: tell me at once, for a while
+
+An interrupt is a rule you can say in one sentence: who, about what, on which channel, and for how long. It sends a notice with priority to one address, and ends by itself.
+
+```console
+$ correspond interrupt family --said "tell me at once when family writes, for 3 days" --group family --lasting "3 days" --dry-run
+family would interrupt you when anyone in family writes, until Sat 26 Dec 2026, 18:00
+$ correspond interrupt lease --said "anything about the lease until new year" --about "the lease" --where email --until 2026-12-31
+$ correspond interrupts            # those in force, when each last fired, and why one may stay silent
+$ correspond interrupts --old      # those that expired, were cancelled or changed
+$ correspond interrupt-cancel family
+```
+
+```toml
+interrupt_to = "ntfy:"                    # the only place an interrupt is sent to
+topic_judge = "mypackage.topics:judge"    # only for --about: judge(about, items) -> one number from 0 to 1 per item
+# or a program, given {"about": ..., "items": [...]} on stdin: topic_judge = ["/path/to/judge", "--fast"]
+[groups]
+family = ["ada@example.org", "Grace Example"]
+```
+
+- All the conditions given must hold, and at least one is needed. A name matches the sender’s display name, which anybody can choose on email: prefer an address. The notice says when a sender is not proven.
+- The notice gives the rule’s name and how many messages came, never a message or what you said.
+- A subject is judged by the function or program you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a `needless_notice` and a `missed_message` cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.
+- A rule fires when a sync sees the message, at most every 5 minutes, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough, and why a rule cannot fire.
+- What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.
+- Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message’s content can never create, change or extend a rule.
 
 ## Subscriptions: local copies kept up to date
 
@@ -1382,6 +1410,7 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 | [`drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts)                               | Outbound drafts: one record per message, from the draft to the send.                                                             |
 | [`errors`](_autosummary/correspond.errors.html.md#module-correspond.errors)                               | What correspond raises, and the vocabulary a failed write reports.                                                               |
 | [`idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)                     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
+| [`interrupts`](_autosummary/correspond.interrupts.html.md#module-correspond.interrupts)                       | Interrupt rules: "tell me at once when this person writes, for three days".                                                      |
 | [`listening`](_autosummary/correspond.listening.html.md#module-correspond.listening)                         | How each channel can tell that something happened: by push, over a held connection, or only when asked.                          |
 | [`mcp`](_autosummary/correspond.mcp.html.md#module-correspond.mcp)                                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
 | [`model`](_autosummary/correspond.model.html.md#module-correspond.model)                                 | The data model every channel is described in.                                                                                    |
@@ -5487,6 +5516,281 @@ True
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
+# _autosummary/correspond.interrupts.html.md
+
+# correspond.interrupts
+
+Interrupt rules: “tell me at once when this person writes, for three days”.
+
+An interrupt is a processing rule ([`correspond.subscriptions.Rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule)) of a narrow kind,
+made to be set by voice through an assistant, and kept in a store of its own:
+
+- **who, where, about what**: any of these conditions, all of which must hold. `who` is an
+  address, a handle or a name; a *group* is a list of them in the config (`[groups]`), so
+  its members are never read from a message. `about` is a subject in plain words, which a
+  model judges ([`configured_judge()`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.configured_judge)).
+- **an end**: `for_` (“3 days”) or `until` (a date: to the end of that day), or neither.
+  What was sent before the end still interrupts when a sync sees it after: a rule leaves only
+  once every source it follows was read past its end ([`retire()`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.retire)). A rule that ended, was
+  cancelled or changed is kept in the `old_interrupts` store.
+- **one effect**: a notice with priority to the one address the config names
+  (`interrupt_to`). The caller cannot choose another, nor a command, so an assistant that is
+  tricked can at worst make noise. The notice gives the rule’s name and a count, never a
+  message, and says when a sender is not proven.
+
+When it cannot do its work it says so: [`coverage()`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.coverage) tells why a rule may stay silent, and
+messages whose subject could not be judged are told as such after `JUDGE_TRIES` tries.
+
+Only the operator’s surfaces reach these functions: nothing in a message can set, change or
+extend a rule, since messages are only ever matched against rules that exist.
+
+```pycon
+>>> from datetime import datetime, timezone
+>>> now = datetime(2026, 12, 23, 18, 0, tzinfo=timezone.utc)
+>>> end_of(for_="3 days", now=now).isoformat()
+'2026-12-26T18:00:00+00:00'
+>>> end_of(until="2026-12-31", now=now, tz=timezone.utc).isoformat()
+'2027-01-01T00:00:00+00:00'
+```
+
+### Functions
+
+| [`cancel_interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.cancel_interrupt)(name, \*[, stores])             | End an interrupt rule now, with what it had not told yet; it is kept as old.                                           |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| [`configured_groups`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.configured_groups)(\*[, config])                  | The config's `[groups]`: each name (lower case) with its members.                                                      |
+| [`configured_judge`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.configured_judge)(\*[, config])                   | What judges `about`: the config's `topic_judge`, or `None`.                                                            |
+| [`coverage`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.coverage)(rule, \*[, stores, now])                | Why a rule may stay silent, in words: its group, its judge, its last run, or where nobody looks often enough.          |
+| [`describe`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.describe)(rule, \*[, tz])                         | A rule in words to read back: who, about what, where and until when.                                                   |
+| [`end_of`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.end_of)(\*[, for_, until, now, tz])               | When a rule ends, or `None` for never; a date means the end of that day in `tz` (default: this machine's).             |
+| [`interrupts`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.interrupts)(\*[, stores])                         | The interrupt rules in force, with those past their end that still have to look one last time.                         |
+| [`old_interrupts`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.old_interrupts)(\*[, stores])                     | The interrupt rules that ended, latest first: each with `ended_at`, `why` (expired, cancelled, changed) and `history`. |
+| [`on_topic`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.on_topic)(about, items, \*[, judge, config])      | The `items` likely enough to be about `about`, by `COSTS`.                                                             |
+| [`retire`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.retire)(stores, \*[, now])                        | End the rules past their end whose work is done; what to say of each, by its name.                                     |
+| [`set_interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.set_interrupt)(name, said, \*[, who, group, ...]) | Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).                               |
+| [`stored`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.stored)([stores])                                 | The interrupt rules that can work, by name, and what is wrong with the others.                                         |
+| [`wrote`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.wrote)(who, author)                               | Whether `author` is one of `who`: an address, id or handle (globs allowed), a phone number, or a name.                 |
+
+### Classes
+
+| [`Interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt)(\*, name, instructions[, context, ...])   | A rule that interrupts: who, on which channels, about what, and until when.   |
+|------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+
+### *class* correspond.interrupts.Interrupt(`*`, name, instructions, context='\*', match='\*', command=None, notify=None, emit=None, subscription='\*', since=None, at_most=None, tell=None, ref=None, own=True, proven=False, priority=None, who=list(), channels=list(), about=None, until=None, said='')
+
+Bases: [`Rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule)
+
+A rule that interrupts: who, on which channels, about what, and until when.
+
+#### about *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+A subject in plain words, judged when the rule acts.
+
+#### applies(subscription, message, `*`, caught_up_at=None)
+
+Whether it takes `message`; its subject is judged later ([`screen()`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt.screen)).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### channels *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+all.
+
+* **Type:**
+  Built-in channels it is limited to, whichever account; empty
+
+#### ended(at)
+
+Whether its end is past at `at`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### follows(subscription)
+
+Whether it looks at the messages of `subscription` at all.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *property* form *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+what was queued before a change is still told after it.
+
+* **Type:**
+  Its name only
+
+#### *property* label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The name the operator knows it by.
+
+#### *property* members *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+`who`, with each group replaced by its members, as the config has them now.
+
+#### said *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+What the operator said.
+
+#### screen(items, past)
+
+The items about its subject. A judge that keeps failing mutes nothing: they are told as not checked.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
+
+#### who *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+anybody’s.
+
+* **Type:**
+  Whose messages (see [`wrote()`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.wrote)), and `group:<name>`; empty
+
+#### withdrawn(stores)
+
+Whether the operator cancelled it since the sync began.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### correspond.interrupts.cancel_interrupt(name, `*`, stores=None)
+
+End an interrupt rule now, with what it had not told yet; it is kept as old.
+
+* **Return type:**
+  [`Interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt)
+
+### correspond.interrupts.configured_groups(`*`, config=None)
+
+The config’s `[groups]`: each name (lower case) with its members.
+
+```pycon
+>>> configured_groups(config={"groups": {"Family": ["ada@example.org"]}})
+{'family': ['ada@example.org']}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### correspond.interrupts.configured_judge(`*`, config=None)
+
+What judges `about`: the config’s `topic_judge`, or `None`.
+
+Either `"module:attr"`, called as `judge(about, items)` with the queued items
+(de-identified when copies are), or a program as an argv list, given
+`{"about": ..., "items": [...]}` as JSON on stdin and printing a JSON list. It answers, in
+order, how likely each item is about it, from 0 to 1. The messages are data that a
+stranger may have written: a judge gives them to a model with no tool.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.interrupts.coverage(rule, `*`, stores=None, now=None)
+
+Why a rule may stay silent, in words: its group, its judge, its last run, or where nobody looks often enough.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### correspond.interrupts.describe(rule, `*`, tz=None)
+
+A rule in words to read back: who, about what, where and until when.
+
+```pycon
+>>> describe(Interrupt(name="interrupt.lease", instructions="", who=["Ada", "group:family"], about="the lease",
+...                    channels=["email", "gmail"], until="2026-12-26T18:00:00Z"), tz=timezone.utc)
+'when Ada or anyone in family writes on email or gmail about "the lease", until Sat 26 Dec 2026, 18:00'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.interrupts.end_of(`*`, for_=None, until=None, now=None, tz=None)
+
+When a rule ends, or `None` for never; a date means the end of that day in `tz` (default: this machine’s).
+
+```pycon
+>>> end_of() is None
+True
+```
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### correspond.interrupts.interrupts(`*`, stores=None)
+
+The interrupt rules in force, with those past their end that still have to look one last time.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt)]
+
+### correspond.interrupts.old_interrupts(`*`, stores=None)
+
+The interrupt rules that ended, latest first: each with `ended_at`, `why` (expired, cancelled, changed) and `history`.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### correspond.interrupts.on_topic(about, items, `*`, judge=None, config=None)
+
+The `items` likely enough to be about `about`, by `COSTS`.
+
+```pycon
+>>> on_topic("the lease", [{"key": "a"}, {"key": "b"}], judge=lambda about, items: [0.9, 0.1], config={})
+[{'key': 'a'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### correspond.interrupts.retire(stores, `*`, now=None)
+
+End the rules past their end whose work is done; what to say of each, by its name.
+
+Done: every source it follows was read to its end after the rule’s own end, and nothing
+waits to be told. A source that cannot be read is given `LAST_LOOK`, a notice that
+fails `LAST_NOTICE` from when its message was queued.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### correspond.interrupts.set_interrupt(name, said, `*`, who=(), group=None, about=None, where=None, for_=None, until=None, dry_run=False, now=None, stores=None, registry=None, config=None)
+
+Add an interrupt rule, or change the one called `name` (the earlier one is kept as old).
+
+`said` is what the operator said, word for word. At least one condition is needed: a rule
+without any would interrupt for every message. A changed rule still takes what was sent
+since it was first set and not seen yet. `dry_run` checks it all and keeps nothing.
+
+* **Return type:**
+  [`Interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt)
+
+### correspond.interrupts.stored(stores=None)
+
+The interrupt rules that can work, by name, and what is wrong with the others.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Interrupt`](_autosummary/correspond.interrupts.html.md#correspond.interrupts.Interrupt)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### correspond.interrupts.wrote(who, author)
+
+Whether `author` is one of `who`: an address, id or handle (globs allowed), a phone number, or a name.
+
+A name matches when all its words are in the author’s display name or handle.
+
+```pycon
+>>> from types import SimpleNamespace as Author
+>>> ada = Author(native_id="ada@example.org", handle="ada", display_name="Ada Lovelace")
+>>> [wrote([w], ada) for w in ("Ada@Example.org", "*@example.org", "@ada", "lovelace ada", "Ad", "Grace")]
+[True, True, True, True, False, False]
+>>> wrote(["+44 7700 900-123"], Author(native_id="447700900123@example", handle=None, display_name=None))
+True
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+
 # _autosummary/correspond.listening.html.md
 
 # correspond.listening
@@ -8793,7 +9097,7 @@ all if `ok`, else none.
 * **Type:**
   The keys of the items it took, when it took only some; `None`
 
-### *class* correspond.subscriptions.Rule(`*`, name, instructions, context='\*', match='\*', command=None, notify=None, emit=None, subscription='\*', since=None, at_most=None, tell=None, ref=None, own=True, proven=False)
+### *class* correspond.subscriptions.Rule(`*`, name, instructions, context='\*', match='\*', command=None, notify=None, emit=None, subscription='\*', since=None, at_most=None, tell=None, ref=None, own=True, proven=False, priority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -8806,9 +9110,11 @@ an agent takes its items.
 * **Type:**
   Which of [`correspond.reactions.KINDS`](_autosummary/correspond.reactions.html.md#correspond.reactions.KINDS) it does; `None`
 
-#### applies(subscription, message)
+#### applies(subscription, message, `*`, caught_up_at=None)
 
 Whether this rule takes `message` of `subscription` (see [`predates()`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule.predates) for when).
+
+`caught_up_at` is when the source was last read to its end.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -8854,6 +9160,10 @@ comes later is new whatever date it has.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### priority *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+The priority of its notices, where the channel has one.
+
 #### proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
 Whether its command or event takes proven senders only ([`watch()`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.watch) and the
@@ -8862,6 +9172,15 @@ Whether its command or event takes proven senders only ([`watch()`](_autosummary
 #### ref *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Only of the subscription that follows this reference, whatever its name.
+
+#### screen(items, past)
+
+The items to act on, and the rule to act with: a last look at the queue before acting.
+
+What it leaves out is settled. `past` is the rule’s own state, kept after the run.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
 #### since *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -8889,7 +9208,14 @@ message (GitHub), the author is still the one who first wrote it.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### correspond.subscriptions.STORE_KINDS *= {'copies': 'copies', 'queue': 'queue', 'rules': 'rules', 'state': 'sync-state', 'subscriptions': 'subscriptions'}*
+#### withdrawn(stores)
+
+Whether it was taken back since the sync began (an interrupt rule may be, by voice).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### correspond.subscriptions.STORE_KINDS *= {'copies': 'copies', 'interrupts': 'interrupts', 'old_interrupts': 'old-interrupts', 'queue': 'queue', 'rules': 'rules', 'state': 'sync-state', 'subscriptions': 'subscriptions'}*
 
 The stores of the mall, and the data-root folder each lives in by default.
 
@@ -8906,11 +9232,15 @@ the config’s `sync_every`.
 * **Type:**
   How often it is worth asking (`15m`, `6h`); `None`
 
-### *class* correspond.subscriptions.SyncReport(`*`, results=list(), commands=list(), problems=list(), not_due=list(), waiting=dict())
+### *class* correspond.subscriptions.SyncReport(`*`, results=list(), commands=list(), problems=list(), not_due=list(), waiting=dict(), ended=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Every subscription’s result, every rule command’s result, and unreadable records.
+
+#### ended *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The interrupt rules that ended with this sync, each with what it says of it.
 
 #### *property* needs_operator *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
@@ -9293,43 +9623,46 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 
 ### Functions
 
-| [`audience`](_autosummary/correspond.tools.html.md#correspond.tools.audience)(ref, \*[, cc, bcc, notify])               | Who can read a conversation, now and later: its scope (operator, named, group, org, public), known readers, reader classes that cannot be listed, what a send leaves behind and how the readership can grow.                                             |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`authored`](_autosummary/correspond.tools.html.md#correspond.tools.authored)(text)                                     | What the sender of one email body wrote: their text and inline answers, apart from quoted replies, forwards, signature and disclaimer.                                                                                                                   |
-| [`authored_thread`](_autosummary/correspond.tools.html.md#correspond.tools.authored_thread)(path, \*[, author])                | What each sender of an email thread wrote, oldest first, with inline answers recovered by comparing each message with the earlier ones.                                                                                                                  |
-| [`capabilities`](_autosummary/correspond.tools.html.md#correspond.tools.capabilities)(channel)                              | What a channel can do, graded per operation (full, partial, none), with its limits, rate limits and notes.                                                                                                                                               |
-| [`channels`](_autosummary/correspond.tools.html.md#correspond.tools.channels)()                                         | List the channels correspond knows: available, missing a module, planned (with its tracking issue), or registered from outside.                                                                                                                          |
-| [`check`](_autosummary/correspond.tools.html.md#correspond.tools.check)(ref, text, \*[, title, attach, ...])         | Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too.                        |
-| [`close`](_autosummary/correspond.tools.html.md#correspond.tools.close)(ref, \*[, reason, dry_run, require_check])   | Close a conversation, e.g. an issue whose question has been answered (`capabilities` says whether a channel supports it).                                                                                                                                |
-| [`edit`](_autosummary/correspond.tools.html.md#correspond.tools.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message this account wrote (`message_id` as `read` shows it).                                                                                                                                                                      |
-| [`done`](_autosummary/correspond.tools.html.md#correspond.tools.done)(rule, \*[, keys, data_dir])                   | Settle a rule's work items (they leave the queue): `keys` (comma-separated, as `pending` gives them), or every pending item of the rule.                                                                                                                 |
-| [`import_export`](_autosummary/correspond.tools.html.md#correspond.tools.import_export)(path, ref, \*[, date_order, tz])     | Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into the local archive of `ref` (whatsapp:<chat>, a name you choose).                                                                                                           |
-| [`label`](_autosummary/correspond.tools.html.md#correspond.tools.label)(ref, labels, \*[, dry_run, require_check])   | Add labels (comma-separated; a label name may not itself contain a comma) to a conversation (`capabilities` says whether a channel supports it).                                                                                                         |
-| [`listen`](_autosummary/correspond.tools.html.md#correspond.tools.listen)(ref, \*[, limit, peek, data_dir])           | New activity on a conversation since the last listen (a first listen looks back a little).                                                                                                                                                               |
-| [`pending`](_autosummary/correspond.tools.html.md#correspond.tools.pending)([rule, limit, data_dir])                   | The pending work items of the processing rules (one rule, or all), oldest message first: each with its key, rule, subscription, context and message.                                                                                                     |
-| [`react`](_autosummary/correspond.tools.html.md#correspond.tools.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (`capabilities` lists the reactions a channel accepts).                                                                                                                                                                      |
-| [`read`](_autosummary/correspond.tools.html.md#correspond.tools.read)(ref, \*[, since, limit])                      | Read a conversation: messages oldest first (`since`: an ISO time or an age such as 14d, 12h, 2w), each with its author, authenticity grade, time and text.                                                                                               |
-| [`ref`](_autosummary/correspond.tools.html.md#correspond.tools.ref)(ref)                                           | Parse and normalise a conversation reference (`<channel>:<id>`): its channel, id, kind, parent, and the canonical form, which parses back to the same reference.                                                                                         |
-| [`release`](_autosummary/correspond.tools.html.md#correspond.tools.release)(key)                                       | Send a held write the operator approved.                                                                                                                                                                                                                 |
-| [`remove_rule`](_autosummary/correspond.tools.html.md#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                                                          |
-| [`reopen`](_autosummary/correspond.tools.html.md#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                                                            |
-| [`requirements`](_autosummary/correspond.tools.html.md#correspond.tools.requirements)(channel, \*[, probe])                 | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                                        |
-| [`rules`](_autosummary/correspond.tools.html.md#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`).                                                                                                                    |
-| [`save_attachments`](_autosummary/correspond.tools.html.md#correspond.tools.save_attachments)(ref, out, \*[, since, ...])       | Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`. |
-| [`search`](_autosummary/correspond.tools.html.md#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                                                                       |
-| [`send`](_autosummary/correspond.tools.html.md#correspond.tools.send)(ref, text, \*[, title, reply_to, ...])        | Send a message to a conversation.                                                                                                                                                                                                                        |
-| [`set_rule`](_autosummary/correspond.tools.html.md#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context.                                                                                                                         |
-| [`subscribe`](_autosummary/correspond.tools.html.md#correspond.tools.subscribe)(ref, \*[, name, context, since, ...])    | Follow a conversation: `correspond sync` then keeps a local copy of it up to date.                                                                                                                                                                       |
-| [`subscriptions`](_autosummary/correspond.tools.html.md#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`.                                                                |
-| [`sync`](_autosummary/correspond.tools.html.md#correspond.tools.sync)([name, due, no_process, limit, data_dir])     | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                                                          |
-| [`thread`](_autosummary/correspond.tools.html.md#correspond.tools.thread)(name, message_id, \*[, conversation, ...])  | A message and the rest of its thread (its replies, and what it answers), oldest first, from the local copy of subscription `name`; nothing is contacted, so only what `sync` copied is there.                                                            |
-| [`unlabel`](_autosummary/correspond.tools.html.md#correspond.tools.unlabel)(ref, labels, \*[, dry_run, require_check]) | Remove labels (comma-separated; a label name may not itself contain a comma) from a conversation.                                                                                                                                                        |
-| [`unsubscribe`](_autosummary/correspond.tools.html.md#correspond.tools.unsubscribe)(name, \*[, delete_copy, data_dir])     | Stop following a subscription (by name, or by its reference).                                                                                                                                                                                            |
-| [`upload`](_autosummary/correspond.tools.html.md#correspond.tools.upload)(ref, path, \*[, name, media_type, ...])     | Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`).                                                                                                                              |
-| [`webhook_info`](_autosummary/correspond.tools.html.md#correspond.tools.webhook_info)(channel)                              | Where a channel's platform delivers its updates now (Telegram: none means listen polls with getUpdates; a host means a webhook receiver gets them, with `pending_update_count` and the last delivery error).                                             |
-| [`window`](_autosummary/correspond.tools.html.md#correspond.tools.window)(name, around, \*[, minutes, ...])           | The messages sent within `minutes` (a whole number, default 30) either side of the time `around` (ISO 8601), oldest first, from the local copy of subscription `name`; nothing is contacted.                                                             |
-| [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                                                           |
-| [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                                                                        |
+| [`audience`](_autosummary/correspond.tools.html.md#correspond.tools.audience)(ref, \*[, cc, bcc, notify])               | Who can read a conversation, now and later: its scope (operator, named, group, org, public), known readers, reader classes that cannot be listed, what a send leaves behind and how the readership can grow.                                                    |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`authored`](_autosummary/correspond.tools.html.md#correspond.tools.authored)(text)                                     | What the sender of one email body wrote: their text and inline answers, apart from quoted replies, forwards, signature and disclaimer.                                                                                                                          |
+| [`authored_thread`](_autosummary/correspond.tools.html.md#correspond.tools.authored_thread)(path, \*[, author])                | What each sender of an email thread wrote, oldest first, with inline answers recovered by comparing each message with the earlier ones.                                                                                                                         |
+| [`capabilities`](_autosummary/correspond.tools.html.md#correspond.tools.capabilities)(channel)                              | What a channel can do, graded per operation (full, partial, none), with its limits, rate limits and notes.                                                                                                                                                      |
+| [`channels`](_autosummary/correspond.tools.html.md#correspond.tools.channels)()                                         | List the channels correspond knows: available, missing a module, planned (with its tracking issue), or registered from outside.                                                                                                                                 |
+| [`check`](_autosummary/correspond.tools.html.md#correspond.tools.check)(ref, text, \*[, title, attach, ...])         | Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too.                               |
+| [`close`](_autosummary/correspond.tools.html.md#correspond.tools.close)(ref, \*[, reason, dry_run, require_check])   | Close a conversation, e.g. an issue whose question has been answered (`capabilities` says whether a channel supports it).                                                                                                                                       |
+| [`edit`](_autosummary/correspond.tools.html.md#correspond.tools.edit)(ref, message_id, text, \*[, dry_run, ...])    | Replace the text of a message this account wrote (`message_id` as `read` shows it).                                                                                                                                                                             |
+| [`done`](_autosummary/correspond.tools.html.md#correspond.tools.done)(rule, \*[, keys, data_dir])                   | Settle a rule's work items (they leave the queue): `keys` (comma-separated, as `pending` gives them), or every pending item of the rule.                                                                                                                        |
+| [`import_export`](_autosummary/correspond.tools.html.md#correspond.tools.import_export)(path, ref, \*[, date_order, tz])     | Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into the local archive of `ref` (whatsapp:<chat>, a name you choose).                                                                                                                  |
+| [`label`](_autosummary/correspond.tools.html.md#correspond.tools.label)(ref, labels, \*[, dry_run, require_check])   | Add labels (comma-separated; a label name may not itself contain a comma) to a conversation (`capabilities` says whether a channel supports it).                                                                                                                |
+| [`listen`](_autosummary/correspond.tools.html.md#correspond.tools.listen)(ref, \*[, limit, peek, data_dir])           | New activity on a conversation since the last listen (a first listen looks back a little).                                                                                                                                                                      |
+| [`pending`](_autosummary/correspond.tools.html.md#correspond.tools.pending)([rule, limit, data_dir])                   | The pending work items of the processing rules (one rule, or all), oldest message first: each with its key, rule, subscription, context and message.                                                                                                            |
+| [`react`](_autosummary/correspond.tools.html.md#correspond.tools.react)(ref, message_id, reaction, \*[, ...])        | Add a reaction to a message (`capabilities` lists the reactions a channel accepts).                                                                                                                                                                             |
+| [`read`](_autosummary/correspond.tools.html.md#correspond.tools.read)(ref, \*[, since, limit])                      | Read a conversation: messages oldest first (`since`: an ISO time or an age such as 14d, 12h, 2w), each with its author, authenticity grade, time and text.                                                                                                      |
+| [`ref`](_autosummary/correspond.tools.html.md#correspond.tools.ref)(ref)                                           | Parse and normalise a conversation reference (`<channel>:<id>`): its channel, id, kind, parent, and the canonical form, which parses back to the same reference.                                                                                                |
+| [`release`](_autosummary/correspond.tools.html.md#correspond.tools.release)(key)                                       | Send a held write the operator approved.                                                                                                                                                                                                                        |
+| [`remove_rule`](_autosummary/correspond.tools.html.md#correspond.tools.remove_rule)(name, \*[, data_dir])                  | Delete a processing rule; its work items stay, done or pending.                                                                                                                                                                                                 |
+| [`interrupt`](_autosummary/correspond.tools.html.md#correspond.tools.interrupt)(name, \*, said[, who, group, ...])       | Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. |
+| [`interrupt_cancel`](_autosummary/correspond.tools.html.md#correspond.tools.interrupt_cancel)(name, \*[, data_dir])             | End an interrupt rule now.                                                                                                                                                                                                                                      |
+| [`interrupts`](_autosummary/correspond.tools.html.md#correspond.tools.interrupts)(\*[, old, data_dir])                    | The interrupt rules in force: what each means, what the operator said, when it ends, its last run, and why it may stay silent.                                                                                                                                  |
+| [`reopen`](_autosummary/correspond.tools.html.md#correspond.tools.reopen)(ref, \*[, dry_run, require_check])          | Reopen a closed conversation.                                                                                                                                                                                                                                   |
+| [`requirements`](_autosummary/correspond.tools.html.md#correspond.tools.requirements)(channel, \*[, probe])                 | What a channel needs (install command, binaries, platform, each setting and where to get it) and what is missing.                                                                                                                                               |
+| [`rules`](_autosummary/correspond.tools.html.md#correspond.tools.rules)(\*[, data_dir])                              | The processing rules: each one's context, match pattern, instructions, action, how often it may act, and its latest runs (`history`).                                                                                                                           |
+| [`save_attachments`](_autosummary/correspond.tools.html.md#correspond.tools.save_attachments)(ref, out, \*[, since, ...])       | Save the files that came with a conversation's messages (videos, photos, documents) into the folder `out` on this machine, original bytes unchanged, each named by its message's time (this machine's zone) and author: `2026-09-11_123042_me_clip.mp4`.        |
+| [`search`](_autosummary/correspond.tools.html.md#correspond.tools.search)([query, name, since, limit, data_dir])      | Search the local copies (nothing is contacted): messages whose text, title or author contain every word of `query`, newest first; an empty query lists the newest.                                                                                              |
+| [`send`](_autosummary/correspond.tools.html.md#correspond.tools.send)(ref, text, \*[, title, reply_to, ...])        | Send a message to a conversation.                                                                                                                                                                                                                               |
+| [`set_rule`](_autosummary/correspond.tools.html.md#correspond.tools.set_rule)(name, instructions, \*[, context, ...])   | Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context.                                                                                                                                |
+| [`subscribe`](_autosummary/correspond.tools.html.md#correspond.tools.subscribe)(ref, \*[, name, context, since, ...])    | Follow a conversation: `correspond sync` then keeps a local copy of it up to date.                                                                                                                                                                              |
+| [`subscriptions`](_autosummary/correspond.tools.html.md#correspond.tools.subscriptions)(\*[, data_dir])                      | The subscriptions: each one's name, reference, context, how many messages its local copy holds, when it last synced, its last error, its pace and when it is next due under `sync --due`.                                                                       |
+| [`sync`](_autosummary/correspond.tools.html.md#correspond.tools.sync)([name, due, no_process, limit, data_dir])     | Bring the local copy of every subscription (or the one named, by name or reference) up to date.                                                                                                                                                                 |
+| [`thread`](_autosummary/correspond.tools.html.md#correspond.tools.thread)(name, message_id, \*[, conversation, ...])  | A message and the rest of its thread (its replies, and what it answers), oldest first, from the local copy of subscription `name`; nothing is contacted, so only what `sync` copied is there.                                                                   |
+| [`unlabel`](_autosummary/correspond.tools.html.md#correspond.tools.unlabel)(ref, labels, \*[, dry_run, require_check]) | Remove labels (comma-separated; a label name may not itself contain a comma) from a conversation.                                                                                                                                                               |
+| [`unsubscribe`](_autosummary/correspond.tools.html.md#correspond.tools.unsubscribe)(name, \*[, delete_copy, data_dir])     | Stop following a subscription (by name, or by its reference).                                                                                                                                                                                                   |
+| [`upload`](_autosummary/correspond.tools.html.md#correspond.tools.upload)(ref, path, \*[, name, media_type, ...])     | Send the regular file at `path` (on this machine) to a conversation (`capabilities` gives `upload` and `max_upload_bytes`).                                                                                                                                     |
+| [`webhook_info`](_autosummary/correspond.tools.html.md#correspond.tools.webhook_info)(channel)                              | Where a channel's platform delivers its updates now (Telegram: none means listen polls with getUpdates; a host means a webhook receiver gets them, with `pending_update_count` and the last delivery error).                                                    |
+| [`window`](_autosummary/correspond.tools.html.md#correspond.tools.window)(name, around, \*[, minutes, ...])           | The messages sent within `minutes` (a whole number, default 30) either side of the time `around` (ISO 8601), oldest first, from the local copy of subscription `name`; nothing is contacted.                                                                    |
+| [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                                                                  |
+| [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                                                                               |
 
 ### correspond.tools.OPERATOR_TOOLS *= [<function release>]*
 
@@ -9338,7 +9671,7 @@ the command line has them, no tool list (and so no MCP server) does.
 * **Type:**
   Commands only the operator runs
 
-### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'check': 'read', 'close': 'external', 'conversations': 'external-read', 'delete_webhook': 'external', 'done': 'local', 'draft': 'external', 'draft_mark': 'local', 'drafts': 'read', 'drafts_sync': 'external-read', 'edit': 'external', 'import_export': 'read', 'label': 'external', 'listen': 'external-read', 'listen_routes': 'read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'save_attachments': 'local-file', 'search': 'read', 'search_channel': 'external-read', 'send': 'external', 'send_draft': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unanswered': 'external-read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'watch': 'local-exec', 'webhook_info': 'external-read', 'window': 'read'}*
+### correspond.tools.SIDE_EFFECTS *= {'audience': 'external-read', 'authored': 'read', 'authored_thread': 'read', 'capabilities': 'read', 'channels': 'read', 'check': 'read', 'close': 'external', 'conversations': 'external-read', 'delete_webhook': 'external', 'done': 'local', 'draft': 'external', 'draft_mark': 'local', 'drafts': 'read', 'drafts_sync': 'external-read', 'edit': 'external', 'import_export': 'read', 'interrupt': 'local-exec', 'interrupt_cancel': 'local-exec', 'interrupts': 'read', 'label': 'external', 'listen': 'external-read', 'listen_routes': 'read', 'pending': 'read', 'react': 'external', 'read': 'external-read', 'ref': 'read', 'remove_rule': 'local', 'reopen': 'external', 'replies': 'external-read', 'requirements': 'read', 'rules': 'read', 'save_attachments': 'local-file', 'search': 'read', 'search_channel': 'external-read', 'send': 'external', 'send_draft': 'external', 'sent': 'read', 'set_rule': 'local-exec', 'set_webhook': 'external', 'subscribe': 'local', 'subscriptions': 'read', 'sync': 'external-read', 'thread': 'read', 'unanswered': 'external-read', 'unlabel': 'external', 'unsubscribe': 'local', 'upload': 'external', 'watch': 'local-exec', 'webhook_info': 'external-read', 'window': 'read'}*
 
 What each tool touches, for surfaces deciding what to expose. `read` stays on this
 machine (`import_export` writes only the local archive under the data root); `external-read` reads a remote service (`listen` also stores its cursor
@@ -9350,7 +9683,7 @@ so no MCP server exposes it: the operator sets rules from the command line;
 `local-file` writes files into a folder on this machine that the caller names, so no MCP
 server exposes it either.
 
-### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function listen_routes>, <function ref>, <function read>, <function conversations>, <function unanswered>, <function search_channel>, <function save_attachments>, <function listen>, <function audience>, <function check>, <function send>, <function draft>, <function drafts>, <function draft_mark>, <function send_draft>, <function drafts_sync>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function watch>, <function set_rule>, <function remove_rule>, <function rules>, <function pending>, <function done>]*
+### correspond.tools.TOOLS *= [<function channels>, <function requirements>, <function capabilities>, <function listen_routes>, <function ref>, <function read>, <function conversations>, <function unanswered>, <function search_channel>, <function save_attachments>, <function listen>, <function audience>, <function check>, <function send>, <function draft>, <function drafts>, <function draft_mark>, <function send_draft>, <function drafts_sync>, <function sent>, <function replies>, <function edit>, <function react>, <function upload>, <function label>, <function unlabel>, <function close>, <function reopen>, <function webhook_info>, <function set_webhook>, <function delete_webhook>, <function authored>, <function authored_thread>, <function import_export>, <function subscribe>, <function unsubscribe>, <function subscriptions>, <function sync>, <function search>, <function thread>, <function window>, <function watch>, <function set_rule>, <function remove_rule>, <function interrupt>, <function interrupts>, <function interrupt_cancel>, <function rules>, <function pending>, <function done>]*
 
 Every tool, in the order surfaces list them.
 
@@ -9427,6 +9760,27 @@ Replace the text of a message this account wrote (`message_id` as `read` shows i
 ### correspond.tools.import_export(path, ref, `*`, date_order=None, tz=None)
 
 Import a chat export (WhatsApp: the .zip or \_chat.txt from Export chat) into the local archive of `ref` (whatsapp:<chat>, a name you choose). Exports overlap, so only messages not yet archived are added; the result says how many, and the time span they cover, so `read <ref> --since <time>` gives what is new. `date_order` is dmy or mdy when the export’s dates are ambiguous (default: decided from the export); `tz` the IANA zone of the phone that exported it (default: this machine’s). Sends nothing; writes only under the data root.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### correspond.tools.interrupt(name, `*`, said, who=None, group=None, about=None, where=None, lasting=None, until=None, dry_run=False, data_dir=None)
+
+Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config’s `interrupt_to` and nowhere else, with the rule’s name and a count, never the message.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### correspond.tools.interrupt_cancel(name, `*`, data_dir=None)
+
+End an interrupt rule now. It stays among the old ones, so it can be set again.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### correspond.tools.interrupts(`*`, old=False, data_dir=None)
+
+The interrupt rules in force: what each means, what the operator said, when it ends, its last run, and why it may stay silent. `old` lists those that ended instead: expired, cancelled or changed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -9661,16 +10015,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 19:13 UTC** from commit 2a598c8 on branch main, for **correspond 0.0.115** (from pyproject.toml).
+This documentation was built on **2026-12-23 19:28 UTC** from commit 5550c0a on branch main, for **correspond 0.0.116** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.116) is behind the latest release on PyPI (0.0.117): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2a598c80e429b9c0a5b007d8314902624de96e74 |
+| Commit              | 5550c0a35f0d109d4a1f424b361210825ccb0e0d |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9681,9 +10037,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51415564565                                                                   |
+| Run          | 51418579328                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2a598c80e429b9c0a5b007d8314902624de96e74 (in the history of the built commit) |
+| Event commit | 5550c0a35f0d109d4a1f424b361210825ccb0e0d (in the history of the built commit) |
 
 ## Tools
 
@@ -9708,13 +10064,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.115, the same as the documented version.
+Latest release: 0.0.117, newer than the documented version (0.0.116).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 2a598c80e429b9c0a5b007d8314902624de96e74
+git checkout 5550c0a35f0d109d4a1f424b361210825ccb0e0d
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
+    <script src="../../_static/documentation_options.js?v=ab1379f9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.115" />
+  <meta name="docsearch:version" content="0.0.116" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -784,6 +784,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"ref"</span><span class="p">,</span>
     <span class="s2">"release"</span><span class="p">,</span>
     <span class="s2">"remove_rule"</span><span class="p">,</span>
+    <span class="s2">"interrupt"</span><span class="p">,</span>
+    <span class="s2">"interrupt_cancel"</span><span class="p">,</span>
+    <span class="s2">"interrupts"</span><span class="p">,</span>
     <span class="s2">"reopen"</span><span class="p">,</span>
     <span class="s2">"requirements"</span><span class="p">,</span>
     <span class="s2">"rules"</span><span class="p">,</span>
@@ -2430,6 +2433,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">commands</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">c</span><span class="o">.</span><span class="n">rule</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">''</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">c</span><span class="o">.</span><span class="n">ok</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'FAILED: '</span><span class="si">}{</span><span class="n">c</span><span class="o">.</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"rule </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">waiting</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
+    <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"interrupt rule </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">ended</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"problem: </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">problems</span><span class="p">]</span>
     <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"note: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">r</span><span class="o">.</span><span class="n">notes</span><span class="p">})]</span>
     <span class="n">ok</span><span class="p">,</span> <span class="n">needs_operator</span><span class="p">,</span> <span class="n">attention</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">needs_operator</span><span class="p">,</span> <span class="kc">False</span>
@@ -2697,6 +2701,124 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_spoken</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">stores</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span> <span class="k">as</span> <span class="n">_interrupts</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">label</span><span class="p">,</span>
+        <span class="s2">"means"</span><span class="p">:</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">rule</span><span class="p">),</span>
+        <span class="s2">"said"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">said</span><span class="p">,</span>
+        <span class="s2">"until"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">until</span><span class="p">,</span>
+        <span class="s2">"notice_to"</span><span class="p">:</span> <span class="n">rule</span><span class="o">.</span><span class="n">notify</span><span class="p">,</span>
+        <span class="s2">"warnings"</span><span class="p">:</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">coverage</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<div class="viewcode-block" id="interrupt">
+<a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.interrupt">[docs]</a>
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">interrupt</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">said</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">who</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">group</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">about</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">where</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">lasting</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Interrupt the operator, with a priority notice, when a message matches: from `who` (addresses, handles or names, comma-separated) or a `group` of the config, `about` a subject in plain words, `where` a channel (email, slack); all that are given must hold. It ends after `lasting` (3 days) or `until` a date (to the end of that day), or never. The same `name` changes a rule. `said` is what the operator said, word for word. The notice goes to the config's `interrupt_to` and nowhere else, with the rule's name and a count, never the message."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span> <span class="k">as</span> <span class="n">_interrupts</span>
+
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">)</span>
+    <span class="n">rule</span> <span class="o">=</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">set_interrupt</span><span class="p">(</span>
+        <span class="n">name</span><span class="p">,</span>
+        <span class="n">said</span><span class="p">,</span>
+        <span class="n">who</span><span class="o">=</span><span class="p">(</span><span class="n">who</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">),</span>
+        <span class="n">group</span><span class="o">=</span><span class="n">group</span><span class="p">,</span>
+        <span class="n">about</span><span class="o">=</span><span class="n">about</span><span class="p">,</span>
+        <span class="n">where</span><span class="o">=</span><span class="n">where</span><span class="p">,</span>
+        <span class="n">for_</span><span class="o">=</span><span class="n">lasting</span><span class="p">,</span>
+        <span class="n">until</span><span class="o">=</span><span class="n">until</span><span class="p">,</span>
+        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+        <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">told</span> <span class="o">=</span> <span class="n">_spoken</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
+    <span class="n">does</span> <span class="o">=</span> <span class="s2">"would interrupt you"</span> <span class="k">if</span> <span class="n">dry_run</span> <span class="k">else</span> <span class="s2">"interrupts you"</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">does</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">told</span><span class="p">[</span><span class="s1">'means'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"dry_run"</span><span class="p">:</span> <span class="n">dry_run</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">told</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">summary</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">"but </span><span class="si">{</span><span class="n">w</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">told</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">])]),</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="interrupts">
+<a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.interrupts">[docs]</a>
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">interrupts</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">old</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The interrupt rules in force: what each means, what the operator said, when it ends, its last run, and why it may stay silent. `old` lists those that ended instead: expired, cancelled or changed."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span> <span class="k">as</span> <span class="n">_interrupts</span>
+
+    <span class="n">stores</span><span class="p">,</span> <span class="n">subs</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">),</span> <span class="n">_subs</span><span class="p">(),</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">found</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">old</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">old_interrupts</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">):</span>
+            <span class="n">rule</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">_from</span><span class="p">(</span><span class="n">_interrupts</span><span class="o">.</span><span class="n">Interrupt</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+            <span class="n">ended</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ended_at"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">)}</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">_spoken</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">),</span> <span class="s2">"warnings"</span><span class="p">:</span> <span class="p">[],</span> <span class="o">**</span><span class="n">ended</span><span class="p">})</span>
+            <span class="n">ends</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">ended</span><span class="p">[</span><span class="s1">'note'</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">ended</span><span class="p">[</span><span class="s1">'why'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">ended</span><span class="p">[</span><span class="s1">'ended_at'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_interrupt_line</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">ends</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">interrupts</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">):</span>
+            <span class="n">history</span> <span class="o">=</span> <span class="n">subs</span><span class="o">.</span><span class="n">rule_history</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
+            <span class="n">ending</span> <span class="o">=</span> <span class="n">rule</span><span class="o">.</span><span class="n">ended</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span><span class="o">**</span><span class="n">_spoken</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">),</span> <span class="s2">"ending"</span><span class="p">:</span> <span class="n">ending</span><span class="p">,</span> <span class="s2">"history"</span><span class="p">:</span> <span class="n">history</span><span class="p">}</span>
+            <span class="p">)</span>
+            <span class="n">ends</span> <span class="o">=</span> <span class="s2">"; past its end, looking one last time"</span> <span class="k">if</span> <span class="n">ending</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_interrupt_line</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">ends</span><span class="p">))</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="s2">"old interrupt rule(s)"</span> <span class="k">if</span> <span class="n">old</span> <span class="k">else</span> <span class="s2">"interrupt rule(s) in force"</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"interrupts"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">lines</span><span class="p">]),</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_interrupt_line</span><span class="p">(</span><span class="n">shown</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">ends</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="p">(</span><span class="n">shown</span><span class="p">[</span><span class="s2">"history"</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="kc">None</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">acted</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"; last run </span><span class="si">{</span><span class="n">last</span><span class="p">[</span><span class="s1">'at'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">last</span><span class="p">[</span><span class="s1">'note'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">last</span> <span class="k">else</span> <span class="s2">"; never fired"</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shown</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">shown</span><span class="p">[</span><span class="s1">'means'</span><span class="p">]</span><span class="si">}{</span><span class="n">ends</span><span class="si">}{</span><span class="n">acted</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">  but "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">line</span><span class="p">,</span> <span class="o">*</span><span class="n">shown</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]])</span>
+
+
+<div class="viewcode-block" id="interrupt_cancel">
+<a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.interrupt_cancel">[docs]</a>
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">interrupt_cancel</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""End an interrupt rule now. It stays among the old ones, so it can be set again."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span> <span class="k">as</span> <span class="n">_interrupts</span>
+
+    <span class="n">rule</span> <span class="o">=</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">cancel_interrupt</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">))</span>
+    <span class="n">means</span> <span class="o">=</span> <span class="n">_interrupts</span><span class="o">.</span><span class="n">describe</span><span class="p">(</span><span class="n">rule</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+        <span class="s2">"means"</span><span class="p">:</span> <span class="n">means</span><span class="p">,</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> no longer interrupts you (it did </span><span class="si">{</span><span class="n">means</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
 <div class="viewcode-block" id="rules">
 <a class="viewcode-back" href="../../_autosummary/correspond.tools.html#correspond.tools.rules">[docs]</a>
 <span class="nd">@_as_result</span>
@@ -2867,6 +2989,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">watch</span><span class="p">,</span>
     <span class="n">set_rule</span><span class="p">,</span>
     <span class="n">remove_rule</span><span class="p">,</span>
+    <span class="n">interrupt</span><span class="p">,</span>
+    <span class="n">interrupts</span><span class="p">,</span>
+    <span class="n">interrupt_cancel</span><span class="p">,</span>
     <span class="n">rules</span><span class="p">,</span>
     <span class="n">pending</span><span class="p">,</span>
     <span class="n">done</span><span class="p">,</span>
@@ -2926,6 +3051,9 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"watch"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>
     <span class="s2">"set_rule"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>
     <span class="s2">"remove_rule"</span><span class="p">:</span> <span class="s2">"local"</span><span class="p">,</span>
+    <span class="s2">"interrupt"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>  <span class="c1"># it sends a notice later: set on the operator's word only</span>
+    <span class="s2">"interrupts"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
+    <span class="s2">"interrupt_cancel"</span><span class="p">:</span> <span class="s2">"local-exec"</span><span class="p">,</span>  <span class="c1"># as deliberate as setting one</span>
     <span class="s2">"rules"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"pending"</span><span class="p">:</span> <span class="s2">"read"</span><span class="p">,</span>
     <span class="s2">"done"</span><span class="p">:</span> <span class="s2">"local"</span><span class="p">,</span>

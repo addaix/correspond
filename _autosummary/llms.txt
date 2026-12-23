@@ -33,6 +33,7 @@
 - [correspond.drafts](correspond.drafts.html.md): Outbound drafts: one record per message, from the draft to the send.
 - [correspond.errors](correspond.errors.html.md): What correspond raises, and the vocabulary a failed write reports.
 - [correspond.idempotency](correspond.idempotency.html.md): Idempotent sends: an idempotency_key keeps a message from going out twice.
+- [correspond.interrupts](correspond.interrupts.html.md): Interrupt rules: “tell me at once when this person writes, for three days”.
 - [correspond.listening](correspond.listening.html.md): How each channel can tell that something happened: by push, over a held connection, or only when ask...
 - [correspond.mcp](correspond.mcp.html.md): MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.
 - [correspond.model](correspond.model.html.md): The data model every channel is described in.

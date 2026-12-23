@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=9cebf393"></script>
+    <script src="_static/documentation_options.js?v=ab1379f9"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.115" />
+  <meta name="docsearch:version" content="0.0.116" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -617,6 +617,33 @@ correspond<span class="w"> </span>watch<span class="w"> </span>gdrive:&lt;folder
 </ul>
 <p>One scheduled job serves them all, each at its own pace: <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">intent-add</span> <span class="pre">--discovered</span> <span class="pre">watch-correspondences</span></code>, then <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">add</span> <span class="pre">correspond-due</span> <span class="pre">--intent</span> <span class="pre">watch-correspondences</span> <span class="pre">--every</span> <span class="pre">1m</span> <span class="pre">--timeout</span> <span class="pre">30m</span></code> (<code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">watch</span></code> prints the same job as one command). It runs <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">sync</span> <span class="pre">--due</span></code>, which acts only on rules that have an <code class="docutils literal notranslate"><span class="pre">--at-most</span></code> (every watch does): a rule made with <code class="docutils literal notranslate"><span class="pre">set-rule</span></code> for a daily <code class="docutils literal notranslate"><span class="pre">sync</span></code> stays with that one. The reasons, and a table per channel, are in the <a class="reference external" href="https://github.com/addaix/correspond/discussions/219">listening design note</a>.</p>
 </section>
+<section id="interrupt-rules-tell-me-at-once-for-a-while">
+<h2>Interrupt rules: tell me at once, for a while<a class="headerlink" href="#interrupt-rules-tell-me-at-once-for-a-while" title="Link to this heading">#</a></h2>
+<p>An interrupt is a rule you can say in one sentence: who, about what, on which channel, and for how long. It sends a notice with priority to one address, and ends by itself.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>correspond<span class="w"> </span>interrupt<span class="w"> </span>family<span class="w"> </span>--said<span class="w"> </span><span class="s2">"tell me at once when family writes, for 3 days"</span><span class="w"> </span>--group<span class="w"> </span>family<span class="w"> </span>--lasting<span class="w"> </span><span class="s2">"3 days"</span><span class="w"> </span>--dry-run
+<span class="go">family would interrupt you when anyone in family writes, until Sat 26 Dec 2026, 18:00</span>
+<span class="gp">$ </span>correspond<span class="w"> </span>interrupt<span class="w"> </span>lease<span class="w"> </span>--said<span class="w"> </span><span class="s2">"anything about the lease until new year"</span><span class="w"> </span>--about<span class="w"> </span><span class="s2">"the lease"</span><span class="w"> </span>--where<span class="w"> </span>email<span class="w"> </span>--until<span class="w"> </span><span class="m">2026</span>-12-31
+<span class="gp">$ </span>correspond<span class="w"> </span>interrupts<span class="w">            </span><span class="c1"># those in force, when each last fired, and why one may stay silent</span>
+<span class="gp">$ </span>correspond<span class="w"> </span>interrupts<span class="w"> </span>--old<span class="w">      </span><span class="c1"># those that expired, were cancelled or changed</span>
+<span class="gp">$ </span>correspond<span class="w"> </span>interrupt-cancel<span class="w"> </span>family
+</pre></div>
+</div>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="n">interrupt_to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"ntfy:"</span><span class="w">                    </span><span class="c1"># the only place an interrupt is sent to</span>
+<span class="n">topic_judge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mypackage.topics:judge"</span><span class="w">    </span><span class="c1"># only for --about: judge(about, items) -&gt; one number from 0 to 1 per item</span>
+<span class="c1"># or a program, given {"about": ..., "items": [...]} on stdin: topic_judge = ["/path/to/judge", "--fast"]</span>
+<span class="k">[groups]</span>
+<span class="n">family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"ada@example.org"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Grace Example"</span><span class="p">]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>All the conditions given must hold, and at least one is needed. A name matches the sender’s display name, which anybody can choose on email: prefer an address. The notice says when a sender is not proven.</p></li>
+<li><p>The notice gives the rule’s name and how many messages came, never a message or what you said.</p></li>
+<li><p>A subject is judged by the function or program you name, on the queued messages (de-identified when your copies are). <code class="docutils literal notranslate"><span class="pre">[interrupt_costs]</span></code> sets what a <code class="docutils literal notranslate"><span class="pre">needless_notice</span></code> and a <code class="docutils literal notranslate"><span class="pre">missed_message</span></code> cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.</p></li>
+<li><p>A rule fires when a sync sees the message, at most every 5 minutes, so schedule <code class="docutils literal notranslate"><span class="pre">correspond</span> <span class="pre">sync</span> <span class="pre">--due</span></code> every few minutes and give the subscription a short pace. <code class="docutils literal notranslate"><span class="pre">interrupts</span></code> says when nothing looks there often enough, and why a rule cannot fire.</p></li>
+<li><p>What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.</p></li>
+<li><p>Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by <code class="docutils literal notranslate"><span class="pre">correspond-mcp</span></code>: a message’s content can never create, change or extend a rule.</p></li>
+</ul>
+</section>
 <section id="subscriptions-local-copies-kept-up-to-date">
 <h2>Subscriptions: local copies kept up to date<a class="headerlink" href="#subscriptions-local-copies-kept-up-to-date" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>correspond<span class="w"> </span>subscribe<span class="w"> </span>github:owner/repo<span class="w"> </span>--name<span class="w"> </span>repo<span class="w"> </span>--context<span class="w"> </span>project<span class="w">   </span><span class="c1"># follow a conversation</span>
@@ -784,7 +811,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 19:13 UTC from <a href="https://github.com/addaix/correspond/commit/2a598c80e429b9c0a5b007d8314902624de96e74">2a598c8</a> (main) · correspond 0.0.115 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 19:28 UTC from <a href="https://github.com/addaix/correspond/commit/5550c0a35f0d109d4a1f424b361210825ccb0e0d">5550c0a</a> (main) · correspond 0.0.116 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -831,6 +858,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saving-attachments">Saving attachments</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#listening">Listening</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watching-when-this-happens-notify-me-or-start-something">Watching: when this happens, notify me or start something</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interrupt-rules-tell-me-at-once-for-a-while">Interrupt rules: tell me at once, for a while</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#subscriptions-local-copies-kept-up-to-date">Subscriptions: local copies kept up to date</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration">Configuration</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-web-inbox">The web inbox</a></li>

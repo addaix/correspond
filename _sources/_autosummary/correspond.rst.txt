@@ -95,6 +95,7 @@
    drafts
    errors
    idempotency
+   interrupts
    listening
    mcp
    model

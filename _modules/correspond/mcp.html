@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9cebf393"></script>
+    <script src="../../_static/documentation_options.js?v=ab1379f9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.115" />
+  <meta name="docsearch:version" content="0.0.116" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -872,11 +872,13 @@ window.runMermaid = runMermaid;</script>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_touches_an_acting_rule</span><span class="p">(</span><span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">given</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The refusal when the call touches a rule that acts, else ``None``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">interrupts</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">subscriptions</span> <span class="k">as</span> <span class="n">subs</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local</span>
 
     <span class="n">stores</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
     <span class="n">acting</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">subs</span><span class="o">.</span><span class="n">rules</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">action</span><span class="p">]</span>
+    <span class="n">acting</span> <span class="o">+=</span> <span class="n">interrupts</span><span class="o">.</span><span class="n">interrupts</span><span class="p">(</span><span class="n">stores</span><span class="o">=</span><span class="n">stores</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">tool</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"remove_rule"</span><span class="p">,</span> <span class="s2">"done"</span><span class="p">):</span>
         <span class="n">named</span> <span class="o">=</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span> <span class="k">if</span> <span class="n">tool</span> <span class="o">==</span> <span class="s2">"remove_rule"</span> <span class="k">else</span> <span class="s2">"rule"</span><span class="p">)</span>
         <span class="n">touched</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">acting</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">named</span><span class="p">]</span>

@@ -34,6 +34,9 @@ correspond.tools
       ref
       release
       remove_rule
+      interrupt
+      interrupt_cancel
+      interrupts
       reopen
       requirements
       rules

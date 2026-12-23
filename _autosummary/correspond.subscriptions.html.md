@@ -143,7 +143,7 @@ all if `ok`, else none.
 * **Type:**
   The keys of the items it took, when it took only some; `None`
 
-### *class* correspond.subscriptions.Rule(`*`, name, instructions, context='\*', match='\*', command=None, notify=None, emit=None, subscription='\*', since=None, at_most=None, tell=None, ref=None, own=True, proven=False)
+### *class* correspond.subscriptions.Rule(`*`, name, instructions, context='\*', match='\*', command=None, notify=None, emit=None, subscription='\*', since=None, at_most=None, tell=None, ref=None, own=True, proven=False, priority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -156,9 +156,11 @@ an agent takes its items.
 * **Type:**
   Which of [`correspond.reactions.KINDS`](correspond.reactions.html.md#correspond.reactions.KINDS) it does; `None`
 
-#### applies(subscription, message)
+#### applies(subscription, message, `*`, caught_up_at=None)
 
 Whether this rule takes `message` of `subscription` (see [`predates()`](#correspond.subscriptions.Rule.predates) for when).
+
+`caught_up_at` is when the source was last read to its end.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -204,6 +206,10 @@ comes later is new whatever date it has.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### priority *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+The priority of its notices, where the channel has one.
+
 #### proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
 Whether its command or event takes proven senders only ([`watch()`](#correspond.subscriptions.watch) and the
@@ -212,6 +218,15 @@ Whether its command or event takes proven senders only ([`watch()`](#correspond.
 #### ref *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Only of the subscription that follows this reference, whatever its name.
+
+#### screen(items, past)
+
+The items to act on, and the rule to act with: a last look at the queue before acting.
+
+What it leaves out is settled. `past` is the rule’s own state, kept after the run.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Rule`](#correspond.subscriptions.Rule), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
 #### since *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -239,7 +254,14 @@ message (GitHub), the author is still the one who first wrote it.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### correspond.subscriptions.STORE_KINDS *= {'copies': 'copies', 'queue': 'queue', 'rules': 'rules', 'state': 'sync-state', 'subscriptions': 'subscriptions'}*
+#### withdrawn(stores)
+
+Whether it was taken back since the sync began (an interrupt rule may be, by voice).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### correspond.subscriptions.STORE_KINDS *= {'copies': 'copies', 'interrupts': 'interrupts', 'old_interrupts': 'old-interrupts', 'queue': 'queue', 'rules': 'rules', 'state': 'sync-state', 'subscriptions': 'subscriptions'}*
 
 The stores of the mall, and the data-root folder each lives in by default.
 
@@ -256,11 +278,15 @@ the config’s `sync_every`.
 * **Type:**
   How often it is worth asking (`15m`, `6h`); `None`
 
-### *class* correspond.subscriptions.SyncReport(`*`, results=list(), commands=list(), problems=list(), not_due=list(), waiting=dict())
+### *class* correspond.subscriptions.SyncReport(`*`, results=list(), commands=list(), problems=list(), not_due=list(), waiting=dict(), ended=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Every subscription’s result, every rule command’s result, and unreadable records.
+
+#### ended *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The interrupt rules that ended with this sync, each with what it says of it.
 
 #### *property* needs_operator *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
