@@ -733,7 +733,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             Setting(
                 key="user",
                 env="CORRESPOND_GMAIL_USER",
-                what="the mailbox's address: hints the consent page, and marks a message from it as your own",
+                what="the mailbox's address, to hint the consent page",
             ),
             Setting(
                 key="trusted_authserv_ids",
@@ -743,7 +743,7 @@ CHANNELS: tuple[ChannelInfo, ...] = (
             ),
         ),
         notes=(
-            "gmail: is the whole mailbox (archived and sent mail too), gmail:<address> the correspondence with one address, ?q=<search> Gmail's own search",
+            "gmail: is the whole mailbox (archived and sent mail too), gmail:<address> every message one address is in, ?q=<search> Gmail's own search",
             "no Google client library: plain HTTP with an OAuth refresh token; the email channel over IMAP needs the full-mail scope instead, and can send",
             "while the Cloud project's consent screen is in Testing the refresh token expires after 7 days (publish it to Production to keep it)",
         ),

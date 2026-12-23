@@ -655,9 +655,15 @@ def parse_message(
     if is_self is None:
         is_self = bool(user) and address == user.lower()
     counterpart = to[0] if is_self and to else address
-    conversation = parse_ref(
-        counterpart if counterpart and ADDRESS_RE.match(counterpart) else ""
-    )
+    try:
+        # escaped: an address may hold ? or %, which a reference reads as its own syntax
+        conversation = parse_ref(
+            quote(counterpart, safe=_ADDRESS_SAFE)
+            if ADDRESS_RE.match(counterpart or "")
+            else ""
+        )
+    except InvalidRef:  # one odd sender must never stop a whole read
+        conversation = parse_ref("")
     try:
         sent_at = parsedate_to_datetime(str(parsed["Date"])) if parsed["Date"] else None
     except (TypeError, ValueError):

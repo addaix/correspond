@@ -70,7 +70,7 @@ from correspond.model import (
     parse_time,
 )
 from correspond.ops import window, with_final_cursor
-from correspond.registry import require, value
+from correspond.registry import info, require, value
 
 __all__ = ["GoogleDrive", "READONLY_SCOPE"]
 
@@ -99,6 +99,10 @@ _PLATFORM = Authenticity(
 
 def _error_kind(error: BaseException) -> str:
     """The kind of a Drive API failure, from its HTTP code (PyDrive2's ``ApiRequestError.error``, or an ``HttpError``'s status)."""
+    if any(cls.__name__ == "RefreshError" for cls in type(error).__mro__):
+        return (
+            "auth"  # google-auth's: the consent expired or was withdrawn; it has no code
+        )
     detail = getattr(error, "error", None)
     code = detail.get("code") if isinstance(detail, dict) else None
     if code is None:
@@ -171,7 +175,7 @@ class GoogleDrive:
                     "no service_account_file: the path of a Google service-account key (JSON)",
                     fix=(
                         "create a service account with the Drive API enabled, download its key, "
-                        "set CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE to its path, and share the "
+                        f"set {self._key_env} to its path, and share the "
                         "folder with the account's client_email (Viewer)"
                     ),
                 )
@@ -187,7 +191,7 @@ class GoogleDrive:
                 raise MissingRequirement(
                     self.name,
                     f"no service-account key at {key_file}",
-                    fix="point CORRESPOND_GDRIVE_SERVICE_ACCOUNT_FILE at the key's JSON file",
+                    fix=f"point {self._key_env} at the key's JSON file",
                     kind="validation",
                 )
             try:
@@ -200,6 +204,10 @@ class GoogleDrive:
                     kind="auth",
                 ) from None
         return self._drive
+
+    @property
+    def _key_env(self) -> str:
+        return info(self.name).setting("service_account_file").env
 
     def _own_drive(self) -> Any:
         """A drive that reads as the person who ran ``correspond auth gdrive``."""

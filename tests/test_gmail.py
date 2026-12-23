@@ -29,7 +29,7 @@ class FakeGmail:
     """Messages by id with the time Google received them; lists newest first and honours ``after:``."""
 
     def __init__(self, page=2):
-        self.mail, self.calls, self.page = {}, [], page
+        self.mail, self.calls, self.page, self.unordered = {}, [], page, False
 
     def add(self, id, at, data=None, labels=("INBOX",)):
         self.mail[id] = (at, data or raw(mid=f"<{id}@example.org>"), list(labels))
@@ -44,17 +44,20 @@ class FakeGmail:
             if tail not in self.mail:
                 return Response(404, {}, b"{}")
             at, data, labels = self.mail[tail]
+            if query["format"] == ["minimal"]:
+                return Response(200, {}, json.dumps({"id": tail, "internalDate": str(int(at * 1000))}).encode())
             answer = {
                 "id": tail,
                 "threadId": "t1",
                 "labelIds": labels,
-                "internalDate": str(at * 1000),
+                "internalDate": str(int(at * 1000)),
                 "raw": base64.urlsafe_b64encode(data).decode().rstrip("="),
             }
         else:
             after = [int(w[6:]) for w in query["q"][0].split() if w.startswith("after:")]
             ids = [i for i, m in self.mail.items() if not after or m[0] > after[0]]
-            ids.sort(key=lambda i: -self.mail[i][0])
+            if not self.unordered:
+                ids.sort(key=lambda i: -self.mail[i][0])
             start = int(query.get("pageToken", ["0"])[0])
             answer = {"messages": [{"id": i} for i in ids[start : start + self.page]]}
             if start + self.page < len(ids):
@@ -228,6 +231,84 @@ def test_a_message_deleted_before_it_is_read_is_skipped(server):
     assert len(listen(gmail)[0]) == 1
 
 
+def test_a_message_at_the_edge_of_the_overlap_is_not_delivered_again(server):
+    server.add("a", NOW - 700.5)
+    server.add("b", NOW - 100)
+    _, cursor = listen(channel(server))
+    for _ in range(3):
+        events, cursor = listen(channel(server), cursor=cursor)
+        assert events == []
+
+
+def test_the_second_look_never_goes_back_further_than_the_first(server):
+    server.add("before", NOW - 86400 - 300)
+    events, cursor = listen(channel(server))
+    assert events == []
+    assert listen(channel(server, NOW + 60), cursor=cursor)[0] == []
+
+
+def test_a_message_dated_in_the_future_does_not_silence_the_mailbox(server):
+    server.add("future", NOW + 30 * 86400)
+    events, cursor = listen(channel(server))
+    assert len(events) == 1
+    server.add("a", NOW + 50)
+    events, cursor = listen(channel(server, NOW + 60), cursor=cursor)
+    assert [e.message.id for e in events] == ["<a@example.org>"]
+    assert listen(channel(server, NOW + 90), cursor=cursor)[0] == []
+
+
+def test_a_cut_listen_takes_the_oldest_whatever_order_gmail_lists(server):
+    server.unordered = True
+    server.add("old", NOW - 5000)
+    server.add("new", NOW - 10)
+    events, cursor = listen(channel(server), limit=1)
+    assert [e.message.id for e in events] == ["<old@example.org>"]
+    assert [e.message.id for e in listen(channel(server), cursor=cursor)[0]] == ["<new@example.org>"]
+
+
+@pytest.mark.parametrize("sender", ["a?b@example.org", "a%ff@example.org", "a%41@example.org", "a&q=x@example.org"])
+def test_an_odd_sender_address_stops_nothing_and_keeps_its_own_conversation(server, sender):
+    server.add("a", NOW - 5, raw(frm=sender))
+    server.add("b", NOW - 4)
+    events, _ = listen(channel(server))
+    assert len(events) == 2 and events[0].message.author.native_id == sender
+    ref = events[0].message.conversation
+    assert Gmail().parse_ref(ref.id) == ref and len(listen(channel(server), ref.encoded)[0]) == 1
+
+
+def test_a_forged_from_is_never_the_owners_own(two_accounts, server):
+    server.add("a", NOW - 5, raw(frm="home@example.org", to="ada@example.org"))
+    [message] = channel(server, name="home").read(Gmail(name="home").parse_ref(""))
+    assert not message.author.is_self and message.authenticity.grade == "claimed"
+
+
+@pytest.mark.parametrize(
+    "q, opened, closed",
+    [
+        ("from:ada+-in:trash", False, ""),
+        ('"in:spam"', False, ""),
+        ("-(in:spam+OR+in:trash)", False, ""),
+        ("in:spam", True, "-in:trash"),
+        ("in:anywhere", True, ""),
+    ],
+)
+def test_spam_and_trash_open_only_when_asked_and_one_at_a_time(server, q, opened, closed):
+    gmail = channel(server)
+    gmail.read(gmail.parse_ref(f"?q={q}"))
+    [(_, query)] = server.calls
+    assert ("includeSpamTrash" in query) is opened
+    assert query["q"][0].endswith(f"{closed} -in:drafts".strip())
+
+
+def test_read_since_counts_only_what_it_returns(server):
+    server.add("dated", NOW - 50, raw(mid="<dated@example.org>"))
+    late = raw(mid="<late@example.org>").replace(b"07 Dec 2026", b"07 Dec 2020")
+    server.add("late", NOW - 5, late)
+    since = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    server.mail = {k: (since.timestamp() + 9e5 + v[0] - NOW, *v[1:]) for k, v in server.mail.items()}
+    assert [m.id for m in channel(server).read(Gmail().parse_ref(""), since=since, limit=1)] == ["<dated@example.org>"]
+
+
 # ------------------------------------------------------------- accounts and consent
 
 CLIENT = {"installed": {"client_id": "example-id", "client_secret": "example-secret", "token_uri": "https://oauth.example.org/token", "auth_uri": "https://oauth.example.org/auth"}}
@@ -257,11 +338,11 @@ def test_two_mailboxes_are_two_accounts_with_their_own_keys(two_accounts, monkey
             return Response(200, {}, b'{"access_token": "example-access", "expires_in": 3600}')
         return server(method, url, headers=headers)
 
-    server.add("a", NOW, raw(frm="home@example.org", to="ada@example.org"))
+    server.add("a", NOW, raw(frm="home@example.org", to="ada@example.org"), labels=["SENT"])
     [mine] = Gmail(name="home", http=http).read(Gmail(name="home").parse_ref(""))
     [theirs] = Gmail(name="club", http=http).read(Gmail(name="club").parse_ref(""))
     assert used == ["home-key", "club-key"]
-    assert mine.author.is_self and not theirs.author.is_self
+    assert theirs.conversation.encoded == "club:ada@example.org"
     assert mine.conversation.encoded == "home:ada@example.org"
     assert {"home", "club", "files"} <= set(registry.build_registry())
 
@@ -299,6 +380,22 @@ def test_drive_as_yourself_is_built_from_the_consent_read_only(two_accounts, mon
     monkeypatch.setattr(base, "drive_from_google_credentials", lambda credentials: credentials)
     credentials = GoogleDrive(name="files").drive
     assert credentials.refresh_token == "files-key" and credentials.scopes == ["https://www.googleapis.com/auth/drive.readonly"]
+
+
+def test_an_expired_consent_is_an_auth_error():
+    from correspond.channels.gdrive import _error_kind
+
+    class RefreshError(Exception):
+        """google-auth's, which carries no HTTP code."""
+
+    assert _error_kind(RefreshError("invalid_grant")) == "auth"
+
+
+def test_an_accounts_missing_key_names_the_accounts_own_variable(config_file):
+    config_file('[accounts.files]\nchannel = "gdrive"\n')
+    with pytest.raises(MissingRequirement) as caught:
+        GoogleDrive(name="files").drive
+    assert "CORRESPOND_FILES_SERVICE_ACCOUNT_FILE" in str(caught.value.fix)
 
 
 def test_drive_still_asks_for_a_service_account_by_default():
