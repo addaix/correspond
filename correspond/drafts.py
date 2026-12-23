@@ -1165,7 +1165,7 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
         )
     if record.get("rulebook") == RULEBOOK_NONE:
         checks.append("no outbound rules (its send turned them off)")
-    elif record.get("rulebook"):
+    elif record.get("rulebook") or held.get("default_rules"):
         checks.append("the default outbound rules (not those its send was given)")
     if checks:
         lines.append(f"Checks at release: {'; '.join(checks)}")
@@ -1601,6 +1601,8 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
+            if options.get("rulebook") is not None:
+                held["default_rules"] = True  # for its card: this send had others
             if kept.get("state") == HELD:
                 _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
             else:
@@ -1933,7 +1935,7 @@ def release(
         approval=f"{RELEASED_BY} ({draft_id})",
         sent_note=RELEASED_BY,
     )
-    if choice in (None, RULEBOOK_NONE) or "rulebook" not in result.plan:
+    if choice in (None, RULEBOOK_NONE) or "rulebook_outcome" not in result.plan:
         return result
     note = (
         "its send was given rules of its own, which are not kept: the default rules ran"

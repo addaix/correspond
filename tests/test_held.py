@@ -639,6 +639,20 @@ def test_rules_given_as_code_fall_back_to_the_default_ones_and_the_release_says_
     assert result.plan["rulebook_note"] in result.error
 
 
+def test_a_release_whose_rulebook_does_not_load_does_not_say_that_it_ran(
+    world, approvals, monkeypatch
+):
+    _send(world, "Hello Ada.", rulebook=[rulebook.loads(GREETING).get("local.greeting")])
+
+    def broken(**_):
+        raise rulebook.RulebookUnavailable("no such file")
+
+    monkeypatch.setattr(rulebook, "default_rulebook", broken)
+    result = _release(world, world.runner.key)
+    assert result.error_kind == "rulebook_unavailable" and world.channel.sent == []
+    assert "rulebook_note" not in result.plan and "ran" not in result.error
+
+
 def test_a_choice_changed_since_the_card_was_shown_never_skips_the_rules(
     world, approvals
 ):
@@ -677,6 +691,7 @@ def test_a_draft_held_with_no_rules_still_meets_its_deadline_and_preconditions(
     draft_id = made["draft"]["id"]
     _send_draft(world, draft_id, before_send=hold, rulebook=())
     assert "rulebook" not in world.store[draft_id] and "no outbound rules" not in world.runner.card
+    assert "the default outbound rules" in world.runner.card
 
     class TwoHoursLater(datetime):
         @classmethod

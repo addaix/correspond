@@ -1997,8 +1997,7 @@ class Slack:
             raise InvalidRef(
                 f"{self.name}:* is every conversation, for reading; write to one: {self.name}:<channel>"
             )
-        webhook = os.environ.get(webhook_env(self._where(ref)[0]), "").strip()
-        if ref.audience == AUDIENCE_ONE and not webhook:
+        if ref.audience == AUDIENCE_ONE and not self._goes_by_webhook(ref):
             return Audience(
                 ref=ref.encoded,
                 scope=Scope.NAMED,
@@ -2092,6 +2091,18 @@ class Slack:
                 kind="validation",
             )
         return url or None
+
+    def _goes_by_webhook(self, ref: ConversationRef) -> bool:
+        """Whether a message there may go through a webhook, as :meth:`send` decides: one in the environment, or one in the Keychain when there is no token."""
+        name = self._where(ref)[0]
+        if os.environ.get(webhook_env(name), "").strip():
+            return True
+        if self._token(dry_run=True) or self._token():
+            return False
+        try:
+            return self._webhook(name) is not None
+        except ChannelError:  # one is there, and it is not one
+            return True
 
     def send(
         self, ref: ConversationRef, draft: Draft, *, dry_run: bool = False

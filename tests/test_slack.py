@@ -204,6 +204,14 @@ def test_a_direct_message_posted_through_a_webhook_is_not_taken_for_two_people(m
     assert audience.scope.value == "group"
 
 
+def test_a_webhook_in_the_keychain_counts_only_when_there_is_no_token(monkeypatch):
+    registry = _registry(keychain=lambda service: WEBHOOK if "D0123456789" in service else "")
+    monkeypatch.setattr(Slack, "_token", lambda self, dry_run=False: None)
+    assert correspond.audience("slack:D0123456789", registry=registry).scope.value == "group"
+    monkeypatch.setattr(Slack, "_token", lambda self, dry_run=False: None if dry_run else "xoxb-fake")
+    assert correspond.audience("slack:D0123456789", registry=registry).scope.value == "named"
+
+
 @pytest.mark.parametrize("ref", ["C0123456789", "G0123456789", "d0123456789"])
 def test_the_audience_of_any_other_id_or_name_stays_a_group(ref):
     audience = correspond.audience(f"slack:{ref}", registry=_registry())
