@@ -276,7 +276,7 @@ def test_an_odd_sender_address_stops_nothing_and_keeps_its_own_conversation(serv
     assert Gmail().parse_ref(ref.id) == ref and len(listen(channel(server), ref.encoded)[0]) == 1
 
 
-@pytest.mark.parametrize("date", ["Mon, 07 Dec 2026 10:00:00 +99999999999999", "Fri, 31 Dec 9999 23:00:00 -1400", "never"])
+@pytest.mark.parametrize("date", ["Mon, 07 Dec 2026 10:00:00 +" + "9" * 14, "Fri, 31 Dec 9999 23:00:00 -1400", "never"])
 def test_a_date_no_clock_can_hold_stops_nothing(server, date):
     import re
 

@@ -626,7 +626,7 @@ def _parse_date(text: str | None) -> datetime | None:
 
     >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +0100").isoformat()
     '2026-12-07T10:00:00+01:00'
-    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +99999999999999"), _parse_date("Fri, 31 Dec 9999 23:00:00 -1400")
+    >>> _parse_date("Mon, 07 Dec 2026 10:00:00 +" + "9" * 14), _parse_date("Fri, 31 Dec 9999 23:00:00 -1400")
     (None, None)
     """
     try:
