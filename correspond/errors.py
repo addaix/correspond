@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import math
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 __all__ = [
@@ -48,6 +49,7 @@ __all__ = [
     "Refused",
     "Stopped",
     "UnknownChannel",
+    "nothing_posted_yet",
 ]
 
 #: Why a platform call failed, for a caller deciding whether to retry, fix the draft, or ask a human.
@@ -124,6 +126,10 @@ class NotSupported(CorrespondError):
 class ChannelError(CorrespondError):
     """A platform call that failed, classified so the caller can decide what to do."""
 
+    #: Whether the call failed before anything was written (see :func:`nothing_posted_yet`):
+    #: the same send may then be tried again, whatever ``kind`` says.
+    nothing_posted: bool = False
+
     def __init__(
         self,
         message: str,
@@ -142,6 +148,28 @@ class ChannelError(CorrespondError):
         wait = None if retry_after is None else float(retry_after)
         self.retry_after = wait if wait is not None and math.isfinite(wait) else None
         super().__init__(message)
+
+
+@contextmanager
+def nothing_posted_yet() -> Iterator[None]:
+    """Around the reads an adapter makes before it writes: a :class:`ChannelError` raised inside is marked ``nothing_posted``.
+
+    A ``network`` or ``unavailable`` failure of the write itself may have posted, so its
+    idempotency key stays unsettled; the same failure of a read before it cannot have.
+    Never put the write, or anything after it, inside.
+
+    >>> try:
+    ...     with nothing_posted_yet():
+    ...         raise ChannelError("bad gateway", kind="unavailable")
+    ... except ChannelError as error:
+    ...     error.kind, error.nothing_posted
+    ('unavailable', True)
+    """
+    try:
+        yield
+    except ChannelError as error:
+        error.nothing_posted = True
+        raise
 
 
 class Stopped(CorrespondError):

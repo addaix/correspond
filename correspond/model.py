@@ -1143,14 +1143,17 @@ class SendResult:
         dry_run: bool = False,
         plan: Mapping[str, Any] | None = None,
     ) -> SendResult:
-        """A result carrying a :class:`~correspond.errors.ChannelError`'s classification."""
+        """A result carrying a :class:`~correspond.errors.ChannelError`'s classification; the plan says ``nothing_posted`` when the error does."""
         return cls(
             ok=False,
             channel=channel,
             conversation=conversation,
             operation=operation,
             dry_run=dry_run,
-            plan=plan or {},
+            plan={
+                **(plan or {}),
+                **({"nothing_posted": True} if error.nothing_posted else {}),
+            },
             error=str(error),
             error_kind=error.kind,
             retryable=error.retryable,

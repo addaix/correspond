@@ -87,6 +87,7 @@ from correspond.errors import (
     InvalidRef,
     MissingRequirement,
     NotSupported,
+    nothing_posted_yet,
 )
 from correspond.listening import built
 from correspond.model import (
@@ -2146,7 +2147,8 @@ class GitHub:
                     "body": draft.text,
                 },
             )
-        probe = self._api(f"repos/{owner}/{repo}/issues/{number}", allow=(404, 410))
+        with nothing_posted_yet():
+            probe = self._api(f"repos/{owner}/{repo}/issues/{number}", allow=(404, 410))
         if probe.status < 400:
             if draft.reply_to:
                 if reply_kind == "reviewcomment" and (probe.json() or {}).get(
@@ -2183,14 +2185,17 @@ class GitHub:
                 data.get("html_url"),
                 plan,
             )
-        variables = {
-            "discussionId": self._discussion_id(owner, repo, number),
-            "body": draft.text,
-        }
         query = ADD_DISCUSSION_COMMENT
-        if draft.reply_to:
-            variables["replyToId"] = self._node_id(owner, repo, number, draft.reply_to)
-            query = ADD_DISCUSSION_REPLY
+        with nothing_posted_yet():
+            variables = {
+                "discussionId": self._discussion_id(owner, repo, number),
+                "body": draft.text,
+            }
+            if draft.reply_to:
+                variables["replyToId"] = self._node_id(
+                    owner, repo, number, draft.reply_to
+                )
+                query = ADD_DISCUSSION_REPLY
         plan = {
             "action": "comment on a discussion",
             "target": target,
@@ -2218,13 +2223,16 @@ class GitHub:
         """
         owner, repo, number = self._parts(ref)
         _, ident = self._message_kind(draft.reply_to)
-        parent = self._api(f"repos/{owner}/{repo}/pulls/comments/{ident}").json() or {}
-        on = str(parent.get("pull_request_url", "")).rstrip("/").rsplit("/", 1)[-1]
-        if on != str(number):
-            raise ChannelError(
-                f"{draft.reply_to} is not a review comment on pull request #{number}",
-                kind="validation",
+        with nothing_posted_yet():
+            parent = (
+                self._api(f"repos/{owner}/{repo}/pulls/comments/{ident}").json() or {}
             )
+            on = str(parent.get("pull_request_url", "")).rstrip("/").rsplit("/", 1)[-1]
+            if on != str(number):
+                raise ChannelError(
+                    f"{draft.reply_to} is not a review comment on pull request #{number}",
+                    kind="validation",
+                )
         root = parent.get("in_reply_to_id") or ident
         path = f"repos/{owner}/{repo}/pulls/{number}/comments/{root}/replies"
         plan = {
@@ -2273,37 +2281,38 @@ class GitHub:
         }
         if dry_run:
             return self._planned(ref, "send", plan)
-        repository = (
-            self._graphql(
-                DISCUSSION_CATEGORIES_QUERY, {"owner": owner, "name": repo}
-            ).get("repository")
-            or {}
-        )
-        if not repository.get("hasDiscussionsEnabled"):
-            raise NotSupported(
-                "open a discussion",
-                NAME,
-                alternatives=(
-                    f"enable discussions in {owner}/{repo}'s settings",
-                    f"open an issue: leave out native {DISCUSSION_FIELD}",
+        with nothing_posted_yet():
+            repository = (
+                self._graphql(
+                    DISCUSSION_CATEGORIES_QUERY, {"owner": owner, "name": repo}
+                ).get("repository")
+                or {}
+            )
+            if not repository.get("hasDiscussionsEnabled"):
+                raise NotSupported(
+                    "open a discussion",
+                    NAME,
+                    alternatives=(
+                        f"enable discussions in {owner}/{repo}'s settings",
+                        f"open an issue: leave out native {DISCUSSION_FIELD}",
+                    ),
+                )
+            categories = (repository.get("discussionCategories") or {}).get("nodes") or []
+            wanted = category.lower()
+            found = next(
+                (
+                    c
+                    for c in categories
+                    if wanted in (str(c.get("name")).lower(), str(c.get("slug")).lower())
                 ),
+                None,
             )
-        categories = (repository.get("discussionCategories") or {}).get("nodes") or []
-        wanted = category.lower()
-        found = next(
-            (
-                c
-                for c in categories
-                if wanted in (str(c.get("name")).lower(), str(c.get("slug")).lower())
-            ),
-            None,
-        )
-        if found is None:
-            names = ", ".join(str(c.get("name")) for c in categories) or "none"
-            raise ChannelError(
-                f"{owner}/{repo} has no discussion category {category!r}; it has: {names}",
-                kind="validation",
-            )
+            if found is None:
+                names = ", ".join(str(c.get("name")) for c in categories) or "none"
+                raise ChannelError(
+                    f"{owner}/{repo} has no discussion category {category!r}; it has: {names}",
+                    kind="validation",
+                )
         created = (
             self._graphql(
                 CREATE_DISCUSSION,

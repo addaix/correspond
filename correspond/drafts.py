@@ -55,7 +55,8 @@ made elsewhere), ``preconditions``
 follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with the rule
 versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only). A held write
 adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``rests_on``,
-``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those) and
+``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those),
+``rulebook`` (only when its send named one: :data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`) and
 ``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text
 went to the conversation lately; ``key_hash`` and ``binding`` when it was shown; ``approval``
 or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one
@@ -131,6 +132,10 @@ OPEN_STATES = ("drafted", "ready", "stale", "failed", "held")
 SENT, ABANDONED, HELD = "sent", "abandoned", "held"
 #: The top-level config key naming the command that shows a held write for approval (an argv list).
 HELD_COMMAND_KEY = "held_command"
+#: What a held record keeps of the ``rulebook=`` its send was given (nothing for the default rules):
+#: no rules at all (``rulebook=()``), which the release applies again, or rules given as code,
+#: which cannot be kept: the release runs the default ones and says so.
+RULEBOOK_NONE, RULEBOOK_GIVEN = "none", "given"
 #: How long the ``held_command`` may take, in seconds, before it counts as failed.
 HELD_COMMAND_TIMEOUT_S = 20
 #: The longest text a card shows: a longer held write is kept but never put up for approval.
@@ -1047,8 +1052,10 @@ def _send(
         )
         _set_state(record, "stale", current, note=record["stale_reason"])
     elif result.error_kind in ops.MAY_HAVE_GONE_OUT and (
-        result.plan.get("sent_record") or record.get("state") == "failed"
-    ):  # the write was attempted (it has a send record): it may have gone out
+        result.plan.get("sent_record")
+        or "sent_log" in result.plan  # its send record could not be written
+        or record.get("state") == "failed"
+    ):  # the write was attempted: it may have gone out
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
         result = dataclasses.replace(
@@ -1155,6 +1162,8 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
         checks.append(
             f"overrides {', '.join(_value(k) for k in sorted(record['override']))}"
         )
+    if record.get("rulebook") == RULEBOOK_NONE:
+        checks.append("no outbound rules (its send turned them off)")
     if checks:
         lines.append(f"Checks at release: {'; '.join(checks)}")
     if masked:
@@ -1335,6 +1344,27 @@ def _used_overrides(override: Any, plan: Mapping[str, Any]) -> dict[str, str]:
     return {k: v for k, v in parse_overrides(override).items() if k in applied}
 
 
+def _rulebook_choice(rulebook: Any) -> str | None:
+    """What a held record keeps of ``rulebook=``: ``None`` for the default rules, :data:`RULEBOOK_NONE` for no rules, :data:`RULEBOOK_GIVEN` for any other.
+
+    >>> _rulebook_choice(None), _rulebook_choice(()), _rulebook_choice(["a rule"])
+    (None, 'none', 'given')
+    """
+    if rulebook is None:
+        return None
+    try:
+        return RULEBOOK_NONE if len(rulebook) == 0 else RULEBOOK_GIVEN
+    except TypeError:
+        return RULEBOOK_GIVEN
+
+
+def _with_rulebook_choice(record: dict, rulebook: Any) -> None:
+    """Keep :func:`_rulebook_choice` on ``record``; the default leaves no field."""
+    record.pop("rulebook", None)
+    if (choice := _rulebook_choice(rulebook)) is not None:
+        record["rulebook"] = choice
+
+
 def _held_record(
     adapter: Any,
     ref: ConversationRef,
@@ -1373,6 +1403,7 @@ def _held_record(
         override_reason=options.get("reason") if used else None,
         held=held,
     )
+    _with_rulebook_choice(record, options.get("rulebook"))
     if "rulebook" in plan:
         record["check"] = {
             "when": "send",
@@ -1403,6 +1434,8 @@ def _bound(record: Mapping[str, Any], body_hash: str | None) -> dict:
         "send_by": record.get("send_by"),
         "stale_when": record.get("stale_when"),
         "preconditions": record.get("preconditions") or [],
+        # only when there is one, so a key shown before this was kept still matches
+        **({"rulebook": record["rulebook"]} if record.get("rulebook") else {}),
     }
 
 
@@ -1570,6 +1603,8 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
+            if not (kept.get("state") == HELD and kept["held"].get("key_hash")):
+                _with_rulebook_choice(kept, options.get("rulebook"))  # else: as shown
             if kept.get("state") == HELD:
                 _set_state(kept, HELD, current, note=f"held again: {held['reason']}")
             else:
@@ -1826,7 +1861,9 @@ def release(
     which the plan names) to :func:`correspond.ops.send`; no option of ``send``,
     ``send-draft`` or any tool lets a caller skip the check. Everything else runs again:
     the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-    the overrides the held send's verdict used, and only those), the record's ``audience``
+    the overrides the held send's verdict used, and only those; the rules are the ones its
+    send chose, none for ``rulebook=()``, else the default ones, and ``rulebook`` here
+    replaces both), the record's ``audience``
     policy, ``seen_through``. The send-log entry's ``approval`` is ``released with its key
     (<id>)``.
 
@@ -1879,7 +1916,10 @@ def release(
         )
     record["released"] = {"at": current.isoformat()}
     records[draft_id] = record  # the release is on the record before anything is posted
-    return _send(
+    choice = record.get("rulebook") if rulebook is None else None
+    if choice == RULEBOOK_NONE:
+        rulebook = ()
+    result = _send(
         records,
         record,
         dry_run=False,
@@ -1896,6 +1936,18 @@ def release(
         now=now,
         approval=f"{RELEASED_BY} ({draft_id})",
         sent_note=RELEASED_BY,
+    )
+    if choice in (None, RULEBOOK_NONE):
+        return result
+    note = (
+        "its send was given rules of its own, which are not kept: the default rules ran"
+    )
+    return dataclasses.replace(
+        result,
+        plan={**result.plan, "rulebook_note": note},
+        error=f"{result.error} ({note})"
+        if result.error_kind == "rulebook"
+        else result.error,
     )
 
 

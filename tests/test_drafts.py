@@ -694,3 +694,25 @@ def test_a_server_that_names_no_uid_for_a_flagged_draft_is_not_found_and_says_wh
     imap.gone = True
     out = Email(imap=lambda: imap).discard_draft({"folder": "[Gmail]/Drafts", "uidvalidity": "7", "uid": "42"})
     assert out["outcome"] == "not_found" and "\\Deleted" in out["reason"]
+
+
+def test_a_first_send_whose_log_write_failed_is_failed_and_says_how_to_retry(fake):
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("disk full")
+
+    store, sends = {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    fake["fake"].land_then_fail = "network"
+    first = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log=Full(), sends=sends, now=NOW
+    )
+    assert not first.ok and first.plan["sent_log"].startswith("not recorded: OSError")
+    assert store[draft_id]["state"] == "failed"
+    assert f"draft-mark {draft_id} --retry" in first.error
+    log = {}
+    again = drafts.send_draft(
+        draft_id, store=store, registry=fake, sent_log=log, sends=sends, now=NOW
+    )
+    assert again.ok and store[draft_id]["state"] == "sent"
+    assert len(fake["fake"].sent) == 1 and store[draft_id]["sent"] in log

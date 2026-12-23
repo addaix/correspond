@@ -182,6 +182,20 @@ def test_the_audience_is_the_channels_members_never_listed():
     assert (audience.scope.value, audience.complete) == ("group", False)
 
 
+@pytest.mark.parametrize("ref", ["D0123456789", "D0123456789/1700000000.000100"])
+def test_the_audience_of_a_direct_message_is_its_two_people(ref):
+    audience = correspond.audience(f"slack:{ref}", registry=_registry())
+    assert (audience.scope.value, audience.complete) == ("named", False)
+    assert not audience.defaulted and audience.classes == ()
+    assert set(audience.widening) == {"forwarding"}, "nobody can join a direct message"
+
+
+@pytest.mark.parametrize("ref", ["C0123456789", "G0123456789", "d0123456789"])
+def test_the_audience_of_any_other_id_or_name_stays_a_group(ref):
+    audience = correspond.audience(f"slack:{ref}", registry=_registry())
+    assert audience.scope.value == "group" and audience.classes
+
+
 def test_requirements_explain_the_webhook():
     from correspond import tools
 

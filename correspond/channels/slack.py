@@ -68,6 +68,7 @@ from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotS
 from correspond import conversation_audience
 from correspond.listening import built
 from correspond.model import (
+    AUDIENCE_ONE,
     Account,
     Attachment,
     Audience,
@@ -1979,10 +1980,25 @@ class Slack:
     # ----------------------------------------------------------------- audience
 
     def audience(self, ref: ConversationRef, *, draft: Draft | None = None) -> Audience:
-        """The channel's members, never listed; a shared channel reaches other workspaces."""
+        """The two people of a direct message (a ``D…`` id); else the channel's members, never listed (a shared channel reaches other workspaces)."""
         if ref.id == WORKSPACE:
             raise InvalidRef(
                 f"{self.name}:* is every conversation, for reading; write to one: {self.name}:<channel>"
+            )
+        if ref.audience == AUDIENCE_ONE:
+            return Audience(
+                ref=ref.encoded,
+                scope=Scope.NAMED,
+                complete=False,
+                durability=(
+                    "copies_pushed",
+                    "archived_by_others",
+                    "edit_history_visible",
+                ),
+                widening=("forwarding",),
+                evidence=(
+                    "a Slack direct message, from its id: two members, whom correspond does not look up",
+                ),
             )
         return Audience(
             ref=ref.encoded,

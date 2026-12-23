@@ -603,6 +603,72 @@ def test_release_still_runs_the_rulebook(world, approvals):
     assert _release(world, world.runner.key, rulebook=[]).ok
 
 
+MENTIONS_A_FILE = "Hello Ada, I have attached the export."
+
+
+def test_a_write_held_with_no_rules_is_released_by_its_key_alone(world, approvals):
+    _send(world, MENTIONS_A_FILE, rulebook=(), idempotency_key="k-1")
+    record = _only(world.store)
+    assert record["rulebook"] == "none" and "no outbound rules" in world.runner.card
+    result = _release(world, world.runner.key)
+    assert result.ok, result.error
+    assert _release(world, world.runner.key).ok and _texts(world) == [MENTIONS_A_FILE]
+
+
+def test_a_write_held_with_the_default_rules_keeps_no_choice_and_meets_them_again(
+    world, approvals, monkeypatch
+):
+    _send(world, "Hey Ada, it is fixed.")
+    assert "rulebook" not in _only(world.store) and "rules" not in world.runner.card
+    greeting = rulebook.loads(GREETING)
+    monkeypatch.setattr(rulebook, "default_rulebook", lambda **_: greeting)
+    assert _release(world, world.runner.key).error_kind == "rulebook"
+    assert world.channel.sent == []
+
+
+def test_rules_given_as_code_fall_back_to_the_default_ones_and_the_release_says_so(
+    world, approvals
+):
+    greeting = rulebook.loads(GREETING).get("local.greeting")
+    _send(world, MENTIONS_A_FILE, rulebook=[greeting])
+    assert _only(world.store)["rulebook"] == "given"
+    result = _release(world, world.runner.key)
+    assert (result.ok, result.error_kind) == (False, "rulebook")
+    assert "the default rules ran" in result.error and world.channel.sent == []
+    assert result.plan["rulebook_note"] in result.error
+
+
+def test_a_choice_changed_or_unknown_since_the_card_was_shown_never_skips_the_rules(
+    world, approvals
+):
+    _send(world, "Hello Ada.", rulebook=[rulebook.loads(GREETING).get("local.greeting")])
+    record = _only(world.store)
+    world.store[record["id"]] = {**record, "rulebook": "none"}
+    result = _release(world, world.runner.key)
+    assert not result.ok and "changed since it was shown" in result.error
+    world.store[record["id"]] = {k: v for k, v in record.items() if k != "rulebook"}
+    assert "changed since it was shown" in _release(world, world.runner.key).error
+    assert world.channel.sent == []
+
+
+def test_the_same_write_held_with_other_rules_is_a_record_of_its_own(world, approvals):
+    _send(world)
+    _send(world, rulebook=())
+    assert sorted(r.get("rulebook", "") for r in world.store.values()) == ["", "none"]
+
+
+def test_a_draft_held_in_place_keeps_the_choice_its_card_was_shown_with(world, approvals):
+    made = drafts.draft(REF, MENTIONS_A_FILE, store=world.store, rulebook=(),
+                        registry=world.registry)  # fmt: skip
+    draft_id = made["draft"]["id"]
+    _send_draft(world, draft_id, before_send=hold, rulebook=())
+    key = world.runner.key
+    greeting = rulebook.loads(GREETING).get("local.greeting")
+    _send_draft(world, draft_id, before_send=hold, rulebook=[greeting])
+    assert world.store[draft_id]["rulebook"] == "none" and len(world.runner.calls) == 1
+    assert _release(world, key).ok and _texts(world) == [MENTIONS_A_FILE]
+
+
 def test_only_the_overrides_the_hold_used_are_kept_and_applied(world, approvals):
     """P11: an override for a rule that did not fire at the hold lifts nothing at release."""
     greeting = rulebook.loads(GREETING).get("local.greeting")
