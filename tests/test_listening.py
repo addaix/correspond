@@ -531,14 +531,124 @@ def test_a_message_with_a_wrong_date_is_still_news(sent_at):
                 yield Event(kind="message.created", channel=self.name, delivery_id=str(n),
                             cursor=str(n), message=message)  # fmt: skip
 
+    for channel, taken in (
+        ("email", True),
+        ("fake", False),
+    ):  # a platform's own date holds
+        reg, stores = (
+            {channel: Listens(channel), "bell": FakeChannel("bell")},
+            subs.memory_stores(),
+        )
+        reg[channel].conversations["example/demo"] = []
+        subs.watch(
+            f"{channel}:example/demo",
+            name="w",
+            notify="bell:me",
+            stores=stores,
+            registry=reg,
+        )
+        time.sleep(1.1)  # times are kept to the second
+        subs.sync(stores=stores, registry=reg)  # read to its end: from here on, it is new
+        _later(reg[channel], "from a clock that is wrong")
+        thread = reg[channel].conversations["example/demo"]
+        thread[-1] = dataclasses.replace(thread[-1], sent_at=subs.parse_time(sent_at))
+        report = subs.sync(stores=stores, registry=reg)
+        assert bool(reg["bell"].sent) is taken
+        assert ("dated before" in str(report.results[0].notes)) is not taken
+
+
+def test_a_source_that_answers_in_pages_does_not_turn_its_backlog_into_news():
+    class Pages(FakeChannel):
+        def read(self, ref, *, since=None, limit=None):
+            raise NotSupported("read", self.name)
+
+        def poll(self, ref, *, cursor=None, limit=None):
+            n = int(cursor or 0)
+            for message in self.conversations[ref.id][n : n + 1]:
+                yield Event(kind="message.created", channel=self.name, delivery_id=str(n),
+                            cursor=str(n + 1), message=message)  # fmt: skip
+
+    old = datetime.now(timezone.utc) - timedelta(hours=3)
+    thread = [demo_message(message_id=f"m{n}", sent_at=old) for n in range(4)]
+    reg = {
+        "fake": Pages("fake", conversations={"example/demo": thread}),
+        "bell": FakeChannel("bell"),
+    }
+    stores = subs.memory_stores()
+    subs.watch(
+        "fake:example/demo", name="w", notify="bell:me", stores=stores, registry=reg
+    )
+    for _ in range(5):
+        subs.sync(stores=stores, registry=reg)
+    assert reg["bell"].sent == [] and subs.pending(stores=stores) == []
+
+
+def test_another_command_is_not_given_what_the_first_one_failed_on():
+    reg, stores = _world()
+    given = []
+
+    def run(command, **k):
+        given.append(command)
+        return SimpleNamespace(returncode=1, stdout="", stderr="")
+
+    start = datetime.now(timezone.utc)
+    for n, command in enumerate(("first", "second")):
+        subs.watch(
+            "fake:example/demo",
+            name="w",
+            command=command,
+            tell="none",
+            stores=stores,
+            registry=reg,
+        )
+        if not n:
+            _later(reg["fake"], "hello")
+        subs.sync(stores=stores, registry=reg, run=run, now=start + timedelta(hours=n))
+        time.sleep(1.1)
+    assert given == ["first"]
+
+
+def test_a_corrected_address_gets_the_notice_that_was_owed():
     reg, stores, ran, sync = _acting()
-    reg["fake"] = Listens("fake", conversations=reg["fake"].conversations)
-    sync()  # read to its end: from here on, whatever comes is new
-    _later(reg["fake"], "from a clock that is wrong")
-    thread = reg["fake"].conversations["example/demo"]
-    thread[-1] = dataclasses.replace(thread[-1], sent_at=subs.parse_time(sent_at))
-    sync()
-    assert len(ran) == 1
+    _later(reg["fake"], "hello")
+    start = datetime.now(timezone.utc)
+
+    def refused(rule, runs):
+        raise CorrespondError("no such place")
+
+    done = lambda rule, items: subs.CommandResult(
+        rule=rule.name, items=len(items), ok=True
+    )  # noqa: E731
+    sync(start, actions={"command": done, "tell": refused})
+    reg["phone"] = FakeChannel("phone")
+    subs.watch(
+        "fake:example/demo",
+        name="w",
+        command="my-tool",
+        tell="phone:me",
+        stores=stores,
+        registry=reg,
+    )
+    sync(start + timedelta(minutes=6))
+    assert len(reg["phone"].sent) == 1
+
+
+def test_a_watch_follows_its_conversation_when_that_gets_its_stable_name():
+    class Pins(FakeChannel):
+        stable = False
+
+        def resolve(self, ref):
+            return self.parse_ref("stable-1") if self.stable else ref
+
+    reg, stores = (
+        {"fake": Pins("fake"), "bell": FakeChannel("bell")},
+        subs.memory_stores(),
+    )
+    subs.watch("fake:slug", name="w", notify="bell:me", stores=stores, registry=reg)
+    reg["fake"].stable = True
+    pinned = subs.subscribe("fake:slug", name="w", stores=stores, registry=reg)
+    (rule,) = subs.rules(stores=stores)
+    assert rule.ref == pinned.ref == "fake:stable-1" and rule.follows(pinned)
 
 
 def test_what_is_left_out_as_older_than_the_rule_is_said():
@@ -561,6 +671,7 @@ def test_a_limit_does_not_turn_the_backlog_into_news(drive):
     subs.watch(
         f"gdrive:{FOLDER}", name="w", notify="bell:me", stores=stores, registry=reg
     )
+    time.sleep(1.1)  # times are kept to the second
     for _ in range(4):
         subs.sync(stores=stores, registry=reg, limit=1)
     assert reg["bell"].sent == [] and subs.pending(stores=stores) == []
@@ -1268,6 +1379,10 @@ def test_a_run_nobody_watches_never_touches_another_apps_folder(tmp_path, monkey
             patch.setattr(wa, allowed, lambda: True)
             assert wa.may_open(store)
     assert not wa.may_open(store) and wa.may_open(tmp_path)
+    assert not wa.may_open(tmp_path / "group containers" / "app")
+    if sys.platform != "win32":  # where a link needs a privilege
+        (tmp_path / "way-in").symlink_to(store.parent)
+        assert not wa.may_open(tmp_path / "way-in" / "app")
 
 
 # ------------------------------------------------------------- IMAP IDLE
@@ -1437,6 +1552,7 @@ def test_the_usual_shapes_of_a_passing_header_still_prove_it():
     for header in (
         'mx.example.net; dkim=pass header.i=@example.org header.s=s1 header.b="aB+c/d="; spf=pass (example.net: domain of a@example.org designates 192.0.2.1 as permitted sender) smtp.mailfrom="bounce+x=y@example.org"; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.org',
         'mx.example.net; dmarc=pass header.from="example.org" policy.dmarc=none',
+        "mx.example.net; arc=pass (i=1 spf=pass spfdomain=example.org dkim=pass dkdomain=example.org dmarc=pass fromdomain=example.org); dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.org",
         'mx.example.net; dkim=pass reason="2048-bit key; unprotected key" header.d=example.org; dmarc=pass header.from=example.org',
         'mx.example.net 1; dkim=fail reason="signature did not verify" header.d=example.org; DMARC=pass header.from=example.org',
     ):

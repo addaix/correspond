@@ -145,6 +145,9 @@ STORE_KINDS = {
 }
 #: Channels whose listen hands each message to one consumer only: sync reads them instead.
 CONSUMING_LISTEN = frozenset({"signal", "telegram"})
+#: Channels whose messages carry a date the platform does not vouch for: an email's is its
+#: sender's to choose or leave out, a Drive file's is that of its last change.
+DATED_BY_OTHERS = frozenset({"email", "gdrive"})
 #: Lower case only: on a case-insensitive disk ``Foo`` and ``foo`` would be one file.
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 #: Longer message keys are hashed, to keep file names short.
@@ -213,8 +216,8 @@ class Rule:
     emit: str | None = None
     #: A glob over subscription names.
     subscription: str = "*"
-    #: What a source held before this time is not taken: it is the backlog, not news. Judged by
-    #: the messages' own dates only until the source has once been read to its end since then.
+    #: What a source held before this time is not taken: it is the backlog, not news
+    #: (:meth:`predates`).
     since: str | None = None
     #: How often it may act (``5m``); ``None``: at every sync, but never at a ``due`` one.
     at_most: str | None = None
@@ -262,14 +265,17 @@ class Rule:
     def predates(self, message: Message, *, caught_up_at: str | None) -> bool:
         """Whether ``message`` may have been there before this rule was set.
 
-        Once its source was read to its end after that (``caught_up_at``), whatever comes is
-        new, whatever date it has: an email's is its sender's to choose, or to leave out.
+        By its date, where the platform gives it. Where it does not (:data:`DATED_BY_OTHERS`),
+        only until the source was once read to its end after that (``caught_up_at``): what
+        comes later is new whatever date it has.
         """
         if not self.since:
             return False
         since = parse_time(self.since)
-        if caught_up_at and parse_time(caught_up_at) >= since:
-            return False
+        if _base_channel(message.conversation.channel) in DATED_BY_OTHERS:
+            # (times are kept to the second: in the same one, which came first is not known)
+            if caught_up_at and parse_time(caught_up_at) > since:
+                return False
         return _latest(message) < since
 
     def applies(self, subscription: Subscription, message: Message) -> bool:
@@ -554,6 +560,12 @@ def subscribe(
         every=every,
     )
     stores["subscriptions"][name] = subscription.to_dict()
+    if earlier and earlier["ref"] != subscription.ref and "rules" in stores:
+        # pinned now: its rules follow it there
+        for rule in rules(stores=stores):
+            if rule.ref == earlier["ref"] and rule.subscription == name:
+                moved = dataclasses.replace(rule, ref=subscription.ref)
+                stores["rules"][rule.name] = moved.to_dict()
     return subscription
 
 
@@ -803,7 +815,8 @@ def watch(
             stores=stores,
             registry=registry,
         )
-        if earlier and earlier.since and earlier.form == rule.form:
+        does = lambda r: (r.form, r.command, r.notify, r.emit)  # noqa: E731
+        if following and earlier and earlier.since and does(earlier) == does(rule):
             # the same watch with another pace or wording: what waits for it stays its own
             rule = dataclasses.replace(rule, since=earlier.since)
             stores["rules"][rule_name] = rule.to_dict()
@@ -1470,6 +1483,8 @@ def _act(
         queued = pending(rule.name, stores=stores)
         items = [i for i in queued if _still_for(rule, i)]
         past = _acted(rule.name, stores)
+        if past.get("tell_to") != rule.tell:  # another address: its tries start again
+            past = {**past, "tell_to": rule.tell, "tell_tries": 0}
         if len(items) < len(queued):
             waiting[rule.name] = (
                 f"{len(queued) - len(items)} item(s) are held: their sender is not proven, they are your own, or they were queued for an earlier rule of this name (`correspond pending {rule.name}` shows them, `correspond done {rule.name} --keys ...` settles them)"

@@ -48,6 +48,7 @@ import hashlib
 import json
 import logging
 import mimetypes
+import os
 import re
 import shutil
 import sqlite3
@@ -224,12 +225,28 @@ def _at_a_terminal() -> bool:
         return False
 
 
+def _is_protected(path: Path, *, links: int = 8) -> bool:
+    """Whether ``path`` leads into another app's folder, by its names and links alone (nothing there is looked at)."""
+    path = Path(os.path.abspath(path))
+    here = Path(path.anchor)
+    for n, part in enumerate(path.parts[1:], 2):
+        if part.casefold() == _PROTECTED.casefold():
+            return True
+        here = here / part
+        if os.path.islink(here):
+            if not links:
+                return True
+            target = here.parent / os.readlink(here)
+            return _is_protected(target.joinpath(*path.parts[n:]), links=links - 1)
+    return False
+
+
 def may_open(store: Path) -> bool:
     """Whether opening ``store`` can raise no window that nobody asked for.
 
     True outside other apps' folders, with Full Disk Access, or for a person at a terminal.
     """
-    return _PROTECTED not in store.parts or _has_full_disk_access() or _at_a_terminal()
+    return not _is_protected(store) or _has_full_disk_access() or _at_a_terminal()
 
 
 def _check_opens(source: Path, *, timeout: float = OPEN_TIMEOUT_S) -> None:
@@ -260,7 +277,7 @@ def _copy(sources: list[Path], root: Path) -> tuple[Path, tuple]:
     """A consistent copy of *sources* in a fresh folder under *root*, with the files'
     signature it was made at; copied again while the app writes, a
     :class:`ChannelError` if it never holds still."""
-    if _PROTECTED in sources[0].parts:
+    if _is_protected(sources[0]):
         _check_opens(sources[0])
     for attempt in range(COPY_ATTEMPTS):
         # each attempt in a fresh folder, so a write-ahead log from an earlier

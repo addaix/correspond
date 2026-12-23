@@ -415,13 +415,17 @@ def _addresses(message: EmailMessage, header: str) -> list[tuple[str, str]]:
     ]
 
 
+#: A DMARC clause that ended up inside a comment or a quoted value.
+_HIDDEN_CLAUSE_RE = re.compile(r";\s*dmarc\s*[=/]", re.I)
+
+
 def _dmarc(results: str) -> tuple[str, str]:
     """``(result, header.from)`` of the one DMARC clause of an Authentication-Results value (RFC 8601).
 
     The header repeats words the sender chose (the envelope address, a DKIM identity), so
     only a clause that *begins* with ``dmarc=`` counts, outside comments. Anything a sender
     could use to end a value early (a stray quote or backslash, brackets that do not match, a
-    second DMARC clause, one inside a comment or quotes) makes the answer ``("unclear", "")``.
+    second DMARC clause, a whole one inside a comment or quotes) makes the answer ``("unclear", "")``.
 
     >>> _dmarc("mx.example.net; spf=pass (ok) smtp.mailfrom=a@example.org; dmarc=pass (p=NONE) header.from=example.org")
     ('pass', 'example.org')
@@ -447,7 +451,8 @@ def _dmarc(results: str) -> tuple[str, str]:
             plain.append(" ")
         else:
             plain.append(" " if depth else char)
-    if depth or quoted or "dmarc=" in "".join(hidden).lower():
+    # (Gmail repeats a forwarder's "dmarc=pass" in a comment; a whole clause hidden is another matter)
+    if depth or quoted or _HIDDEN_CLAUSE_RE.search("".join(hidden)):
         return "unclear", ""
     clauses = [c.split() for c in "".join(plain).split(";")[1:]]
     found = [c for c in clauses if c and c[0].lower().startswith(("dmarc=", "dmarc/"))]
