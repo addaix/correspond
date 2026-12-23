@@ -2,6 +2,7 @@
 
 import imaplib
 import smtplib
+from datetime import datetime, timezone
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
@@ -490,7 +491,7 @@ class FakeFolders(FakeImap):
                 needle = tokens[index + 1].strip('"')
                 uids = [u for u in uids if any(needle in s for s in self._sender(u))]
             elif token == "SINCE":
-                day = tokens[index + 1]
+                day = datetime.strptime(tokens[index + 1], "%d-%b-%Y").strftime("%Y%m%d")
                 uids = [u for u in uids if self._day(u) >= day]
             elif token == "UID":
                 start = int(tokens[index + 1].split(":")[0])
@@ -500,8 +501,6 @@ class FakeFolders(FakeImap):
         return "OK", [" ".join(map(str, uids)).encode()]
 
     def _day(self, uid):
-        from datetime import datetime
-
         parsed = BytesParser(policy=policy.default).parsebytes(self.messages[uid])
         moment = datetime.strptime(str(parsed["Date"]), "%a, %d %b %Y %H:%M:%S %z")
         return moment.strftime("%Y%m%d")
@@ -558,7 +557,12 @@ def test_a_folder_named_by_its_role_reads_the_folder_the_server_marks(monkeypatc
         {
             "INBOX": {1: _news(1, "ada@example.org", "Fri, 11", folder="inbox")},
             "[Gmail]/Pourriel": {
-                4: _news(4, "buyer@example.net", "Mon, 14", folder="spam")
+                4: _mail(  # of today: a first poll looks back one day
+                    sender="buyer@example.net",
+                    message_id="<spam-4@example.org>",
+                    subject="spam 4",
+                    date=f"{datetime.now(timezone.utc):%a, %d %b %Y %H:%M:%S} +0000",
+                )
             },
         },
         {"[Gmail]/Pourriel": "\\Junk"},
