@@ -13,6 +13,12 @@ correspond.errors
       RULEBOOK_KINDS
       PRECONDITION_KINDS
    
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      nothing_posted_yet
+   
    .. rubric:: Exceptions
 
    .. autosummary::

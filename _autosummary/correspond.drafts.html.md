@@ -57,7 +57,9 @@ made elsewhere), `preconditions`
 follow-up clock belongs to whoever runs it), `check` (the last verdict, with the rule
 versions), `state`, `state_at`, `sent` and `history` (append-only). A held write
 adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
-`override` and `override_reason` (the overrides the hold’s verdict used, and only those) and
+`override` and `override_reason` (the overrides the hold’s verdict used, and only those),
+`rulebook` (only on a send kept when the check held it, and only when that send named one:
+`RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
 went to the conversation lately; `key_hash` and `binding` when it was shown; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
@@ -351,7 +353,9 @@ internal: this function passes a check of its own (`_released_with_its_key()`,
 which the plan names) to [`correspond.ops.send()`](correspond.ops.html.md#correspond.ops.send); no option of `send`,
 `send-draft` or any tool lets a caller skip the check. Everything else runs again:
 the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-the overrides the held send’s verdict used, and only those), the record’s `audience`
+the overrides the held send’s verdict used, and only those; no rules for a send that was
+given `rulebook=()`, the default ones for any other and for a draft; `rulebook` here
+replaces both), the record’s `audience`
 policy, `seen_through`. The send-log entry’s `approval` is `released with its key
 (<id>)`.
 

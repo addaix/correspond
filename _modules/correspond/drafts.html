@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -769,7 +769,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">follow-up clock belongs to whoever runs it), ``check`` (the last verdict, with the rule</span>
 <span class="sd">versions), ``state``, ``state_at``, ``sent`` and ``history`` (append-only). A held write</span>
 <span class="sd">adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``rests_on``,</span>
-<span class="sd">``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those) and</span>
+<span class="sd">``override`` and ``override_reason`` (the overrides the hold's verdict used, and only those),</span>
+<span class="sd">``rulebook`` (only on a send kept when the check held it, and only when that send named one:</span>
+<span class="sd">:data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and</span>
 <span class="sd">``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text</span>
 <span class="sd">went to the conversation lately; ``key_hash`` and ``binding`` when it was shown; ``approval``</span>
 <span class="sd">or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one</span>
@@ -845,6 +847,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">SENT</span><span class="p">,</span> <span class="n">ABANDONED</span><span class="p">,</span> <span class="n">HELD</span> <span class="o">=</span> <span class="s2">"sent"</span><span class="p">,</span> <span class="s2">"abandoned"</span><span class="p">,</span> <span class="s2">"held"</span>
 <span class="c1">#: The top-level config key naming the command that shows a held write for approval (an argv list).</span>
 <span class="n">HELD_COMMAND_KEY</span> <span class="o">=</span> <span class="s2">"held_command"</span>
+<span class="c1">#: What a held record keeps of the ``rulebook=`` its send was given (nothing for the default rules):</span>
+<span class="c1">#: no rules at all (``rulebook=()``), which the release applies again, or rules given as code,</span>
+<span class="c1">#: which cannot be kept: the release runs the default ones and says so.</span>
+<span class="n">RULEBOOK_NONE</span><span class="p">,</span> <span class="n">RULEBOOK_GIVEN</span> <span class="o">=</span> <span class="s2">"none"</span><span class="p">,</span> <span class="s2">"given"</span>
 <span class="c1">#: How long the ``held_command`` may take, in seconds, before it counts as failed.</span>
 <span class="n">HELD_COMMAND_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">20</span>
 <span class="c1">#: The longest text a card shows: a longer held write is kept but never put up for approval.</span>
@@ -1776,8 +1782,10 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">record</span><span class="p">[</span><span class="s2">"stale_reason"</span><span class="p">])</span>
     <span class="k">elif</span> <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span> <span class="ow">in</span> <span class="n">ops</span><span class="o">.</span><span class="n">MAY_HAVE_GONE_OUT</span> <span class="ow">and</span> <span class="p">(</span>
-        <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span>
-    <span class="p">):</span>  <span class="c1"># the write was attempted (it has a send record): it may have gone out</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="s2">"sent_log"</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span>  <span class="c1"># its send record could not be written</span>
+        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span>
+    <span class="p">):</span>  <span class="c1"># the write was attempted: it may have gone out</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span>
         <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_kind</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
@@ -1886,6 +1894,10 @@ window.runMermaid = runMermaid;</script>
         <span class="n">checks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"overrides </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_value</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">sorted</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s1">'override'</span><span class="p">]))</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="o">==</span> <span class="n">RULEBOOK_NONE</span><span class="p">:</span>
+        <span class="n">checks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"no outbound rules (its send turned them off)"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"default_rules"</span><span class="p">):</span>
+        <span class="n">checks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"the default outbound rules (not those its send was given)"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">checks</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Checks at release: </span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">checks</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">masked</span><span class="p">:</span>
@@ -2070,6 +2082,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">parse_overrides</span><span class="p">(</span><span class="n">override</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">applied</span><span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_rulebook_choice</span><span class="p">(</span><span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a held record keeps of ``rulebook=``: ``None`` for the default rules, :data:`RULEBOOK_NONE` for no rules, :data:`RULEBOOK_GIVEN` for any other.</span>
+
+<span class="sd">    &gt;&gt;&gt; _rulebook_choice(None), _rulebook_choice(()), _rulebook_choice(["a rule"])</span>
+<span class="sd">    (None, 'none', 'given')</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">rulebook</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">RULEBOOK_NONE</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rulebook</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">RULEBOOK_GIVEN</span>
+    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">RULEBOOK_GIVEN</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_held_record</span><span class="p">(</span>
     <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
     <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span>
@@ -2108,6 +2134,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">override_reason</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">)</span> <span class="k">if</span> <span class="n">used</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">held</span><span class="o">=</span><span class="n">held</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">choice</span> <span class="o">:=</span> <span class="n">_rulebook_choice</span><span class="p">(</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"rulebook"</span><span class="p">]</span> <span class="o">=</span> <span class="n">choice</span>
     <span class="k">if</span> <span class="s2">"rulebook"</span> <span class="ow">in</span> <span class="n">plan</span><span class="p">:</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"when"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">,</span>
@@ -2138,6 +2166,8 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"send_by"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"send_by"</span><span class="p">),</span>
         <span class="s2">"stale_when"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"stale_when"</span><span class="p">),</span>
         <span class="s2">"preconditions"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"preconditions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[],</span>
+        <span class="c1"># only when there is one, so a key shown before this was kept still matches</span>
+        <span class="o">**</span><span class="p">({</span><span class="s2">"rulebook"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"rulebook"</span><span class="p">]}</span> <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}),</span>
     <span class="p">}</span>
 
 
@@ -2277,7 +2307,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Called by :func:`correspond.ops.send` on a real send stopped with ``needs_approval``.</span>
 <span class="sd">    ``record`` is the draft's own record when the send is a :func:`send_draft`: it becomes</span>
-<span class="sd">    ``held`` in place. Otherwise the open ``held`` record of the same write, with the same</span>
+<span class="sd">    ``held`` in place, and meets the default rules when it is released (its deadline and its</span>
+<span class="sd">    preconditions are among them), whatever ``rulebook`` this send had. Otherwise the open ``held`` record of the same write, with the same</span>
 <span class="sd">    options (:func:`_bound`), is reused (a hold with other options is a record of its own),</span>
 <span class="sd">    else a new record is made. A text that went to this conversation within</span>
 <span class="sd">    :data:`HELD_RESEND_DAYS` is kept and shown like any other, its card saying so.</span>
@@ -2308,6 +2339,8 @@ window.runMermaid = runMermaid;</script>
         <span class="p">}</span>
         <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a draft's own send: the record itself is held</span>
             <span class="n">kept</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]])</span>
+            <span class="k">if</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">held</span><span class="p">[</span><span class="s2">"default_rules"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># for its card: this send had others</span>
             <span class="k">if</span> <span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">HELD</span><span class="p">:</span>
                 <span class="n">_set_state</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"held again: </span><span class="si">{</span><span class="n">held</span><span class="p">[</span><span class="s1">'reason'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
@@ -2566,7 +2599,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    which the plan names) to :func:`correspond.ops.send`; no option of ``send``,</span>
 <span class="sd">    ``send-draft`` or any tool lets a caller skip the check. Everything else runs again:</span>
 <span class="sd">    the outbound rulebook (against the record: pinned files re-read, dates, preconditions;</span>
-<span class="sd">    the overrides the held send's verdict used, and only those), the record's ``audience``</span>
+<span class="sd">    the overrides the held send's verdict used, and only those; no rules for a send that was</span>
+<span class="sd">    given ``rulebook=()``, the default ones for any other and for a draft; ``rulebook`` here</span>
+<span class="sd">    replaces both), the record's ``audience``</span>
 <span class="sd">    policy, ``seen_through``. The send-log entry's ``approval`` is ``released with its key</span>
 <span class="sd">    (&lt;id&gt;)``.</span>
 
@@ -2619,7 +2654,10 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
     <span class="n">record</span><span class="p">[</span><span class="s2">"released"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">current</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()}</span>
     <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>  <span class="c1"># the release is on the record before anything is posted</span>
-    <span class="k">return</span> <span class="n">_send</span><span class="p">(</span>
+    <span class="n">choice</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="k">if</span> <span class="n">rulebook</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">choice</span> <span class="o">==</span> <span class="n">RULEBOOK_NONE</span><span class="p">:</span>
+        <span class="n">rulebook</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">_send</span><span class="p">(</span>
         <span class="n">records</span><span class="p">,</span>
         <span class="n">record</span><span class="p">,</span>
         <span class="n">dry_run</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
@@ -2636,6 +2674,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
         <span class="n">approval</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RELEASED_BY</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
         <span class="n">sent_note</span><span class="o">=</span><span class="n">RELEASED_BY</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">choice</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">RULEBOOK_NONE</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"rulebook_outcome"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"its send was given rules of its own, which are not kept: the default rules ran"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+        <span class="n">result</span><span class="p">,</span>
+        <span class="n">plan</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">,</span> <span class="s2">"rulebook_note"</span><span class="p">:</span> <span class="n">note</span><span class="p">},</span>
+        <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span> <span class="o">==</span> <span class="s2">"rulebook"</span>
+        <span class="k">else</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 

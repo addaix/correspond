@@ -300,6 +300,11 @@ Bases: [`CorrespondError`](correspond.errors.html.md#correspond.errors.Correspon
 
 A platform call that failed, classified so the caller can decide what to do.
 
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the call failed before anything was written (see `nothing_posted_yet()`):
+the same send may then be tried again, whatever `kind` says.
+
 ### *class* correspond.ChannelIdentity(`*`, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -618,7 +623,7 @@ What a write did, or would do (`dry_run`), or why it failed and whether a retry 
 
 #### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
-A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
+A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification; the plan says `nothing_posted` when the error does.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)
@@ -920,7 +925,7 @@ plain one is checked, then set, which covers one process.
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (`held_draft`).
+that apply again when the operator releases it (`rulebook=()`, no rules, among them), and the plan names it (`held_draft`).
 When the config names a `held_command`, it is run (by `held_runner`, default
 [`subprocess.run()`](https://docs.python.org/3/library/subprocess.html#subprocess.run)) to show the write for approval: `approval` or
 `approval_error` in the plan. A dry run keeps nothing and runs nothing; a write

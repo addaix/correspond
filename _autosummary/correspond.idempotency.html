@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -447,8 +447,9 @@ each key did:</p>
 <ul class="simple">
 <li><p>right before the real write the key is claimed (<a class="reference internal" href="#correspond.idempotency.ATTEMPTED" title="correspond.idempotency.ATTEMPTED"><code class="xref py py-data docutils literal notranslate"><span class="pre">ATTEMPTED</span></code></a>), and after it the key
 is <a class="reference internal" href="#correspond.idempotency.SENT" title="correspond.idempotency.SENT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SENT</span></code></a>, with the result; a failure the platform reported before accepting
-anything (<a class="reference internal" href="#correspond.idempotency.NOTHING_POSTED_KINDS" title="correspond.idempotency.NOTHING_POSTED_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NOTHING_POSTED_KINDS</span></code></a>) marks it <a class="reference internal" href="#correspond.idempotency.FAILED" title="correspond.idempotency.FAILED"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAILED</span></code></a>, which a new try may
-claim again;</p></li>
+anything (<a class="reference internal" href="#correspond.idempotency.NOTHING_POSTED_KINDS" title="correspond.idempotency.NOTHING_POSTED_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">NOTHING_POSTED_KINDS</span></code></a>), or of a read the adapter makes before it writes
+(<a class="reference internal" href="correspond.errors.html#correspond.errors.nothing_posted_yet" title="correspond.errors.nothing_posted_yet"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.errors.nothing_posted_yet()</span></code></a>), marks it <a class="reference internal" href="#correspond.idempotency.FAILED" title="correspond.idempotency.FAILED"><code class="xref py py-data docutils literal notranslate"><span class="pre">FAILED</span></code></a>, which a new try
+may claim again;</p></li>
 <li><p>the same key after <a class="reference internal" href="#correspond.idempotency.SENT" title="correspond.idempotency.SENT"><code class="xref py py-data docutils literal notranslate"><span class="pre">SENT</span></code></a> posts nothing and answers the stored result, marked a
 replay;</p></li>
 <li><p>the same key after an attempt whose outcome is unknown (still <a class="reference internal" href="#correspond.idempotency.ATTEMPTED" title="correspond.idempotency.ATTEMPTED"><code class="xref py py-data docutils literal notranslate"><span class="pre">ATTEMPTED</span></code></a>: a

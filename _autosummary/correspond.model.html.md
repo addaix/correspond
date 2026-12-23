@@ -563,7 +563,7 @@ What a write did, or would do (`dry_run`), or why it failed and whether a retry 
 
 #### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
-A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
+A result carrying a [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError)’s classification; the plan says `nothing_posted` when the error does.
 
 * **Return type:**
   [`SendResult`](#correspond.model.SendResult)

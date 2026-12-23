@@ -35,6 +35,11 @@ verbs report it as a `SendResult` whose `error_kind` is one of [`CHECK_KINDS`](#
 | [`RULEBOOK_KINDS`](#correspond.errors.RULEBOOK_KINDS)     | the draft itself is wrong.                                                                           |
 | [`PRECONDITION_KINDS`](#correspond.errors.PRECONDITION_KINDS) | the world moved.                                                                                     |
 
+### Functions
+
+| [`nothing_posted_yet`](#correspond.errors.nothing_posted_yet)()   | Around the reads an adapter makes before it writes: a [`ChannelError`](#correspond.errors.ChannelError) raised inside is marked `nothing_posted`.   |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Exceptions
 
 | [`BeforeSendFailed`](#correspond.errors.BeforeSendFailed)(reason, \*\*details)             | The `before_send` check raised something else, or returned a value, so nothing is sent.                                |
@@ -74,6 +79,11 @@ for a temporary reason (see [`correspond.policies`](correspond.policies.html.md#
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError)
 
 A platform call that failed, classified so the caller can decide what to do.
+
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the call failed before anything was written (see [`nothing_posted_yet()`](#correspond.errors.nothing_posted_yet)):
+the same send may then be tried again, whatever `kind` says.
 
 ### *exception* correspond.errors.CheckRequired(reason, \*\*details)
 
@@ -154,3 +164,23 @@ plan’s `before_send_details`.
 Bases: [`CorrespondError`](#correspond.errors.CorrespondError), [`LookupError`](https://docs.python.org/3/builtins/exceptions.html#LookupError)
 
 A channel name that no registered adapter answers to.
+
+### correspond.errors.nothing_posted_yet()
+
+Around the reads an adapter makes before it writes: a [`ChannelError`](#correspond.errors.ChannelError) raised inside is marked `nothing_posted`.
+
+A `network` or `unavailable` failure of the write itself may have posted, so its
+idempotency key stays unsettled; the same failure of a read before it cannot have.
+Never put the write, or anything after it, inside.
+
+```pycon
+>>> try:
+...     with nothing_posted_yet():
+...         raise ChannelError("bad gateway", kind="unavailable")
+... except ChannelError as error:
+...     error.kind, error.nothing_posted
+('unavailable', True)
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]

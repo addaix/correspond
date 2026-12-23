@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -479,6 +479,15 @@ verbs report it as a <code class="docutils literal notranslate"><span class="pre
 </tbody>
 </table>
 </div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.errors.nothing_posted_yet" title="correspond.errors.nothing_posted_yet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">nothing_posted_yet</span></code></a>()</p></td>
+<td><p>Around the reads an adapter makes before it writes: a <a class="reference internal" href="#correspond.errors.ChannelError" title="correspond.errors.ChannelError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelError</span></code></a> raised inside is marked <code class="docutils literal notranslate"><span class="pre">nothing_posted</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Exceptions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
@@ -554,6 +563,13 @@ for a temporary reason (see <a class="reference internal" href="correspond.polic
 <p>A platform call that failed, classified so the caller can decide what to do.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="correspond.errors.ChannelError.nothing_posted">
+<span class="sig-name descname"><span class="pre">nothing_posted</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#correspond.errors.ChannelError.nothing_posted" title="Link to this definition">#</a></dt>
+<dd><p>Whether the call failed before anything was written (see <a class="reference internal" href="#correspond.errors.nothing_posted_yet" title="correspond.errors.nothing_posted_yet"><code class="xref py py-func docutils literal notranslate"><span class="pre">nothing_posted_yet()</span></code></a>):
+the same send may then be tried again, whatever <code class="docutils literal notranslate"><span class="pre">kind</span></code> says.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -667,6 +683,28 @@ plan’s <code class="docutils literal notranslate"><span class="pre">before_sen
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="correspond.errors.nothing_posted_yet">
+<span class="sig-prename descclassname"><span class="pre">correspond.errors.</span></span><span class="sig-name descname"><span class="pre">nothing_posted_yet</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/errors.html#nothing_posted_yet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.errors.nothing_posted_yet" title="Link to this definition">#</a></dt>
+<dd><p>Around the reads an adapter makes before it writes: a <a class="reference internal" href="#correspond.errors.ChannelError" title="correspond.errors.ChannelError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelError</span></code></a> raised inside is marked <code class="docutils literal notranslate"><span class="pre">nothing_posted</span></code>.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">network</span></code> or <code class="docutils literal notranslate"><span class="pre">unavailable</span></code> failure of the write itself may have posted, so its
+idempotency key stays unsettled; the same failure of a read before it cannot have.
+Never put the write, or anything after it, inside.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">try</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="k">with</span> <span class="n">nothing_posted_yet</span><span class="p">():</span>
+<span class="gp">... </span>        <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span><span class="s2">"bad gateway"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span><span class="p">)</span>
+<span class="gp">... </span><span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">error</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">error</span><span class="o">.</span><span class="n">nothing_posted</span>
+<span class="go">('unavailable', True)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -719,7 +757,10 @@ plan’s <code class="docutils literal notranslate"><span class="pre">before_sen
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.BeforeSendFailed"><code class="docutils literal notranslate"><span class="pre">BeforeSendFailed</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.BeforeSendUnavailable"><code class="docutils literal notranslate"><span class="pre">BeforeSendUnavailable</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.CHECK_KINDS"><code class="docutils literal notranslate"><span class="pre">CHECK_KINDS</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.ChannelError"><code class="docutils literal notranslate"><span class="pre">ChannelError</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.ChannelError"><code class="docutils literal notranslate"><span class="pre">ChannelError</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.ChannelError.nothing_posted"><code class="docutils literal notranslate"><span class="pre">ChannelError.nothing_posted</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.CheckRequired"><code class="docutils literal notranslate"><span class="pre">CheckRequired</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.CorrespondError"><code class="docutils literal notranslate"><span class="pre">CorrespondError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.ERROR_KINDS"><code class="docutils literal notranslate"><span class="pre">ERROR_KINDS</span></code></a></li>
@@ -732,6 +773,7 @@ plan’s <code class="docutils literal notranslate"><span class="pre">before_sen
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.Refused"><code class="docutils literal notranslate"><span class="pre">Refused</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.Stopped"><code class="docutils literal notranslate"><span class="pre">Stopped</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.UnknownChannel"><code class="docutils literal notranslate"><span class="pre">UnknownChannel</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.errors.nothing_posted_yet"><code class="docutils literal notranslate"><span class="pre">nothing_posted_yet()</span></code></a></li>
 </ul>
   </nav></div>
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1020,7 +1020,7 @@ under the data root (<a class="reference internal" href="correspond.stores.html#
 plain one is checked, then set, which covers one process.</p>
 <p>A real send the check holds (<code class="docutils literal notranslate"><span class="pre">needs_approval</span></code>) is kept as a <code class="docutils literal notranslate"><span class="pre">held</span></code> record of
 <a class="reference internal" href="correspond.drafts.html#module-correspond.drafts" title="correspond.drafts"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.drafts</span></code></a> (<code class="docutils literal notranslate"><span class="pre">drafts_store</span></code> replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (<code class="docutils literal notranslate"><span class="pre">held_draft</span></code>).
+that apply again when the operator releases it (<code class="docutils literal notranslate"><span class="pre">rulebook=()</span></code>, no rules, among them), and the plan names it (<code class="docutils literal notranslate"><span class="pre">held_draft</span></code>).
 When the config names a <code class="docutils literal notranslate"><span class="pre">held_command</span></code>, it is run (by <code class="docutils literal notranslate"><span class="pre">held_runner</span></code>, default
 <a class="reference external" href="https://docs.python.org/3/library/subprocess.html#subprocess.run" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">subprocess.run()</span></code></a>) to show the write for approval: <code class="docutils literal notranslate"><span class="pre">approval</span></code> or
 <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> in the plan. A dry run keeps nothing and runs nothing; a write

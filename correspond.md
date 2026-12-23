@@ -1,4 +1,4 @@
-> built 2026-12-23 19:46 UTC from 8696b4d (main) · correspond 0.0.117. Details: build_info.json
+> built 2026-12-23 21:11 UTC from 661ab7a (main) · correspond 0.0.119. Details: build_info.json
 
 # index.html.md
 
@@ -717,6 +717,11 @@ Bases: [`CorrespondError`](_autosummary/correspond.errors.html.md#correspond.err
 
 A platform call that failed, classified so the caller can decide what to do.
 
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the call failed before anything was written (see `nothing_posted_yet()`):
+the same send may then be tried again, whatever `kind` says.
+
 ### *class* correspond.ChannelIdentity(`*`, channel, native_id, handle=None, display_name=None, is_bot=False, is_self=False, authority=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -1035,7 +1040,7 @@ What a write did, or would do (`dry_run`), or why it failed and whether a retry 
 
 #### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
-A result carrying a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
+A result carrying a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError)’s classification; the plan says `nothing_posted` when the error does.
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -1337,7 +1342,7 @@ plain one is checked, then set, which covers one process.
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (`held_draft`).
+that apply again when the operator releases it (`rulebook=()`, no rules, among them), and the plan names it (`held_draft`).
 When the config names a `held_command`, it is run (by `held_runner`, default
 [`subprocess.run()`](https://docs.python.org/3/library/subprocess.html#subprocess.run)) to show the write for approval: `approval` or
 `approval_error` in the plan. A dry run keeps nothing and runs nothing; a write
@@ -3490,7 +3495,12 @@ The local archive, when this workspace opted in (`archive = true`, or a `store=`
 
 #### audience(ref, `*`, draft=None)
 
-The channel’s members, never listed; a shared channel reaches other workspaces.
+The two people of a direct message (a `D…` id); else the channel’s members, never listed (a shared channel reaches other workspaces).
+
+The other person of a direct message is not looked up: they are listed under the
+conversation’s own id, so that a policy sees a reader nobody has identified. A
+direct message with a webhook set for it stays a group: a webhook posts to the
+conversation it was made for, whatever its name here.
 
 * **Return type:**
   [`Audience`](_autosummary/correspond.model.html.md#correspond.model.Audience)
@@ -4850,7 +4860,9 @@ made elsewhere), `preconditions`
 follow-up clock belongs to whoever runs it), `check` (the last verdict, with the rule
 versions), `state`, `state_at`, `sent` and `history` (append-only). A held write
 adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
-`override` and `override_reason` (the overrides the hold’s verdict used, and only those) and
+`override` and `override_reason` (the overrides the hold’s verdict used, and only those),
+`rulebook` (only on a send kept when the check held it, and only when that send named one:
+`RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](_autosummary/correspond.drafts.html.md#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
 went to the conversation lately; `key_hash` and `binding` when it was shown; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
@@ -5144,7 +5156,9 @@ internal: this function passes a check of its own (`_released_with_its_key()`,
 which the plan names) to [`correspond.ops.send()`](_autosummary/correspond.ops.html.md#correspond.ops.send); no option of `send`,
 `send-draft` or any tool lets a caller skip the check. Everything else runs again:
 the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-the overrides the held send’s verdict used, and only those), the record’s `audience`
+the overrides the held send’s verdict used, and only those; no rules for a send that was
+given `rulebook=()`, the default ones for any other and for a draft; `rulebook` here
+replaces both), the record’s `audience`
 policy, `seen_through`. The send-log entry’s `approval` is `released with its key
 (<id>)`.
 
@@ -5219,6 +5233,11 @@ verbs report it as a `SendResult` whose `error_kind` is one of [`CHECK_KINDS`](_
 | [`RULEBOOK_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.RULEBOOK_KINDS)     | the draft itself is wrong.                                                                           |
 | [`PRECONDITION_KINDS`](_autosummary/correspond.errors.html.md#correspond.errors.PRECONDITION_KINDS) | the world moved.                                                                                     |
 
+### Functions
+
+| [`nothing_posted_yet`](_autosummary/correspond.errors.html.md#correspond.errors.nothing_posted_yet)()   | Around the reads an adapter makes before it writes: a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError) raised inside is marked `nothing_posted`.   |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Exceptions
 
 | [`BeforeSendFailed`](_autosummary/correspond.errors.html.md#correspond.errors.BeforeSendFailed)(reason, \*\*details)             | The `before_send` check raised something else, or returned a value, so nothing is sent.                                |
@@ -5258,6 +5277,11 @@ for a temporary reason (see [`correspond.policies`](_autosummary/correspond.poli
 Bases: [`CorrespondError`](_autosummary/correspond.errors.html.md#correspond.errors.CorrespondError)
 
 A platform call that failed, classified so the caller can decide what to do.
+
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the call failed before anything was written (see [`nothing_posted_yet()`](_autosummary/correspond.errors.html.md#correspond.errors.nothing_posted_yet)):
+the same send may then be tried again, whatever `kind` says.
 
 ### *exception* correspond.errors.CheckRequired(reason, \*\*details)
 
@@ -5339,6 +5363,26 @@ Bases: [`CorrespondError`](_autosummary/correspond.errors.html.md#correspond.err
 
 A channel name that no registered adapter answers to.
 
+### correspond.errors.nothing_posted_yet()
+
+Around the reads an adapter makes before it writes: a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError) raised inside is marked `nothing_posted`.
+
+A `network` or `unavailable` failure of the write itself may have posted, so its
+idempotency key stays unsettled; the same failure of a read before it cannot have.
+Never put the write, or anything after it, inside.
+
+```pycon
+>>> try:
+...     with nothing_posted_yet():
+...         raise ChannelError("bad gateway", kind="unavailable")
+... except ChannelError as error:
+...     error.kind, error.nothing_posted
+('unavailable', True)
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
 
 # _autosummary/correspond.idempotency.html.md
 
@@ -5355,8 +5399,9 @@ each key did:
 
 - right before the real write the key is claimed ([`ATTEMPTED`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.ATTEMPTED)), and after it the key
   is [`SENT`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.SENT), with the result; a failure the platform reported before accepting
-  anything ([`NOTHING_POSTED_KINDS`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.NOTHING_POSTED_KINDS)) marks it [`FAILED`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.FAILED), which a new try may
-  claim again;
+  anything ([`NOTHING_POSTED_KINDS`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.NOTHING_POSTED_KINDS)), or of a read the adapter makes before it writes
+  ([`correspond.errors.nothing_posted_yet()`](_autosummary/correspond.errors.html.md#correspond.errors.nothing_posted_yet)), marks it [`FAILED`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.FAILED), which a new try
+  may claim again;
 - the same key after [`SENT`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.SENT) posts nothing and answers the stored result, marked a
   replay;
 - the same key after an attempt whose outcome is unknown (still [`ATTEMPTED`](_autosummary/correspond.idempotency.html.md#correspond.idempotency.ATTEMPTED): a
@@ -6553,7 +6598,7 @@ What a write did, or would do (`dry_run`), or why it failed and whether a retry 
 
 #### *classmethod* failure(error, `*`, channel, conversation, operation='send', dry_run=False, plan=None)
 
-A result carrying a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError)’s classification.
+A result carrying a [`ChannelError`](_autosummary/correspond.errors.html.md#correspond.errors.ChannelError)’s classification; the plan says `nothing_posted` when the error does.
 
 * **Return type:**
   [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult)
@@ -7107,7 +7152,7 @@ plain one is checked, then set, which covers one process.
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (`held_draft`).
+that apply again when the operator releases it (`rulebook=()`, no rules, among them), and the plan names it (`held_draft`).
 When the config names a `held_command`, it is run (by `held_runner`, default
 [`subprocess.run()`](https://docs.python.org/3/library/subprocess.html#subprocess.run)) to show the write for approval: `approval` or
 `approval_error` in the plan. A dry run keeps nothing and runs nothing; a write
@@ -10017,7 +10062,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 19:46 UTC** from commit 8696b4d on branch main, for **correspond 0.0.117** (from pyproject.toml).
+This documentation was built on **2026-12-23 21:11 UTC** from commit 661ab7a on branch main, for **correspond 0.0.119** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10026,9 +10071,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8696b4d0b3ca44858fa29eb61cc5a1cae4254505 |
+| Commit              | 661ab7a71a8ac7b50e6034c5364076562a9ef415 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.119                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/correspond     |
 
@@ -10037,9 +10082,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51422063423                                                                   |
+| Run          | 51438504643                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8696b4d0b3ca44858fa29eb61cc5a1cae4254505 (in the history of the built commit) |
+| Event commit | 827516b55b176b9d1eb0b53d4f1346f1f38ab230 (in the history of the built commit) |
 
 ## Tools
 
@@ -10064,13 +10109,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.117, the same as the documented version.
+Latest release: 0.0.119, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 8696b4d0b3ca44858fa29eb61cc5a1cae4254505
+git checkout 661ab7a71a8ac7b50e6034c5364076562a9ef415
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

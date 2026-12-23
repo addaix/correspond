@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -928,6 +928,13 @@ send a file on its own).</p>
 <p>A platform call that failed, classified so the caller can decide what to do.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="correspond.ChannelError.nothing_posted">
+<span class="sig-name descname"><span class="pre">nothing_posted</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#correspond.ChannelError.nothing_posted" title="Link to this definition">#</a></dt>
+<dd><p>Whether the call failed before anything was written (see <code class="xref py py-func docutils literal notranslate"><span class="pre">nothing_posted_yet()</span></code>):
+the same send may then be tried again, whatever <code class="docutils literal notranslate"><span class="pre">kind</span></code> says.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -1335,7 +1342,7 @@ never put into the result.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="correspond.SendResult.failure">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">failure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">error</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">channel</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conversation</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">operation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'send'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plan</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/model.html#SendResult.failure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.SendResult.failure" title="Link to this definition">#</a></dt>
-<dd><p>A result carrying a <a class="reference internal" href="correspond.errors.html#correspond.errors.ChannelError" title="correspond.errors.ChannelError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelError</span></code></a>’s classification.</p>
+<dd><p>A result carrying a <a class="reference internal" href="correspond.errors.html#correspond.errors.ChannelError" title="correspond.errors.ChannelError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelError</span></code></a>’s classification; the plan says <code class="docutils literal notranslate"><span class="pre">nothing_posted</span></code> when the error does.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>
@@ -1719,7 +1726,7 @@ under the data root (<a class="reference internal" href="correspond.stores.html#
 plain one is checked, then set, which covers one process.</p>
 <p>A real send the check holds (<code class="docutils literal notranslate"><span class="pre">needs_approval</span></code>) is kept as a <code class="docutils literal notranslate"><span class="pre">held</span></code> record of
 <a class="reference internal" href="correspond.drafts.html#module-correspond.drafts" title="correspond.drafts"><code class="xref py py-mod docutils literal notranslate"><span class="pre">correspond.drafts</span></code></a> (<code class="docutils literal notranslate"><span class="pre">drafts_store</span></code> replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (<code class="docutils literal notranslate"><span class="pre">held_draft</span></code>).
+that apply again when the operator releases it (<code class="docutils literal notranslate"><span class="pre">rulebook=()</span></code>, no rules, among them), and the plan names it (<code class="docutils literal notranslate"><span class="pre">held_draft</span></code>).
 When the config names a <code class="docutils literal notranslate"><span class="pre">held_command</span></code>, it is run (by <code class="docutils literal notranslate"><span class="pre">held_runner</span></code>, default
 <a class="reference external" href="https://docs.python.org/3/library/subprocess.html#subprocess.run" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">subprocess.run()</span></code></a>) to show the write for approval: <code class="docutils literal notranslate"><span class="pre">approval</span></code> or
 <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> in the plan. A dry run keeps nothing and runs nothing; a write
@@ -1975,7 +1982,10 @@ text (its name is not prose), so only the rules over attachments and a record ap
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.Capabilities.to_dict"><code class="docutils literal notranslate"><span class="pre">Capabilities.to_dict()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelError"><code class="docutils literal notranslate"><span class="pre">ChannelError</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelError"><code class="docutils literal notranslate"><span class="pre">ChannelError</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelError.nothing_posted"><code class="docutils literal notranslate"><span class="pre">ChannelError.nothing_posted</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelIdentity"><code class="docutils literal notranslate"><span class="pre">ChannelIdentity</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelIdentity.address"><code class="docutils literal notranslate"><span class="pre">ChannelIdentity.address</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.ChannelIdentity.from_dict"><code class="docutils literal notranslate"><span class="pre">ChannelIdentity.from_dict()</span></code></a></li>

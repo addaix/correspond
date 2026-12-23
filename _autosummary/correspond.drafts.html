@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -490,7 +490,9 @@ made elsewhere), <code class="docutils literal notranslate"><span class="pre">pr
 follow-up clock belongs to whoever runs it), <code class="docutils literal notranslate"><span class="pre">check</span></code> (the last verdict, with the rule
 versions), <code class="docutils literal notranslate"><span class="pre">state</span></code>, <code class="docutils literal notranslate"><span class="pre">state_at</span></code>, <code class="docutils literal notranslate"><span class="pre">sent</span></code> and <code class="docutils literal notranslate"><span class="pre">history</span></code> (append-only). A held write
 adds <code class="docutils literal notranslate"><span class="pre">priority</span></code>, <code class="docutils literal notranslate"><span class="pre">native</span></code>, <code class="docutils literal notranslate"><span class="pre">notify</span></code>, <code class="docutils literal notranslate"><span class="pre">audience</span></code>, <code class="docutils literal notranslate"><span class="pre">idempotency_key</span></code>, <code class="docutils literal notranslate"><span class="pre">rests_on</span></code>,
-<code class="docutils literal notranslate"><span class="pre">override</span></code> and <code class="docutils literal notranslate"><span class="pre">override_reason</span></code> (the overrides the hold’s verdict used, and only those) and
+<code class="docutils literal notranslate"><span class="pre">override</span></code> and <code class="docutils literal notranslate"><span class="pre">override_reason</span></code> (the overrides the hold’s verdict used, and only those),
+<code class="docutils literal notranslate"><span class="pre">rulebook</span></code> (only on a send kept when the check held it, and only when that send named one:
+<code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_NONE</span></code> or <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_GIVEN</span></code>; <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> applies it) and
 <code class="docutils literal notranslate"><span class="pre">held</span></code> (<code class="docutils literal notranslate"><span class="pre">{reason,</span> <span class="pre">details,</span> <span class="pre">by,</span> <span class="pre">at}</span></code>, the check’s answer; <code class="docutils literal notranslate"><span class="pre">already_sent</span></code> when its text
 went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
 or <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> from the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>; <code class="docutils literal notranslate"><span class="pre">settled_by</span></code> once it went); a released one
@@ -872,7 +874,9 @@ internal: this function passes a check of its own (<code class="xref py py-func 
 which the plan names) to <a class="reference internal" href="correspond.ops.html#correspond.ops.send" title="correspond.ops.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.ops.send()</span></code></a>; no option of <code class="docutils literal notranslate"><span class="pre">send</span></code>,
 <code class="docutils literal notranslate"><span class="pre">send-draft</span></code> or any tool lets a caller skip the check. Everything else runs again:
 the outbound rulebook (against the record: pinned files re-read, dates, preconditions;
-the overrides the held send’s verdict used, and only those), the record’s <code class="docutils literal notranslate"><span class="pre">audience</span></code>
+the overrides the held send’s verdict used, and only those; no rules for a send that was
+given <code class="docutils literal notranslate"><span class="pre">rulebook=()</span></code>, the default ones for any other and for a draft; <code class="docutils literal notranslate"><span class="pre">rulebook</span></code> here
+replaces both), the record’s <code class="docutils literal notranslate"><span class="pre">audience</span></code>
 policy, <code class="docutils literal notranslate"><span class="pre">seen_through</span></code>. The send-log entry’s <code class="docutils literal notranslate"><span class="pre">approval</span></code> is <code class="docutils literal notranslate"><span class="pre">released</span> <span class="pre">with</span> <span class="pre">its</span> <span class="pre">key</span>
 <span class="pre">(&lt;id&gt;)</span></code>.</p>
 <p>Idempotent: the send carries the record’s idempotency key (the caller’s, else

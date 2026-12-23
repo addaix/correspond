@@ -396,7 +396,7 @@ plain one is checked, then set, which covers one process.
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
-that apply again when the operator releases it, and the plan names it (`held_draft`).
+that apply again when the operator releases it (`rulebook=()`, no rules, among them), and the plan names it (`held_draft`).
 When the config names a `held_command`, it is run (by `held_runner`, default
 [`subprocess.run()`](https://docs.python.org/3/library/subprocess.html#subprocess.run)) to show the write for approval: `approval` or
 `approval_error` in the plan. A dry run keeps nothing and runs nothing; a write

@@ -77,7 +77,12 @@ The local archive, when this workspace opted in (`archive = true`, or a `store=`
 
 #### audience(ref, `*`, draft=None)
 
-The channel’s members, never listed; a shared channel reaches other workspaces.
+The two people of a direct message (a `D…` id); else the channel’s members, never listed (a shared channel reaches other workspaces).
+
+The other person of a direct message is not looked up: they are listed under the
+conversation’s own id, so that a policy sees a reader nobody has identified. A
+direct message with a webhook set for it stays a group: a webhook posts to the
+conversation it was made for, whatever its name here.
 
 * **Return type:**
   [`Audience`](correspond.model.html.md#correspond.model.Audience)

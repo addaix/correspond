@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f6bfde0"></script>
+    <script src="../../_static/documentation_options.js?v=4309da3b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.117" />
+  <meta name="docsearch:version" content="0.0.119" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -723,8 +723,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">- right before the real write the key is claimed (:data:`ATTEMPTED`), and after it the key</span>
 <span class="sd">  is :data:`SENT`, with the result; a failure the platform reported before accepting</span>
-<span class="sd">  anything (:data:`NOTHING_POSTED_KINDS`) marks it :data:`FAILED`, which a new try may</span>
-<span class="sd">  claim again;</span>
+<span class="sd">  anything (:data:`NOTHING_POSTED_KINDS`), or of a read the adapter makes before it writes</span>
+<span class="sd">  (:func:`correspond.errors.nothing_posted_yet`), marks it :data:`FAILED`, which a new try</span>
+<span class="sd">  may claim again;</span>
 <span class="sd">- the same key after :data:`SENT` posts nothing and answers the stored result, marked a</span>
 <span class="sd">  replay;</span>
 <span class="sd">- the same key after an attempt whose outcome is unknown (still :data:`ATTEMPTED`: a</span>

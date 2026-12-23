@@ -11,8 +11,9 @@ each key did:
 
 - right before the real write the key is claimed ([`ATTEMPTED`](#correspond.idempotency.ATTEMPTED)), and after it the key
   is [`SENT`](#correspond.idempotency.SENT), with the result; a failure the platform reported before accepting
-  anything ([`NOTHING_POSTED_KINDS`](#correspond.idempotency.NOTHING_POSTED_KINDS)) marks it [`FAILED`](#correspond.idempotency.FAILED), which a new try may
-  claim again;
+  anything ([`NOTHING_POSTED_KINDS`](#correspond.idempotency.NOTHING_POSTED_KINDS)), or of a read the adapter makes before it writes
+  ([`correspond.errors.nothing_posted_yet()`](correspond.errors.html.md#correspond.errors.nothing_posted_yet)), marks it [`FAILED`](#correspond.idempotency.FAILED), which a new try
+  may claim again;
 - the same key after [`SENT`](#correspond.idempotency.SENT) posts nothing and answers the stored result, marked a
   replay;
 - the same key after an attempt whose outcome is unknown (still [`ATTEMPTED`](#correspond.idempotency.ATTEMPTED): a
