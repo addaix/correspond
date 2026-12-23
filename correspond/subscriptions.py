@@ -142,6 +142,8 @@ STORE_KINDS = {
     "copies": "copies",
     "state": "sync-state",
     "queue": "queue",
+    "interrupts": "interrupts",
+    "old_interrupts": "old-interrupts",
 }
 #: Channels whose listen hands each message to one consumer only: sync reads them instead.
 CONSUMING_LISTEN = frozenset({"signal", "telegram"})
@@ -167,6 +169,8 @@ DUE_SLACK, MAX_DUE_SLACK = timedelta(seconds=30), timedelta(minutes=10)
 DEFAULT_AT_MOST = "5m"
 #: The config key naming where the runs a message set off are told, and the value for nowhere.
 TELL_KEY, TELL_NOBODY = "tell", "none"
+#: What the names of interrupt rules (:mod:`correspond.interrupts`) start with in the queue.
+INTERRUPT_PREFIX = "interrupt."
 #: How many of its latest runs a rule remembers.
 HISTORY_LENGTH = 20
 #: How often a notice that could not be sent is tried by itself; then only with the rule's next run.
@@ -230,6 +234,8 @@ class Rule:
     #: Whether its command or event takes proven senders only (:func:`watch` and the
     #: ``set-rule`` command switch it on; a rule stored before it existed has it off).
     proven: bool = False
+    #: The priority of its notices, where the channel has one.
+    priority: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -262,6 +268,17 @@ class Rule:
             return True
         return grade in {g.value for g in PROVEN_GRADES}
 
+    def withdrawn(self, stores: Mapping[str, MutableMapping]) -> bool:
+        """Whether it was taken back since the sync began (an interrupt rule may be, by voice)."""
+        return False
+
+    def screen(self, items: list[dict], past: dict) -> tuple[Rule, list[dict]]:
+        """The items to act on, and the rule to act with: a last look at the queue before acting.
+
+        What it leaves out is settled. ``past`` is the rule's own state, kept after the run.
+        """
+        return self, items
+
     def predates(self, message: Message, *, caught_up_at: str | None) -> bool:
         """Whether ``message`` may have been there before this rule was set.
 
@@ -278,8 +295,17 @@ class Rule:
                 return False
         return _latest(message) < since
 
-    def applies(self, subscription: Subscription, message: Message) -> bool:
-        """Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when)."""
+    def applies(
+        self,
+        subscription: Subscription,
+        message: Message,
+        *,
+        caught_up_at: str | None = None,
+    ) -> bool:
+        """Whether this rule takes ``message`` of ``subscription`` (see :meth:`predates` for when).
+
+        ``caught_up_at`` is when the source was last read to its end.
+        """
         if not self.follows(subscription):
             return False
         # acting on our own message, or on a notice, could go on for ever
@@ -356,6 +382,8 @@ class SyncReport:
     not_due: list[str] = field(default_factory=list)
     #: Rules with items that wait: the rule's name, and why it did not act now.
     waiting: dict[str, str] = field(default_factory=dict)
+    #: The interrupt rules that ended with this sync, each with what it says of it.
+    ended: dict[str, str] = field(default_factory=dict)
 
     @property
     def failures(self) -> list:
@@ -659,6 +687,10 @@ def set_rule(
     if len(given) > 1:
         raise CorrespondError(
             f"a rule acts in one way, not {' and '.join(given)}: set one rule for each"
+        )
+    if name.startswith(INTERRUPT_PREFIX):
+        raise CorrespondError(
+            f"names starting with {INTERRUPT_PREFIX!r} are those of interrupt rules (`correspond interrupt`)"
         )
     if notify:
         notify = _sendable(notify, registry=registry)
@@ -1210,7 +1242,11 @@ def sync(
     if due:
         chosen, report.not_due = _due(chosen, stores["state"], now, report.problems)
     active_rules, rule_problems = _records(stores["rules"], Rule, "rule")
-    report.problems += rule_problems
+    from correspond import interrupts  # they are rules: it imports this module
+
+    interrupting, interrupt_problems = interrupts.stored(stores)
+    active_rules += interrupting
+    report.problems += rule_problems + interrupt_problems
     with (
         ops.one_run()
     ):  # one copy of a local store for every fetch, gone before commands run
@@ -1294,6 +1330,7 @@ def sync(
             clock=lambda: now + timedelta(seconds=time.monotonic() - began),
             report=report,
         )
+        report.ended = interrupts.retire(stores, now=now)
     return report
 
 
@@ -1424,7 +1461,7 @@ def _store(
         if fresh and key not in placeholders:  # queued before the copy is written
             for rule in active_rules:
                 # the original message, before it is de-identified
-                if rule.applies(subscription, message):
+                if rule.applies(subscription, message, caught_up_at=caught_up_at):
                     if rule.predates(message, caught_up_at=caught_up_at):
                         left_out[rule.name] += 1
                         continue
@@ -1478,7 +1515,7 @@ def _act(
     outcomes, waiting = [], report.waiting
     for rule in active_rules:
         kind, now = rule.action, clock()
-        if kind is None:
+        if kind is None or rule.withdrawn(stores):
             continue
         queued = pending(rule.name, stores=stores)
         items = [i for i in queued if _still_for(rule, i)]
@@ -1520,7 +1557,16 @@ def _act(
             outcomes += _tell(rule, [], None, past, actions, stores)
             continue
         try:
-            outcome = actions[kind](rule, items)
+            acting, chosen = rule.screen(items, past)
+            kept = {i["key"] for i in chosen}
+            aside = {i["key"]: i.get("queued_at") for i in items if i["key"] not in kept}
+            if aside:
+                done(rule.name, list(aside), expected=aside, stores=stores)
+            items = chosen
+            if not items:
+                stores["state"][_rule_key(rule.name)] = past
+                continue
+            outcome = actions[kind](acting, items)
         except Exception as error:  # noqa: BLE001 - one rule's failure never stops the others
             retryable = _error_kind(error)[1]
             outcome = CommandResult(
