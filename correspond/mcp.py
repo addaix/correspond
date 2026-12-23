@@ -155,11 +155,13 @@ def _only_listed(result: Any, served: frozenset[str]) -> Any:
 
 def _touches_an_acting_rule(tool: str, given: dict) -> dict | None:
     """The refusal when the call touches a rule that acts, else ``None``."""
+    from correspond import interrupts
     from correspond import subscriptions as subs
     from correspond.tools import _local
 
     stores = _local(None)
     acting = [r for r in subs.rules(stores=stores) if r.action]
+    acting += interrupts.interrupts(stores=stores)
     if tool in ("remove_rule", "done"):
         named = given.get("name" if tool == "remove_rule" else "rule")
         touched = [r for r in acting if r.name == named]

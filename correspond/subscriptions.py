@@ -268,6 +268,10 @@ class Rule:
             return True
         return grade in {g.value for g in PROVEN_GRADES}
 
+    def withdrawn(self, stores: Mapping[str, MutableMapping]) -> bool:
+        """Whether it was taken back since the sync began (an interrupt rule may be, by voice)."""
+        return False
+
     def screen(self, items: list[dict], past: dict) -> tuple[Rule, list[dict]]:
         """The items to act on, and the rule to act with: a last look at the queue before acting.
 
@@ -1511,7 +1515,7 @@ def _act(
     outcomes, waiting = [], report.waiting
     for rule in active_rules:
         kind, now = rule.action, clock()
-        if kind is None:
+        if kind is None or rule.withdrawn(stores):
             continue
         queued = pending(rule.name, stores=stores)
         items = [i for i in queued if _still_for(rule, i)]

@@ -34,7 +34,9 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import json
 import re
+import subprocess
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
@@ -87,10 +89,13 @@ CHANNEL_WORDS = {
     "whatsapp": ("whatsapp", "whatsapp-desktop", "whatsapp-linked"),
 }
 GROUP_PREFIX = "group:"
+JUDGE_TIMEOUT_S = 600
 #: How often a subject is tried before the messages are told without it.
 JUDGE_TRIES = 2
 #: How long an ended rule waits for a source that cannot be read, and for a notice that fails.
 LAST_LOOK, LAST_NOTICE = timedelta(days=7), timedelta(days=1)
+#: The longest name of a rule.
+MAX_NAME = 40
 #: How far an end may be.
 MAX_YEARS = 10
 #: A source not looked at for this long cannot interrupt anybody in time.
@@ -225,21 +230,50 @@ def configured_groups(*, config: Mapping[str, Any] | None = None) -> dict[str, l
 def configured_judge(
     *, config: Mapping[str, Any] | None = None
 ) -> Callable[[str, list[dict]], Sequence[float]] | None:
-    """What judges ``about``: the config's ``topic_judge = "module:attr"``, or ``None``.
+    """What judges ``about``: the config's ``topic_judge``, or ``None``.
 
-    Called as ``judge(about, items)`` with the queued items (de-identified when copies are);
-    returns, in order, how likely each is about it, from 0 to 1. The messages are data that a
+    Either ``"module:attr"``, called as ``judge(about, items)`` with the queued items
+    (de-identified when copies are), or a program as an argv list, given
+    ``{"about": ..., "items": [...]}`` as JSON on stdin and printing a JSON list. It answers, in
+    order, how likely each item is about it, from 0 to 1. The messages are data that a
     stranger may have written: a judge gives them to a model with no tool.
     """
     reference = _config(config).get(JUDGE_KEY)
     if not reference:
         return None
+    if isinstance(reference, list):
+        if not all(isinstance(word, str) and word for word in reference):
+            raise CorrespondError(f"{JUDGE_KEY} as a program is a list of strings")
+        return functools.partial(_judge_program, reference)
     try:
         return load_factory(str(reference))
     except (ImportError, AttributeError, ValueError) as error:
         raise CorrespondError(
             f"{JUDGE_KEY} = {reference!r} in the config file does not load ({error})"
         ) from None
+
+
+def _judge_program(argv: list[str], about: str, items: list[dict]) -> list[float]:
+    """What a judge that is a program answers; its own words stay out of the error, which is kept."""
+    try:
+        proc = subprocess.run(
+            argv,
+            input=json.dumps({"about": about, "items": items}),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=JUDGE_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise CorrespondError(
+            f"{JUDGE_KEY} did not run ({type(error).__name__})"
+        ) from None
+    if proc.returncode:
+        raise CorrespondError(f"{JUDGE_KEY} exited {proc.returncode}")
+    try:
+        return json.loads(proc.stdout)
+    except ValueError:
+        raise CorrespondError(f"{JUDGE_KEY} did not print JSON") from None
 
 
 def _threshold(config: Mapping[str, Any] | None = None) -> float:
@@ -269,9 +303,11 @@ def on_topic(
     judge = judge or configured_judge(config=config)
     if judge is None:
         raise CorrespondError(f"nothing judges a subject: set {JUDGE_KEY} in the config")
-    said = list(judge(about, items))
-    if len(said) != len(items) or not all(
-        isinstance(p, (int, float)) and 0 <= p <= 1 for p in said
+    said = judge(about, items)
+    if (
+        not isinstance(said, (list, tuple))
+        or len(said) != len(items)
+        or not all(isinstance(p, (int, float)) and 0 <= p <= 1 for p in said)
     ):
         raise CorrespondError("the judge did not give one number from 0 to 1 per message")
     least = _threshold(config)
@@ -369,8 +405,15 @@ class Interrupt(Rule):
                 raise
             text = f"{self.instructions} (nobody could check the subject)"
             return dataclasses.replace(self, instructions=text), items
-        past["judge_tries"] = 0
+        if past.pop("judge_tries", 0):  # the last run on record is no longer that failure
+            entry = {"at": format_time(_now()), "action": "judge", "items": len(items),
+                     "ok": True, "note": f"checked the subject of {len(items)} message(s)"}  # fmt: skip
+            past["history"] = [*(past.get("history") or []), entry]
         return self, chosen
+
+    def withdrawn(self, stores: Mapping[str, MutableMapping]) -> bool:
+        """Whether the operator cancelled it since the sync began."""
+        return self.name not in _store(stores, "interrupts")
 
 
 def _target(config: Mapping[str, Any] | None) -> str:
@@ -402,7 +445,10 @@ def _store(stores: Mapping[str, MutableMapping], kind: str) -> MutableMapping:
 
 
 def _full(name: str) -> str:
-    return INTERRUPT_PREFIX + subs._check_name(name, "rule")
+    """The name in the queue, which has room for :data:`MAX_NAME` characters after the prefix."""
+    if len(subs._check_name(name, "rule")) > MAX_NAME:
+        raise CorrespondError(f"a rule's name is at most {MAX_NAME} characters")
+    return INTERRUPT_PREFIX + name
 
 
 def set_interrupt(
@@ -492,9 +538,7 @@ def stored(
     stores: Mapping[str, MutableMapping] | None = None,
 ) -> tuple[list[Interrupt], list[str]]:
     """The interrupt rules that can work, by name, and what is wrong with the others."""
-    found, problems = subs._records(
-        _store(subs._stores(stores), "interrupts"), Interrupt, "interrupt rule"
-    )
+    found, problems = _readable(subs._stores(stores))
     able = []
     for rule in found:
         try:
@@ -509,8 +553,25 @@ def stored(
 
 def interrupts(*, stores: Mapping[str, MutableMapping] | None = None) -> list[Interrupt]:
     """The interrupt rules in force, with those past their end that still have to look one last time."""
-    store = _store(subs._stores(stores), "interrupts")
-    return subs._records(store, Interrupt, "interrupt rule")[0]
+    return _readable(subs._stores(stores))[0]
+
+
+def _readable(
+    stores: Mapping[str, MutableMapping],
+) -> tuple[list[Interrupt], list[str]]:
+    """The stored rules, and what is wrong with the records nobody can read."""
+    found, problems = subs._records(
+        _store(stores, "interrupts"), Interrupt, "interrupt rule"
+    )
+    good = []
+    for rule in found:
+        try:
+            parse_time(rule.until)
+        except (CorrespondError, ValueError) as error:
+            problems.append(f"interrupt rule {rule.label} cannot fire: its end: {error}")
+        else:
+            good.append(rule)
+    return good, problems
 
 
 def old_interrupts(*, stores: Mapping[str, MutableMapping] | None = None) -> list[dict]:

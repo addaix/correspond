@@ -267,6 +267,7 @@ def test_a_slow_source_and_a_failed_run_are_said(world):
         ({"who": ["ada"], "for_": "1 day", "until": "2099-01-01"}, "not both"),
         ({"about": "x" * 500}, "a few words"),
         ({"who": ["ada"], "until": "9999-12-31"}, "too far"),
+        ({"who": ["ada"], "name": "x" * 60}, "at most 40"),
         ({"who": ["ada"], "said": " "}, "said"),
     ],
 )
@@ -322,6 +323,66 @@ def test_the_tool_reads_back_and_says_when_nothing_would_fire(world, tmp_path, c
     assert tools.interrupt_cancel("family", **options)["ok"]
     [old] = tools.interrupts(old=True, **options)["interrupts"]
     assert old["why"] == "cancelled"
+
+
+def test_a_judge_can_be_a_program(world, config_file):
+    code = "import json, sys; d = json.load(sys.stdin); print([0.9 if d['about'] in i['message']['text'] else 0 for i in d['items']])"
+    judge = interrupts.configured_judge(config={"topic_judge": [sys.executable, "-c", code]})
+    items = [{"message": {"text": "the lease, signed"}}, {"message": {"text": "lunch"}}]
+    assert interrupts.on_topic("the lease", items, judge=judge, config={}) == items[:1]
+    broken = interrupts.configured_judge(config={"topic_judge": [sys.executable, "-c", "print('secret')"]})
+    with pytest.raises(CorrespondError) as caught:
+        broken("the lease", items)
+    assert "secret" not in str(caught.value)
+
+
+def test_a_rule_cancelled_while_a_sync_runs_sends_nothing(world):
+    world.rule("ada", who=["ada"])
+    world.write("hello")
+    subs.set_rule("a-first", "x", command="true", stores=world.stores)
+
+    def cancel(rule, items):
+        interrupts.cancel_interrupt("ada", stores=world.stores)
+        return subs.CommandResult(rule=rule.name, items=len(items), ok=True)
+
+    def notify(rule, items):  # pragma: no cover - the point of the test
+        raise AssertionError("a cancelled rule acted")
+
+    report = subs.sync(stores=world.stores, registry=world.registry, actions={"command": cancel, "notify": notify})
+    assert [c.ok for c in report.commands] == [True]
+    assert not [k for k in world.stores["state"] if "interrupt." in k]
+
+
+def test_a_record_nobody_can_read_stops_no_sync(world):
+    world.rule("odd", who=["ada"])
+    world.rule("ada", who=["ada"])
+    store = world.stores["interrupts"]
+    store["interrupt.odd"] = {**store["interrupt.odd"], "until": "someday"}
+    world.write("hello")
+    report = world.sync()
+    assert [s[0] for s in world.sent] == ["ada"] and "odd cannot fire" in report.problems[0]
+
+
+def test_a_judge_that_recovers_is_no_longer_said_to_fail(world):
+    world.rule("lease", about="the lease")
+    world.write("lunch?")
+    world.judge.fails = True
+    world.sync()
+    world.judge.fails, world.judge.likely = False, lambda text: 0.0
+    world.sync(now=NOW() + timedelta(minutes=6))
+    [rule] = interrupts.interrupts(stores=world.stores)
+    assert interrupts.coverage(rule, stores=world.stores) == [] and world.sent == []
+
+
+def test_a_model_over_mcp_cannot_mute_an_interrupt(tmp_path, config_file, monkeypatch):
+    config_file('interrupt_to = "ntfy:example-topic"')
+    monkeypatch.setenv("CORRESPOND_DATA_DIR", str(tmp_path / "data"))
+    assert tools.interrupt("ada", said="when Ada writes", who="ada@example.org")["ok"]
+    tools.subscribe("github:example/app#1", name="app")
+    for tool, given in ((tools.done, {"rule": "interrupt.ada"}), (tools.unsubscribe, {"name": "app"})):
+        refused = mcp._without(tool)(**given)
+        assert refused["error_kind"] == "permission", tool.__name__
+    assert [s["name"] for s in tools.subscriptions()["subscriptions"]] == ["app"]
 
 
 def test_no_model_facing_server_can_set_or_cancel_one():
