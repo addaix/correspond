@@ -83,7 +83,7 @@ ROUTES: dict[str, tuple[ListenRoute, ...]] = {
             select=("delivery", "idle"),
             needs="a server that advertises IMAP IDLE (Gmail does)",
             renewal="nothing: each listen opens its own window of listen_wait_s seconds",
-            note="a listen that finds nothing new waits for the server to announce mail; sync does not wait",
+            note="a listen that finds nothing new waits for the server to announce mail; sync does not wait. correspond-channel asks its references in turn, so there a wait delays the others",
         ),
         ListenRoute(
             name="gmail-watch",
@@ -240,8 +240,11 @@ def _in_use(
         if route.select is None:
             return route.name
         key, wanted = route.select
-        chosen = value(channel, key, config=config, keychain=False)
-        if str(chosen or "").strip().lower() == wanted:
+        chosen = str(value(channel, key, config=config, keychain=False) or "")
+        chosen = chosen.strip().lower()
+        if wanted in ("true", "false") and chosen:  # a switch, read as its adapter does
+            chosen = "true" if chosen in ("1", "true", "yes", "on") else "false"
+        if chosen == wanted:
             return route.name
     if choices and value(
         channel, choices[0].select[0], config=config, keychain=False

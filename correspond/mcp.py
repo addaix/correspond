@@ -63,6 +63,9 @@ SEND_EFFECTS = ("external", "local")
 #: (it still queues their work items), whatever a model reading message text asks for.
 FIXED_ARGUMENTS = {"sync": {"no_process": True}}
 HIDDEN_PARAMETERS = ("data_dir", "require_check")
+#: Tools that could give a rule that acts (a command, a notice, an event) other messages than
+#: the operator chose, or cancel what it owes: refused over MCP when they touch such a rule.
+GUARDED = ("subscribe", "unsubscribe", "remove_rule", "done")
 #: Defaults that differ over MCP from the tools' own (keyed by parameter, so a new write tool
 #: gets them too): a write a model calls without saying ``dry_run`` only plans. The tools keep
 #: ``dry_run=False`` for the CLI and Python callers, who type the send themselves.
@@ -150,6 +153,43 @@ def _only_listed(result: Any, served: frozenset[str]) -> Any:
     }
 
 
+def _touches_an_acting_rule(tool: str, given: dict) -> dict | None:
+    """The refusal when the call touches a rule that acts, else ``None``."""
+    from correspond import subscriptions as subs
+    from correspond.tools import _local
+
+    stores = _local(None)
+    acting = [r for r in subs.rules(stores=stores) if r.action]
+    if tool in ("remove_rule", "done"):
+        named = given.get("name" if tool == "remove_rule" else "rule")
+        touched = [r for r in acting if r.name == named]
+    elif acting:  # it would add to, or take from, what such a rule is given
+        try:
+            if tool == "unsubscribe":
+                about = subs.find(given.get("name"), stores=stores)
+            else:
+                ref = subs.ops.parse_ref(given.get("ref"))
+                about = subs.Subscription(
+                    name=given.get("name") or subs.default_name(ref.encoded),
+                    ref=ref.encoded,
+                    context=given.get("context") or "",
+                )
+        except Exception:  # noqa: BLE001 - the tool itself says what is wrong with the call
+            return None
+        touched = [r for r in acting if r.follows(about)]
+    else:
+        touched = []
+    if not touched:
+        return None
+    names = ", ".join(r.name for r in touched)
+    return {
+        "ok": False,
+        "error_kind": "permission",
+        "error": f"the operator set the rule(s) {names} to act on such messages: only the command line may change what they are given",
+        "summary": f"not over MCP: it touches the rule(s) {names}",
+    }
+
+
 def _resolve(ref: str) -> Callable:
     module, _, name = ref.partition(":")
     return getattr(importlib.import_module(module), name)
@@ -180,6 +220,10 @@ def _without(
             for name in naming:
                 if _channel_of(given.get(name)) not in served:
                     return _refusal(served, given.get(name))
+        if func.__name__ in GUARDED:
+            given = signature.bind_partial(*args, **call).arguments
+            if refusal := _touches_an_acting_rule(func.__name__, given):
+                return refusal
         result = func(*args, **call)
         if served is not None and func.__name__ == "channels":
             return _only_listed(result, served)

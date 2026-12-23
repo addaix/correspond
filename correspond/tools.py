@@ -1578,6 +1578,8 @@ def sync(
     try:
         from correspond.stores import arrival_stamps, draft_store, sent_store
 
+        if due:
+            subs.default_every()  # a pace nobody can read is said before anything is done
         stores = _local(data_dir)
         send = functools.partial(
             ops.send,
@@ -1781,7 +1783,10 @@ def set_rule(
     tell: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Add or replace a processing rule: what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A message whose sender check failed is never acted on, and a command or event of a rule that matches on `author` takes proven senders only, unless `match` names a `grade`. Without an action, an agent takes them with `pending` and settles them with `done`."""
+    """Add or replace a processing rule, a rule that acts naming who is told (`tell`): what should happen to new messages of a context. `instructions` says in words what to extract and which artifact to update (an ADR, a protocol, notes); `context` is a glob over the subscriptions' contexts (default: all); `match` a routing pattern over the message (default `*`; e.g. `*?author=github:ada` or `github:example/app?labels=bug`). Each matching new message, or one whose content changed, becomes a pending work item. `command`, when given, is a shell command `sync` runs on a rule's pending items, as JSON on stdin; exit 0 marks them done. Instead of a command, `notify` names a reference (`ntfy:`) that gets a short notice (the instructions and a count, never a message's text), and `emit` an event type handed to whenthen, for its jobs added with `--on-event`. `subscription` is a glob over subscription names. `at_most` (5m, 1d) is how often the rule may act: what comes sooner waits and is handed over together; without it the rule acts at each `sync` and never at a `sync --due`. `tell` names a reference that gets a notice each time the command ran or the event was emitted. A command or event needs one (or the config's `tell`, or `none`). A message whose sender check failed is never acted on, and a command or event takes proven senders only, unless `match` names a `grade`: the others are held as pending. Without an action, an agent takes them with `pending` and settles them with `done`."""
+    acts = bool(command or emit)
+    if acts:
+        tell = _subs().tell_target(tell)
     found = _subs().set_rule(
         name,
         instructions,
@@ -1793,6 +1798,7 @@ def set_rule(
         subscription=subscription or "*",
         at_most=at_most,
         tell=tell,
+        proven=acts,
         stores=_local(data_dir),
     )
     return {
@@ -1832,10 +1838,11 @@ def watch(
     every: str | None = None,
     at_most: str | None = None,
     tell: str | None = None,
+    own: bool = False,
     instructions: str | None = None,
     data_dir: str | None = None,
 ) -> dict:
-    """Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `at_most` (default 5m) how often to act: a burst is one action; `tell` (needed with `command` and `emit`; default: the config's `tell`) is the reference told of each run, or `none`; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""
+    """Listen to a conversation and act on each new message from now on: `notify` a reference (`ntfy:`: a short notice with a count, never the text), or run a shell `command` (the messages as JSON on stdin), or `emit` an event whenthen starts jobs from; one of the three. `match` narrows it (`*?author=github:ada`); `every` (5m, 6h) is how often to ask; `at_most` (default 5m) how often to act: a burst is one action; `tell` (needed with `command` and `emit`; default: the config's `tell`) is the reference told of each run, or `none`; your own messages set nothing off unless `own`; a command or event takes proven senders only, unless `match` names a `grade`; `instructions` are the words of the notice, and `name` names both the subscription and the rule. It is a subscription and a rule in one call, and it runs when `correspond sync --due` does: schedule that once, with whenthen, for every watch."""
     found, rule = _subs().watch(
         ref,
         name=name,
@@ -1847,6 +1854,7 @@ def watch(
         every=every,
         at_most=at_most or _subs().DEFAULT_AT_MOST,
         tell=tell,
+        own=own,
         stores=_local(data_dir),
     )
     pace = found.every or _subs().default_every()

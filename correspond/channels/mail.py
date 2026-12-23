@@ -415,6 +415,50 @@ def _addresses(message: EmailMessage, header: str) -> list[tuple[str, str]]:
     ]
 
 
+#: A quoted value that cannot hide anything: no space, ``;``, bracket, quote or backslash in it.
+_PLAIN_QUOTED_RE = re.compile(r'(?<=[\w-]=)"([^"\\;()\s]*)"')
+_QUOTED_REASON_RE = re.compile(r'\breason="[^"\\;()=]*"', re.I)
+
+
+def _dmarc(results: str) -> tuple[str, str]:
+    """``(result, header.from)`` of the one DMARC clause of an Authentication-Results value (RFC 8601).
+
+    The header repeats words the sender chose (the envelope address, a DKIM identity), so
+    only a clause that *begins* with ``dmarc=`` counts, outside comments. Anything a sender
+    could use to end a value early (a stray quote or backslash, brackets that do not match, a
+    second DMARC clause) makes the answer ``("unclear", "")``.
+
+    >>> _dmarc("mx.example.net; spf=pass (ok) smtp.mailfrom=a@example.org; dmarc=pass (p=NONE) header.from=example.org")
+    ('pass', 'example.org')
+    >>> _dmarc("mx.example.net; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail header.from=example.org")
+    ('fail', 'example.org')
+    """
+    text = _PLAIN_QUOTED_RE.sub(r"\1", _QUOTED_REASON_RE.sub("", results))
+    if '"' in text or "\\" in text:
+        return "unclear", ""
+    plain, depth = [], 0
+    for char in text:
+        depth += (char == "(") - (char == ")" and depth > 0)
+        if char == ")" and not plain:
+            return "unclear", ""
+        plain.append(char if depth == 0 and char != ")" else " ")
+    if depth or text.count("(") != text.count(")"):
+        return "unclear", ""
+    clauses = [c.split() for c in "".join(plain).split(";")[1:]]
+    found = [c for c in clauses if c and c[0].lower().startswith(("dmarc=", "dmarc/"))]
+    if not found:
+        return "none", ""
+    if len(found) > 1:
+        return "unclear", ""
+    result = found[0][0].partition("=")[2].lower()
+    domains = [
+        w.partition("=")[2].lower()
+        for w in found[0][1:]
+        if w.lower().startswith("header.from=")
+    ]
+    return result, domains[0] if len(domains) == 1 else ""
+
+
 def authenticity(
     message: EmailMessage, trusted_authserv_ids: Iterable[str]
 ) -> Authenticity:
@@ -440,11 +484,9 @@ def authenticity(
                 "reason": "the topmost Authentication-Results header is not from a trusted server",
             },
         )
-    dmarc = re.search(r"\bdmarc=([a-z]+)", top, re.I)
-    header_from = re.search(r"\bheader\.from=\"?([^\s;\"]+)", top, re.I)
+    dmarc, header_from = _dmarc(top)
     domain = senders[0][1].rpartition("@")[2] if len(senders) == 1 else ""
-    evidence["dmarc"] = dmarc.group(1).lower() if dmarc else "none"
-    evidence["header_from"] = header_from.group(1).lower() if header_from else ""
+    evidence["dmarc"], evidence["header_from"] = dmarc, header_from
     if domain and evidence["dmarc"] == "pass" and evidence["header_from"] == domain:
         return Authenticity(grade=Grade.DOMAIN, evidence=evidence)
     return Authenticity(

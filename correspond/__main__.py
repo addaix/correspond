@@ -54,6 +54,7 @@ HELP = {
         "command": {"help": "a shell command given the messages as JSON on stdin"},
         "emit": {"help": "the event type whenthen jobs listen for, e.g. partner.wrote"},
         "every": {"help": "how often to ask: 5m, 6h, 1d"},
+        "own": {"help": "let your own messages set it off too"},
         "at_most": {"help": "how often to act: a burst is one action (default 5m)"},
         "tell": {
             "help": "who is told each time a command ran or an event was emitted, e.g. macos:, or none"

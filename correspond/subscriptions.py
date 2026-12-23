@@ -41,8 +41,9 @@ and such a rule in one call: "listen to this, and when that happens, do this".
 
 **What a message may set off** is fixed beforehand by the operator, never by the message.
 An acting rule takes no message whose sender check failed (``forged``), and one that runs or
-emits because of *who wrote* (``?author=``) takes only proven senders, unless its ``match``
-names the ``grade`` itself. ``at_most`` is how often it may act: what comes sooner waits and is
+emits takes only proven senders, unless its ``match`` names the ``grade`` itself; what it did
+not take waits in the queue, where you can see it. An item queued while the rule was another one (another ``match``, another kind of action) is not
+handed to the new one. A :func:`watch` takes none of your own messages unless asked to. ``at_most`` is how often it may act: what comes sooner waits and is
 handed over together. Each run is kept in the rule's :func:`rule_history`, and ``tell`` names
 where a notice of it goes. ``sync(due=True)`` acts only on rules that have an ``at_most``, so
 a rule written for a daily sync is not run every minute by a frequent one.
@@ -79,6 +80,7 @@ import json
 import re
 import shlex
 import subprocess
+import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
 from dataclasses import asdict, dataclass, field
@@ -99,7 +101,7 @@ from correspond.model import (
     parse_since,
     parse_time,
 )
-from correspond.routing import binding_matches, check_binding, condition_fields
+from correspond.routing import binding_matches, check_binding, split_grades
 
 __all__ = [
     "CONSUMING_LISTEN",
@@ -155,8 +157,9 @@ SYNC_EVERY_KEY, DEFAULT_EVERY = "sync_every", "1h"
 #: The fastest pace: a scheduler's tick is a minute.
 MIN_EVERY = timedelta(minutes=1)
 #: A subscription this close to its time is due: a tick is never exactly on time, and
-#: waiting for the next one would double a pace of a minute.
-DUE_SLACK = timedelta(seconds=30)
+#: waiting for the next one would double a pace of a minute. A longer pace has more, up to
+#: ten minutes, so that a daily run that starts a little earlier than yesterday's still counts.
+DUE_SLACK, MAX_DUE_SLACK = timedelta(seconds=30), timedelta(minutes=10)
 #: How often a rule made by :func:`watch` may act, unless it says otherwise.
 DEFAULT_AT_MOST = "5m"
 #: The config key naming where the runs a message set off are told, and the value for nowhere.
@@ -208,13 +211,19 @@ class Rule:
     emit: str | None = None
     #: A glob over subscription names.
     subscription: str = "*"
-    #: On a subscription's first fetch, messages older than this are not taken: they are
-    #: the backlog, not news. Later fetches bring only what is new.
+    #: Messages from before this time are not taken: they are the backlog, not news.
     since: str | None = None
     #: How often it may act (``5m``); ``None``: at every sync, but never at a ``due`` one.
     at_most: str | None = None
     #: Where a notice goes each time its command ran or its event was emitted (a reference).
     tell: str | None = None
+    #: Only of the subscription that follows this reference, whatever its name.
+    ref: str | None = None
+    #: Whether it takes your own messages too (a notice never does).
+    own: bool = True
+    #: Whether its command or event takes proven senders only (:func:`watch` and the
+    #: ``set-rule`` command switch it on; a rule stored before it existed has it off).
+    proven: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -224,36 +233,65 @@ class Rule:
         """Which of :data:`correspond.reactions.KINDS` it does; ``None``: an agent takes its items."""
         return next((k for k in reactions.KINDS if getattr(self, k)), None)
 
-    def trusts(self, message: Message) -> bool:
-        """Whether who sent ``message`` is sure enough for this rule to act on it.
+    @property
+    def form(self) -> str:
+        """What tells the items queued for this rule from those of an earlier one of the same name."""
+        match = split_grades(self.match)[0]  # naming a grade releases what waited for it
+        parts = [match, self.context, self.subscription, self.ref, self.action]
+        return sha256(json.dumps(parts).encode("utf-8")).hexdigest()[:16]
+
+    def trusts(self, grade: str) -> bool:
+        """Whether a sender of this ``grade`` is sure enough for this rule to act.
 
         The grade is of the account that posted. On a platform where others may edit a
         message (GitHub), the author is still the one who first wrote it.
         """
-        fields = condition_fields(self.match)
-        if self.action is None or "grade" in fields:  # an agent judges, or the match does
+        if self.action is None:  # an agent judges
             return True
-        grade = message.authenticity.grade
-        if "author" in fields and self.action != "notify":
-            return grade in PROVEN_GRADES
-        return grade is not Grade.FORGED
+        if grade == Grade.FORGED:
+            return False
+        if named := split_grades(self.match)[1]:
+            return all(fnmatchcase(grade, glob) for glob in named)
+        if self.action == "notify" or not self.proven:
+            return True
+        return grade in {g.value for g in PROVEN_GRADES}
 
     def applies(
-        self, subscription: Subscription, message: Message, *, first: bool = False
+        self,
+        subscription: Subscription,
+        message: Message,
+        *,
+        synced_at: str | None = None,
     ) -> bool:
-        """Whether this rule takes ``message`` of ``subscription`` (``first``: its first fetch)."""
-        if not fnmatchcase(subscription.name, self.subscription):
+        """Whether this rule takes ``message`` of ``subscription``, last synced at ``synced_at``."""
+        if not self.follows(subscription):
             return False
-        if first and self.since and _latest(message) < parse_time(self.since):
+        if self.since and _latest(message) < parse_time(self.since):
+            # a listing (Drive) also shows an old file that was moved in after the last sync
+            listed = "version" in (message.native or {})
+            if (
+                not listed
+                or not synced_at
+                or parse_time(synced_at) < parse_time(self.since)
+            ):
+                return False
+        # acting on our own message, or on a notice, could go on for ever
+        if message.author.is_self and (self.notify or not self.own):
             return False
-        # a notice about our own message, or about a notice, could go on for ever
-        if self.notify and message.author.is_self:
-            return False
-        if message.conversation.encoded in (self.notify, self.tell):
-            return False
+        place = message.conversation
+        while place is not None:
+            if place.encoded in (self.notify, self.tell):
+                return False
+            place = place.parent
         # extension point: a rule may later name a classifier ("module:attr"), as before_send does
-        return fnmatchcase(subscription.context or "", self.context) and (
-            binding_matches(self.match, message) is not None
+        return binding_matches(self.match, message) is not None
+
+    def follows(self, subscription: Subscription) -> bool:
+        """Whether this rule looks at the messages of ``subscription`` at all."""
+        return (
+            fnmatchcase(subscription.name, self.subscription)
+            and fnmatchcase(subscription.context or "", self.context)
+            and self.ref in (None, subscription.ref)
         )
 
 
@@ -289,6 +327,11 @@ class CommandResult:
     ok: bool
     retryable: bool = True
     note: str = ""
+    #: The part of ``note`` that the program said itself: it may quote a message, so it is
+    #: shown once and not kept.
+    said: str = ""
+    #: The keys of the items it took, when it took only some; ``None``: all if ``ok``, else none.
+    taken: list[str] | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -440,7 +483,9 @@ def due_at(state: Mapping[str, Any], every: str) -> datetime | None:
 def is_due(state: Mapping[str, Any], every: str, *, now: datetime) -> bool:
     """Whether its time has come, give or take :data:`DUE_SLACK`; a last try in the future (a clock set back) counts as due."""
     at = due_at(state, every)
-    return at is None or now >= at - DUE_SLACK or now < at - parse_every(every)
+    pace = parse_every(every)
+    slack = min(max(DUE_SLACK, pace / 20), MAX_DUE_SLACK)
+    return at is None or now >= at - slack or now < at - pace
 
 
 # ------------------------------------------------------------------ subscriptions
@@ -577,6 +622,9 @@ def set_rule(
     since: str | None = None,
     at_most: str | None = None,
     tell: str | None = None,
+    ref: str | None = None,
+    own: bool = True,
+    proven: bool = False,
     stores: Mapping[str, MutableMapping] | None = None,
     registry: Mapping[str, Any] | None = None,
 ) -> Rule:
@@ -585,7 +633,9 @@ def set_rule(
     At most one of ``command``, ``notify`` and ``emit``: two actions on the same messages
     are two rules, so that one failing never repeats the other. ``at_most`` (``5m``, ``1d``)
     is how often it may act, and lets ``sync(due=True)`` run it; ``tell`` is where a notice of
-    each run of its command or event goes.
+    each run of its command or event goes. ``ref`` ties it to the subscription following that
+    reference, ``own=False`` leaves your own messages out, and ``proven=True`` holds back from a command or
+    event the messages whose sender is not proven.
     """
     _check_name(name, "rule")
     if not (instructions or "").strip():
@@ -640,6 +690,9 @@ def set_rule(
         since=since,
         at_most=at_most,
         tell=tell or None,
+        ref=ref,
+        own=own,
+        proven=proven,
     )
     _stores(stores)["rules"][name] = rule.to_dict()
     return rule
@@ -653,8 +706,8 @@ def _sendable(ref: str, *, registry: Mapping[str, Any] | None) -> str:
     return target.encoded
 
 
-def _tell_target(tell: str | None) -> str | None:
-    """Where a watch tells of its runs: ``tell``, else the config's; ``none`` is an answer, silence is not."""
+def tell_target(tell: str | None) -> str | None:
+    """Where a rule set by the operator tells of its runs: ``tell``, else the config's; ``none`` is an answer, silence is not."""
     if not tell:
         from correspond.settings import load_config
 
@@ -678,6 +731,7 @@ def watch(
     every: str | None = None,
     at_most: str = DEFAULT_AT_MOST,
     tell: str | None = None,
+    own: bool = False,
     stores: Mapping[str, MutableMapping] | None = None,
     registry: Mapping[str, Any] | None = None,
 ) -> tuple[Subscription, Rule]:
@@ -688,13 +742,18 @@ def watch(
     again with the same ``name`` replaces the rule; ``every`` sets the subscription's pace.
     It acts ``at_most`` so often: a burst is one action, not many. A command or an event needs
     ``tell``, where a notice of each run goes (default: the config's ``tell``; ``"none"``:
-    nowhere, the runs are only recorded, see :func:`rule_history`).
+    nowhere, the runs are only recorded, see :func:`rule_history`). Your own messages set
+    nothing off unless ``own``: a command that answers in the conversation would start itself.
     """
     if not (command or notify or emit):
         raise CorrespondError(
             "a watch needs what to do: a command, a reference to notify, or an event to emit (to only collect the messages, use subscribe and set-rule)"
         )
-    told = _tell_target(tell) if command or emit else tell
+    told = (
+        tell_target(tell)
+        if command or emit or (tell or "").strip().lower() == TELL_NOBODY
+        else tell
+    )
     stores = _stores(stores)
     canonical = ops.parse_ref(ref, registry=registry)
     resolve = getattr(
@@ -708,10 +767,16 @@ def watch(
         if s.ref in (canonical.encoded, stable.encoded)
     ]
     rule_name = _check_name(name or default_name(canonical.encoded), "rule")
+    for target in filter(None, (notify, told)):
+        place = ops.parse_ref(target, registry=registry)
+        if place.encoded in (canonical.encoded, stable.encoded):
+            raise CorrespondError(
+                f"{place.encoded} is the conversation watched: a notice there would be news of its own"
+            )
     if every is not None:
         parse_every(every)
 
-    def rule_on(subscription_name: str) -> Rule:
+    def rule_on(subscription: Subscription) -> Rule:
         return set_rule(
             rule_name,
             instructions or f"New activity on {canonical.channel}",
@@ -719,7 +784,10 @@ def watch(
             command=command,
             notify=notify,
             emit=emit,
-            subscription=subscription_name,
+            subscription=subscription.name,
+            ref=subscription.ref,
+            own=own,
+            proven=True,
             since=now,
             at_most=at_most,
             tell=told,
@@ -729,7 +797,7 @@ def watch(
 
     if following:
         chosen = next((s for s in following if s.name == rule_name), following[0])
-        rule = rule_on(chosen.name)
+        rule = rule_on(chosen)
         if every is not None and every != chosen.every:
             chosen = dataclasses.replace(chosen, every=every)
             stores["subscriptions"][chosen.name] = chosen.to_dict()
@@ -740,7 +808,7 @@ def watch(
         ref, name=rule_name, since=now, every=every, stores=stores, registry=registry
     )
     try:
-        return subscription, rule_on(subscription.name)
+        return subscription, rule_on(subscription)
     except Exception:
         del stores["subscriptions"][subscription.name]
         raise
@@ -841,6 +909,7 @@ def _fetch(
             state.get("backfilled")
             and not state.get("cursor")
             and state.get("method") != "listen"
+            and state.get("listens") is not False
             and state.get("watermark")
         )
         if (was_read or not state.get("backfilled")) and "read" in implemented:
@@ -863,6 +932,7 @@ def _fetch(
                 raise
             # a channel that listens may still only read some of its references (GitHub's
             # notifications inbox): those are synced by read, from the watermark
+            state["listens"] = False
             return _fetch_by_read(subscription, state, ref, registry=registry)
         for event in events:
             if event.kind == "message.deleted":
@@ -1058,6 +1128,17 @@ def _same_content(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
     )
 
 
+def _is_back(earlier: Mapping[str, Any] | None, record: Mapping[str, Any]) -> bool:
+    """Whether what was reported deleted is listed again: a Drive file restored from the bin.
+
+    Only where a read lists what is there now (its messages have a ``version``): elsewhere an
+    old message can be read once more after its deletion.
+    """
+    return bool(((earlier or {}).get("native") or {}).get("deleted")) and "version" in (
+        record.get("native") or {}
+    )
+
+
 def sync(
     names: Iterable[str] | None = None,
     *,
@@ -1095,9 +1176,9 @@ def sync(
         stores["subscriptions"], Subscription, "subscription"
     )
     chosen = found if not names else [find(n, stores=stores) for n in names]
-    now = now or _now()
+    now, began = now or _now(), time.monotonic()
     if due:
-        chosen, report.not_due = _due(chosen, stores["state"], now)
+        chosen, report.not_due = _due(chosen, stores["state"], now, report.problems)
     active_rules, rule_problems = _records(stores["rules"], Rule, "rule")
     report.problems += rule_problems
     with (
@@ -1112,6 +1193,12 @@ def sync(
                 result.notes.append(
                     f"{subscription.name}: its sync state was reset ({error})"
                 )
+            # written first: a source that hangs until the run is stopped is then not the
+            # first one asked again, for ever, before all the others
+            stores["state"][subscription.name] = {
+                **state,
+                "attempted_at": format_time(now),
+            }
             try:
                 if deidentify is not None:
                     _rewrite_copies(
@@ -1123,7 +1210,7 @@ def sync(
                     )
                 else:  # what is stored now is original: switching it on again rewrites it
                     state["deidentified_by"] = ""
-                first = not state.get("backfilled")
+                earlier_sync = state.get("synced_at") if state.get("backfilled") else None
                 fetched = _fetch(subscription, state, registry=registry, limit=limit)
                 result.method = fetched.method
                 result.notes += fetched.notes
@@ -1135,7 +1222,7 @@ def sync(
                     stores,
                     active_rules,
                     deidentify,
-                    first=first,
+                    synced_at=earlier_sync,
                 )
             except (
                 Exception
@@ -1168,16 +1255,19 @@ def sync(
             if actions is None
             else actions,
             due=due,
-            now=now,
-            waiting=report.waiting,
+            clock=lambda: now + timedelta(seconds=time.monotonic() - began),
+            report=report,
         )
     return report
 
 
 def _due(
-    chosen: list[Subscription], states: Mapping[str, Any], now: datetime
+    chosen: list[Subscription],
+    states: Mapping[str, Any],
+    now: datetime,
+    problems: list[str],
 ) -> tuple[list[Subscription], list[str]]:
-    """The subscriptions whose time has come, and the names of the others."""
+    """The subscriptions whose time has come, the longest untried first, and the names of the others."""
     fallback, due, waiting = None, [], []
     for subscription in chosen:
         try:
@@ -1186,11 +1276,20 @@ def _due(
             state = {}
         if not subscription.every and fallback is None:
             fallback = default_every()
-        if is_due(state, subscription.every or fallback, now=now):
-            due.append(subscription)
+        try:
+            ready = is_due(state, subscription.every or fallback, now=now)
+        except CorrespondError as error:  # a stored pace nobody can read
+            problems.append(f"subscription {subscription.name}: {error}")
+            continue
+        if ready:
+            due.append(
+                (str(state.get("attempted_at") or ""), subscription.name, subscription)
+            )
         else:
             waiting.append(subscription.name)
-    return due, waiting
+    return [
+        subscription for _, _, subscription in sorted(due, key=lambda d: d[:2])
+    ], waiting
 
 
 def _store(
@@ -1202,10 +1301,9 @@ def _store(
     active_rules: list[Rule],
     deidentify: Callable[..., list[str]] | None = None,
     *,
-    first: bool = False,
+    synced_at: str | None = None,
 ) -> None:
     copies, queue = stores["copies"], stores["queue"]
-    unproven: Counter[tuple[str, str]] = Counter()
     seen: set[str] = set()
     count = int(state.get("count") or 0)
     changed = []
@@ -1260,7 +1358,8 @@ def _store(
             ]  # nothing else moved: unchanged, no new pass
             unedited = False
         record["digest"] = _digest(record, tag)
-        if earlier is not None and earlier.get("digest") == record["digest"]:
+        back = _is_back(earlier, record)
+        if earlier is not None and earlier.get("digest") == record["digest"] and not back:
             continue
         changed.append((key, message, record, earlier))
         if unedited:
@@ -1278,15 +1377,18 @@ def _store(
     for key, message, record, earlier in changed:
         if earlier == record:
             continue
-        fresh = earlier is None or not _same_content(earlier, record)
+        fresh = (
+            earlier is None
+            or not _same_content(earlier, record)
+            or _is_back(earlier, record)
+        )
         if fresh and key not in placeholders:  # queued before the copy is written
             for rule in active_rules:
-                if rule.applies(subscription, message, first=first):  # the original
-                    if not rule.trusts(message):
-                        unproven[rule.name, message.authenticity.grade.value] += 1
-                        continue
+                # the original message, before it is de-identified
+                if rule.applies(subscription, message, synced_at=synced_at):
                     queue[f"{rule.name}/{subscription.name}/{_key_of(message)}"] = {
                         "rule": rule.name,
+                        "form": rule.form,
                         "subscription": subscription.name,
                         "context": subscription.context,
                         "queued_at": format_time(_now()),
@@ -1311,10 +1413,6 @@ def _store(
             native = {**(record.get("native") or {}), "deleted": True}
             copies[key] = {**record, "native": native, "deleted_at": format_time(_now())}
             result.deleted += 1
-    for (rule_name, grade), n in sorted(unproven.items()):
-        result.notes.append(
-            f"rule {rule_name} did not take {n} message(s) that match: the sender is not proven (grade {grade}); add grade= to its match to accept it"
-        )
     state["count"] = count
     result.total = count
 
@@ -1327,25 +1425,35 @@ def _act(
     actions: Mapping[str, Callable[..., Any]],
     *,
     due: bool,
-    now: datetime,
-    waiting: dict[str, str],
+    clock: Callable[[], datetime],
+    report: SyncReport,
 ) -> list[CommandResult]:
     """Hand each acting rule its pending items, at its own pace; what an action took leaves the queue."""
-    outcomes = []
+    outcomes, waiting = [], report.waiting
     for rule in active_rules:
-        kind = rule.action
+        kind, now = rule.action, clock()
         if kind is None:
             continue
-        items = pending(rule.name, stores=stores)
-        if not items:
-            continue
+        queued = pending(rule.name, stores=stores)
+        items = [i for i in queued if _still_for(rule, i)]
         past = _acted(rule.name, stores)
+        if len(items) < len(queued):
+            waiting[rule.name] = (
+                f"{len(queued) - len(items)} item(s) are held: their sender is not proven, or they were queued for an earlier rule of this name (`correspond pending {rule.name}` shows them, `correspond done {rule.name} --keys ...` settles them)"
+            )
+        if not items and not past.get("untold"):
+            continue
         if due and not rule.at_most:
             waiting[rule.name] = (
                 f"{len(items)} item(s) wait for a sync without --due (the rule has no at_most)"
             )
             continue
-        if rule.at_most and not is_due(past, rule.at_most, now=now):
+        try:
+            ready = not rule.at_most or is_due(past, rule.at_most, now=now)
+        except CorrespondError as error:  # a stored pace nobody can read
+            report.problems.append(f"rule {rule.name}: {error}")
+            continue
+        if not ready:
             waiting[rule.name] = (
                 f"{len(items)} item(s) wait: it acts at most every {rule.at_most}"
             )
@@ -1353,6 +1461,9 @@ def _act(
         # written first, so that a run that dies halfway is not started again at every sync
         past = {**past, "attempted_at": format_time(now)}
         stores["state"][_rule_key(rule.name)] = past
+        if not items:  # only a notice that could not be sent
+            outcomes += _tell(rule, [], None, past, actions, stores)
+            continue
         try:
             outcome = actions[kind](rule, items)
         except Exception as error:  # noqa: BLE001 - one rule's failure never stops the others
@@ -1364,35 +1475,71 @@ def _act(
                 retryable=retryable,
                 note=f"its {kind} failed ({type(error).__name__}: {error})",
             )
-        if outcome.ok:
-            given = {i["key"]: i.get("queued_at") for i in items}
+        given = {i["key"]: i.get("queued_at") for i in items}
+        if not outcome.ok:
+            given = {k: given[k] for k in outcome.taken or () if k in given}
+            outcome.note += f"; {len(items) - len(given)} item(s) stay pending"
+        if given:
             done(rule.name, list(given), expected=given, stores=stores)
-        else:
-            outcome.note += f"; {len(items)} item(s) stay pending"
         history = past.get("history") or []
-        if rule.tell and "tell" in actions:
-            # a failure that repeats is told once; every run that worked is told
-            if outcome.ok or not history or history[-1].get("ok"):
-                outcome.note += _told(actions["tell"], rule, items, outcome)
+        # a failure that repeats is told once; every run that worked is told
+        news = outcome.ok or not history or bool(history[-1].get("ok"))
+        note = (
+            outcome.note.replace(outcome.said, "").strip()
+            if outcome.said
+            else outcome.note
+        )
         entry = {"at": format_time(now), "action": kind, "items": len(items),
-                 "ok": outcome.ok, "note": outcome.note}  # fmt: skip
-        stores["state"][_rule_key(rule.name)] = {
-            **past,
-            "history": [*history, entry][-HISTORY_LENGTH:],
-        }
+                 "ok": outcome.ok, "note": note}  # fmt: skip
+        past["history"] = [*history, entry][-HISTORY_LENGTH:]
+        stores["state"][_rule_key(rule.name)] = past
         outcomes.append(outcome)
+        outcomes += _tell(rule, items if news else [], outcome.ok, past, actions, stores)
     return outcomes
 
 
-def _told(
-    tell: Callable[..., Any], rule: Rule, items: list, outcome: CommandResult
-) -> str:
-    """What to add to the outcome's note about its notice: a notice that fails never undoes the run."""
+def _still_for(rule: Rule, item: Mapping[str, Any]) -> bool:
+    """Whether a queued item may be handed to ``rule`` as it is now (an item of an older correspond names no form)."""
+    grade = ((item.get("message") or {}).get("authenticity") or {}).get("grade")
+    return item.get("form") in (None, rule.form) and rule.trusts(str(grade))
+
+
+def _tell(
+    rule: Rule,
+    items: list[dict],
+    ok: bool | None,
+    past: dict,
+    actions: Mapping[str, Callable[..., Any]],
+    stores: Mapping[str, MutableMapping],
+) -> list[CommandResult]:
+    """Send the notice that ``rule`` acted on ``items``, with those that could not be sent before.
+
+    A notice that fails never undoes the run: it is a failure of its own, kept in ``untold``
+    (the channels only) and sent with the rule's next one, or alone once its pace allows.
+    """
+    if not rule.tell or "tell" not in actions:
+        return []
+    owed = [*(past.get("untold") or [])]
+    if items:
+        channels = Counter(reactions.channel_of(i) for i in items)
+        owed.append({"ok": bool(ok), "channels": dict(channels)})
+    if not owed:
+        return []
     try:
-        sent = tell(rule, items, ok=outcome.ok)
-        return "" if sent.ok else f"; {sent.note}"
-    except Exception as error:  # noqa: BLE001 - as above
-        return f"; its notice was not sent ({type(error).__name__}: {error})"
+        outcome = actions["tell"](rule, owed)
+    except Exception as error:  # noqa: BLE001 - as for the actions
+        outcome = CommandResult(
+            rule=rule.name,
+            items=0,
+            ok=False,
+            retryable=_error_kind(error)[1],
+            note=f"its notice was not sent ({type(error).__name__}: {error})",
+        )
+    past["untold"] = [] if outcome.ok else owed[-HISTORY_LENGTH:]
+    if items and past.get("history"):
+        past["history"][-1]["told"] = outcome.ok
+    stores["state"][_rule_key(rule.name)] = past
+    return [outcome]
 
 
 def _rule_key(name: str) -> str:

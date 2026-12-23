@@ -21,7 +21,8 @@ file moved in or uploaded with its old date (``message.created``), a rename
 (``message.updated``), and a file trashed or moved out (``message.deleted``). A first listen
 reports what was modified in the last day. Drive can push too (``changes.watch``), but only
 to a public HTTPS address, on a channel that ends within a week, and without saying what
-changed, so a listing would follow anyway (:mod:`correspond.listening`).
+changed, so a listing would follow anyway (:mod:`correspond.listening`). The author is who
+last changed the file, not who made it: do not let a rule trust a file because of its author.
 
 Credentials are the host's: a service-account key file named by ``service_account_file``,
 used with the read-only Drive scope (share the folder with the account's ``client_email``),
@@ -312,7 +313,14 @@ class GoogleDrive:
     ) -> Iterator[tuple[tuple[str, ...], Any]]:
         """``(path parts in the folder, Drive file resource)`` for every file, depth first, each file once."""
         seen = set() if seen is None else seen
-        for item in self._list(folder_id, since):
+        # in a fixed order, shortcuts last: a file reachable by two paths keeps the same one
+        for item in sorted(
+            self._list(folder_id, since),
+            key=lambda i: (
+                str(i.get("mimeType", "")).endswith(".shortcut"),
+                str(i["id"]),
+            ),
+        ):
             here = (*parts, str(item.get("title") or item["id"]))
             mime = item.get("mimeType")
             target = item.get("shortcutDetails") or {}
