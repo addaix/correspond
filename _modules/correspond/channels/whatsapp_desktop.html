@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=5762635e"></script>
+    <script src="../../../_static/documentation_options.js?v=f31ae747"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.112" />
+  <meta name="docsearch:version" content="0.0.113" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -1081,7 +1081,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"listen also reports a message edited (message.updated, edited_at the time the poll saw it) or deleted for everyone (message.deleted: a stored copy keeps the original words) within three days of being sent (the cursor keeps a short signature of each recent message); subscribing by a chat's name stores the chat's JID, so a renamed chat is still followed"</span><span class="p">,</span>
                 <span class="s2">"system rows (group events, notices) are left out unless the system setting is true"</span><span class="p">,</span>
                 <span class="s2">"conversations lists every person's and group's chat, most recently active first, with its unread count and its last message a person wrote; search finds messages whose text holds every word (a substring match, case ignored for ASCII letters), newest first"</span><span class="p">,</span>
-                <span class="s2">"exclude_chats (JIDs or names as slugs, comma-separated) hides chats from every read, listing and search, as if they did not exist; declare an account (`[accounts.&lt;name&gt;] channel = </span><span class="se">\"</span><span class="s2">whatsapp-desktop</span><span class="se">\"</span><span class="s2">`) to give one audience its own list"</span><span class="p">,</span>
+                <span class="s1">'exclude_chats (JIDs or names as slugs, comma-separated) hides chats from every read, listing and search, as if they did not exist; declare an account (`[accounts.&lt;name&gt;] channel = "whatsapp-desktop"`) to give one audience its own list'</span><span class="p">,</span>
                 <span class="s2">"what is read includes other people's messages, names and numbers: an agent reading it sends them to its model provider; name one chat rather than * unless every chat is wanted"</span><span class="p">,</span>
                 <span class="s2">"the store's schema is WhatsApp's private, undocumented format and can change with an app update; no protocol is spoken and no device is linked"</span><span class="p">,</span>
             <span class="p">),</span>
@@ -1197,7 +1197,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_setting</span><span class="p">(</span><span class="s2">"exclude_chats"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">value</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">value</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">value</span>
+        <span class="p">):</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"exclude_chats must be a list of chat ids or name slugs, not </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
@@ -1428,7 +1430,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="WhatsAppDesktop.list_conversations">
 <a class="viewcode-back" href="../../../_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.WhatsAppDesktop.list_conversations">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">list_conversations</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ConversationSummary</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_conversations</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ConversationSummary</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Every person's and group's chat (the excluded ones left out), most recently active first, each with its last message a person wrote."""</span>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
             <span class="n">chats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chats</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parse_ref</span><span class="p">(</span><span class="n">ALL_CHATS</span><span class="p">))</span>
@@ -1473,7 +1477,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_open</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
             <span class="n">chats</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chats</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ref</span><span class="p">)</span>
             <span class="n">names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_names</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
-            <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">chats</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">newest</span><span class="o">=</span><span class="n">limit</span> <span class="ow">or</span> <span class="n">SEARCH_LIMIT</span><span class="p">,</span> <span class="n">words</span><span class="o">=</span><span class="n">words</span><span class="p">)</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rows</span><span class="p">(</span>
+                <span class="n">db</span><span class="p">,</span> <span class="n">chats</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">newest</span><span class="o">=</span><span class="n">limit</span> <span class="ow">or</span> <span class="n">SEARCH_LIMIT</span><span class="p">,</span> <span class="n">words</span><span class="o">=</span><span class="n">words</span>
+            <span class="p">)</span>
             <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_message</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">asked</span><span class="o">=</span><span class="n">_asked</span><span class="p">(</span><span class="n">ref</span><span class="p">))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">]</span></div>
 
 

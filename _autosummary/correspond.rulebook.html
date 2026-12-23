@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5762635e"></script>
+    <script src="../_static/documentation_options.js?v=f31ae747"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.112" />
+  <meta name="docsearch:version" content="0.0.113" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -434,8 +434,8 @@
   <section id="module-correspond.rulebook">
 <span id="correspond-rulebook"></span><h1>correspond.rulebook<a class="headerlink" href="#module-correspond.rulebook" title="Link to this heading">#</a></h1>
 <p>The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.</p>
-<p>Two failures recur when an agent drafts for a person who skims before sending: **template
-residue** (<code class="docutils literal notranslate"><span class="pre">[name]</span></code>, <code class="docutils literal notranslate"><span class="pre">{{date}}</span></code>, TODO, “XX €”) and <strong>a deictic with nothing behind it</strong>
+<p>Two failures recur when an agent drafts for a person who skims before sending: <strong>template
+residue</strong> (<code class="docutils literal notranslate"><span class="pre">[name]</span></code>, <code class="docutils literal notranslate"><span class="pre">{{date}}</span></code>, TODO, “XX €”) and <strong>a deictic with nothing behind it</strong>
 (“please find attached”, “ci-joint” with no file). The rulebook catches both, as data:</p>
 <ul class="simple">
 <li><p><strong>Rules are data</strong>, read from TOML: the shipped ones (<code class="docutils literal notranslate"><span class="pre">correspond/data/rulebook.toml</span></code>)

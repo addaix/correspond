@@ -2,8 +2,8 @@
 
 The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.
 
-Two failures recur when an agent drafts for a person who skims before sending: \*\*template
-residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with nothing behind it**
+Two failures recur when an agent drafts for a person who skims before sending: **template
+residue** (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with nothing behind it**
 (“please find attached”, “ci-joint” with no file). The rulebook catches both, as data:
 
 - **Rules are data**, read from TOML: the shipped ones (`correspond/data/rulebook.toml`)

@@ -1,4 +1,4 @@
-> built 2026-12-20 08:35 UTC from 6bbad69 (main) · correspond 0.0.112. Details: build_info.json
+> built 2026-12-23 17:27 UTC from f676955 (main) · correspond 0.0.113. Details: build_info.json
 
 # index.html.md
 
@@ -7447,8 +7447,8 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 
 The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.
 
-Two failures recur when an agent drafts for a person who skims before sending: \*\*template
-residue\*\* (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with nothing behind it**
+Two failures recur when an agent drafts for a person who skims before sending: **template
+residue** (`[name]`, `{{date}}`, TODO, “XX €”) and **a deictic with nothing behind it**
 (“please find attached”, “ci-joint” with no file). The rulebook catches both, as data:
 
 - **Rules are data**, read from TOML: the shipped ones (`correspond/data/rulebook.toml`)
@@ -9053,16 +9053,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 08:35 UTC** from commit 6bbad69 on branch main, for **correspond 0.0.112** (from pyproject.toml).
+This documentation was built on **2026-12-23 17:27 UTC** from commit f676955 on branch main, for **correspond 0.0.113** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.113) is behind the latest release on PyPI (0.0.114): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6bbad697f77ec0767ac131e8a449185340cfcdaa |
+| Commit              | f6769554b4b78d7c715c0cd4525e2e7db5109219 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9073,15 +9075,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 50602421647                                                                   |
+| Run          | 51393339446                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6bbad697f77ec0767ac131e8a449185340cfcdaa (in the history of the built commit) |
+| Event commit | f6769554b4b78d7c715c0cd4525e2e7db5109219 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -9100,14 +9102,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.112, the same as the documented version.
+Latest release: 0.0.114, newer than the documented version (0.0.113).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 6bbad697f77ec0767ac131e8a449185340cfcdaa
-pip install "epythet==0.2.26"
+git checkout f6769554b4b78d7c715c0cd4525e2e7db5109219
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
