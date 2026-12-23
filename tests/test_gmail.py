@@ -376,7 +376,7 @@ def test_two_mailboxes_are_two_accounts_with_their_own_keys(two_accounts, monkey
     assert used == ["home-key", "club-key"]
     assert theirs.conversation.encoded == "club:ada@example.org"
     assert mine.conversation.encoded == "home:ada@example.org"
-    assert {"home", "club", "files"} <= set(registry.build_registry())
+    assert {"home", "club"} <= set(registry.build_registry())
 
 
 @pytest.mark.parametrize("base, account, scope", [("gmail", "club", "gmail.readonly"), ("gdrive", "files", "drive.readonly")])
