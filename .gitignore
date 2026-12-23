@@ -118,3 +118,6 @@ venv.bak/
 
 # PyCharm
 .idea
+
+# scratch folders made by tempfile in the working directory
+/tmp????????/
