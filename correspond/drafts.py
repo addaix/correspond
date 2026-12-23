@@ -981,7 +981,7 @@ def _copies_said(record: Mapping[str, Any]) -> str | None:
         otherwise = f"`draft-mark {draft_id} --retry` if none is"
     return (
         f"{len(copies)} message(s) in Sent with its text, to its recipients ({named}): look there, then "
-        f"`draft-mark {draft_id} --sent <Message-ID>` if one is its copy {'' if plain else ' (`--sent true` for one without an <id@host>)'}, or {otherwise}"
+        f"`draft-mark {draft_id} --sent <Message-ID>` if one is its copy{'' if plain else ' (`--sent true` for one without an <id@host>)'}, or {otherwise}"
     )
 
 
