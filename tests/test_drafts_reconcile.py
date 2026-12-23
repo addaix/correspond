@@ -1434,6 +1434,29 @@ def test_copies_are_seen_though_the_server_always_leaves_a_message_out(mailbox):
     assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
 
 
+def test_the_only_match_seen_by_a_read_cut_short_settles_at_the_next_whole_one(mailbox):
+    record = _made(mailbox)
+    mailbox["box"].take("[Gmail]/Drafts", record["message_id"])
+    mailbox["box"].put("[Gmail]/Sent Mail", _mail("The export is fixed.", message_id="<c1@mail.example.org>"))
+    _busy(mailbox, 1)
+    real = mailbox["box"].uid
+
+    def short(command, *args):
+        typ, data = real(command, *args)
+        if command == "FETCH" and "Sent" in str(mailbox["box"].selected) and "INTERNALDATE" in args[1]:
+            data = data[:2]
+        return typ, data
+
+    mailbox["box"].uid = short
+    _sync(mailbox)
+    first = copy.deepcopy(mailbox["store"][record["id"]])
+    assert first["state"] == "ready"
+    _sync(mailbox)
+    assert mailbox["store"][record["id"]] == first  # the same mailbox changes nothing
+    mailbox["box"].uid = real
+    assert _sync(mailbox)["accounts"][0]["sent"] == [record["id"]]
+
+
 @pytest.mark.parametrize("drafts_made", [1, 2])
 def test_one_match_without_a_message_id(mailbox, drafts_made):
     made = [_made(mailbox) for _ in range(drafts_made)]

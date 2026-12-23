@@ -2456,6 +2456,9 @@ def _observe(
         rid = record["id"]
         # whether Sent holds a message since this record's own floor that was not compared
         truncated = bool(truncated_for.get(record["message_id"], seen.get("truncated")))
+        # the only match so far, held back by nothing but a read that was cut short: no question yet
+        lone = (record.get("mailbox") or {}).get("lone")
+        open_questions = asked[rid] - {lone}
         if early:  # a copy from before it was last seen in Drafts: by hand
             found[rid] = {
                 "state": "unknown",
@@ -2469,16 +2472,18 @@ def _observe(
                 "by_hand": True,
                 "reason": f"one message in {sent_folder!r} matches {taken[full[0]['id']]} drafts: check by hand which one went",
             }
-        elif len(full) == 1 and full[0]["id"] in asked[rid]:
+        elif len(full) == 1 and truncated:
+            only = full[0]["id"]
+            found[rid] = {
+                "state": "unknown",
+                "lone": only if only not in open_questions else None,
+                "reason": f"one message in {sent_folder!r} matches, but more messages were there since than were compared: the mailbox cannot settle it",
+            }
+        elif len(full) == 1 and full[0]["id"] in open_questions:
             found[rid] = {
                 "state": "unknown",
                 "by_hand": True,
                 "reason": f"one message in {sent_folder!r} matches, but it was one of several, or of several drafts, when it was seen first: check by hand",
-            }
-        elif len(full) == 1 and truncated:
-            found[rid] = {
-                "state": "unknown",
-                "reason": f"one message in {sent_folder!r} matches, but more messages were there since than were compared: the mailbox cannot settle it",
             }
         elif len(full) == 1:
             copy = full[0]
@@ -2589,6 +2594,9 @@ def _apply(
         box["copies"] = list(seen["copies"])
         if not box["copies"]:
             del box["copies"]
+        box.pop("lone", None)
+        if seen.get("lone"):
+            box["lone"] = seen["lone"]
     if state in ("draft", "sent"):  # back in Drafts: a later removal is a new one
         box.pop("retried_at", None)
     if box != (record.get("mailbox") or {}):

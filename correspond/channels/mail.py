@@ -1612,7 +1612,7 @@ class Email:
           by UID, read by their headers first, kept when ``fallback_match(their To and Cc)`` says so, each as
           ``{message_id, sent_at, to, cc, in_reply_to, references, text_hash,
           attachments}`` (``attachments``: their SHA-256s); ``truncated`` when Sent held
-          more since then, and ``truncated_for`` (``{Message-ID: bool}``): whether a message
+          more since then, or left out some it listed, and ``truncated_for`` (``{Message-ID: bool}``): whether a message
           Sent holds since that draft's own floor was left out of the comparison (asked of
           the server, by UID: a message's Date says nothing of when it arrived). Nothing is scanned when Drafts could not be read.
 
