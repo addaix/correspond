@@ -1180,7 +1180,9 @@ def _sync_failure(error: Exception) -> tuple[str, bool]:
 
     if isinstance(error, OSError):
         kind = "permission" if isinstance(error, PermissionError) else "unavailable"
-        return kind, isinstance(error, TimeoutError) or error.errno in _PASSING
+        return kind, (
+            isinstance(error, (TimeoutError, ConnectionError)) or error.errno in _PASSING
+        )
     kind, retryable = _error_kind(error)
     return kind, retryable and isinstance(error, CorrespondError)
 
@@ -1258,7 +1260,7 @@ def drafts_sync(account: str | None = None) -> dict:
 
     try:
         report = _drafts.reconcile(account or None)
-    except (CorrespondError, OSError) as error:
+    except Exception as error:  # noqa: BLE001 - as the whole sync does: a record that cannot be read too
         summary = f"drafts-sync did not run: {error}"
         kind, retryable = _sync_failure(error)
         return {**_failure(error, kind, retryable=retryable), "summary": summary,

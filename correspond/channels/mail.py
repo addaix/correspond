@@ -1594,7 +1594,7 @@ class Email:
     ) -> dict:
         """What the Drafts and Sent folders hold, as observations: which state each draft is in is decided by :func:`correspond.drafts.reconcile`. Reads only: nothing is flagged, moved or deleted. Drafts is read first, then Sent.
 
-        - Each ``candidates`` entry also carries ``stored_at``: when the server stored the copy (INTERNALDATE, which the sender's clock cannot move), ``None`` when it says nothing.
+        - Each ``candidates`` entry also carries ``stand_in``, a name for a copy that has no ``Message-ID``, and ``stored_at``: when the server stored the copy (INTERNALDATE, which the sender's clock cannot move), ``None`` when it says nothing.
         - ``in_drafts``: every ``Message-ID`` in Drafts, with its UIDs, and the folder's
           ``drafts_uidvalidity``. A FETCH that returns fewer drafts than the SEARCH listed
           makes Drafts unreadable rather than some drafts gone.
@@ -1787,6 +1787,8 @@ class Email:
                     "sent_at": _header_date(raw),
                     # when the server stored the copy (INTERNALDATE), which no sender's clock changes
                     "stored_at": stored.get(uid),
+                    # what names a copy that has no Message-ID
+                    "stand_in": f"no Message-ID, UID {uid}, {hashlib.sha256(raw).hexdigest()[:12]}",
                     "to": [a for _, a in _addresses(parsed, "To")],
                     "cc": [a for _, a in _addresses(parsed, "Cc")],
                     "in_reply_to": str(parsed.get("In-Reply-To") or "").strip() or None,
