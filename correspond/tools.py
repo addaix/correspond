@@ -1159,6 +1159,16 @@ def send_draft(
     )
 
 
+def _sync_failure(error: Exception) -> tuple[str, bool]:
+    """``(error kind, whether trying again may fix it)`` for a read-back that did not run: a transient disk error may pass (exit status 1), a refused permission or a mistake in the config needs the operator (2)."""
+    from correspond.subscriptions import _error_kind
+
+    if isinstance(error, PermissionError):
+        return "permission", False
+    kind, retryable = _error_kind(error)
+    return ("unavailable" if isinstance(error, OSError) else kind), retryable
+
+
 def _drafts_report(report: dict) -> dict:
     """Lines, a summary and the failures of a :func:`correspond.drafts.reconcile` report, with ``blocked`` (a failure a retry will not fix) apart from ``attention`` (a draft only a person can settle)."""
     lines, failed, blocked, attention = [], [], False, False
@@ -1234,8 +1244,9 @@ def drafts_sync(account: str | None = None) -> dict:
         report = _drafts.reconcile(account or None)
     except (CorrespondError, OSError) as error:
         summary = f"drafts-sync did not run: {error}"
-        return {**_failure(error, "validation"), "summary": summary, "text": summary,
-                "needs_operator": True}  # fmt: skip
+        kind, retryable = _sync_failure(error)
+        return {**_failure(error, kind, retryable=retryable), "summary": summary,
+                "text": summary, "needs_operator": not retryable}  # fmt: skip
     shown = _drafts_report(report)
     return {
         "ok": report["ok"],
@@ -1657,9 +1668,10 @@ def sync(
                 )
             )
         except Exception as error:  # noqa: BLE001 - the subscriptions synced: say it, never crash
-            shown = {"lines": [f"drafts: FAILED: {type(error).__name__}: {error}"],
+            retryable = _sync_failure(error)[1]
+            shown = {"lines": [f"drafts: FAILED{' (retryable)' if retryable else ''}: {type(error).__name__}: {error}"],
                      "summary": "drafts: did not run", "failed": ["drafts"],
-                     "needs_operator": True, "blocked": True, "attention": False, "counts": {}}  # fmt: skip
+                     "needs_operator": not retryable, "blocked": not retryable, "attention": False, "counts": {}}  # fmt: skip
         lines += shown["lines"]
         needs_operator = (
             needs_operator or shown["blocked"]
