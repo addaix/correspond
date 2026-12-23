@@ -216,9 +216,10 @@ family = ["ada@example.org", "Grace Example"]
 
 - All the conditions given must hold, and at least one is needed. A name matches the sender's display name, which anybody can choose on email: prefer an address. The notice says when a sender is not proven.
 - The notice gives the rule's name and how many messages came, never a message or what you said.
-- A subject is judged by the function you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a needless notice and a missed message cost (1 and 2 by default), from which the threshold follows.
-- A rule fires when a sync sees the message, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough.
-- Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message's content can never create, change or extend a rule.
+- A subject is judged by the function you name, on the queued messages (de-identified when your copies are). `[interrupt_costs]` sets what a `needless_notice` and a `missed_message` cost (1 and 2 by default), from which the threshold follows. When the judge fails twice, the messages are told as not checked, so that no text can mute a rule.
+- A rule fires when a sync sees the message, at most every 5 minutes, so schedule `correspond sync --due` every few minutes and give the subscription a short pace. `interrupts` says when nothing looks there often enough, and why a rule cannot fire.
+- What was sent before the end still interrupts when it is seen after: a rule leaves once every source it follows was read past its end (a source that cannot be read is given 7 days). The sync that ends a rule says so.
+- Interrupt rules have their own store: they never touch your processing rules. Setting and cancelling are command-line acts, never exposed by `correspond-mcp`: a message's content can never create, change or extend a rule.
 
 ## Subscriptions: local copies kept up to date
 

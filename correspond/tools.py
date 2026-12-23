@@ -1639,6 +1639,7 @@ def sync(
     for c in report.commands:
         lines.append(f"rule {c.rule}: {'' if c.ok else 'FAILED: '}{c.note}")
     lines += [f"rule {name}: {why}" for name, why in report.waiting.items()]
+    lines += [f"interrupt rule {name}: {why}" for name, why in report.ended.items()]
     lines += [f"problem: {p}" for p in report.problems]
     lines += [f"note: {n}" for n in sorted({n for r in results for n in r.notes})]
     ok, needs_operator, attention = report.ok, report.needs_operator, False
@@ -1890,11 +1891,11 @@ def remove_rule(name: str, *, data_dir: str | None = None) -> dict:
     return {"ok": True, **found.to_dict(), "summary": f"removed rule {found.name}"}
 
 
-def _spoken(rule: Any, *, stores: Any, registry: Any = None) -> dict:
+def _spoken(rule: Any, *, stores: Any) -> dict:
     from correspond import interrupts as _interrupts
 
     return {
-        "name": rule.name,
+        "name": rule.label,
         "means": _interrupts.describe(rule),
         "said": rule.said,
         "until": rule.until,
@@ -1934,48 +1935,40 @@ def interrupt(
         stores=stores,
     )
     told = _spoken(rule, stores=stores)
-    done = "would interrupt you" if dry_run else "interrupts you"
-    lines = [f"{name} {done} {told['means']}", *(f"but {w}" for w in told["warnings"])]
+    does = "would interrupt you" if dry_run else "interrupts you"
+    summary = f"{name} {does} {told['means']}"
     return {
         "ok": True,
         "dry_run": dry_run,
         **told,
-        "summary": lines[0],
-        "text": "\n".join(lines),
+        "summary": summary,
+        "text": "\n".join([summary, *(f"but {w}" for w in told["warnings"])]),
     }
 
 
 @_as_result
 def interrupts(*, old: bool = False, data_dir: str | None = None) -> dict:
-    """The interrupt rules in force: what each means, what the operator said, when it ends, when it last fired, and why it may stay silent. `old` lists those that ended instead: expired, cancelled or changed."""
+    """The interrupt rules in force: what each means, what the operator said, when it ends, its last run, and why it may stay silent. `old` lists those that ended instead: expired, cancelled or changed."""
     from correspond import interrupts as _interrupts
 
-    stores, subs = _local(data_dir), _subs()
-    found = []
+    stores, subs, now = _local(data_dir), _subs(), datetime.now(timezone.utc)
+    found, lines = [], []
     if old:
         for record in _interrupts.old_interrupts(stores=stores):
-            rule = subs._from(subs.Rule, record)
-            found.append(
-                {
-                    **_spoken(rule, stores=stores),
-                    "warnings": [],
-                    "history": record.get("history") or [],
-                    "ended_at": record.get("ended_at"),
-                    "why": record.get("why"),
-                }
-            )
+            rule = subs._from(_interrupts.Interrupt, record)
+            ended = {k: record.get(k) for k in ("ended_at", "why", "note", "history")}
+            found.append({**_spoken(rule, stores=stores), "warnings": [], **ended})
+            ends = f"; {ended['note'] or ended['why']} ({ended['ended_at']})"
+            lines.append(_interrupt_line(found[-1], ends))
     else:
         for rule in _interrupts.interrupts(stores=stores):
             history = subs.rule_history(rule.name, stores=stores)
-            found.append({**_spoken(rule, stores=stores), "history": history})
-    lines = []
-    for r in found:
-        fired = [h for h in r["history"] if h.get("ok")]
-        line = f"{r['name']}: {r['means']}"
-        if old:
-            line += f"; {r['why']} {r['ended_at']}"
-        line += f"; last fired {fired[-1]['at']}" if fired else "; never fired"
-        lines.append("\n  but ".join([line, *r["warnings"]]))
+            ending = rule.ended(now)
+            found.append(
+                {**_spoken(rule, stores=stores), "ending": ending, "history": history}
+            )
+            ends = "; past its end, looking one last time" if ending else ""
+            lines.append(_interrupt_line(found[-1], ends))
     kind = "old interrupt rule(s)" if old else "interrupt rule(s) in force"
     return {
         "ok": True,
@@ -1983,6 +1976,13 @@ def interrupts(*, old: bool = False, data_dir: str | None = None) -> dict:
         "summary": f"{len(found)} {kind}",
         "text": "\n".join([f"{len(found)} {kind}", *lines]),
     }
+
+
+def _interrupt_line(shown: dict, ends: str) -> str:
+    last = (shown["history"] or [None])[-1]
+    acted = f"; last run {last['at']}: {last['note']}" if last else "; never fired"
+    line = f"{shown['name']}: {shown['means']}{ends}{acted}"
+    return "\n  but ".join([line, *shown["warnings"]])
 
 
 @_as_result
