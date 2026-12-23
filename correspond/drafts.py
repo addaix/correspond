@@ -2925,11 +2925,18 @@ def reconcile(
             if what != "unchanged":
                 entry[what].append(record["id"])
             seen_now = observed.get(record["id"]) or {}
-            stuck = seen_now.get("partial") and _unsettled_for(record, current)
-            if seen_now.get("state") == "unknown" and (seen_now.get("by_hand") or stuck):
+            waits = (
+                seen_now.get("by_hand")
+                or _copies_waiting(record)
+                or (seen_now.get("partial") and _unsettled_for(record, current))
+            )
+            if seen_now.get("state") == "unknown" and waits:
                 # every run until someone looks: an open record nothing will settle on its own
                 entry["by_hand"].append(
-                    {"id": record["id"], "reason": seen_now["reason"]}
+                    {
+                        "id": record["id"],
+                        "reason": _copy_waits(record) or seen_now["reason"],
+                    }
                 )
             if (
                 _blocked_adopted(record)

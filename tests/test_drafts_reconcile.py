@@ -1340,7 +1340,7 @@ def test_a_read_back_that_learns_less_does_not_let_a_stopped_draft_go(mailbox, m
         _busy(mailbox, 4)
     else:
         mailbox["box"].broken = {then}
-    _sync(mailbox)
+    assert [i["id"] for i in _sync(mailbox)["accounts"][0]["by_hand"]] == [record["id"]]
     assert _send_draft(mailbox, record, smtp).error_kind == "unconfirmed" and smtp.sent == []
 
 
