@@ -599,23 +599,41 @@ def test_tilde_fences_and_outlook_quotes_are_not_checked(text):
 # ------------------------------------------------------------------- review round 2 of #175
 
 
-def test_a_long_message_full_of_brackets_and_links_is_checked_in_linear_time():
+def _growth(small, large, *, runs: int = 3) -> float:
+    """How many times the CPU time a check of the message ``large`` takes that of ``small``
+    (the best of ``runs`` each): two sizes, so a slow or busy machine changes nothing."""
     import time
 
-    chunk = "See [the docs] and [ref 2] and [ERROR] and <b>x</b> here.\n" * 50
-    text = chunk * 100 + "\n[the docs]: https://example.org/docs\n"  # about 300 kB
-    started = time.monotonic()
-    rulebook.check(text, when="send", rulebook=SHIPPED)
-    assert time.monotonic() - started < 5
+    def cost(text):
+        started = time.thread_time()
+        rulebook.check(text, when="send", rulebook=SHIPPED)
+        return time.thread_time() - started
+
+    best_small, best_large = (
+        min(cost(text) for _ in range(runs)) for text in (small, large)
+    )
+    return best_large / best_small
+
+
+#: Four times the text: about 4 times the time when the cost is linear, up to 16 when quadratic.
+FOUR_TIMES, LINEAR = 4, 8
+
+
+def test_a_long_message_full_of_brackets_and_links_is_checked_in_linear_time():
+    def text(chunks):
+        chunk = "See [the docs] and [ref 2] and [ERROR] and <b>x</b> here.\n" * 50
+        return chunk * chunks + "\n[the docs]: https://example.org/docs\n"
+
+    assert _growth(text(25), text(25 * FOUR_TIMES)) < LINEAR
 
 
 def test_a_line_of_open_brackets_quoted_from_a_hostile_message_never_hangs_a_send():
-    import time
+    def text(brackets):  # longer lines, not more of them: the scan is along a line
+        line = "[" * brackets + "![" * (brackets // 2) + "\n"
+        return line * 20 + "Please find the report attached."
 
-    text = ("[" * 1000 + "![" * 500 + "\n") * 300 + "Please find the report attached."
-    started = time.monotonic()
-    assert rulebook.check(text, when="send", rulebook=SHIPPED).blocked
-    assert time.monotonic() - started < 5
+    assert rulebook.check(text(1000), when="send", rulebook=SHIPPED).blocked
+    assert _growth(text(1000), text(1000 * FOUR_TIMES)) < LINEAR
 
 
 def test_a_from_line_in_ones_own_text_hides_nothing_below_it():
@@ -1275,12 +1293,11 @@ def test_with_regards_in_a_sentence_is_no_sign_off_and_many_images_are_cheap():
     assert not rulebook.check(
         _inline(html, ("s@x", 30_000)), when="send", rulebook=SHIPPED
     ).blocked
-    import time
 
-    many = SIGNED + '<p>Hello</p><img src="cid:a@x">' * 4000
-    started = time.perf_counter()
-    rulebook.check(_inline(many), when="send", rulebook=SHIPPED)
-    assert time.perf_counter() - started < 5
+    def many(images):
+        return _inline(SIGNED + '<p>Hello</p><img src="cid:a@x">' * images)
+
+    assert _growth(many(1000), many(1000 * FOUR_TIMES)) < LINEAR
 
 
 @pytest.mark.parametrize(
