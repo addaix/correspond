@@ -68,17 +68,34 @@ def config_path() -> Path:
 
 
 def readable_by_others(path: Path) -> bool:
-    """Whether another account of this machine can read the file ``path``: its mode lets the
-    group or everybody read it, and the folders above let them through. (Windows: not told.)"""
+    """Whether another account of this machine may be able to read ``path``, a file of this user.
+
+    By the modes alone: the file's lets everybody read it, or its group (a group named as
+    the user is theirs alone), and so do the folders above it. Access lists are not looked
+    at. ``False`` for another user's file, whose mode is not this user's to change, for one
+    that cannot be looked at, and on Windows.
+    """
     if os.name != "posix":
         return False
+    import grp
+    import pwd
+
     try:
-        mode, *above = (p.stat().st_mode for p in (path, *path.absolute().parents))
+        path = Path(path).resolve()
+        info = path.stat()
+        above = [p.stat().st_mode for p in path.parents]
     except OSError:
         return False
+    if info.st_uid != os.getuid():
+        return False
+    try:
+        alone = grp.getgrgid(info.st_gid).gr_name == pwd.getpwuid(info.st_uid).pw_name
+    except KeyError:
+        alone = False
+    everybody, group = 0, 3  # how far their bits are shifted
     return any(
-        mode & 0o4 << who and all(m & 0o1 << who for m in above)
-        for who in (0, 3)  # everybody, the group
+        info.st_mode & 0o4 << who and all(mode & 0o1 << who for mode in above)
+        for who in ((everybody,) if alone else (everybody, group))
     )
 
 
@@ -130,6 +147,11 @@ def data_dir(data_dir: str | os.PathLike | None = None) -> Path:
                 f"{origin} must be an absolute path, got {configured!r}"
             )
         return path
+    return default_data_dir()
+
+
+def default_data_dir() -> Path:
+    """The data root when none is named: correspond's own folder, so its mode is correspond's to set."""
     return _xdg_dir("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA") / APP_NAME
 
 

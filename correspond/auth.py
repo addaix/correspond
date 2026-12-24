@@ -29,6 +29,7 @@ from correspond.channels.gforms import SCOPES
 from correspond.channels.gmail import READONLY_SCOPE as GMAIL_READONLY_SCOPE
 from correspond.errors import CorrespondError
 from correspond.registry import accounts, info, value
+from correspond.stores import private_kind_dir
 
 __all__ = ["AUTH_COMMANDS", "OPERATOR_COMMANDS", "auth_main", "store_secret", "usage"]
 
@@ -97,8 +98,7 @@ def store_secret(
     ):
         return f"the Keychain item {service}"
     path = _settings.data_dir(data_dir) / token_file
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.parent.chmod(0o700)
+    private_kind_dir(path.parent)
     fd, temporary = tempfile.mkstemp(
         dir=path.parent, prefix=f"{path.name}.", suffix=".tmp"
     )

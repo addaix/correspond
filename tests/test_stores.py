@@ -109,38 +109,95 @@ def _mode(path):
     return stat.S_IMODE(path.stat().st_mode)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
-def test_a_fresh_data_root_is_the_owners_only(tmp_path, umask_022):
-    from correspond.drafts import hash_key
+def _use_a_store(data_dir):
     from correspond.stores import json_store
 
-    json_store("example", data_dir=tmp_path / "share" / "one")
-    hash_key(data_dir=tmp_path / "share" / "two")
-    for root, kind in (("one", "example"), ("two", "keys")):
-        assert _mode(tmp_path / "share" / root) == 0o700
-        assert _mode(tmp_path / "share" / root / kind) == 0o700
+    json_store("example", data_dir=data_dir)
+    return "example"
+
+
+def _use_the_hash_key(data_dir):
+    from correspond.drafts import hash_key
+
+    hash_key(data_dir=data_dir)
+    return "keys"
+
+
+def _claim_a_send(data_dir):
+    from correspond.stores import send_store
+
+    send_store(data_dir=data_dir).claim("k", {"state": "attempted"})
+    return "sends"
+
+
+def _write_a_send(data_dir):
+    from correspond.stores import send_store
+
+    send_store(data_dir=data_dir)["k"] = {"state": "sent"}
+    return "sends"
+
+
+def _keep_a_secret(data_dir):
+    from correspond.auth import store_secret
+
+    def no_keychain(*args, **kwargs):
+        raise FileNotFoundError
+
+    store_secret("example", "x", run=no_keychain, data_dir=data_dir)
+    return "email-oauth"
+
+
+posix_only = pytest.mark.skipif(
+    os.name == "nt", reason="Windows folders have no POSIX mode bits"
+)
+every_first_use = pytest.mark.parametrize(
+    "use",
+    [_use_a_store, _use_the_hash_key, _claim_a_send, _write_a_send, _keep_a_secret],
+)
+
+
+@posix_only
+@every_first_use
+def test_a_fresh_data_root_is_the_owners_only(tmp_path, umask_022, use):
+    root = tmp_path / "share" / "root"
+    kind = use(root)
+    assert _mode(root) == _mode(root / kind) == 0o700
     assert _mode(tmp_path / "share") == 0o755  # not correspond's: left as it was made
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
-def test_an_open_data_root_is_tightened_on_first_use(tmp_path, umask_022):
-    from correspond.stores import json_store
-
-    root = tmp_path / "root"
+@posix_only
+@every_first_use
+def test_an_open_default_root_is_tightened_on_first_use(
+    tmp_path, umask_022, monkeypatch, use
+):
+    monkeypatch.delenv("CORRESPOND_DATA_DIR")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    root = tmp_path / "correspond"
     root.mkdir()
     assert _mode(root) == 0o755
-    store = json_store("example", data_dir=root)
+    use(None)
     assert _mode(root) == 0o700
-    store["k"] = {"v": 1}
-    assert store["k"] == {"v": 1}
+    root.chmod(0o755)
+    use(None)
+    assert _mode(root) == 0o700, "also when what it needs is there already"
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
+@posix_only
+@pytest.mark.parametrize("mode", [0o755, 0o2775, 0o1777])
+def test_a_folder_somebody_named_as_the_root_keeps_its_mode(tmp_path, umask_022, mode):
+    root = tmp_path / "shared"
+    root.mkdir()
+    root.chmod(mode)
+    before = _mode(root)
+    kind = _use_a_store(root)
+    assert _mode(root) == before and _mode(root / kind) == 0o700
+
+
+@posix_only
 def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
-    from correspond.stores import json_store
-
     (tmp_path / "elsewhere").mkdir()
     (tmp_path / "root").symlink_to(tmp_path / "elsewhere")
-    json_store("example", data_dir=tmp_path / "root")["k"] = 1
+    kind = _use_a_store(tmp_path / "root")
     assert _mode(tmp_path / "elsewhere") == 0o755
-    assert (tmp_path / "elsewhere" / "example").is_dir()
+    assert (tmp_path / "elsewhere" / kind).is_dir()

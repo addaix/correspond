@@ -186,30 +186,90 @@ def test_skipping_the_keychain_runs_nothing(monkeypatch):
     assert value("telegram", "token", keychain=False) == SECRET
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows files have no POSIX mode bits")
-@pytest.mark.parametrize(
-    "file_mode, folder_mode, told",
-    [(0o644, 0o755, True), (0o640, 0o750, True), (0o600, 0o755, False),
-     (0o644, 0o700, False), (0o604, 0o750, False)],
-)  # fmt: skip
-def test_requirements_say_when_others_can_read_the_config_file(
-    tmp_path, monkeypatch, file_mode, folder_mode, told
-):
-    folder = tmp_path / "config"
+@pytest.fixture
+def config_folder(tmp_path, monkeypatch):
+    """An empty config file named by the environment, in a folder that others can reach."""
+    folder = tmp_path / "my config"
     folder.mkdir()
-    (folder / "config.toml").write_text("", encoding="utf-8")
-    monkeypatch.setenv("CORRESPOND_CONFIG", str(folder / "config.toml"))
-    (folder / "config.toml").chmod(file_mode)
-    folder.chmod(folder_mode)
-    above = {p: p.stat().st_mode for p in folder.parents}
-    real = os.stat
+    file = folder / "config.toml"
+    file.write_text("", encoding="utf-8")
+    monkeypatch.setenv("CORRESPOND_CONFIG", str(file))
+    file.chmod(0o644)
+    folder.chmod(0o755)
+    real, above = os.stat, {str(p) for p in folder.resolve().parents}
 
-    def open_above(path, *args, **kw):  # the temporary folder itself is private
+    def stat(path, *args, **kw):  # the temporary folder itself is private
         found = real(path, *args, **kw)
-        if any(str(path) == str(p) for p in above):
+        if str(path) in above:
             return os.stat_result((found.st_mode | 0o011, *found[1:]))
         return found
 
-    monkeypatch.setattr(os, "stat", open_above)
-    warnings = check_requirements("telegram")["warnings"]
-    assert any("chmod 600" in w for w in warnings) is told
+    monkeypatch.setattr(os, "stat", stat)
+    return folder
+
+
+def _config_warnings():
+    return [w for w in check_requirements("telegram")["warnings"] if "chmod 600" in w]
+
+
+posix_only = pytest.mark.skipif(
+    os.name == "nt", reason="Windows files have no POSIX mode bits"
+)
+
+
+@posix_only
+@pytest.mark.parametrize(
+    "file_mode, folder_mode, own_group, told",
+    [
+        (0o644, 0o755, False, True),
+        (0o644, 0o755, True, True),
+        (0o640, 0o750, False, True),
+        (0o640, 0o750, True, False),
+        (0o600, 0o755, False, False),
+        (0o644, 0o700, False, False),
+        (0o604, 0o750, False, False),
+    ],
+)
+def test_requirements_say_when_others_can_read_the_config_file(
+    config_folder, monkeypatch, file_mode, folder_mode, own_group, told
+):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    name = pwd.getpwuid(os.getuid()).pw_name if own_group else "everyone-here"
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: SimpleNamespace(gr_name=name))
+    (config_folder / "config.toml").chmod(file_mode)
+    config_folder.chmod(folder_mode)
+    assert bool(_config_warnings()) is told
+
+
+@posix_only
+def test_the_config_warning_gives_a_command_that_runs(config_folder):
+    import shlex
+
+    [warning] = _config_warnings()
+    command = shlex.split(warning.partition(": ")[2])
+    assert command == ["chmod", "600", str(config_folder / "config.toml")]
+
+
+@posix_only
+@pytest.mark.parametrize("open_target", [True, False])
+def test_a_linked_config_file_is_judged_where_it_is(
+    config_folder, tmp_path, monkeypatch, open_target
+):
+    links = tmp_path / "links"
+    links.mkdir(mode=0o700 if open_target else 0o755)
+    config_folder.chmod(0o755 if open_target else 0o700)
+    (links / "config.toml").symlink_to(config_folder / "config.toml")
+    monkeypatch.setenv("CORRESPOND_CONFIG", str(links / "config.toml"))
+    assert bool(_config_warnings()) is open_target
+
+
+@posix_only
+def test_a_config_file_of_another_user_is_not_ours_to_change(
+    config_folder, monkeypatch
+):
+    uid = os.getuid()
+    monkeypatch.setattr(os, "getuid", lambda: uid + 1)
+    assert _config_warnings() == []

@@ -24,6 +24,7 @@ import importlib
 import importlib.util
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1297,7 +1298,8 @@ def check_requirements(
     config_file = _settings.config_path()
     if config is None and _settings.readable_by_others(config_file):
         warnings.append(
-            f"other accounts of this machine can read the config file: chmod 600 {config_file}"
+            "other accounts of this machine may be able to read the config file: "
+            f"chmod 600 {shlex.quote(str(config_file))}"
         )
     if entry.check:
         problems.extend(load_factory(entry.check)())

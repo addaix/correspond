@@ -157,16 +157,25 @@ class QuotedKeys(MutableMapping):
 
 
 def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path:
-    """The folder for one kind of state: it and the data root above it are created owner-only,
-    and tightened to owner-only if they were not.
+    """The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.
 
     A folder made by an older correspond kept the mode the umask gave it; the first use
     since takes the group's and others' access away. A folder another user owns is left
-    as it is, with a warning, and so is a symbolic link (and what it points to). (Windows
-    has no such modes: nothing changes there.)
+    as it is, with a warning; a symbolic link (and what it points to) is left as it is. The
+    data root above it is created owner-only too, and tightened when it is the default one;
+    an existing folder that somebody named as the data root keeps its mode, since it may
+    hold more than correspond's state. (Windows has no such modes: nothing changes there.)
     """
-    folder = kind_dir(kind, data_dir=data_dir)
-    _owner_only(folder.parent)
+    return private_kind_dir(kind_dir(kind, data_dir=data_dir))
+
+
+def private_kind_dir(folder: str | os.PathLike) -> Path:
+    """``folder``, one directly under a data root, made as :func:`private_dir` says."""
+    folder = Path(folder)
+    if folder.parent == settings.default_data_dir():
+        _owner_only(folder.parent)
+    else:
+        folder.parent.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
     return _owner_only(folder)
 
 
@@ -186,7 +195,7 @@ def _owner_only(folder: Path) -> Path:
             if reason is not None:
                 warnings.warn(
                     f"the state folder {folder} is open to others (mode {mode:o}) and was not made owner-only: {reason}",
-                    stacklevel=3,
+                    stacklevel=4,
                 )
     return folder
 
@@ -449,7 +458,7 @@ class SendStore(MutableMapping):
         return self._read(self._path(key), key)
 
     def __setitem__(self, key, value):
-        os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+        private_kind_dir(self.folder)
         path = self._path(key)
         temporary = f"{path}.{os.getpid()}.tmp"
         with open(temporary, "w", encoding="utf-8") as file:
@@ -482,7 +491,7 @@ class SendStore(MutableMapping):
 
     def claim(self, key: str, record: Any) -> bool:
         """Store ``record`` for ``key`` unless a record holds it (one saying ``failed`` does not); False, storing nothing, if one does."""
-        os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+        private_kind_dir(self.folder)
         path = self._path(key)
         try:
             handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
