@@ -24,6 +24,7 @@ import importlib
 import importlib.util
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1294,6 +1295,12 @@ def check_requirements(
                 f"{setting.what} is not set: {_fix(channel, setting, config=config)}"
             )
 
+    config_file = _settings.config_path()
+    if config is None and _settings.readable_by_others(config_file):
+        warnings.append(
+            "other accounts of this machine may be able to read the config file: "
+            f"chmod 600 {shlex.quote(str(config_file.absolute()))}"
+        )
     if entry.check:
         problems.extend(load_factory(entry.check)())
     if probe:

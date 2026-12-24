@@ -161,11 +161,30 @@ def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path
 
     A folder made by an older correspond kept the mode the umask gave it; the first use
     since takes the group's and others' access away. A folder another user owns is left
-    as it is, with a warning, and so is a symbolic link (and what it points to). Only the
-    kind's folder is tightened, not the data root above it. (Windows has no such modes:
-    nothing changes there.)
+    as it is, with a warning; a symbolic link (and what it points to) is left as it is. The
+    data root above it is created owner-only too, and tightened when it is the default one;
+    an existing folder that somebody named as the data root keeps its mode, since it may
+    hold more than correspond's state. (Windows has no such modes: nothing changes there.)
     """
-    folder = kind_dir(kind, data_dir=data_dir)
+    return private_kind_dir(kind_dir(kind, data_dir=data_dir))
+
+
+def private_kind_dir(folder: str | os.PathLike) -> Path:
+    """``folder``, one directly under a data root, made as :func:`private_dir` says."""
+    folder = Path(folder)
+    try:
+        default_root = settings.default_data_dir()
+    except RuntimeError:  # no home folder to be found, so the root is a named one
+        default_root = None
+    if folder.parent == default_root:
+        _owner_only(folder.parent)
+    else:
+        folder.parent.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
+    return _owner_only(folder)
+
+
+def _owner_only(folder: Path) -> Path:
+    """``folder``, made with :data:`PRIVATE_DIR_MODE` or brought down to it (see :func:`private_dir`)."""
     folder.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
     if os.name == "posix":
         info = os.lstat(folder)
@@ -180,7 +199,7 @@ def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path
             if reason is not None:
                 warnings.warn(
                     f"the state folder {folder} is open to others (mode {mode:o}) and was not made owner-only: {reason}",
-                    stacklevel=2,
+                    stacklevel=4,
                 )
     return folder
 
@@ -443,7 +462,7 @@ class SendStore(MutableMapping):
         return self._read(self._path(key), key)
 
     def __setitem__(self, key, value):
-        os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+        self._make_folder()
         path = self._path(key)
         temporary = f"{path}.{os.getpid()}.tmp"
         with open(temporary, "w", encoding="utf-8") as file:
@@ -474,9 +493,18 @@ class SendStore(MutableMapping):
         except KeyError:
             return False
 
+    #: Whether the folder is one of correspond's own state folders, whose mode it sets.
+    _is_state = False
+
+    def _make_folder(self) -> None:
+        if self._is_state:
+            private_kind_dir(self.folder)
+        else:
+            os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+
     def claim(self, key: str, record: Any) -> bool:
         """Store ``record`` for ``key`` unless a record holds it (one saying ``failed`` does not); False, storing nothing, if one does."""
-        os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+        self._make_folder()
         path = self._path(key)
         try:
             handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -492,7 +520,9 @@ class SendStore(MutableMapping):
 
 def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:
     """What each idempotency key of :func:`correspond.send` did, under ``<data root>/sends/``."""
-    return SendStore(kind_dir("sends", data_dir=data_dir))
+    store = SendStore(kind_dir("sends", data_dir=data_dir))
+    store._is_state = True
+    return store
 
 
 def sent_store(*, data_dir: str | os.PathLike | None = None) -> MutableMapping[str, Any]:

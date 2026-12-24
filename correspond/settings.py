@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tomllib
@@ -65,6 +66,43 @@ def config_path() -> Path:
     if os.environ.get(CONFIG_ENVVAR):
         return Path(os.path.expanduser(os.environ[CONFIG_ENVVAR]))
     return _xdg_dir("XDG_CONFIG_HOME", ".config", "APPDATA") / APP_NAME / "config.toml"
+
+
+def readable_by_others(path: Path) -> bool:
+    """Whether another account of this machine may be able to read ``path``, a file of this user.
+
+    By the modes alone: the file's, and those of the folders above it, each let everybody or
+    a group in (a group named as the user, with nobody else in it, is theirs alone). Access
+    lists are not looked at. ``False`` for another user's file, whose mode is not this user's
+    to change, for what is no regular file or cannot be looked at, and on Windows.
+    """
+    if os.name != "posix":
+        return False
+    import grp
+    import pwd
+
+    try:
+        path = Path(path).resolve()
+        info = path.stat()
+        above = [p.stat() for p in path.parents]
+    except (OSError, RuntimeError):  # RuntimeError: links in a circle, before Python 3.13
+        return False
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+        return False
+
+    def is_shared(gid: int) -> bool:
+        try:
+            group, user = grp.getgrgid(gid), pwd.getpwuid(info.st_uid).pw_name
+        except KeyError:
+            return True
+        return group.gr_name != user or bool(set(group.gr_mem) - {user})
+
+    def lets_in(found: os.stat_result, bit: int) -> bool:
+        return bool(
+            found.st_mode & bit or found.st_mode & bit << 3 and is_shared(found.st_gid)
+        )
+
+    return lets_in(info, 0o4) and all(lets_in(folder, 0o1) for folder in above)
 
 
 def load_config(path: str | os.PathLike | None = None) -> dict:
@@ -115,6 +153,11 @@ def data_dir(data_dir: str | os.PathLike | None = None) -> Path:
                 f"{origin} must be an absolute path, got {configured!r}"
             )
         return path
+    return default_data_dir()
+
+
+def default_data_dir() -> Path:
+    """The data root when none is named: correspond's own folder, so its mode is correspond's to set."""
     return _xdg_dir("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA") / APP_NAME
 
 

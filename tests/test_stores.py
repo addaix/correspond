@@ -94,3 +94,135 @@ def test_a_reader_holding_the_lock_takes_no_stamp(tmp_path):
     with stamps.issue(1) as stamp:
         pass
     assert stamp == 1
+
+
+@pytest.fixture
+def umask_022():
+    before = os.umask(0o022)
+    yield
+    os.umask(before)
+
+
+def _mode(path):
+    import stat
+
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def _use_a_store(data_dir):
+    from correspond.stores import json_store
+
+    json_store("example", data_dir=data_dir)
+    return "example"
+
+
+def _use_the_hash_key(data_dir):
+    from correspond.drafts import hash_key
+
+    hash_key(data_dir=data_dir)
+    return "keys"
+
+
+def _claim_a_send(data_dir):
+    from correspond.stores import send_store
+
+    send_store(data_dir=data_dir).claim("k", {"state": "attempted"})
+    return "sends"
+
+
+def _write_a_send(data_dir):
+    from correspond.stores import send_store
+
+    send_store(data_dir=data_dir)["k"] = {"state": "sent"}
+    return "sends"
+
+
+def _keep_a_secret(data_dir):
+    from correspond.auth import store_secret
+
+    def no_keychain(*args, **kwargs):
+        raise FileNotFoundError
+
+    store_secret("example", "x", run=no_keychain, data_dir=data_dir)
+    return "email-oauth"
+
+
+posix_only = pytest.mark.skipif(
+    os.name == "nt", reason="Windows folders have no POSIX mode bits"
+)
+every_first_use = pytest.mark.parametrize(
+    "use",
+    [_use_a_store, _use_the_hash_key, _claim_a_send, _write_a_send, _keep_a_secret],
+)
+
+
+@posix_only
+@every_first_use
+def test_a_fresh_data_root_is_the_owners_only(tmp_path, umask_022, use):
+    root = tmp_path / "share" / "root"
+    kind = use(root)
+    assert _mode(root) == _mode(root / kind) == 0o700
+    assert _mode(tmp_path / "share") == 0o755  # not correspond's: left as it was made
+
+
+@posix_only
+@every_first_use
+def test_an_open_default_root_is_tightened_on_first_use(
+    tmp_path, umask_022, monkeypatch, use
+):
+    monkeypatch.delenv("CORRESPOND_DATA_DIR")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    root = tmp_path / "correspond"
+    root.mkdir()
+    assert _mode(root) == 0o755
+    use(None)
+    assert _mode(root) == 0o700
+    root.chmod(0o755)
+    use(None)
+    assert _mode(root) == 0o700, "also when what it needs is there already"
+
+
+@posix_only
+@pytest.mark.parametrize("mode", [0o755, 0o2775, 0o1777])
+def test_a_folder_somebody_named_as_the_root_keeps_its_mode(tmp_path, umask_022, mode):
+    root = tmp_path / "shared"
+    root.mkdir()
+    root.chmod(mode)
+    before = _mode(root)
+    kind = _use_a_store(root)
+    assert _mode(root) == before and _mode(root / kind) == 0o700
+
+
+@posix_only
+def test_a_folder_given_to_a_send_store_keeps_its_mode(tmp_path, umask_022):
+    from correspond.stores import SendStore
+
+    folder = tmp_path / "team"
+    folder.mkdir()
+    folder.chmod(0o770)
+    store = SendStore(folder)
+    store["k"] = {"state": "sent"}
+    assert store.claim("other", {"state": "attempted"})
+    assert _mode(folder) == 0o770
+
+
+def test_a_named_root_needs_no_home_folder(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "home", no_home)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    assert (tmp_path / "root" / _use_a_store(tmp_path / "root")).is_dir()
+
+
+@posix_only
+def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "root").symlink_to(tmp_path / "elsewhere")
+    kind = _use_a_store(tmp_path / "root")
+    assert _mode(tmp_path / "elsewhere") == 0o755
+    assert (tmp_path / "elsewhere" / kind).is_dir()
