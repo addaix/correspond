@@ -1074,34 +1074,74 @@ def _deidentifier(deidentify: Any) -> Callable[..., list[str]] | None:
     return configured_deidentify() if deidentify == CONFIGURED else deidentify
 
 
-def _text_slots(record: dict) -> list[tuple[dict, str]]:
-    """Where a stored record holds text that may name people: what is de-identified."""
-    slots = [(record, "text"), (record, "body")]
+def _text_slots(record: dict) -> list[tuple[Any, Any]]:
+    """Where a stored record holds text that may name people, as ``(holder, key)``: what is
+    de-identified. A Drive file's path is such a text, whole and part by part."""
+    places: list[tuple[Any, Iterable]] = [(record, ("text", "body"))]
     native, author = record.get("native"), record.get("author")
     if isinstance(native, dict):
-        slots += [(native, "title"), (native, "subject"), (native, "chat_name")]
+        places.append((native, ("title", "subject", "chat_name")))
+        parts = native.get("path_parts")
+        if isinstance(parts, list):
+            places += [(native, ("path",)), (parts, range(len(parts)))]
     if isinstance(author, dict):
-        slots += [(author, "handle"), (author, "display_name"), (author, "address")]
-    slots += [(a, "name") for a in record.get("attachments") or () if isinstance(a, dict)]
+        places.append((author, ("handle", "display_name", "address")))
+    attachments = record.get("attachments") or ()
+    places += [(a, ("name",)) for a in attachments if isinstance(a, dict)]
     return [
         (holder, key)
-        for holder, key in slots
-        if isinstance(holder.get(key), str) and holder[key]
+        for holder, keys in places
+        for key in keys
+        if (isinstance(holder, list) or key in holder)
+        and isinstance(holder[key], str)
+        and holder[key]
     ]
 
 
+def _is_blank(text: str | None) -> bool:
+    """Whether a reader sees nothing: white space and invisible characters alone."""
+    return not any(c.isprintable() and not c.isspace() for c in text or "")
+
+
+def _words_of(html: str) -> str:
+    """The words of an HTML form. Some HTML makes the parser raise (it depends on the Python
+    version): then, and when it finds no words, everything outside the tags counts."""
+    from html import unescape
+
+    from correspond.channels.mail import _html_text
+
+    # a character number longer than int() reads (its limit is 640 digits or more) raises
+    html = re.sub(r"&#[0-9]{640,};?", "\ufffd", html)
+    try:
+        words = _html_text(html)
+    except Exception:
+        words = ""
+    return words or " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
+
+
 def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
-    """De-identify the text of ``records`` in place, in one batch."""
+    """De-identify the text of ``records`` in place, in one batch, and leave out ``native.html``,
+    the second form of a message that has its text: where that text is blank, the words of
+    the HTML form are the text."""
+    second_forms = [
+        (record, record["native"])
+        for record in records
+        if isinstance(record.get("native"), dict) and "html" in record["native"]
+    ]
+    for record, native in second_forms:
+        if isinstance(native["html"], str) and _is_blank(record.get("text")):
+            record["text"] = _words_of(native["html"])
     slots = [slot for record in records for slot in _text_slots(record)]
-    if not slots:
-        return
-    texts = deidentify([holder[key] for holder, key in slots], learn=True)
-    if not isinstance(texts, list) or len(texts) != len(slots):
-        raise CorrespondError(
-            f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
-        )
-    for (holder, key), text in zip(slots, texts):
-        holder[key] = text
+    if slots:
+        texts = deidentify([holder[key] for holder, key in slots], learn=True)
+        if not isinstance(texts, list) or len(texts) != len(slots):
+            raise CorrespondError(
+                f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
+            )
+        for (holder, key), text in zip(slots, texts):
+            holder[key] = text
+    for _, native in second_forms:
+        del native["html"]
 
 
 #: The field of a stored record that names the de-identifier that wrote it.
@@ -1188,6 +1228,18 @@ def _same_content(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
     return _content(one) == _content(other) and (
         None in versions or versions[0] == versions[1]
     )
+
+
+def _comparable(
+    earlier: Mapping[str, Any] | None, record: Mapping[str, Any], message: Any
+) -> Mapping[str, Any] | None:
+    """``earlier`` as it would be stored now. A copy of an earlier release can have a blank
+    text beside the HTML form that now gives the text: the same HTML is the same message."""
+    html = ((earlier or {}).get("native") or {}).get("html")
+    blank = _is_blank(message.text) and _is_blank((earlier or {}).get("text"))
+    if html and blank and message.native.get("html") == html:
+        return {**earlier, "text": record.get("text")}
+    return earlier
 
 
 def _is_back(earlier: Mapping[str, Any] | None, record: Mapping[str, Any]) -> bool:
@@ -1444,7 +1496,8 @@ def _store(
         _deidentified([record for _, _, record, _ in changed], deidentify)
         for _, _, record, _ in changed:
             record[DEIDENTIFIED_BY] = tag
-    for key, _, record, earlier in changed:
+    for key, message, record, earlier in changed:
+        earlier = _comparable(earlier, record, message)
         # the same words keep the edit time seen, whatever else (labels, native fields, the
         # de-identifier) moved: the content is compared after de-identifying, as stored
         if key in restored and _same_content(earlier, record):
@@ -1455,7 +1508,7 @@ def _store(
             continue
         fresh = (
             earlier is None
-            or not _same_content(earlier, record)
+            or not _same_content(_comparable(earlier, record, message), record)
             or _is_back(earlier, record)
         )
         if fresh and key not in placeholders:  # queued before the copy is written

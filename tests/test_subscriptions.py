@@ -1017,3 +1017,157 @@ def test_new_words_still_drop_the_edit_time_of_a_deidentified_copy(stores):
     (result,) = _sync(stores, registry, deidentify=deid)
     key = f"demo/{subs.message_key('fake:example/demo', 'm1')}"
     assert result.changed == 1 and stores["copies"][key]["edited_at"] is None
+
+
+def _one_message(native, **fields):
+    """A channel whose one conversation holds one message with this ``native``."""
+    channel = demo_channel()
+    thread = channel.conversations["example/demo"]
+    thread[:] = [dataclasses.replace(thread[0], native=native, **fields)]
+    return {"fake": channel}
+
+
+def _stored(stores):
+    return [*stores["copies"].values(), *stores["queue"].values()]
+
+
+def test_a_deidentified_email_is_kept_without_its_html_part(stores):
+    native = {
+        "subject": "Hi Ada",
+        "html": "<p>Hi A<b>d</b>a</p>",
+        "to": ["x@example.org"],
+    }
+    registry = _one_message(native, text="Hi Ada")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    copy, item = _stored(stores)
+    for record in (copy, item["message"]):
+        assert record["native"] == {"subject": "Hi ##NAME_1##", "to": ["x@example.org"]}
+        assert record["text"] == "Hi ##NAME_1##"
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0) and len(deid.batches) == 1
+
+
+@pytest.mark.parametrize("text", ["", "  \n", "\u200b\u200c "])
+def test_the_words_of_the_html_form_are_the_text_when_there_is_no_other(stores, text):
+    native = {"html": "<style>p {}</style><p>The meeting moved, says Ada</p>"}
+    registry = _one_message(native, text=text)
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    copy, item = _stored(stores)
+    for record in (copy, item["message"]):
+        assert record["text"] == "The meeting moved, says ##NAME_1##"
+        assert "html" not in record["native"]
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<html><head><style>p{}</style><body><p>The meeting moved</p></body></html>",
+        "<p>The meeting moved</p><![foo[x]]>",
+        "<style>The meeting moved",
+        "<p>The meeting moved &#" + "9" * 5000 + ";</p>",
+    ],
+)
+@pytest.mark.parametrize("parser_fails", [False, True])
+def test_no_html_form_stops_a_sync_or_loses_its_words(
+    stores, monkeypatch, html, parser_fails
+):
+    from correspond.channels import mail
+
+    def fail(html):
+        raise AssertionError("unknown status keyword")
+
+    if parser_fails:  # as Python 3.11 to 3.13 do on some of these
+        monkeypatch.setattr(mail, "_html_text", fail)
+    registry = _one_message({"html": html}, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    (result,) = _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert result.ok and "The meeting moved" in _stored(stores)[0]["text"]
+
+
+def test_a_blank_email_stored_before_is_not_queued_again(stores):
+    native = {"html": "<p>Hi Ada</p>", "labels": ["new"]}
+    registry = _one_message(native, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    (key,) = stores["copies"]
+    old = {**stores["copies"][key], "text": "", "native": native}
+    stores["copies"][key] = old  # as an earlier release stored it
+    for item in list(stores["queue"]):
+        del stores["queue"][item]
+    registry = _one_message({**native, "labels": []}, text="")
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+    assert stores["copies"][key]["text"] == "Hi ##NAME_1##"
+    registry = _one_message({"html": "<p>Bye Ada</p>"}, text="")
+    (edited,) = _sync(stores, registry, deidentify=deid)
+    assert (edited.changed, edited.queued) == (1, 1)
+
+
+def test_the_path_of_a_deidentified_drive_file_is_text(stores):
+    native = {
+        "path": "HR/Ada/cv.pdf",
+        "path_parts": ["HR", "Ada", "cv.pdf"],
+        "version": "1",
+    }
+    registry = _one_message(native, text="HR/Ada/cv.pdf")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert len(_stored(stores)) == 2 and "Ada" not in json.dumps(
+        [r.get("message", r)["native"] for r in _stored(stores)]
+    )
+    (copy,) = stores["copies"].values()
+    assert copy["native"]["path"] == copy["text"] == "HR/##NAME_1##/cv.pdf"
+    assert copy["native"]["path_parts"] == ["HR", "##NAME_1##", "cv.pdf"]
+
+
+def test_a_path_that_is_not_a_drive_files_is_left_as_it_is(stores):
+    registry = _one_message({"path": "docs/Ada.md", "line": 3})
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=FakeDeidentifier())
+    (copy,) = stores["copies"].values()
+    assert copy["native"] == {"path": "docs/Ada.md", "line": 3}
+
+
+def test_without_a_deidentifier_every_native_field_is_kept(stores):
+    native = {"html": "<p>Hi Ada</p>", "path": "HR/Ada", "path_parts": ["HR", "Ada"]}
+    registry = _one_message(native)
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    (copy,) = stores["copies"].values()
+    assert copy["native"] == native
+
+
+def test_a_copy_stored_before_keeps_the_fields_it_was_stored_with(stores):
+    native = {"path": "HR/Ada", "path_parts": ["HR", "Ada"]}
+    registry = _one_message(native, text="HR/Ada")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    (key,) = stores["copies"]
+    before = {**stores["copies"][key], "native": {**native, "html": "<p>x</p>"}}
+    stores["copies"][key] = before  # as an earlier release stored it
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert again.changed == 0 and stores["copies"][key] == before
+
+
+@pytest.mark.parametrize("deid", [None, FakeDeidentifier()])
+def test_new_words_beside_the_same_html_form_are_a_change(stores, deid):
+    native = {"html": "<p>Hi</p>"}
+    registry = _one_message(native, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=deid)
+    (key,) = stores["copies"]
+    stores["copies"][key] = {**stores["copies"][key], "text": "", "native": native}
+    (result,) = _sync(stores, _one_message(native, text="Cancelled"), deidentify=deid)
+    assert result.changed == 1
