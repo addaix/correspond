@@ -1098,20 +1098,37 @@ def _text_slots(record: dict) -> list[tuple[Any, Any]]:
     ]
 
 
+def _is_blank(text: str | None) -> bool:
+    """Whether a reader sees nothing: white space and invisible characters alone."""
+    return not any(c.isprintable() and not c.isspace() for c in text or "")
+
+
+def _words_of(html: str) -> str:
+    """The words of an HTML form. Some HTML makes the parser raise (it depends on the Python
+    version): then, and when it finds no words, everything outside the tags counts."""
+    from html import unescape
+
+    from correspond.channels.mail import _html_text
+
+    try:
+        words = _html_text(html)
+    except Exception:
+        words = ""
+    return words or " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
+
+
 def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
     """De-identify the text of ``records`` in place, in one batch, and leave out ``native.html``,
     the second form of a message that has its text: where that text is blank, the words of
     the HTML form are the text."""
-    from correspond.rulebook import html_text
-
     second_forms = [
         (record, record["native"])
         for record in records
         if isinstance(record.get("native"), dict) and "html" in record["native"]
     ]
     for record, native in second_forms:
-        if isinstance(native["html"], str) and not (record.get("text") or "").strip():
-            record["text"] = html_text(native["html"])
+        if isinstance(native["html"], str) and _is_blank(record.get("text")):
+            record["text"] = _words_of(native["html"])
     slots = [slot for record in records for slot in _text_slots(record)]
     if slots:
         texts = deidentify([holder[key] for holder, key in slots], learn=True)
@@ -1209,6 +1226,17 @@ def _same_content(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
     return _content(one) == _content(other) and (
         None in versions or versions[0] == versions[1]
     )
+
+
+def _comparable(
+    earlier: Mapping[str, Any] | None, record: Mapping[str, Any], message: Any
+) -> Mapping[str, Any] | None:
+    """``earlier`` as it would be stored now. A copy of an earlier release can have a blank
+    text beside the HTML form that now gives the text: the same HTML is the same message."""
+    html = ((earlier or {}).get("native") or {}).get("html")
+    if html and _is_blank(earlier.get("text")) and message.native.get("html") == html:
+        return {**earlier, "text": record.get("text")}
+    return earlier
 
 
 def _is_back(earlier: Mapping[str, Any] | None, record: Mapping[str, Any]) -> bool:
@@ -1465,7 +1493,8 @@ def _store(
         _deidentified([record for _, _, record, _ in changed], deidentify)
         for _, _, record, _ in changed:
             record[DEIDENTIFIED_BY] = tag
-    for key, _, record, earlier in changed:
+    for key, message, record, earlier in changed:
+        earlier = _comparable(earlier, record, message)
         # the same words keep the edit time seen, whatever else (labels, native fields, the
         # de-identifier) moved: the content is compared after de-identifying, as stored
         if key in restored and _same_content(earlier, record):
@@ -1476,7 +1505,7 @@ def _store(
             continue
         fresh = (
             earlier is None
-            or not _same_content(earlier, record)
+            or not _same_content(_comparable(earlier, record, message), record)
             or _is_back(earlier, record)
         )
         if fresh and key not in placeholders:  # queued before the copy is written

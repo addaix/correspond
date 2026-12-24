@@ -1050,7 +1050,7 @@ def test_a_deidentified_email_is_kept_without_its_html_part(stores):
     assert (again.changed, again.queued) == (0, 0) and len(deid.batches) == 1
 
 
-@pytest.mark.parametrize("text", ["", "  \n"])
+@pytest.mark.parametrize("text", ["", "  \n", "\u200b\u200c "])
 def test_the_words_of_the_html_form_are_the_text_when_there_is_no_other(stores, text):
     native = {"html": "<style>p {}</style><p>The meeting moved, says Ada</p>"}
     registry = _one_message(native, text=text)
@@ -1064,6 +1064,52 @@ def test_the_words_of_the_html_form_are_the_text_when_there_is_no_other(stores, 
         assert "html" not in record["native"]
     (again,) = _sync(stores, registry, deidentify=deid)
     assert (again.changed, again.queued) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<html><head><style>p{}</style><body><p>The meeting moved</p></body></html>",
+        "<p>The meeting moved</p><![foo[x]]>",
+        "<style>The meeting moved",
+    ],
+)
+@pytest.mark.parametrize("parser_fails", [False, True])
+def test_no_html_form_stops_a_sync_or_loses_its_words(
+    stores, monkeypatch, html, parser_fails
+):
+    from correspond.channels import mail
+
+    def fail(html):
+        raise AssertionError("unknown status keyword")
+
+    if parser_fails:  # as Python 3.11 to 3.13 do on some of these
+        monkeypatch.setattr(mail, "_html_text", fail)
+    registry = _one_message({"html": html}, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    (result,) = _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert result.ok and "The meeting moved" in _stored(stores)[0]["text"]
+
+
+def test_a_blank_email_stored_before_is_not_queued_again(stores):
+    native = {"html": "<p>Hi Ada</p>", "labels": ["new"]}
+    registry = _one_message(native, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    (key,) = stores["copies"]
+    old = {**stores["copies"][key], "text": "", "native": native}
+    stores["copies"][key] = old  # as an earlier release stored it
+    for item in list(stores["queue"]):
+        del stores["queue"][item]
+    registry = _one_message({**native, "labels": []}, text="")
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+    assert stores["copies"][key]["text"] == "Hi ##NAME_1##"
+    registry = _one_message({"html": "<p>Bye Ada</p>"}, text="")
+    (edited,) = _sync(stores, registry, deidentify=deid)
+    assert (edited.changed, edited.queued) == (1, 1)
 
 
 def test_the_path_of_a_deidentified_drive_file_is_text(stores):
