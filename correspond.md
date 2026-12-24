@@ -1,4 +1,4 @@
-> built 2026-12-24 09:06 UTC from cf9c142 (main) · correspond 0.0.123. Details: build_info.json
+> built 2026-12-24 12:29 UTC from 4994b0d (main) · correspond 0.0.124. Details: build_info.json
 
 # index.html.md
 
@@ -2878,10 +2878,10 @@ received each message (never the sender’s date). A search whose answer changes
 
 ### Classes
 
-| [`Gmail`](_autosummary/correspond.channels.gmail.html.md#correspond.channels.gmail.Gmail)(\*[, name, http, run, clock, tokens])   | A Gmail mailbox over the Gmail API, read only.   |
-|------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| [`Gmail`](_autosummary/correspond.channels.gmail.html.md#correspond.channels.gmail.Gmail)(\*[, name, http, run, clock, tokens, ...])   | A Gmail mailbox over the Gmail API, read only.   |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------|
 
-### *class* correspond.channels.gmail.Gmail(\*, name='gmail', http=<function urllib_http>, run=<function run>, clock=<built-in function time>, tokens=None)
+### *class* correspond.channels.gmail.Gmail(\*, name='gmail', http=<function urllib_http>, run=<function run>, clock=<built-in function time>, tokens=None, sleep=<built-in function sleep>, max_wait_s=180.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -10076,18 +10076,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 09:06 UTC** from commit cf9c142 on branch main, for **correspond 0.0.123** (from pyproject.toml).
+This documentation was built on **2026-12-24 12:29 UTC** from commit 4994b0d on branch main, for **correspond 0.0.124** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.123) is behind the latest release on PyPI (0.0.124): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cf9c1422bab044798edcfb7054ad4c4cb2240104 |
+| Commit              | 4994b0d4d063f010051bbb0c35845645e7231bfb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10098,9 +10096,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51551404395                                                                   |
+| Run          | 51584827075                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cf9c1422bab044798edcfb7054ad4c4cb2240104 (in the history of the built commit) |
+| Event commit | 4994b0d4d063f010051bbb0c35845645e7231bfb (in the history of the built commit) |
 
 ## Tools
 
@@ -10125,13 +10123,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.124, newer than the documented version (0.0.123).
+Latest release: 0.0.124, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout cf9c1422bab044798edcfb7054ad4c4cb2240104
+git checkout 4994b0d4d063f010051bbb0c35845645e7231bfb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

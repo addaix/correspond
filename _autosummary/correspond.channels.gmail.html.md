@@ -44,10 +44,10 @@ received each message (never the sender’s date). A search whose answer changes
 
 ### Classes
 
-| [`Gmail`](#correspond.channels.gmail.Gmail)(\*[, name, http, run, clock, tokens])   | A Gmail mailbox over the Gmail API, read only.   |
-|------------------------------------------------------------------------------------------------|--------------------------------------------------|
+| [`Gmail`](#correspond.channels.gmail.Gmail)(\*[, name, http, run, clock, tokens, ...])   | A Gmail mailbox over the Gmail API, read only.   |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------|
 
-### *class* correspond.channels.gmail.Gmail(\*, name='gmail', http=<function urllib_http>, run=<function run>, clock=<built-in function time>, tokens=None)
+### *class* correspond.channels.gmail.Gmail(\*, name='gmail', http=<function urllib_http>, run=<function run>, clock=<built-in function time>, tokens=None, sleep=<built-in function sleep>, max_wait_s=180.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

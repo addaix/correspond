@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=5e4a978b"></script>
+    <script src="../../../_static/documentation_options.js?v=95c30746"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.123" />
+  <meta name="docsearch:version" content="0.0.124" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -762,6 +762,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">unquote</span><span class="p">,</span> <span class="n">urlencode</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._google</span><span class="w"> </span><span class="kn">import</span> <span class="n">RATE_WAIT_S</span><span class="p">,</span> <span class="n">refusal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify</span><span class="p">,</span> <span class="n">urllib_http</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._oauth</span><span class="w"> </span><span class="kn">import</span> <span class="n">OAuthClient</span><span class="p">,</span> <span class="n">TokenSource</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.mail</span><span class="w"> </span><span class="kn">import</span> <span class="n">ADDRESS_RE</span><span class="p">,</span> <span class="n">_csv</span><span class="p">,</span> <span class="n">parse_message</span>
@@ -807,6 +808,10 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Delivered ids are remembered this much longer than they can be listed again.</span>
 <span class="n">MEMORY_MARGIN_S</span> <span class="o">=</span> <span class="mi">60</span>
 <span class="n">HTTP_TIMEOUT_S</span> <span class="o">=</span> <span class="mi">60</span>
+<span class="c1">#: The waits, in turn, while Gmail says its quota per minute is used up; after the last, the error is raised.</span>
+<span class="n">RATE_WAITS_S</span> <span class="o">=</span> <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mf">45.0</span><span class="p">)</span>
+<span class="c1">#: What one read or listen may wait in all: whoever asked, and whatever is polled next, waits too.</span>
+<span class="n">MAX_WAIT_S</span> <span class="o">=</span> <span class="mf">180.0</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -959,10 +964,14 @@ window.runMermaid = runMermaid;</script>
         <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
         <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">,</span>
         <span class="n">tokens</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">sleep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">,</span>
+        <span class="n">max_wait_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAX_WAIT_S</span><span class="p">,</span>
     <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""``max_wait_s``: how long one read or listen may wait, in all, for a quota per minute (0: not at all)."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>  <span class="c1"># another name is an account: a second mailbox's settings</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span> <span class="o">=</span> <span class="n">http</span><span class="p">,</span> <span class="n">run</span><span class="p">,</span> <span class="n">clock</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span> <span class="o">=</span> <span class="n">tokens</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sleep</span> <span class="o">=</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">sleep</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_wait_s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_left</span> <span class="o">=</span> <span class="n">max_wait_s</span>
 
     <span class="c1"># ----------------------------------------------------------------- plumbing</span>
 
@@ -974,7 +983,20 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tokens</span><span class="o">.</span><span class="n">access_token</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""One API read; a failure names the call, never the token or the search."""</span>
+<span class="w">        </span><span class="sd">"""One API read, waiting out a quota per minute; a failure names the call, never the token or the search."""</span>
+        <span class="k">for</span> <span class="n">wait</span> <span class="ow">in</span> <span class="n">RATE_WAITS_S</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_once</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">query</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="c1"># A long read would lose every message it already has.</span>
+                <span class="n">asked</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">retry_after</span> <span class="ow">or</span> <span class="mi">0</span>
+                <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"rate_limited"</span> <span class="ow">or</span> <span class="n">asked</span> <span class="o">&gt;</span> <span class="n">RATE_WAIT_S</span> <span class="ow">or</span> <span class="n">wait</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wait_left</span><span class="p">:</span>
+                    <span class="k">raise</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_wait_left</span> <span class="o">-=</span> <span class="n">wait</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">wait</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_once</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">query</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_once</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
         <span class="n">what</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="p">(</span>
             <span class="s2">"GET"</span><span class="p">,</span>
@@ -983,6 +1005,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">timeout</span><span class="o">=</span><span class="n">HTTP_TIMEOUT_S</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status</span> <span class="o">&gt;=</span> <span class="mi">400</span><span class="p">:</span>
+            <span class="n">answer</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+            <span class="n">known</span> <span class="o">=</span> <span class="n">refusal</span><span class="p">(</span>
+                <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">api</span><span class="o">=</span><span class="s2">"Gmail"</span><span class="p">,</span>
+                <span class="n">scope</span><span class="o">=</span><span class="s2">"gmail.readonly"</span><span class="p">,</span>
+                <span class="n">headers</span><span class="o">=</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">known</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">known</span>
             <span class="k">raise</span> <span class="n">classify</span><span class="p">(</span>
                 <span class="n">response</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
                 <span class="sa">f</span><span class="s2">"Gmail refused to read </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">response</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
@@ -1144,6 +1175,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Message</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""The reference's messages, oldest first: the last ``limit`` (50 unless said)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_wait_left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_wait_s</span>
         <span class="n">scope</span> <span class="o">=</span> <span class="n">_scope</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
         <span class="n">after</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">since</span><span class="o">.</span><span class="n">timestamp</span><span class="p">())</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">wanted</span><span class="p">,</span> <span class="n">kept</span> <span class="o">=</span> <span class="n">limit</span> <span class="ow">or</span> <span class="n">DEFAULT_READ_LIMIT</span><span class="p">,</span> <span class="p">[]</span>
@@ -1164,6 +1196,7 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Event</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Mail received since ``cursor``; a first poll looks back a day."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_wait_left</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_wait_s</span>
         <span class="n">scope</span><span class="p">,</span> <span class="n">now</span> <span class="o">=</span> <span class="n">_scope</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">())</span>
         <span class="n">at</span> <span class="o">=</span> <span class="n">_Cursor</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_Cursor</span><span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">LOOKBACK_S</span><span class="p">,</span> <span class="n">now</span> <span class="o">-</span> <span class="n">LOOKBACK_S</span><span class="p">,</span> <span class="p">{})</span>
         <span class="n">start</span> <span class="o">=</span> <span class="n">at</span><span class="o">.</span><span class="n">start</span>
