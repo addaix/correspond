@@ -195,6 +195,31 @@ def test_a_folder_somebody_named_as_the_root_keeps_its_mode(tmp_path, umask_022,
 
 
 @posix_only
+def test_a_folder_given_to_a_send_store_keeps_its_mode(tmp_path, umask_022):
+    from correspond.stores import SendStore
+
+    folder = tmp_path / "team"
+    folder.mkdir()
+    folder.chmod(0o770)
+    store = SendStore(folder)
+    store["k"] = {"state": "sent"}
+    assert store.claim("other", {"state": "attempted"})
+    assert _mode(folder) == 0o770
+
+
+def test_a_named_root_needs_no_home_folder(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "home", no_home)
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    assert (tmp_path / "root" / _use_a_store(tmp_path / "root")).is_dir()
+
+
+@posix_only
 def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
     (tmp_path / "elsewhere").mkdir()
     (tmp_path / "root").symlink_to(tmp_path / "elsewhere")

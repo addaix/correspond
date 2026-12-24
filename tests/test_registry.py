@@ -227,7 +227,8 @@ posix_only = pytest.mark.skipif(
         (0o640, 0o750, True, False),
         (0o600, 0o755, False, False),
         (0o644, 0o700, False, False),
-        (0o604, 0o750, False, False),
+        (0o604, 0o750, False, True),
+        (0o604, 0o750, True, False),
     ],
 )
 def test_requirements_say_when_others_can_read_the_config_file(
@@ -238,10 +239,51 @@ def test_requirements_say_when_others_can_read_the_config_file(
     from types import SimpleNamespace
 
     name = pwd.getpwuid(os.getuid()).pw_name if own_group else "everyone-here"
-    monkeypatch.setattr(grp, "getgrgid", lambda gid: SimpleNamespace(gr_name=name))
+    group = SimpleNamespace(gr_name=name, gr_mem=[])
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: group)
     (config_folder / "config.toml").chmod(file_mode)
     config_folder.chmod(folder_mode)
     assert bool(_config_warnings()) is told
+
+
+@posix_only
+def test_a_group_named_as_the_user_with_others_in_it_is_shared(
+    config_folder, monkeypatch
+):
+    import grp
+    import pwd
+    from types import SimpleNamespace
+
+    name = pwd.getpwuid(os.getuid()).pw_name
+    group = SimpleNamespace(gr_name=name, gr_mem=[name, "somebody-else"])
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: group)
+    (config_folder / "config.toml").chmod(0o640)
+    assert _config_warnings()
+
+
+@posix_only
+@pytest.mark.parametrize("path", ["/dev/null", "loop"])
+def test_a_config_path_that_is_no_file_gets_no_command(
+    config_folder, tmp_path, monkeypatch, path
+):
+    if path == "loop":
+        (tmp_path / path).symlink_to(tmp_path / path)
+        path = str(tmp_path / path)
+    else:
+        owner = os.stat(path).st_uid
+        monkeypatch.setattr(os, "getuid", lambda: owner)
+    monkeypatch.setenv("CORRESPOND_CONFIG", path)
+    assert _config_warnings() == []
+
+
+@posix_only
+def test_the_config_warning_names_the_whole_path(config_folder, monkeypatch):
+    (config_folder / "-c.toml").write_text("", encoding="utf-8")
+    (config_folder / "-c.toml").chmod(0o644)
+    monkeypatch.chdir(config_folder)
+    monkeypatch.setenv("CORRESPOND_CONFIG", "-c.toml")
+    [warning] = _config_warnings()
+    assert warning.endswith("/-c.toml'")
 
 
 @posix_only

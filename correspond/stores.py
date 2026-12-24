@@ -172,7 +172,11 @@ def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path
 def private_kind_dir(folder: str | os.PathLike) -> Path:
     """``folder``, one directly under a data root, made as :func:`private_dir` says."""
     folder = Path(folder)
-    if folder.parent == settings.default_data_dir():
+    try:
+        default_root = settings.default_data_dir()
+    except RuntimeError:  # no home folder to be found, so the root is a named one
+        default_root = None
+    if folder.parent == default_root:
         _owner_only(folder.parent)
     else:
         folder.parent.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
@@ -458,7 +462,7 @@ class SendStore(MutableMapping):
         return self._read(self._path(key), key)
 
     def __setitem__(self, key, value):
-        private_kind_dir(self.folder)
+        self._make_folder()
         path = self._path(key)
         temporary = f"{path}.{os.getpid()}.tmp"
         with open(temporary, "w", encoding="utf-8") as file:
@@ -489,9 +493,18 @@ class SendStore(MutableMapping):
         except KeyError:
             return False
 
+    #: Whether the folder is one of correspond's own state folders, whose mode it sets.
+    _is_state = False
+
+    def _make_folder(self) -> None:
+        if self._is_state:
+            private_kind_dir(self.folder)
+        else:
+            os.makedirs(self.folder, mode=PRIVATE_DIR_MODE, exist_ok=True)
+
     def claim(self, key: str, record: Any) -> bool:
         """Store ``record`` for ``key`` unless a record holds it (one saying ``failed`` does not); False, storing nothing, if one does."""
-        private_kind_dir(self.folder)
+        self._make_folder()
         path = self._path(key)
         try:
             handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -507,7 +520,9 @@ class SendStore(MutableMapping):
 
 def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:
     """What each idempotency key of :func:`correspond.send` did, under ``<data root>/sends/``."""
-    return SendStore(kind_dir("sends", data_dir=data_dir))
+    store = SendStore(kind_dir("sends", data_dir=data_dir))
+    store._is_state = True
+    return store
 
 
 def sent_store(*, data_dir: str | os.PathLike | None = None) -> MutableMapping[str, Any]:

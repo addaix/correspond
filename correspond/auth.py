@@ -99,6 +99,7 @@ def store_secret(
         return f"the Keychain item {service}"
     path = _settings.data_dir(data_dir) / token_file
     private_kind_dir(path.parent)
+    path.parent.chmod(0o700)  # fails for another user's folder: no place for a secret
     fd, temporary = tempfile.mkstemp(
         dir=path.parent, prefix=f"{path.name}.", suffix=".tmp"
     )
