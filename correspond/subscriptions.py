@@ -1074,34 +1074,55 @@ def _deidentifier(deidentify: Any) -> Callable[..., list[str]] | None:
     return configured_deidentify() if deidentify == CONFIGURED else deidentify
 
 
-def _text_slots(record: dict) -> list[tuple[dict, str]]:
-    """Where a stored record holds text that may name people: what is de-identified."""
-    slots = [(record, "text"), (record, "body")]
+def _text_slots(record: dict) -> list[tuple[Any, Any]]:
+    """Where a stored record holds text that may name people, as ``(holder, key)``: what is
+    de-identified. A Drive file's path is such a text, whole and part by part."""
+    places: list[tuple[Any, Iterable]] = [(record, ("text", "body"))]
     native, author = record.get("native"), record.get("author")
     if isinstance(native, dict):
-        slots += [(native, "title"), (native, "subject"), (native, "chat_name")]
+        places.append((native, ("title", "subject", "chat_name")))
+        parts = native.get("path_parts")
+        if isinstance(parts, list):
+            places += [(native, ("path",)), (parts, range(len(parts)))]
     if isinstance(author, dict):
-        slots += [(author, "handle"), (author, "display_name"), (author, "address")]
-    slots += [(a, "name") for a in record.get("attachments") or () if isinstance(a, dict)]
+        places.append((author, ("handle", "display_name", "address")))
+    attachments = record.get("attachments") or ()
+    places += [(a, ("name",)) for a in attachments if isinstance(a, dict)]
     return [
         (holder, key)
-        for holder, key in slots
-        if isinstance(holder.get(key), str) and holder[key]
+        for holder, keys in places
+        for key in keys
+        if (isinstance(holder, list) or key in holder)
+        and isinstance(holder[key], str)
+        and holder[key]
     ]
 
 
 def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
-    """De-identify the text of ``records`` in place, in one batch."""
+    """De-identify the text of ``records`` in place, in one batch, and leave out ``native.html``,
+    the second form of a message that has its text: where that text is blank, the words of
+    the HTML form are the text."""
+    from correspond.rulebook import html_text
+
+    second_forms = [
+        (record, record["native"])
+        for record in records
+        if isinstance(record.get("native"), dict) and "html" in record["native"]
+    ]
+    for record, native in second_forms:
+        if isinstance(native["html"], str) and not (record.get("text") or "").strip():
+            record["text"] = html_text(native["html"])
     slots = [slot for record in records for slot in _text_slots(record)]
-    if not slots:
-        return
-    texts = deidentify([holder[key] for holder, key in slots], learn=True)
-    if not isinstance(texts, list) or len(texts) != len(slots):
-        raise CorrespondError(
-            f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
-        )
-    for (holder, key), text in zip(slots, texts):
-        holder[key] = text
+    if slots:
+        texts = deidentify([holder[key] for holder, key in slots], learn=True)
+        if not isinstance(texts, list) or len(texts) != len(slots):
+            raise CorrespondError(
+                f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
+            )
+        for (holder, key), text in zip(slots, texts):
+            holder[key] = text
+    for _, native in second_forms:
+        del native["html"]
 
 
 #: The field of a stored record that names the de-identifier that wrote it.
