@@ -287,6 +287,18 @@ def test_the_config_warning_names_the_whole_path(config_folder, monkeypatch):
 
 
 @posix_only
+def test_the_config_warning_names_the_file_that_is_read(
+    config_folder, tmp_path, monkeypatch
+):
+    (config_folder / "sub").mkdir()
+    (tmp_path / "link").symlink_to(config_folder / "sub")
+    path = f"{tmp_path}/link/../config.toml"
+    monkeypatch.setenv("CORRESPOND_CONFIG", path)
+    [warning] = _config_warnings()
+    assert path in warning, "the .. is after the link"
+
+
+@posix_only
 def test_the_config_warning_gives_a_command_that_runs(config_folder):
     import shlex
 

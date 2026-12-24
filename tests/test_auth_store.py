@@ -4,6 +4,8 @@ import os
 import stat
 import sys
 
+import pytest
+
 from correspond import auth
 
 
@@ -43,3 +45,18 @@ def test_an_existing_loose_folder_is_tightened_and_no_temp_file_survives_a_failu
     except OSError:
         pass
     assert [p.name for p in folder.iterdir()] == [auth.TOKEN_FILE.rsplit("/", 1)[1]]
+
+
+def test_a_folder_of_another_user_gets_no_token(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    def no_keychain(*a, **k):
+        raise FileNotFoundError
+
+    def not_ours(self, mode, **k):
+        raise PermissionError(f"Operation not permitted: {self}")
+
+    monkeypatch.setattr(Path, "chmod", not_ours)
+    with pytest.raises(PermissionError):
+        auth.store_secret("svc", "tok", run=no_keychain, data_dir=tmp_path / "d")
+    assert not ((tmp_path / "d") / auth.TOKEN_FILE).exists()

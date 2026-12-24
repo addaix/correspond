@@ -1299,7 +1299,7 @@ def check_requirements(
     if config is None and _settings.readable_by_others(config_file):
         warnings.append(
             "other accounts of this machine may be able to read the config file: "
-            f"chmod 600 {shlex.quote(os.path.abspath(config_file))}"
+            f"chmod 600 {shlex.quote(str(config_file.absolute()))}"
         )
     if entry.check:
         problems.extend(load_factory(entry.check)())
