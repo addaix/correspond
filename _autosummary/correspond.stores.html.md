@@ -212,9 +212,10 @@ The folder for one kind of state, created owner-only, and tightened to owner-onl
 
 A folder made by an older correspond kept the mode the umask gave it; the first use
 since takes the group’s and others’ access away. A folder another user owns is left
-as it is, with a warning, and so is a symbolic link (and what it points to). Only the
-kind’s folder is tightened, not the data root above it. (Windows has no such modes:
-nothing changes there.)
+as it is, with a warning; a symbolic link (and what it points to) is left as it is. The
+data root above it is created owner-only too, and tightened when it is the default one;
+an existing folder that somebody named as the data root keeps its mode, since it may
+hold more than correspond’s state. (Windows has no such modes: nothing changes there.)
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)

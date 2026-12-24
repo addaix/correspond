@@ -1,4 +1,4 @@
-> built 2026-12-24 08:49 UTC from decffc4 (main) · correspond 0.0.121. Details: build_info.json
+> built 2026-12-24 08:55 UTC from a4a95dd (main) · correspond 0.0.122. Details: build_info.json
 
 # index.html.md
 
@@ -271,7 +271,7 @@ A subscription follows a reference under a name and a context. `sync` brings eac
   It is imported when a write first needs it, in correspond’s own Python: when correspond is installed as a tool (`uv tool install correspond`), whatever the check imports goes in with it (`uv tool install correspond --with pyyaml`), or every write stops with `before_send_failed`. Leave it out and the default (`correspond.outbound:notice`) only shows the audience. A `before_send` key inside a table is refused rather than ignored. A Python caller can pass `before_send=` to the write functions instead; the command line and the MCP tools cannot.
 - **`held_command`**, at the top of the config file, is an argv list (`held_command = ["/path/to/approvals-tool", "--card"]`) that shows a held write on the operator’s approval surface (an approvals page, a phone notification). When a write is first kept, correspond runs it with one more argument, the release key `<draft id>:<32 hex characters>`, and the card on stdin. The key is a secret between correspond and the approval surface: whoever holds it can send the write. It is given to this command only, never stored (the record keeps its SHA-256 and an HMAC binding the write and its options to it) and never shown. The card: `Post to <ref>`, `Held: <reason>`, then `Title:`, `Reply to:`, `Priority:`, `With:` (native fields, `notify`, copies, attachments) and `Checks at release:` (audience policy, `seen_through`, overrides) when there are any, each value on one line, then the line `--- text (as it will be sent) ---` and the whole text. A text longer than 40000 characters is kept but not shown (`approval_error`). A check that sets `card_text` on its `NeedsApproval` has that text shown instead (secrets masked, say), with a line saying the original is what will be sent; the `Title:`, `Reply to:` and `With:` values are then not shown either. The check’s reason (`Held:`) is shown as the check gave it, so a check must not quote what it masks. No shell, a 20 s timeout. Its first line of output is kept as the write’s `approval` (read `in Approvals: <url>`) only when it is a clean `http`/`https` link (one line, at most 300 characters, no space or control character), and then only its scheme, host and path, plus its `#fragment` when that is plainly safe (at most 128 characters, only `A-Za-z0-9._~/-`, so a link to one card on a page keeps pointing at the card; the query is always dropped), provided they hold no run of 8 characters of the key; otherwise the write reads `queued for the operator's approval`. Its exit status is read: 0 means shown; 3 means the write’s action is already settled on the approval surface (the write stays kept, is not shown again, and the result says `already settled on the approval surface; not shown again`); 4 means a card for this write already waits there with other text (the result says it waits but shows an earlier text); any other status is a failure. A failure is kept as `approval_error` (`the approval command failed (exit N)`, with one line of what it said unless that line holds part of the key), the key given to it is withdrawn (a release with it says the card was withdrawn and sends nothing), and the write stays kept. A held write with a key is shown once: held again, it is not shown again; one whose showing failed, or that was held before `held_command` was set, is shown at its next hold. A value that is not a list of strings is reported, never run. The command the approval surface runs on Approve is `correspond release KEY`.
 - **Requiring a check.** An unattended caller that promises every write was checked (a connector, a scheduled job) should not depend on a config line being present. `correspond send … --require-check`, `require_check=True` on the Python write functions, or `CORRESPOND_REQUIRE_CHECK=1` in the environment makes a write whose check would be the default `notice` (left out, or named explicitly) stop with `before_send_unavailable` instead of going ahead. Any value of the variable other than empty, `0`, `false`, `no` or `off` turns it on, and an argument cannot turn off what the environment turned on. The MCP tools do not offer the argument: set the variable in the server’s environment. `notice` under another name (a partial, a bound `__call__`, a `functools.wraps` wrapper) counts as `notice`, and the plan names it `correspond.outbound:notice`; a function of your own that checks nothing still counts as a check, since whoever writes the config chooses it. A send replayed by its `idempotency_key` posts nothing and runs no check: the earlier result says which check it went out under. `correspond-channel --relay-to` refuses to start when the variable is on and no real check is configured, since every relayed prompt would be stopped.
-- **State** (cursors, the Telegram log, web inbox reports, stored Slack events) lives under `~/.local/share/correspond/` (or `$CORRESPOND_DATA_DIR`), one folder per kind, never in a repository. Each folder is the owner’s only (mode `0o700`): a new one is created so, and one an older version created with a wider mode is tightened the first time it is used (a folder you do not own is left alone, with a warning).
+- **State** (cursors, the Telegram log, web inbox reports, stored Slack events) lives under `~/.local/share/correspond/` (or `$CORRESPOND_DATA_DIR`), one folder per kind, never in a repository. The data root and each folder in it are the owner’s only (mode `0o700`): a new one is created so, and one an older version created with a wider mode is tightened the first time it is used (a folder you do not own is left alone, with a warning; an existing folder other than the default one that you name as the data root keeps its own mode, whoever owns it, since it may hold more than correspond’s state). `correspond requirements <channel>` says when other accounts of the machine may be able to read the config file.
 
 ## The web inbox
 
@@ -8981,9 +8981,10 @@ The folder for one kind of state, created owner-only, and tightened to owner-onl
 
 A folder made by an older correspond kept the mode the umask gave it; the first use
 since takes the group’s and others’ access away. A folder another user owns is left
-as it is, with a warning, and so is a symbolic link (and what it points to). Only the
-kind’s folder is tightened, not the data root above it. (Windows has no such modes:
-nothing changes there.)
+as it is, with a warning; a symbolic link (and what it points to) is left as it is. The
+data root above it is created owner-only too, and tightened when it is the default one;
+an existing folder that somebody named as the data root keeps its mode, since it may
+hold more than correspond’s state. (Windows has no such modes: nothing changes there.)
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
@@ -10075,7 +10076,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 08:49 UTC** from commit decffc4 on branch main, for **correspond 0.0.121** (from pyproject.toml).
+This documentation was built on **2026-12-24 08:55 UTC** from commit a4a95dd on branch main, for **correspond 0.0.122** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10084,7 +10085,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | decffc4ef8980f096303383c36a748eb28a561db |
+| Commit              | a4a95dda4194f61cd235192614d445801f4945c3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10095,9 +10096,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51548679513                                                                   |
+| Run          | 51549665815                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | decffc4ef8980f096303383c36a748eb28a561db (in the history of the built commit) |
+| Event commit | a4a95dda4194f61cd235192614d445801f4945c3 (in the history of the built commit) |
 
 ## Tools
 
@@ -10122,13 +10123,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.121, the same as the documented version.
+Latest release: 0.0.122, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout decffc4ef8980f096303383c36a748eb28a561db
+git checkout a4a95dda4194f61cd235192614d445801f4945c3
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
