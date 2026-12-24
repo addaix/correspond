@@ -1072,6 +1072,7 @@ def test_the_words_of_the_html_form_are_the_text_when_there_is_no_other(stores, 
         "<html><head><style>p{}</style><body><p>The meeting moved</p></body></html>",
         "<p>The meeting moved</p><![foo[x]]>",
         "<style>The meeting moved",
+        "<p>The meeting moved &#" + "9" * 5000 + ";</p>",
     ],
 )
 @pytest.mark.parametrize("parser_fails", [False, True])
@@ -1158,3 +1159,15 @@ def test_a_copy_stored_before_keeps_the_fields_it_was_stored_with(stores):
     stores["copies"][key] = before  # as an earlier release stored it
     (again,) = _sync(stores, registry, deidentify=deid)
     assert again.changed == 0 and stores["copies"][key] == before
+
+
+@pytest.mark.parametrize("deid", [None, FakeDeidentifier()])
+def test_new_words_beside_the_same_html_form_are_a_change(stores, deid):
+    native = {"html": "<p>Hi</p>"}
+    registry = _one_message(native, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=deid)
+    (key,) = stores["copies"]
+    stores["copies"][key] = {**stores["copies"][key], "text": "", "native": native}
+    (result,) = _sync(stores, _one_message(native, text="Cancelled"), deidentify=deid)
+    assert result.changed == 1

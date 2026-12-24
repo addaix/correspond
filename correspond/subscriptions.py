@@ -1110,6 +1110,8 @@ def _words_of(html: str) -> str:
 
     from correspond.channels.mail import _html_text
 
+    # a character number longer than int() reads (its limit is 640 digits or more) raises
+    html = re.sub(r"&#[0-9]{640,};?", "\ufffd", html)
     try:
         words = _html_text(html)
     except Exception:
@@ -1234,7 +1236,8 @@ def _comparable(
     """``earlier`` as it would be stored now. A copy of an earlier release can have a blank
     text beside the HTML form that now gives the text: the same HTML is the same message."""
     html = ((earlier or {}).get("native") or {}).get("html")
-    if html and _is_blank(earlier.get("text")) and message.native.get("html") == html:
+    blank = _is_blank(message.text) and _is_blank((earlier or {}).get("text"))
+    if html and blank and message.native.get("html") == html:
         return {**earlier, "text": record.get("text")}
     return earlier
 
