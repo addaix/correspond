@@ -46,7 +46,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from correspond.channels._google import refusal
+from correspond.channels._google import RATE_WAIT_S, refusal
 from correspond.channels._oauth import OAuthClient
 from correspond.errors import (
     ChannelError,
@@ -125,7 +125,14 @@ def _failure(what: str, error: BaseException, channel: str) -> ChannelError:
             retryable=known.retryable,
             retry_after=known.retry_after,
         )
-    return ChannelError(f"{what}: {_reason(error, channel)}", kind=_error_kind(error))
+    kind = _error_kind(error)
+    limited = kind == "rate_limited"
+    return ChannelError(
+        f"{what}: {_reason(error, channel)}",
+        kind=kind,
+        retryable=limited,
+        retry_after=RATE_WAIT_S if limited else None,
+    )
 
 
 def _reason(error: BaseException, channel: str) -> str:

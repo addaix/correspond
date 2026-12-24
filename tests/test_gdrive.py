@@ -354,6 +354,7 @@ def test_a_download_needs_only_the_injected_drive(monkeypatch):
     "reason, kind, says",
     [
         ("userRateLimitExceeded", "rate_limited", "try again in a minute"),
+        ("downloadQuotaExceeded", "rate_limited", "tomorrow"),
         ("insufficientPermissions", "permission", "drive.readonly"),
         ("cannotDownloadFile", "permission", "refused by the owner"),
     ],
@@ -369,3 +370,13 @@ def test_a_403_is_a_rate_limit_only_when_google_says_so(reason, kind, says):
         correspond.read(f"gdrive:{FOLDER}", registry={"gdrive": GoogleDrive(drive=Refusing({}))})
     assert caught.value.kind == kind
     assert caught.value.retryable == (kind == "rate_limited")
+
+
+def test_a_429_without_a_reason_can_be_tried_again():
+    class Busy(FakeDrive):
+        def ListFile(self, params):
+            raise ApiError(429, "slow down")
+
+    with pytest.raises(ChannelError) as caught:
+        correspond.read(f"gdrive:{FOLDER}", registry={"gdrive": GoogleDrive(drive=Busy({}))})
+    assert (caught.value.kind, caught.value.retryable, caught.value.retry_after) == ("rate_limited", True, 60)
