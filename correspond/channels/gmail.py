@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
+from correspond.channels._google import RATE_WAIT_S, refusal
 from correspond.channels._http import classify, urllib_http
 from correspond.channels._oauth import OAuthClient, TokenSource
 from correspond.channels.mail import ADDRESS_RE, _csv, parse_message
@@ -93,6 +94,10 @@ TRUST_NOBODY = "none"
 #: Delivered ids are remembered this much longer than they can be listed again.
 MEMORY_MARGIN_S = 60
 HTTP_TIMEOUT_S = 60
+#: The waits, in turn, while Gmail says its quota per minute is used up; after the last, the error is raised.
+RATE_WAITS_S = (5.0, 20.0, 45.0)
+#: What one read or listen may wait in all: whoever asked, and whatever is polled next, waits too.
+MAX_WAIT_S = 180.0
 
 
 @dataclass(frozen=True)
@@ -243,10 +248,14 @@ class Gmail:
         run: Callable[..., Any] = subprocess.run,
         clock: Callable[[], float] = time.time,
         tokens: Any = None,
+        sleep: Callable[[float], Any] = time.sleep,
+        max_wait_s: float = MAX_WAIT_S,
     ):
+        """``max_wait_s``: how long one read or listen may wait, in all, for a quota per minute (0: not at all)."""
         self.name = name  # another name is an account: a second mailbox's settings
         self.http, self.run, self.clock = http, run, clock
-        self._tokens = tokens
+        self._tokens, self.sleep = tokens, sleep
+        self.max_wait_s = self._wait_left = max_wait_s
 
     # ----------------------------------------------------------------- plumbing
 
@@ -258,7 +267,20 @@ class Gmail:
         return self._tokens.access_token()
 
     def _get(self, path: str, query: Mapping[str, Any]) -> Mapping[str, Any]:
-        """One API read; a failure names the call, never the token or the search."""
+        """One API read, waiting out a quota per minute; a failure names the call, never the token or the search."""
+        for wait in RATE_WAITS_S:
+            try:
+                return self._get_once(path, query)
+            except ChannelError as error:
+                # A long read would lose every message it already has.
+                asked = error.retry_after or 0
+                if error.kind != "rate_limited" or asked > RATE_WAIT_S or wait > self._wait_left:
+                    raise
+            self._wait_left -= wait
+            self.sleep(wait)
+        return self._get_once(path, query)
+
+    def _get_once(self, path: str, query: Mapping[str, Any]) -> Mapping[str, Any]:
         what = path.partition("/")[0]
         response = self.http(
             "GET",
@@ -267,6 +289,15 @@ class Gmail:
             timeout=HTTP_TIMEOUT_S,
         )
         if response.status >= 400:
+            answer = response.json()
+            known = refusal(
+                answer.get("error") if isinstance(answer, Mapping) else None,
+                api="Gmail",
+                scope="gmail.readonly",
+                headers=response.headers,
+            )
+            if known is not None:
+                raise known
             raise classify(
                 response.status,
                 f"Gmail refused to read {what} ({response.status})",
@@ -420,6 +451,7 @@ class Gmail:
         limit: int | None = None,
     ) -> list[Message]:
         """The reference's messages, oldest first: the last ``limit`` (50 unless said)."""
+        self._wait_left = self.max_wait_s
         scope = _scope(ref.id)
         after = int(since.timestamp()) - 1 if since is not None else None
         wanted, kept = limit or DEFAULT_READ_LIMIT, []
@@ -437,6 +469,7 @@ class Gmail:
         self, ref: ConversationRef, *, cursor: str | None = None, limit: int | None = None
     ) -> Iterator[Event]:
         """Mail received since ``cursor``; a first poll looks back a day."""
+        self._wait_left = self.max_wait_s
         scope, now = _scope(ref.id), int(self.clock())
         at = _Cursor.decode(cursor) or _Cursor(now - LOOKBACK_S, now - LOOKBACK_S, {})
         start = at.start
