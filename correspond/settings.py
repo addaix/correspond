@@ -67,6 +67,21 @@ def config_path() -> Path:
     return _xdg_dir("XDG_CONFIG_HOME", ".config", "APPDATA") / APP_NAME / "config.toml"
 
 
+def readable_by_others(path: Path) -> bool:
+    """Whether another account of this machine can read the file ``path``: its mode lets the
+    group or everybody read it, and the folders above let them through. (Windows: not told.)"""
+    if os.name != "posix":
+        return False
+    try:
+        mode, *above = (p.stat().st_mode for p in (path, *path.absolute().parents))
+    except OSError:
+        return False
+    return any(
+        mode & 0o4 << who and all(m & 0o1 << who for m in above)
+        for who in (0, 3)  # everybody, the group
+    )
+
+
 def load_config(path: str | os.PathLike | None = None) -> dict:
     """The parsed config file, or ``{}`` when there is none. A broken file raises, naming it."""
     path = Path(path) if path is not None else config_path()

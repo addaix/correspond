@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import shutil
 import sys
 
@@ -183,3 +184,32 @@ def test_skipping_the_keychain_runs_nothing(monkeypatch):
     assert value("telegram", "token", keychain=False) is None
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", SECRET)
     assert value("telegram", "token", keychain=False) == SECRET
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows files have no POSIX mode bits")
+@pytest.mark.parametrize(
+    "file_mode, folder_mode, told",
+    [(0o644, 0o755, True), (0o640, 0o750, True), (0o600, 0o755, False),
+     (0o644, 0o700, False), (0o604, 0o750, False)],
+)  # fmt: skip
+def test_requirements_say_when_others_can_read_the_config_file(
+    tmp_path, monkeypatch, file_mode, folder_mode, told
+):
+    folder = tmp_path / "config"
+    folder.mkdir()
+    (folder / "config.toml").write_text("", encoding="utf-8")
+    monkeypatch.setenv("CORRESPOND_CONFIG", str(folder / "config.toml"))
+    (folder / "config.toml").chmod(file_mode)
+    folder.chmod(folder_mode)
+    above = {p: p.stat().st_mode for p in folder.parents}
+    real = os.stat
+
+    def open_above(path, *args, **kw):  # the temporary folder itself is private
+        found = real(path, *args, **kw)
+        if any(str(path) == str(p) for p in above):
+            return os.stat_result((found.st_mode | 0o011, *found[1:]))
+        return found
+
+    monkeypatch.setattr(os, "stat", open_above)
+    warnings = check_requirements("telegram")["warnings"]
+    assert any("chmod 600" in w for w in warnings) is told

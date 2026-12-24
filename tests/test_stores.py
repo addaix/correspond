@@ -94,3 +94,53 @@ def test_a_reader_holding_the_lock_takes_no_stamp(tmp_path):
     with stamps.issue(1) as stamp:
         pass
     assert stamp == 1
+
+
+@pytest.fixture
+def umask_022():
+    before = os.umask(0o022)
+    yield
+    os.umask(before)
+
+
+def _mode(path):
+    import stat
+
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
+def test_a_fresh_data_root_is_the_owners_only(tmp_path, umask_022):
+    from correspond.drafts import hash_key
+    from correspond.stores import json_store
+
+    json_store("example", data_dir=tmp_path / "share" / "one")
+    hash_key(data_dir=tmp_path / "share" / "two")
+    for root, kind in (("one", "example"), ("two", "keys")):
+        assert _mode(tmp_path / "share" / root) == 0o700
+        assert _mode(tmp_path / "share" / root / kind) == 0o700
+    assert _mode(tmp_path / "share") == 0o755  # not correspond's: left as it was made
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
+def test_an_open_data_root_is_tightened_on_first_use(tmp_path, umask_022):
+    from correspond.stores import json_store
+
+    root = tmp_path / "root"
+    root.mkdir()
+    assert _mode(root) == 0o755
+    store = json_store("example", data_dir=root)
+    assert _mode(root) == 0o700
+    store["k"] = {"v": 1}
+    assert store["k"] == {"v": 1}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows folders have no POSIX mode bits")
+def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
+    from correspond.stores import json_store
+
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "root").symlink_to(tmp_path / "elsewhere")
+    json_store("example", data_dir=tmp_path / "root")["k"] = 1
+    assert _mode(tmp_path / "elsewhere") == 0o755
+    assert (tmp_path / "elsewhere" / "example").is_dir()

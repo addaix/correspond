@@ -157,15 +157,21 @@ class QuotedKeys(MutableMapping):
 
 
 def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path:
-    """The folder for one kind of state, created owner-only, and tightened to owner-only if it was not.
+    """The folder for one kind of state: it and the data root above it are created owner-only,
+    and tightened to owner-only if they were not.
 
     A folder made by an older correspond kept the mode the umask gave it; the first use
     since takes the group's and others' access away. A folder another user owns is left
-    as it is, with a warning, and so is a symbolic link (and what it points to). Only the
-    kind's folder is tightened, not the data root above it. (Windows has no such modes:
-    nothing changes there.)
+    as it is, with a warning, and so is a symbolic link (and what it points to). (Windows
+    has no such modes: nothing changes there.)
     """
     folder = kind_dir(kind, data_dir=data_dir)
+    _owner_only(folder.parent)
+    return _owner_only(folder)
+
+
+def _owner_only(folder: Path) -> Path:
+    """``folder``, made with :data:`PRIVATE_DIR_MODE` or brought down to it (see :func:`private_dir`)."""
     folder.mkdir(mode=PRIVATE_DIR_MODE, parents=True, exist_ok=True)
     if os.name == "posix":
         info = os.lstat(folder)
@@ -180,7 +186,7 @@ def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path
             if reason is not None:
                 warnings.warn(
                     f"the state folder {folder} is open to others (mode {mode:o}) and was not made owner-only: {reason}",
-                    stacklevel=2,
+                    stacklevel=3,
                 )
     return folder
 

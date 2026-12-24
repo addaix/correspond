@@ -1294,6 +1294,11 @@ def check_requirements(
                 f"{setting.what} is not set: {_fix(channel, setting, config=config)}"
             )
 
+    config_file = _settings.config_path()
+    if config is None and _settings.readable_by_others(config_file):
+        warnings.append(
+            f"other accounts of this machine can read the config file: chmod 600 {config_file}"
+        )
     if entry.check:
         problems.extend(load_factory(entry.check)())
     if probe:

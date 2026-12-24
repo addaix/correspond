@@ -2054,6 +2054,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
     the run: a record hashed under one key matches nothing under another.
     """
     from correspond.settings import data_dir as root
+    from correspond.stores import private_dir
 
     path = root(data_dir).joinpath(*HASH_KEY_FILE)
 
@@ -2095,7 +2096,7 @@ def hash_key(*, data_dir: str | os.PathLike | None = None) -> bytes:
         if key is not None:
             return key
         empty = True
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_dir(HASH_KEY_FILE[0], data_dir=data_dir)
     aside = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
     fd = os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as handle:
