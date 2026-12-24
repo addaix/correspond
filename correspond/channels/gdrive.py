@@ -46,6 +46,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from correspond.channels._google import refusal
 from correspond.channels._oauth import OAuthClient
 from correspond.errors import (
     ChannelError,
@@ -112,6 +113,19 @@ def _error_kind(error: BaseException) -> str:
     except (TypeError, ValueError):
         return "unavailable"
     return _ERROR_KINDS.get(code, "unavailable")
+
+
+def _failure(what: str, error: BaseException, channel: str) -> ChannelError:
+    """The :class:`ChannelError` of a Drive API failure: a quota per minute is a rate limit, not a refusal."""
+    known = refusal(getattr(error, "error", None), api="Google Drive", scope="drive.readonly")
+    if known is not None:
+        return ChannelError(
+            f"{what}: {known}",
+            kind=known.kind,
+            retryable=known.retryable,
+            retry_after=known.retry_after,
+        )
+    return ChannelError(f"{what}: {_reason(error, channel)}", kind=_error_kind(error))
 
 
 def _reason(error: BaseException, channel: str) -> str:
@@ -348,9 +362,8 @@ class GoogleDrive:
         except ChannelError:
             raise
         except Exception as error:  # pydrive2's ApiRequestError and friends
-            raise ChannelError(
-                f"Google Drive could not list folder {folder_id}: {_reason(error, self.name)}",
-                kind=_error_kind(error),
+            raise _failure(
+                f"Google Drive could not list folder {folder_id}", error, self.name
             ) from None
 
     def _items(
@@ -400,9 +413,8 @@ class GoogleDrive:
         except ChannelError:
             raise
         except Exception as error:
-            raise ChannelError(
-                f"Google Drive could not download {file_id}: {_reason(error, self.name)}",
-                kind=_error_kind(error),
+            raise _failure(
+                f"Google Drive could not download {file_id}", error, self.name
             ) from None
 
     def _message(
@@ -489,9 +501,8 @@ class GoogleDrive:
             folder.FetchMetadata(fields="id,labels")
             trashed = (folder.get("labels") or {}).get("trashed")
         except Exception as error:
-            raise ChannelError(
-                f"Google Drive no longer shows the folder {folder_id}: {_reason(error, self.name)}",
-                kind=_error_kind(error),
+            raise _failure(
+                f"Google Drive could not show the folder {folder_id}", error, self.name
             ) from None
         if trashed:
             raise ChannelError(

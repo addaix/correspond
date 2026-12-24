@@ -12,7 +12,7 @@ from correspond import registry
 from correspond.auth import auth_main
 from correspond.channels._http import Response
 from correspond.channels.gdrive import GoogleDrive
-from correspond.channels.gmail import MAX_PAGES, Gmail
+from correspond.channels.gmail import MAX_PAGES, RATE_WAITS_S, Gmail
 from correspond.errors import ChannelError, InvalidRef, MissingRequirement, NotSupported
 
 NOW = 1_800_000_000
@@ -176,6 +176,73 @@ def test_a_refusal_names_no_token_and_no_search():
     with pytest.raises(ChannelError) as caught:
         gmail.read(gmail.parse_ref("?q=private"))
     assert "private" not in str(caught.value) and "example-access" not in str(caught.value)
+
+
+def refused(reason, message="Quota exceeded", status="PERMISSION_DENIED", code=403, headers=None):
+    """A refusal as Google sends it: the reason twice, in two spellings, and a message that names the project."""
+    error = {
+        "code": code,
+        "message": f"{message} for consumer 'project_number:123'.",
+        "errors": [{"message": message, "domain": "usageLimits", "reason": reason}],
+        "status": status,
+        "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "domain": "googleapis.com"}],
+    }
+    return Response(code, headers or {}, json.dumps({"error": error}).encode())
+
+
+def test_a_quota_per_minute_is_waited_out_and_nothing_read_is_lost(server):
+    for n in range(3):
+        server.add(f"m{n}", NOW - 10 - n)
+    waits, asked = [], []
+
+    def http(method, url, **kwargs):
+        asked.append(url)
+        return refused("rateLimitExceeded") if len(asked) in (3, 4) else server(method, url, **kwargs)
+
+    gmail = Gmail(http=http, clock=lambda: NOW, tokens=Token(), sleep=waits.append)
+    assert len(list(gmail.read(gmail.parse_ref("")))) == 3
+    assert waits == list(RATE_WAITS_S[:2])
+
+
+@pytest.mark.parametrize("reason", ["rateLimitExceeded", "userRateLimitExceeded", "RATE_LIMIT_EXCEEDED"])
+def test_a_quota_that_stays_used_up_is_a_rate_limit_and_not_a_permission(reason):
+    waits = []
+    gmail = Gmail(http=lambda *a, **k: refused(reason), tokens=Token(), sleep=waits.append)
+    with pytest.raises(ChannelError, match="rate-limiting") as caught:
+        gmail.read(gmail.parse_ref(""))
+    assert (caught.value.kind, caught.value.retryable, caught.value.retry_after) == ("rate_limited", True, 60)
+    assert waits == list(RATE_WAITS_S) and "123" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        refused("dailyLimitExceeded"),
+        refused("rateLimitExceeded", "Quota exceeded and limit 'Queries per day'"),
+        refused("rateLimitExceeded", code=429, headers={"retry-after": "900"}),
+    ],
+)
+def test_a_long_wait_is_reported_and_not_sat_through(answer):
+    gmail = Gmail(http=lambda *a, **k: answer, tokens=Token(), sleep=lambda s: pytest.fail("waited"))
+    with pytest.raises(ChannelError) as caught:
+        gmail.read(gmail.parse_ref(""))
+    assert caught.value.kind == "rate_limited" and caught.value.retry_after > 60
+
+
+@pytest.mark.parametrize(
+    "reason, says",
+    [
+        ("insufficientPermissions", "gmail.readonly"),
+        ("ACCESS_TOKEN_SCOPE_INSUFFICIENT", "gmail.readonly"),
+        ("accessNotConfigured", "not enabled"),
+        ("somethingElse", "refused"),
+    ],
+)
+def test_a_missing_permission_is_still_a_refusal_and_says_which(reason, says):
+    gmail = Gmail(http=lambda *a, **k: refused(reason), tokens=Token(), sleep=lambda s: pytest.fail("waited"))
+    with pytest.raises(ChannelError, match=says) as caught:
+        gmail.read(gmail.parse_ref(""))
+    assert caught.value.kind == "permission" and not caught.value.retryable
 
 
 # ---------------------------------------------------------------------- listening

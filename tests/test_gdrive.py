@@ -348,3 +348,24 @@ def test_a_download_needs_only_the_injected_drive(monkeypatch):
     monkeypatch.setitem(sys.modules, "pydrivedol", None)  # importing it would fail
     tuesday = next(m for m in _read(_drive()) if m.text == "export-tuesday.pdf")
     assert tuesday.attachments[0].content() == b"%PDF-1.7"
+
+
+@pytest.mark.parametrize(
+    "reason, kind, says",
+    [
+        ("userRateLimitExceeded", "rate_limited", "try again in a minute"),
+        ("insufficientPermissions", "permission", "drive.readonly"),
+        ("cannotDownloadFile", "permission", "refused by the owner"),
+    ],
+)
+def test_a_403_is_a_rate_limit_only_when_google_says_so(reason, kind, says):
+    class Refusing(FakeDrive):
+        def ListFile(self, params):
+            error = ApiError(403, "refused by the owner")
+            error.error["errors"] = [{"reason": reason}]
+            raise error
+
+    with pytest.raises(ChannelError, match=says) as caught:
+        correspond.read(f"gdrive:{FOLDER}", registry={"gdrive": GoogleDrive(drive=Refusing({}))})
+    assert caught.value.kind == kind
+    assert caught.value.retryable == (kind == "rate_limited")

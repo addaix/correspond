@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
+from correspond.channels._google import refusal
 from correspond.channels._http import classify, urllib_http
 from correspond.channels._oauth import OAuthClient, TokenSource
 from correspond.channels.mail import ADDRESS_RE, _csv, parse_message
@@ -93,6 +94,10 @@ TRUST_NOBODY = "none"
 #: Delivered ids are remembered this much longer than they can be listed again.
 MEMORY_MARGIN_S = 60
 HTTP_TIMEOUT_S = 60
+#: The waits, in turn, while Gmail says its quota per minute is used up; after the last, the error is raised.
+RATE_WAITS_S = (5.0, 20.0, 45.0)
+#: A longer wait asked for (a day's quota) is not sat through.
+MAX_RATE_WAIT_S = 60.0
 
 
 @dataclass(frozen=True)
@@ -243,10 +248,11 @@ class Gmail:
         run: Callable[..., Any] = subprocess.run,
         clock: Callable[[], float] = time.time,
         tokens: Any = None,
+        sleep: Callable[[float], Any] = time.sleep,
     ):
         self.name = name  # another name is an account: a second mailbox's settings
         self.http, self.run, self.clock = http, run, clock
-        self._tokens = tokens
+        self._tokens, self.sleep = tokens, sleep
 
     # ----------------------------------------------------------------- plumbing
 
@@ -258,7 +264,18 @@ class Gmail:
         return self._tokens.access_token()
 
     def _get(self, path: str, query: Mapping[str, Any]) -> Mapping[str, Any]:
-        """One API read; a failure names the call, never the token or the search."""
+        """One API read, waiting out a quota per minute; a failure names the call, never the token or the search."""
+        for wait in RATE_WAITS_S:
+            try:
+                return self._get_once(path, query)
+            except ChannelError as error:
+                # A long read would lose every message it already has.
+                if error.kind != "rate_limited" or (error.retry_after or 0) > MAX_RATE_WAIT_S:
+                    raise
+            self.sleep(wait)
+        return self._get_once(path, query)
+
+    def _get_once(self, path: str, query: Mapping[str, Any]) -> Mapping[str, Any]:
         what = path.partition("/")[0]
         response = self.http(
             "GET",
@@ -267,6 +284,15 @@ class Gmail:
             timeout=HTTP_TIMEOUT_S,
         )
         if response.status >= 400:
+            answer = response.json()
+            known = refusal(
+                answer.get("error") if isinstance(answer, Mapping) else None,
+                api="Gmail",
+                scope="gmail.readonly",
+                headers=response.headers,
+            )
+            if known is not None:
+                raise known
             raise classify(
                 response.status,
                 f"Gmail refused to read {what} ({response.status})",
