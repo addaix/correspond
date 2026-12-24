@@ -274,7 +274,11 @@ class Gmail:
             except ChannelError as error:
                 # A long read would lose every message it already has.
                 asked = error.retry_after or 0
-                if error.kind != "rate_limited" or asked > RATE_WAIT_S or wait > self._wait_left:
+                if (
+                    error.kind != "rate_limited"
+                    or asked > RATE_WAIT_S
+                    or wait > self._wait_left
+                ):
                     raise
             self._wait_left -= wait
             self.sleep(wait)

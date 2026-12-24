@@ -117,7 +117,9 @@ def _error_kind(error: BaseException) -> str:
 
 def _failure(what: str, error: BaseException, channel: str) -> ChannelError:
     """The :class:`ChannelError` of a Drive API failure: a quota per minute is a rate limit, not a refusal."""
-    known = refusal(getattr(error, "error", None), api="Google Drive", scope="drive.readonly")
+    known = refusal(
+        getattr(error, "error", None), api="Google Drive", scope="drive.readonly"
+    )
     if known is not None:
         return ChannelError(
             f"{what}: {known}",
