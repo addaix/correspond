@@ -2372,10 +2372,13 @@ class GitHub:
             )
         return MESSAGE_ID_KINDS[match["prefix"]], match["id"]
 
-    def _node_id(self, owner: str, repo: str, number: int | None, message_id: str) -> str:
+    def _check_post(
+        self, owner: str, repo: str, number: int | None, message_id: str
+    ) -> None:
+        """Refuse, without asking GitHub, a ``message_id`` that has no discussion post to change in ``#number``."""
         kind, ident = self._message_kind(message_id)
         if kind.endswith("-node"):
-            return ident
+            return
         if kind not in ("discussion", "discussioncomment"):
             raise ChannelError(
                 f"{message_id} is not a discussion message", kind="validation"
@@ -2385,11 +2388,17 @@ class GitHub:
                 f"name the discussion {message_id} belongs to: github:{owner}/{repo}#N",
                 kind="validation",
             )
+        if kind == "discussion" and int(ident) != number:
+            raise ChannelError(
+                f"{message_id} is not discussion #{number}", kind="validation"
+            )
+
+    def _node_id(self, owner: str, repo: str, number: int | None, message_id: str) -> str:
+        self._check_post(owner, repo, number, message_id)
+        kind, ident = self._message_kind(message_id)
+        if kind.endswith("-node"):
+            return ident
         if kind == "discussion":
-            if int(ident) != number:
-                raise ChannelError(
-                    f"{message_id} is not discussion #{number}", kind="validation"
-                )
             return self._discussion_id(owner, repo, number)
         _, comments = self._discussion(owner, repo, number)
         for comment in comments:
@@ -2416,6 +2425,8 @@ class GitHub:
             "issuecomment": f"repos/{owner}/{repo}/issues/comments/{ident}",
             "reviewcomment": f"repos/{owner}/{repo}/pulls/comments/{ident}",
         }.get(kind)
+        if not rest:  # the dry run too: it never plans what the real call refuses
+            self._check_post(owner, repo, number, message_id)
         mutation = (
             UPDATE_DISCUSSION
             if kind in ("discussion", "discussion-node")
@@ -2465,6 +2476,8 @@ class GitHub:
             "issuecomment": f"repos/{owner}/{repo}/issues/comments/{ident}/reactions",
             "reviewcomment": f"repos/{owner}/{repo}/pulls/comments/{ident}/reactions",
         }.get(kind)
+        if not rest:  # as in edit
+            self._check_post(owner, repo, number, message_id)
         plan = {
             "action": "react",
             "message": message_id,
