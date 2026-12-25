@@ -8,6 +8,8 @@ answers written inside the quote without ``>`` markers).
 import json
 import re
 
+import pytest
+
 from correspond import tools
 from correspond.authored import DEFAULT_MARKERS, Markers, authored, authored_thread
 
@@ -270,3 +272,17 @@ def test_debris_is_never_an_inline_answer():
         "Equal shares for the three of us, with a small pool kept back.",
         "You do, end to end.",
     )
+
+
+@pytest.mark.parametrize("path", ["absent.json", ".", "~nobody-has-this-name/thread.json"])
+def test_a_thread_file_that_cannot_be_read_is_an_answer_not_a_crash(tmp_path, monkeypatch, path):
+    monkeypatch.chdir(tmp_path)
+    result = tools.authored_thread(path)
+    assert (result["ok"], result["error_kind"]) == (False, "validation")
+    assert result["summary"].startswith(f"cannot read {path}: ")
+
+
+def test_a_thread_file_is_read_as_utf_8_whatever_the_machine_prefers(tmp_path):
+    path = tmp_path / "thread.json"
+    path.write_text('["Merci, à bientôt"]', encoding="utf-8")
+    assert "à bientôt" in tools.authored_thread(str(path))["text"]

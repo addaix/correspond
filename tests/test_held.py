@@ -1341,3 +1341,18 @@ def test_exit_3_and_4_from_a_real_command(tmp_path, config_file, world):
             [str(script)], "d1:" + "ab" * 16, "card", run=subprocess.run
         )
         assert done == {"approval": drafts.SETTLED if code == 3 else drafts.WAITS_OTHER_TEXT}
+
+
+def test_release_says_when_the_platform_failed_and_may_be_tried_again(monkeypatch):
+    def down(key):
+        raise ChannelError("down", kind="rate_limited", retryable=True, retry_after=5)
+
+    monkeypatch.setattr(drafts, "release", down)
+    result = tools.release("d1:" + "0" * 32)
+    assert (result["ok"], result["error_kind"]) == (False, "rate_limited")
+    assert (result["retryable"], result["retry_after"]) == (True, 5)
+
+
+def test_release_still_calls_a_bad_key_a_validation_failure():
+    result = tools.release("nonsense")
+    assert (result["ok"], result["error_kind"]) == (False, "validation")

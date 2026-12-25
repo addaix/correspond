@@ -2646,6 +2646,41 @@ def test_a_review_is_neither_edited_nor_reacted_to_yet():
         assert operation().error_kind == "validation"
 
 
+@pytest.mark.parametrize(
+    ("ref", "message_id", "why"),
+    [
+        (f"github:{REPO}#3", "pullrequestreview-80", "is not a discussion message"),
+        (f"github:{REPO}#3", "discussion-6", "is not discussion #3"),
+        (f"github:{REPO}", "discussioncomment-7", "name the discussion"),
+        (f"github:{REPO}", "discussion-6", "name the discussion"),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [True, False], ids=["dry run", "real"])
+def test_the_dry_run_refuses_a_message_the_real_call_refuses(ref, message_id, why, dry_run):
+    gh = ScriptedGh(WHOAMI)
+    registry = {"github": GitHub(run=gh)}
+    edited = correspond.edit(ref, message_id, "x", dry_run=dry_run, registry=registry)
+    reacted = correspond.react(ref, message_id, "eyes", dry_run=dry_run, registry=registry)
+    for result in (edited, reacted):
+        assert (result.ok, result.error_kind) == (False, "validation")
+        assert why in result.error
+
+
+@pytest.mark.parametrize(
+    ("ref", "message_id"),
+    [
+        (f"github:{REPO}#6", "discussion-6"),
+        (f"github:{REPO}#6", "discussioncomment-7"),
+        (f"github:{REPO}#3", "discussion_r5"),
+        (f"github:{REPO}#3", "issuecomment-7"),
+    ],
+)
+def test_the_dry_run_still_plans_a_message_that_can_be_changed(ref, message_id):
+    registry = {"github": GitHub(run=ScriptedGh(WHOAMI))}
+    assert correspond.edit(ref, message_id, "x", dry_run=True, registry=registry).ok
+    assert correspond.react(ref, message_id, "eyes", dry_run=True, registry=registry).ok
+
+
 def test_listening_to_a_pull_request_delivers_reviews_submitted_since_the_cursor():
     since = "2026-09-11T08:00:00Z"
     gh = ScriptedGh(
