@@ -28,6 +28,21 @@ from correspond.channels.mail import _html_text
         ("<!-- <p>no</p> -->words<!---->!<!-- a --!>", "words!"),
         ("<!--[if mso]><p>no</p><![endif]--><![if !mso]>words<![endif]>", "words"),
         ("<!doctype html><?xml version='1.0'?><html>words</html>", "words"),
+        ('<p style="a"">Hello Ada</p><p style="b"">There</p>', "Hello Ada\nThere"),
+        ("<img alt=Ada's src=x>one <img alt=Ada's src=x>two", "one two"),
+        ("<p class=x'>one</p '><p class=x'>two</p '>", "one\ntwo"),
+        ("<a title = '1 > 0'>one</a>", "one"),
+        ("<style><!-- p{} </style><p>one</p><!-- end --><p>two</p>", "one\ntwo"),
+        ('<script>var x = "<!--";</script><p>one</p><!-- end -->two', "onetwo"),
+        ('<img alt="<!--">one <!-- x -->two', "one two"),
+        ('<img alt="<style>">one <style>x</style>two', "one two"),
+        ("<!-- <style> -->one <style>x</style>two", "one two"),
+        ("<!--><p>one</p><!-- x -->", "one"),
+        ("<!---><p>one</p><!-- x -->", "one"),
+        ("<!-- a --!>one<!-- b -->", "one"),
+        ("<\u017ftyle>one</style>two", "<\u017ftyle>onetwo"),
+        ("<div>one</div><div>two</div>", "one\ntwo"),
+        ("<table><tr><td>a</td></tr><tr><td>b</td></tr></table>", "a\nb"),
         ("1 < 2 and 3 > 2", "1 < 2 and 3 > 2"),
         ("I <3 you", "I <3 you"),
         ("", ""),
@@ -51,8 +66,10 @@ def test_the_words_a_reader_sees(html, words):
         "words &#" + "9" * 5000 + ";",
         "words &#x" + "f" * 5000 + ";",
         "<style>a</style><style>words",
+        "words<a title='x><b>",
+        "<a title='x' words",
     ],
-    ids=str.split("style comment script tag quote section value number hexadecimal second"),
+    ids=str.split("style comment script tag quote section value number hexadecimal second cut last"),
 )
 def test_html_that_is_cut_off_or_odd_hides_no_words(html):
     assert "words" in _html_text(html)
@@ -64,6 +81,7 @@ def test_html_that_is_cut_off_or_odd_hides_no_words(html):
         "<a ", "<", "<!--", "<!-- --", "<style ", "<style>", "<script>", "</style", "</style ",
         '<a "', "<a '", "<a \"'", '<a ="', "<a b='", '<a "\' ', '"<a ', "&#", "&#1", "&", "&a",
         "\n", "<![", "<!--><style>", "<p", "</", "<?", '<a ">', "<a '\"<b \"'", " ", "-->",
+        '<a" ="', '<a ="<a =\'', "<!-- <style>", "<style ='", "= ", "<a =", '="<a ', "<a = ",
     ],  # fmt: skip
 )
 def test_the_time_grows_with_the_size_alone(piece):
@@ -71,4 +89,4 @@ def test_the_time_grows_with_the_size_alone(piece):
     start = time.process_time()
     _html_text(html)
     _html_text("<p>" + html + ">")
-    assert time.process_time() - start < 5  # seconds, where a second one takes minutes
+    assert time.process_time() - start < 5  # seconds

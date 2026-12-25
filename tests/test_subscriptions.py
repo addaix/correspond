@@ -1224,6 +1224,24 @@ def test_an_html_email_stored_before_with_its_markup_is_not_queued_again(stores)
     assert edited.changed == 1
 
 
+@pytest.mark.parametrize("words", ["Hi <b>all</b>", '<img src="logo.png">'], ids=["words", "an image"])
+def test_switching_the_deidentifier_off_queues_no_html_email_again(stores, words):
+    def registry(labels=(), body=f"<p>{words}</p>", text="" if "img" in words else "Hi all"):
+        return _one_message({"labels": list(labels)}, text=text, body=body, body_format="html")
+
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry())
+    subs.set_rule("all", "Everything.", stores=stores)
+    _sync(stores, registry(), deidentify=FakeDeidentifier())
+    (off,) = _sync(stores, registry(["new"]))
+    assert (off.changed, off.queued) == (0, 0)
+    (copy,) = stores["copies"].values()
+    assert (copy["body"], copy["body_format"]) == (f"<p>{words}</p>", "html")
+    (relabelled,) = _sync(stores, registry(["newer"]))
+    assert (relabelled.changed, relabelled.queued) == (0, 0)
+    (edited,) = _sync(stores, registry(body="<p>Bye</p>", text="Bye"))
+    assert edited.changed == 1
+
+
 @pytest.mark.parametrize(
     "html",
     [
@@ -1243,8 +1261,8 @@ def test_an_html_form_without_words_gives_no_text(stores, html):
 
 @pytest.mark.parametrize(
     "text",
-    ["\u034f", "\u034f \u200c\u034f", "\u0301\ufe0f", "\u3164\u2800"],
-    ids=["a joiner", "joiners", "marks", "fillers"],
+    ["\u034f", "\ufffc", "\u034f \u200c\u034f", "\u0301\ufe0f", "\u3164\u2800"],
+    ids=["a joiner", "an object", "joiners", "marks", "fillers"],
 )
 def test_a_plain_form_nobody_can_see_is_blank(stores, text):
     registry = _one_message({"html": "<p>The meeting moved</p>"}, text=text)

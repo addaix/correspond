@@ -1099,7 +1099,7 @@ def _text_slots(record: dict) -> list[tuple[Any, Any]]:
 
 
 #: Letters and a symbol that are drawn as nothing: the Hangul fillers and the empty Braille cell.
-_DRAWN_EMPTY = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+_DRAWN_EMPTY = frozenset("\u115f\u1160\u3164\uffa0\u2800\ufffc")
 
 
 def _is_blank(text: str | None) -> bool:
@@ -1120,13 +1120,12 @@ def _words_of(html: str) -> str:
     everything outside the tags counts: no message stops a sync."""
     from html import unescape
 
-    from correspond.channels.mail import _html_text
+    from correspond.channels.mail import _LONG_NUMBER_RE, _html_text
 
     try:
         return _html_text(html)
     except Exception:
-        # a character number longer than int() reads (its limit is 640 digits or more) raises
-        html = re.sub(r"&#[0-9]{640,}+;?", "\ufffd", html)
+        html = _LONG_NUMBER_RE.sub("\ufffd", html)
         return " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
 
 
@@ -1244,14 +1243,24 @@ def _same_content(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
     )
 
 
+def _body_words(record: Mapping[str, Any]) -> str | None:
+    """The body, as its words where it is HTML."""
+    body = record.get("body")
+    is_markup = record.get("body_format") == "html" and isinstance(body, str)
+    return _words_of(body) if is_markup else body
+
+
 def _comparable(
     earlier: Mapping[str, Any] | None, record: Mapping[str, Any], message: Any
 ) -> Mapping[str, Any] | None:
     """``earlier`` as it would be stored now. A copy of an earlier release can have a blank
     text beside the HTML form that now gives the text: the same HTML is the same message.
-    It can also have the markup of an HTML body where its words, the text, are kept now."""
-    if (earlier or {}).get("body_format") == "html" != record.get("body_format"):
-        earlier = {**earlier, "body": earlier.get("text")}
+    One of the two can have the markup of an HTML body where the other has its words."""
+    if earlier and (earlier.get("body_format") == "html") != (
+        record.get("body_format") == "html"
+    ):
+        if _body_words(earlier) == _body_words(record):
+            earlier = {**earlier, "body": record.get("body")}
     html = ((earlier or {}).get("native") or {}).get("html")
     blank = _is_blank(message.text) and _is_blank((earlier or {}).get("text"))
     if html and blank and message.native.get("html") == html:

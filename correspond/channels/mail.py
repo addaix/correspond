@@ -376,48 +376,60 @@ def _last(response: Any) -> str | None:
     return found.decode() if isinstance(found, bytes) else str(found)
 
 
-#: What no reader sees, as ``(opening, closing)``. One that is never closed hides nothing.
-_UNSEEN = tuple(
-    (re.compile(opening, re.I), re.compile(closing, re.I))
-    for opening, closing in (
-        (r"<!--", r"--!?>"),
-        (r"<style(?=[\s/>])[^<>]*+>", r"</style[^<>]*+>"),
-        (r"<script(?=[\s/>])[^<>]*+>", r"</script[^<>]*+>"),
-    )
-)
-#: A tag, a ``<`` or ``>`` in a quoted attribute included; else, where a quote is never closed, up to the next ``>``.
-_TAG_RE = re.compile(
-    r"""<(?=[a-z/!?])(?:[^<>"']++|"[^"]*+"|'[^']*+')*+>|<(?=[a-z/!?])[^<>]*+>""", re.I
-)
+#: What starts a comment (group 1), a style or a script (group 2), or any other tag.
+_OPENING_RE = re.compile(r"<(?:(!--)|(?=(style|script)[\s/>])|(?=[a-z/!?]))", re.I | re.A)
+#: The rest of a tag. A quote counts after ``=`` alone, as in ``alt=Ada's``: a ``>`` in a quoted value ends nothing.
+_TAG_REST_RE = re.compile(r"""(?:[^>=]++|=\s*+(?:"[^"]*+"|'[^']*+')?+)*+>""")
+#: The rest of a tag where a quote is never closed: up to the next ``>``.
+_CUT_TAG_REST_RE = re.compile(r"[^<>]*+>")
+#: What ends each thing no reader sees; ``<!-->`` and ``<!--->`` are whole comments.
+_EMPTY_COMMENT_RE = re.compile(r"-?>")
+_CLOSING_RES = {
+    "!--": re.compile(r"--!?>"),
+    "style": re.compile(r"</style[^<>]*+>", re.I | re.A),
+    "script": re.compile(r"</script[^<>]*+>", re.I | re.A),
+}
 #: The tags that start a line.
-_BREAK_RE = re.compile(r"<(?:br|p|div|li|tr|h[1-6])(?=[\s/>])", re.I)
+_BREAK_RE = re.compile(r"<(?:br|p|div|li|tr|h[1-6])(?=[\s/>])", re.I | re.A)
 #: A character number longer than ``int()`` reads (its limit is 640 digits or more).
 _LONG_NUMBER_RE = re.compile(r"&#[0-9]{640,}+;?")
 
 
 def _html_text(html: str) -> str:
     """The words of an HTML body, a block element starting a line. Never raises, and its time
-    grows with the size of ``html`` alone: whatever a sender wrote, on every Python version
-    (``html.parser`` gives neither).
+    grows with the size of ``html`` alone, whatever a sender wrote.
+
+    One pass from left to right, so a ``<!--`` in a script or a value starts no comment. What
+    is never closed (a comment, a style, a script) hides nothing: its contents are words.
 
     >>> _html_text("<style>p {}</style><p title='a > b'>Hello, <b>A</b>da &amp; all</p><p>1 < 2")
     'Hello, Ada & all\\n1 < 2'
     """
-    for opening, closing in _UNSEEN:
-        kept, at = [], 0
-        while (start := opening.search(html, at)) and (
-            end := closing.search(html, start.end())
-        ):
-            kept.append(html[at : start.start()])
-            at = end.end()
-        html = "".join([*kept, html[at:]])
     html = _LONG_NUMBER_RE.sub("\ufffd", html)
-    words, at = [], 0
-    for tag in _TAG_RE.finditer(html):
-        words.append(unescape(html[at : tag.start()]))
-        if _BREAK_RE.match(tag[0]):
-            words.append("\n")
-        at = tag.end()
+    words, at, look_from = [], 0, 0
+    never_closed, tag_rest = set(), _TAG_REST_RE  # each is looked for in vain only once
+    while opening := _OPENING_RE.search(html, look_from):
+        kind = opening[1] and "!--" or (opening[2] or "").lower()
+        if kind == "!--":
+            end = _EMPTY_COMMENT_RE.match(html, opening.end())
+        else:
+            end = tag_rest.match(html, opening.end())
+            if not end and tag_rest is _TAG_REST_RE:
+                tag_rest = _CUT_TAG_REST_RE
+                end = tag_rest.match(html, opening.end())
+        hides = kind == "!--" and not end or kind in ("style", "script") and end
+        if hides and kind not in never_closed:
+            after = end.end() if end else opening.end()
+            if closing := _CLOSING_RES[kind].search(html, after):
+                end = closing
+            else:
+                never_closed.add(kind)
+        look_from = end.end() if end else opening.end()
+        if end:
+            words.append(unescape(html[at : opening.start()]))
+            if _BREAK_RE.match(html, opening.start()):
+                words.append("\n")
+            at = look_from
     words.append(unescape(html[at:]))
     return re.sub(r"\n{3,}", "\n\n", "".join(words)).strip()
 
