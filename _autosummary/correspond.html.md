@@ -549,6 +549,10 @@ Bases: [`ChannelError`](correspond.errors.html.md#correspond.errors.ChannelError
 
 Something the channel needs is not here: a credential, a binary, an extra, an OS.
 
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+What is missing is missed before the platform is asked to write anything.
+
 ### *exception* correspond.NeedsApproval(reason, \*\*details)
 
 Bases: [`Stopped`](correspond.errors.html.md#correspond.errors.Stopped)
@@ -844,7 +848,8 @@ The messages by other people that answer a message correspond sent, each marked 
 
 `to` names the sent message: its message id (an email’s with its angle brackets), or
 the `rests_on` reference kept with the send (the newest send that matches; with no
-`to`, the newest send that went out, one that may not have is passed over). The
+`to`, the newest send that went out: one that may not have, and a file sent alone with
+[`upload()`](#correspond.upload), are passed over). The
 conversation may be the one asked or, for a new GitHub issue, the `#N` it became. A
 message is a reply when
 
@@ -958,7 +963,7 @@ Remove a channel from the registry.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None)
+### correspond.upload(ref, name, data, `*`, media_type='application/octet-stream', dry_run=False, source=None, native=None, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, rulebook=None, override=None, reason=None, sent_log=None)
 
 Send a file to a conversation.
 
@@ -976,6 +981,9 @@ check that must vet them should hold or refuse.
 
 The outbound rulebook runs before that check, as for [`send()`](#correspond.send): an upload carries no
 text (its name is not prose), so only the rules over attachments and a record apply.
+
+A real upload is recorded in `sent_log` as a send is ([`sent()`](#correspond.sent)), with `operation`
+`upload`.
 
 * **Return type:**
   [`SendResult`](correspond.model.html.md#correspond.model.SendResult)

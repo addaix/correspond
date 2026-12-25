@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=95c30746"></script>
+    <script src="../_static/documentation_options.js?v=31bb835f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.124" />
+  <meta name="docsearch:version" content="0.0.125" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1244,6 +1244,12 @@ raises, because <code class="docutils literal notranslate"><span class="pre">dom
 <p>Something the channel needs is not here: a credential, a binary, an extra, an OS.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="correspond.MissingRequirement.nothing_posted">
+<span class="sig-name descname"><span class="pre">nothing_posted</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#correspond.MissingRequirement.nothing_posted" title="Link to this definition">#</a></dt>
+<dd><p>What is missing is missed before the platform is asked to write anything.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -1644,7 +1650,8 @@ early <code class="docutils literal notranslate"><span class="pre">break</span><
 <dd><p>The messages by other people that answer a message correspond sent, each marked how it was found.</p>
 <p><code class="docutils literal notranslate"><span class="pre">to</span></code> names the sent message: its message id (an email’s with its angle brackets), or
 the <code class="docutils literal notranslate"><span class="pre">rests_on</span></code> reference kept with the send (the newest send that matches; with no
-<code class="docutils literal notranslate"><span class="pre">to</span></code>, the newest send that went out, one that may not have is passed over). The
+<code class="docutils literal notranslate"><span class="pre">to</span></code>, the newest send that went out: one that may not have, and a file sent alone with
+<a class="reference internal" href="#correspond.upload" title="correspond.upload"><code class="xref py py-func docutils literal notranslate"><span class="pre">upload()</span></code></a>, are passed over). The
 conversation may be the one asked or, for a new GitHub issue, the <code class="docutils literal notranslate"><span class="pre">#N</span></code> it became. A
 message is a reply when</p>
 <ol class="arabic simple">
@@ -1776,7 +1783,7 @@ as <code class="docutils literal notranslate"><span class="pre">sent</span></cod
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.upload">
-<span class="sig-prename descclassname"><span class="pre">correspond.</span></span><span class="sig-name descname"><span class="pre">upload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">media_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'application/octet-stream'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">native</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/ops.html#upload"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.upload" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.</span></span><span class="sig-name descname"><span class="pre">upload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ref</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">media_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'application/octet-stream'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">native</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_send</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_check</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idempotency_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/ops.html#upload"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.upload" title="Link to this definition">#</a></dt>
 <dd><p>Send a file to a conversation.</p>
 <p><code class="docutils literal notranslate"><span class="pre">native</span></code> carries the channel’s own options, the keys its <code class="docutils literal notranslate"><span class="pre">capabilities.draft_fields</span></code>
 list (Telegram: <code class="docutils literal notranslate"><span class="pre">{&quot;as_document&quot;:</span> <span class="pre">true}</span></code> sends an image as a file, not a photo).
@@ -1790,6 +1797,8 @@ check can hold a large, unknown or out-of-place file. It never sees the contents
 check that must vet them should hold or refuse.</p>
 <p>The outbound rulebook runs before that check, as for <a class="reference internal" href="#correspond.send" title="correspond.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">send()</span></code></a>: an upload carries no
 text (its name is not prose), so only the rules over attachments and a record apply.</p>
+<p>A real upload is recorded in <code class="docutils literal notranslate"><span class="pre">sent_log</span></code> as a send is (<a class="reference internal" href="#correspond.sent" title="correspond.sent"><code class="xref py py-func docutils literal notranslate"><span class="pre">sent()</span></code></a>), with <code class="docutils literal notranslate"><span class="pre">operation</span></code>
+<code class="docutils literal notranslate"><span class="pre">upload</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="correspond.model.html#correspond.model.SendResult" title="correspond.model.SendResult"><code class="xref py py-class docutils literal notranslate"><span class="pre">SendResult</span></code></a></span></p>
@@ -2022,7 +2031,10 @@ text (its name is not prose), so only the rules over attachments and a record ap
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.Message.to_dict"><code class="docutils literal notranslate"><span class="pre">Message.to_dict()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.MissingRequirement"><code class="docutils literal notranslate"><span class="pre">MissingRequirement</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.MissingRequirement"><code class="docutils literal notranslate"><span class="pre">MissingRequirement</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.MissingRequirement.nothing_posted"><code class="docutils literal notranslate"><span class="pre">MissingRequirement.nothing_posted</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.NeedsApproval"><code class="docutils literal notranslate"><span class="pre">NeedsApproval</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.NotSupported"><code class="docutils literal notranslate"><span class="pre">NotSupported</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.Reactor"><code class="docutils literal notranslate"><span class="pre">Reactor</span></code></a></li>

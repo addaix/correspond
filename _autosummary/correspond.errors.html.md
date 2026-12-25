@@ -113,6 +113,10 @@ Bases: [`ChannelError`](#correspond.errors.ChannelError)
 
 Something the channel needs is not here: a credential, a binary, an extra, an OS.
 
+#### nothing_posted *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+What is missing is missed before the platform is asked to write anything.
+
 ### *exception* correspond.errors.NeedsApproval(reason, \*\*details)
 
 Bases: [`Stopped`](#correspond.errors.Stopped)

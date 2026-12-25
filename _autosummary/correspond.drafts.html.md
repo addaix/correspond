@@ -189,12 +189,16 @@ record, and its send then requires a real `before_send` check.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.drafts.drafts(`*`, state=None, expects_reply=None, since=None, store=None, now=None)
+### correspond.drafts.drafts(`*`, state=None, expects_reply=None, since=None, unreadable=None, store=None, now=None)
 
 The records, oldest first, without their text: in one `state`, only those that do (or do not) `expects_reply`, changed since a time.
 
 Reads only. A `held` record past [`HELD_DAYS`](#correspond.drafts.HELD_DAYS) is listed with `held_expired`
 true ([`held_expired()`](#correspond.drafts.held_expired)); it is ended when a write is next kept or a release asked.
+
+A record that cannot be read (its file is cut off, or holds something else) raises
+`CorrespondError` naming it. Pass a list as `unreadable` to have the others
+listed instead: the names of the damaged ones are added to it, whatever the filters.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

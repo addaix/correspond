@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=95c30746"></script>
+    <script src="../../../_static/documentation_options.js?v=31bb835f"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.124" />
+  <meta name="docsearch:version" content="0.0.125" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -3109,10 +3109,13 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">MESSAGE_ID_KINDS</span><span class="p">[</span><span class="n">match</span><span class="p">[</span><span class="s2">"prefix"</span><span class="p">]],</span> <span class="n">match</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_node_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_post</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Refuse, without asking GitHub, a ``message_id`` that has no discussion post to change in ``#number``."""</span>
         <span class="n">kind</span><span class="p">,</span> <span class="n">ident</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message_kind</span><span class="p">(</span><span class="n">message_id</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"-node"</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">ident</span>
+            <span class="k">return</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"discussion"</span><span class="p">,</span> <span class="s2">"discussioncomment"</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message_id</span><span class="si">}</span><span class="s2"> is not a discussion message"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
@@ -3122,11 +3125,17 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"name the discussion </span><span class="si">{</span><span class="n">message_id</span><span class="si">}</span><span class="s2"> belongs to: github:</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">#N"</span><span class="p">,</span>
                 <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"discussion"</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">ident</span><span class="p">)</span> <span class="o">!=</span> <span class="n">number</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message_id</span><span class="si">}</span><span class="s2"> is not discussion #</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_node_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">number</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_post</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">message_id</span><span class="p">)</span>
+        <span class="n">kind</span><span class="p">,</span> <span class="n">ident</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_message_kind</span><span class="p">(</span><span class="n">message_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"-node"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">ident</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"discussion"</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">ident</span><span class="p">)</span> <span class="o">!=</span> <span class="n">number</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message_id</span><span class="si">}</span><span class="s2"> is not discussion #</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"validation"</span>
-                <span class="p">)</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discussion_id</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">)</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">comments</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_discussion</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">comment</span> <span class="ow">in</span> <span class="n">comments</span><span class="p">:</span>
@@ -3155,6 +3164,8 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"issuecomment"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/comments/</span><span class="si">{</span><span class="n">ident</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="s2">"reviewcomment"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/pulls/comments/</span><span class="si">{</span><span class="n">ident</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>  <span class="c1"># the dry run too: it never plans what the real call refuses</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_post</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">message_id</span><span class="p">)</span>
         <span class="n">mutation</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">UPDATE_DISCUSSION</span>
             <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"discussion"</span><span class="p">,</span> <span class="s2">"discussion-node"</span><span class="p">)</span>
@@ -3207,6 +3218,8 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"issuecomment"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/comments/</span><span class="si">{</span><span class="n">ident</span><span class="si">}</span><span class="s2">/reactions"</span><span class="p">,</span>
             <span class="s2">"reviewcomment"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/pulls/comments/</span><span class="si">{</span><span class="n">ident</span><span class="si">}</span><span class="s2">/reactions"</span><span class="p">,</span>
         <span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">rest</span><span class="p">:</span>  <span class="c1"># as in edit</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_post</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span><span class="p">,</span> <span class="n">message_id</span><span class="p">)</span>
         <span class="n">plan</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"react"</span><span class="p">,</span>
             <span class="s2">"message"</span><span class="p">:</span> <span class="n">message_id</span><span class="p">,</span>
