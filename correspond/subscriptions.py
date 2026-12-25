@@ -1098,31 +1098,42 @@ def _text_slots(record: dict) -> list[tuple[Any, Any]]:
     ]
 
 
+#: Letters and a symbol that are drawn as nothing: the Hangul fillers and the empty Braille cell.
+_DRAWN_EMPTY = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+
+
 def _is_blank(text: str | None) -> bool:
-    """Whether a reader sees nothing: white space and invisible characters alone."""
-    return not any(c.isprintable() and not c.isspace() for c in text or "")
+    """Whether a reader sees nothing: white space, invisible characters and combining marks alone."""
+    from unicodedata import category
+
+    return all(
+        c.isspace()
+        or not c.isprintable()
+        or c in _DRAWN_EMPTY
+        or category(c).startswith("M")
+        for c in text or ""
+    )
 
 
 def _words_of(html: str) -> str:
-    """The words of an HTML form. Some HTML makes the parser raise (it depends on the Python
-    version): then, and when it finds no words, everything outside the tags counts."""
+    """The words of an HTML form, ``""`` when it has none. Were its reader ever to raise,
+    everything outside the tags counts: no message stops a sync."""
     from html import unescape
 
     from correspond.channels.mail import _html_text
 
-    # a character number longer than int() reads (its limit is 640 digits or more) raises
-    html = re.sub(r"&#[0-9]{640,};?", "\ufffd", html)
     try:
-        words = _html_text(html)
+        return _html_text(html)
     except Exception:
-        words = ""
-    return words or " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
+        # a character number longer than int() reads (its limit is 640 digits or more) raises
+        html = re.sub(r"&#[0-9]{640,}+;?", "\ufffd", html)
+        return " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
 
 
 def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
     """De-identify the text of ``records`` in place, in one batch, and leave out ``native.html``,
     the second form of a message that has its text: where that text is blank, the words of
-    the HTML form are the text."""
+    the HTML form are the text. A body that is HTML is kept as its words, not its markup."""
     second_forms = [
         (record, record["native"])
         for record in records
@@ -1131,6 +1142,9 @@ def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> 
     for record, native in second_forms:
         if isinstance(native["html"], str) and _is_blank(record.get("text")):
             record["text"] = _words_of(native["html"])
+    for record in records:
+        if record.get("body_format") == "html" and isinstance(record.get("body"), str):
+            record.update(body=_words_of(record["body"]), body_format="plain")
     slots = [slot for record in records for slot in _text_slots(record)]
     if slots:
         texts = deidentify([holder[key] for holder, key in slots], learn=True)
@@ -1149,7 +1163,7 @@ DEIDENTIFIED_BY = "deidentified_by"
 
 
 def _deidentify_tag(deidentify: Callable[..., Any] | None) -> str:
-    """Names the de-identifier, so switching it on or changing it rewrites the copies it touches."""
+    """Names the de-identifier, so switching it on rewrites the copies kept in the original (:func:`_rewrite_copies`), and a message read again is written by the one in force."""
     if deidentify is None:
         return ""
     function = getattr(deidentify, "func", deidentify)
@@ -1234,7 +1248,10 @@ def _comparable(
     earlier: Mapping[str, Any] | None, record: Mapping[str, Any], message: Any
 ) -> Mapping[str, Any] | None:
     """``earlier`` as it would be stored now. A copy of an earlier release can have a blank
-    text beside the HTML form that now gives the text: the same HTML is the same message."""
+    text beside the HTML form that now gives the text: the same HTML is the same message.
+    It can also have the markup of an HTML body where its words, the text, are kept now."""
+    if (earlier or {}).get("body_format") == "html" != record.get("body_format"):
+        earlier = {**earlier, "body": earlier.get("text")}
     html = ((earlier or {}).get("native") or {}).get("html")
     blank = _is_blank(message.text) and _is_blank((earlier or {}).get("text"))
     if html and blank and message.native.get("html") == html:

@@ -66,7 +66,7 @@ from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from email.utils import formatdate, getaddresses, make_msgid, parsedate_to_datetime
-from html.parser import HTMLParser
+from html import unescape
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -376,34 +376,50 @@ def _last(response: Any) -> str | None:
     return found.decode() if isinstance(found, bytes) else str(found)
 
 
-class _TextOnly(HTMLParser):
-    _BREAKS = {"br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6"}
-
-    def __init__(self):
-        super().__init__()
-        self.parts: list[str] = []
-        self._hidden = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._hidden += 1
-        elif tag in self._BREAKS:
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._hidden:
-            self._hidden -= 1
-
-    def handle_data(self, data):
-        if not self._hidden:
-            self.parts.append(data)
+#: What no reader sees, as ``(opening, closing)``. One that is never closed hides nothing.
+_UNSEEN = tuple(
+    (re.compile(opening, re.I), re.compile(closing, re.I))
+    for opening, closing in (
+        (r"<!--", r"--!?>"),
+        (r"<style(?=[\s/>])[^<>]*+>", r"</style[^<>]*+>"),
+        (r"<script(?=[\s/>])[^<>]*+>", r"</script[^<>]*+>"),
+    )
+)
+#: A tag, a ``<`` or ``>`` in a quoted attribute included; else, where a quote is never closed, up to the next ``>``.
+_TAG_RE = re.compile(
+    r"""<(?=[a-z/!?])(?:[^<>"']++|"[^"]*+"|'[^']*+')*+>|<(?=[a-z/!?])[^<>]*+>""", re.I
+)
+#: The tags that start a line.
+_BREAK_RE = re.compile(r"<(?:br|p|div|li|tr|h[1-6])(?=[\s/>])", re.I)
+#: A character number longer than ``int()`` reads (its limit is 640 digits or more).
+_LONG_NUMBER_RE = re.compile(r"&#[0-9]{640,}+;?")
 
 
 def _html_text(html: str) -> str:
-    parser = _TextOnly()
-    parser.feed(html)
-    parser.close()
-    return re.sub(r"\n{3,}", "\n\n", "".join(parser.parts)).strip()
+    """The words of an HTML body, a block element starting a line. Never raises, and its time
+    grows with the size of ``html`` alone: whatever a sender wrote, on every Python version
+    (``html.parser`` gives neither).
+
+    >>> _html_text("<style>p {}</style><p title='a > b'>Hello, <b>A</b>da &amp; all</p><p>1 < 2")
+    'Hello, Ada & all\\n1 < 2'
+    """
+    for opening, closing in _UNSEEN:
+        kept, at = [], 0
+        while (start := opening.search(html, at)) and (
+            end := closing.search(html, start.end())
+        ):
+            kept.append(html[at : start.start()])
+            at = end.end()
+        html = "".join([*kept, html[at:]])
+    html = _LONG_NUMBER_RE.sub("\ufffd", html)
+    words, at = [], 0
+    for tag in _TAG_RE.finditer(html):
+        words.append(unescape(html[at : tag.start()]))
+        if _BREAK_RE.match(tag[0]):
+            words.append("\n")
+        at = tag.end()
+    words.append(unescape(html[at:]))
+    return re.sub(r"\n{3,}", "\n\n", "".join(words)).strip()
 
 
 def _from_addresses(raw: bytes) -> list[str]:

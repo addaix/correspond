@@ -1074,6 +1074,7 @@ def test_the_words_of_the_html_form_are_the_text_when_there_is_no_other(stores, 
         "<style>The meeting moved",
         "<p>The meeting moved &#" + "9" * 5000 + ";</p>",
     ],
+    ids=["an open style", "a marked section", "only an open style", "a long number"],
 )
 @pytest.mark.parametrize("parser_fails", [False, True])
 def test_no_html_form_stops_a_sync_or_loses_its_words(
@@ -1171,3 +1172,90 @@ def test_new_words_beside_the_same_html_form_are_a_change(stores, deid):
     stores["copies"][key] = {**stores["copies"][key], "text": "", "native": native}
     (result,) = _sync(stores, _one_message(native, text="Cancelled"), deidentify=deid)
     assert result.changed == 1
+
+
+def test_an_html_email_is_kept_as_its_words_when_deidentified(stores):
+    html = "<style>p{}</style><p>Hi A<b>d</b>a</p>"
+    registry = _one_message({}, text="Hi Ada", body=html, body_format="html")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry, deidentify=deid)
+    copy, item = _stored(stores)
+    for record in (copy, item["message"]):
+        assert record["text"] == record["body"] == "Hi ##NAME_1##"
+        assert record["body_format"] == "plain"
+    (again,) = _sync(stores, registry, deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+
+
+def test_an_html_email_is_kept_as_it_is_without_a_deidentifier(stores):
+    html = "<p>Hi Ada</p>"
+    registry = _one_message({}, text="Hi Ada", body=html, body_format="html")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry)
+    (copy,) = stores["copies"].values()
+    assert (copy["body"], copy["body_format"]) == (html, "html")
+    _sync(stores, registry, deidentify=FakeDeidentifier())  # switched on: rewritten
+    (copy,) = stores["copies"].values()
+    assert (copy["body"], copy["body_format"]) == ("Hi ##NAME_1##", "plain")
+
+
+def test_an_html_email_stored_before_with_its_markup_is_not_queued_again(stores):
+    def registry(words, labels):
+        return _one_message(
+            {"labels": labels}, text=words, body=f"<p>{words}</p>", body_format="html"
+        )
+
+    subs.subscribe(
+        "fake:example/demo", name="demo", stores=stores, registry=registry("Hi Ada", [])
+    )
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry("Hi Ada", []), deidentify=deid)
+    (key,) = stores["copies"]
+    old = {"body": "<p>Hi ##NAME_1##</p>", "body_format": "html"}
+    stores["copies"][key] = {**stores["copies"][key], **old}  # as an earlier release
+    (again,) = _sync(stores, registry("Hi Ada", ["new"]), deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+    assert stores["copies"][key]["body"] == "Hi ##NAME_1##"
+    stores["copies"][key] = {**stores["copies"][key], **old}
+    (edited,) = _sync(stores, registry("Bye Ada", []), deidentify=deid)
+    assert edited.changed == 1
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<style>p { color: red }</style>",
+        "<!-- a note --><p></p>",
+        '<img src="https://example.org/logo.png">',
+    ],
+    ids=["a style", "a comment", "an image"],
+)
+def test_an_html_form_without_words_gives_no_text(stores, html):
+    registry = _one_message({"html": html}, text="")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=FakeDeidentifier())
+    (copy,) = stores["copies"].values()
+    assert copy["text"] == "" and "html" not in copy["native"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["\u034f", "\u034f \u200c\u034f", "\u0301\ufe0f", "\u3164\u2800"],
+    ids=["a joiner", "joiners", "marks", "fillers"],
+)
+def test_a_plain_form_nobody_can_see_is_blank(stores, text):
+    registry = _one_message({"html": "<p>The meeting moved</p>"}, text=text)
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert _stored(stores)[0]["text"] == "The meeting moved"
+
+
+@pytest.mark.parametrize("text", ["e\u0301", "\u2764\ufe0f", "\u0928\u093f", "."])
+def test_a_plain_form_with_one_visible_character_is_the_text(stores, text):
+    registry = _one_message({"html": "<p>The meeting moved</p>"}, text=text)
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry)
+    _sync(stores, registry, deidentify=FakeDeidentifier())
+    assert _stored(stores)[0]["text"] == text
