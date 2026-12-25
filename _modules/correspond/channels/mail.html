@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../../_static/documentation_options.js?v=31bb835f"></script>
+    <script src="../../../_static/documentation_options.js?v=06430935"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.125" />
+  <meta name="docsearch:version" content="0.0.126" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -780,7 +780,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">email.message</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmailMessage</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">email.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesParser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">formatdate</span><span class="p">,</span> <span class="n">getaddresses</span><span class="p">,</span> <span class="n">make_msgid</span><span class="p">,</span> <span class="n">parsedate_to_datetime</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">unescape</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span><span class="p">,</span> <span class="n">unquote</span>
 
@@ -1090,34 +1090,73 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">_TextOnly</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
-    <span class="n">_BREAKS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"br"</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">,</span> <span class="s2">"div"</span><span class="p">,</span> <span class="s2">"li"</span><span class="p">,</span> <span class="s2">"tr"</span><span class="p">,</span> <span class="s2">"h1"</span><span class="p">,</span> <span class="s2">"h2"</span><span class="p">,</span> <span class="s2">"h3"</span><span class="p">,</span> <span class="s2">"h4"</span><span class="p">,</span> <span class="s2">"h5"</span><span class="p">,</span> <span class="s2">"h6"</span><span class="p">}</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_hidden</span> <span class="o">=</span> <span class="mi">0</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"style"</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_hidden</span> <span class="o">+=</span> <span class="mi">1</span>
-        <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_BREAKS</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">tag</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"script"</span><span class="p">,</span> <span class="s2">"style"</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hidden</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_hidden</span> <span class="o">-=</span> <span class="mi">1</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">handle_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hidden</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+<span class="c1">#: What starts a comment (group 1), a style or a script (group 2), or any other tag.</span>
+<span class="n">_OPENING_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;(?:(!--)|(?=(style|script)[\s/&gt;])|(?=[a-z/!?]))"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">A</span><span class="p">)</span>
+<span class="c1">#: The rest of a tag, read as a browser does: a ``&gt;`` ends nothing in a quoted value, and a</span>
+<span class="c1">#: quote counts only where a value starts (not in ``alt=Ada's``, ``href=x?q="a`` or ``&lt;!a="&gt;``).</span>
+<span class="n">_TAG_REST_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    [!?] [^&gt;]*+ &gt;                       # a declaration: no quotes</span>
+<span class="sd">    | /?+ [^\s/&gt;]*+                     # the name of the tag, then</span>
+<span class="sd">    (?: [\s/]++</span>
+<span class="sd">      | [^\s/&gt;] [^\s/&gt;=]*+              # the name of an attribute, which may have</span>
+<span class="sd">        (?: \s*+ = \s*+ (?: "[^"]*+" | '[^']*+' | [^\s&gt;"'] [^\s&gt;]*+ )?+ )?+  # a value</span>
+<span class="sd">    )*+ &gt;</span>
+<span class="sd">    """</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">A</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">X</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="c1">#: The rest of a tag where a quote is never closed: up to the next ``&gt;``.</span>
+<span class="n">_CUT_TAG_REST_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^&lt;&gt;]*+&gt;"</span><span class="p">)</span>
+<span class="c1">#: What ends each thing no reader sees; ``&lt;!--&gt;`` and ``&lt;!---&gt;`` are whole comments.</span>
+<span class="n">_EMPTY_COMMENT_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-?&gt;"</span><span class="p">)</span>
+<span class="n">_CLOSING_RES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"!--"</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"--!?&gt;"</span><span class="p">),</span>
+    <span class="s2">"style"</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;/style[^&lt;&gt;]*+&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">A</span><span class="p">),</span>
+    <span class="s2">"script"</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;/script[^&lt;&gt;]*+&gt;"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">A</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="c1">#: The tags that start a line.</span>
+<span class="n">_BREAK_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;(?:br|p|div|li|tr|h[1-6])(?=[\s/&gt;])"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">A</span><span class="p">)</span>
+<span class="c1">#: A character number longer than ``int()`` reads (its limit is 640 digits or more).</span>
+<span class="n">_LONG_NUMBER_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&amp;#[0-9]{640,}+;?"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_html_text</span><span class="p">(</span><span class="n">html</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="n">parser</span> <span class="o">=</span> <span class="n">_TextOnly</span><span class="p">()</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n{3,}"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parts</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="w">    </span><span class="sd">"""The words of an HTML body, a block element starting a line. Never raises, and its time</span>
+<span class="sd">    grows with the size of ``html`` alone, whatever a sender wrote.</span>
+
+<span class="sd">    One pass from left to right, so a ``&lt;!--`` in a script or a value starts no comment. What</span>
+<span class="sd">    is never closed (a comment, a style, a script) hides nothing: its contents are words.</span>
+
+<span class="sd">    &gt;&gt;&gt; _html_text("&lt;style&gt;p {}&lt;/style&gt;&lt;p title='a &gt; b'&gt;Hello, &lt;b&gt;A&lt;/b&gt;da &amp;amp; all&lt;/p&gt;&lt;p&gt;1 &lt; 2")</span>
+<span class="sd">    'Hello, Ada &amp; all\\n1 &lt; 2'</span>
+<span class="sd">    """</span>
+    <span class="n">html</span> <span class="o">=</span> <span class="n">_LONG_NUMBER_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">html</span><span class="p">)</span>
+    <span class="n">words</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">look_from</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="n">never_closed</span><span class="p">,</span> <span class="n">tag_rest</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="n">_TAG_REST_RE</span>  <span class="c1"># each is looked for in vain only once</span>
+    <span class="k">while</span> <span class="n">opening</span> <span class="o">:=</span> <span class="n">_OPENING_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">look_from</span><span class="p">):</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="n">opening</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">and</span> <span class="s2">"!--"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">opening</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"!--"</span><span class="p">:</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">_EMPTY_COMMENT_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">opening</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">tag_rest</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">opening</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">end</span> <span class="ow">and</span> <span class="n">tag_rest</span> <span class="ow">is</span> <span class="n">_TAG_REST_RE</span><span class="p">:</span>
+                <span class="n">tag_rest</span> <span class="o">=</span> <span class="n">_CUT_TAG_REST_RE</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="n">tag_rest</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">opening</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+        <span class="n">hides</span> <span class="o">=</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"!--"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">end</span> <span class="ow">or</span> <span class="n">kind</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">"script"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">end</span>
+        <span class="k">if</span> <span class="n">hides</span> <span class="ow">and</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">never_closed</span><span class="p">:</span>
+            <span class="n">after</span> <span class="o">=</span> <span class="n">end</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="k">if</span> <span class="n">end</span> <span class="k">else</span> <span class="n">opening</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">closing</span> <span class="o">:=</span> <span class="n">_CLOSING_RES</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
+                <span class="n">end</span> <span class="o">=</span> <span class="n">closing</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">never_closed</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span>
+        <span class="n">look_from</span> <span class="o">=</span> <span class="n">end</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="k">if</span> <span class="n">end</span> <span class="k">else</span> <span class="n">opening</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">end</span><span class="p">:</span>
+            <span class="n">words</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">unescape</span><span class="p">(</span><span class="n">html</span><span class="p">[</span><span class="n">at</span> <span class="p">:</span> <span class="n">opening</span><span class="o">.</span><span class="n">start</span><span class="p">()]))</span>
+            <span class="k">if</span> <span class="n">_BREAK_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">opening</span><span class="o">.</span><span class="n">start</span><span class="p">()):</span>
+                <span class="n">words</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">look_from</span>
+    <span class="n">words</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">unescape</span><span class="p">(</span><span class="n">html</span><span class="p">[</span><span class="n">at</span><span class="p">:]))</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n{3,}"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">words</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_from_addresses</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

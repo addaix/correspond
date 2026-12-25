@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=31bb835f"></script>
+    <script src="../../_static/documentation_options.js?v=06430935"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.125" />
+  <meta name="docsearch:version" content="0.0.126" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1884,31 +1884,41 @@ window.runMermaid = runMermaid;</script>
     <span class="p">]</span>
 
 
+<span class="c1">#: Letters and a symbol that are drawn as nothing: the Hangul fillers and the empty Braille cell.</span>
+<span class="n">_DRAWN_EMPTY</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"</span><span class="se">\u115f\u1160\u3164\uffa0\u2800\ufffc</span><span class="s2">"</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_blank</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Whether a reader sees nothing: white space and invisible characters alone."""</span>
-    <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isprintable</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">isspace</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""Whether a reader sees nothing: white space, invisible characters and combining marks alone."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">unicodedata</span><span class="w"> </span><span class="kn">import</span> <span class="n">category</span>
+
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="n">c</span><span class="o">.</span><span class="n">isspace</span><span class="p">()</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">isprintable</span><span class="p">()</span>
+        <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">_DRAWN_EMPTY</span>
+        <span class="ow">or</span> <span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_words_of</span><span class="p">(</span><span class="n">html</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The words of an HTML form. Some HTML makes the parser raise (it depends on the Python</span>
-<span class="sd">    version): then, and when it finds no words, everything outside the tags counts."""</span>
+<span class="w">    </span><span class="sd">"""The words of an HTML form, ``""`` when it has none. Were its reader ever to raise,</span>
+<span class="sd">    everything outside the tags counts: no message stops a sync."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">unescape</span>
 
-    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.mail</span><span class="w"> </span><span class="kn">import</span> <span class="n">_html_text</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.mail</span><span class="w"> </span><span class="kn">import</span> <span class="n">_LONG_NUMBER_RE</span><span class="p">,</span> <span class="n">_html_text</span>
 
-    <span class="c1"># a character number longer than int() reads (its limit is 640 digits or more) raises</span>
-    <span class="n">html</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&amp;#[0-9]{640,};?"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">html</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">words</span> <span class="o">=</span> <span class="n">_html_text</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_html_text</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="n">words</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="k">return</span> <span class="n">words</span> <span class="ow">or</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unescape</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;[^&lt;&gt;]*&gt;"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">html</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">_LONG_NUMBER_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">html</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unescape</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;[^&lt;&gt;]*&gt;"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">html</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deidentified</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""De-identify the text of ``records`` in place, in one batch, and leave out ``native.html``,</span>
 <span class="sd">    the second form of a message that has its text: where that text is blank, the words of</span>
-<span class="sd">    the HTML form are the text."""</span>
+<span class="sd">    the HTML form are the text. A body that is HTML is kept as its words, not its markup."""</span>
     <span class="n">second_forms</span> <span class="o">=</span> <span class="p">[</span>
         <span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"native"</span><span class="p">])</span>
         <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span>
@@ -1917,6 +1927,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">record</span><span class="p">,</span> <span class="n">native</span> <span class="ow">in</span> <span class="n">second_forms</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">native</span><span class="p">[</span><span class="s2">"html"</span><span class="p">],</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_blank</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)):</span>
             <span class="n">record</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_words_of</span><span class="p">(</span><span class="n">native</span><span class="p">[</span><span class="s2">"html"</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">body</span><span class="o">=</span><span class="n">_words_of</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]),</span> <span class="n">body_format</span><span class="o">=</span><span class="s2">"plain"</span><span class="p">)</span>
     <span class="n">slots</span> <span class="o">=</span> <span class="p">[</span><span class="n">slot</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">_text_slots</span><span class="p">(</span><span class="n">record</span><span class="p">)]</span>
     <span class="k">if</span> <span class="n">slots</span><span class="p">:</span>
         <span class="n">texts</span> <span class="o">=</span> <span class="n">deidentify</span><span class="p">([</span><span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">holder</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">slots</span><span class="p">],</span> <span class="n">learn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -1935,7 +1948,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deidentify_tag</span><span class="p">(</span><span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Names the de-identifier, so switching it on or changing it rewrites the copies it touches."""</span>
+<span class="w">    </span><span class="sd">"""Names the de-identifier, so switching it on rewrites the copies kept in the original (:func:`_rewrite_copies`), and a message read again is written by the one in force."""</span>
     <span class="k">if</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">""</span>
     <span class="n">function</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">deidentify</span><span class="p">,</span> <span class="s2">"func"</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">)</span>
@@ -2016,11 +2029,30 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_body_words</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The body, as its words where it is HTML."""</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span>
+    <span class="n">is_markup</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_words_of</span><span class="p">(</span><span class="n">body</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_markup</span> <span class="k">else</span> <span class="n">body</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_comparable</span><span class="p">(</span>
     <span class="n">earlier</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">message</span><span class="p">:</span> <span class="n">Any</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``earlier`` as it would be stored now. A copy of an earlier release can have a blank</span>
-<span class="sd">    text beside the HTML form that now gives the text: the same HTML is the same message."""</span>
+<span class="sd">    text beside the HTML form that now gives the text: the same HTML is the same message.</span>
+<span class="sd">    One of the two can have the markup of an HTML body where the other has its words."""</span>
+    <span class="k">if</span> <span class="n">earlier</span> <span class="ow">and</span> <span class="p">(</span><span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span>
+    <span class="p">):</span>
+        <span class="c1"># an earlier release de-identified the markup, where a tag can split a name</span>
+        <span class="n">same_text</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span>
+            <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">DEIDENTIFIED_BY</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">earlier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="o">==</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">same_text</span> <span class="ow">or</span> <span class="n">_body_words</span><span class="p">(</span><span class="n">earlier</span><span class="p">)</span> <span class="o">==</span> <span class="n">_body_words</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
+            <span class="n">earlier</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">earlier</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)}</span>
     <span class="n">html</span> <span class="o">=</span> <span class="p">((</span><span class="n">earlier</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"native"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>
     <span class="n">blank</span> <span class="o">=</span> <span class="n">_is_blank</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_blank</span><span class="p">((</span><span class="n">earlier</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">html</span> <span class="ow">and</span> <span class="n">blank</span> <span class="ow">and</span> <span class="n">message</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span> <span class="o">==</span> <span class="n">html</span><span class="p">:</span>
