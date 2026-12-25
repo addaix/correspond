@@ -618,11 +618,32 @@ def get(draft_id: str, *, store: Mapping[str, Any] | None = None) -> dict:
     return _shown(records[draft_id])
 
 
+def _listable(record: Any) -> str | None:
+    """Why ``record`` cannot be listed (not a record, or a field the listing needs is damaged), else None."""
+    if not isinstance(record, Mapping):
+        return "not a record"
+    if missing := [k for k in ("id", "ref") if not isinstance(record.get(k), str)]:
+        return f"no {' and no '.join(missing)}"
+    held = record.get("held") or {}
+    if not isinstance(held, Mapping):
+        return "its held part is not a record"
+    times = {k: record.get(k) for k in ("created_at", "state_at")}
+    for name, value in {**times, "held at": held.get("at")}.items():
+        try:
+            parse_time(value)
+        except CorrespondError as error:
+            return f"{name}: {error}"
+        if value and not isinstance(value, str):
+            return f"{name}: {value!r} is not a time"
+    return None
+
+
 def drafts(
     *,
     state: str | None = None,
     expects_reply: bool | None = None,
     since: str | datetime | None = None,
+    unreadable: list[str] | None = None,
     store: Mapping[str, Any] | None = None,
     now: datetime | None = None,
 ) -> list[dict]:
@@ -630,6 +651,10 @@ def drafts(
 
     Reads only. A ``held`` record past :data:`HELD_DAYS` is listed with ``held_expired``
     true (:func:`held_expired`); it is ended when a write is next kept or a release asked.
+
+    A record that cannot be read (its file is cut off, or holds something else) raises
+    :class:`CorrespondError` naming it. Pass a list as ``unreadable`` to have the others
+    listed instead: the names of the damaged ones are added to it, whatever the filters.
     """
     if state is not None and state not in DRAFT_STATES:
         raise ValueError(f"state is one of {', '.join(DRAFT_STATES)}, not {state!r}")
@@ -638,7 +663,18 @@ def drafts(
     current = _now(now)
     found = []
     for key in sorted(records):
-        record = records[key]
+        try:
+            record = records[key]
+            problem = _listable(record)
+        except KeyError:  # deleted since the folder was listed
+            continue
+        except Exception as error:  # noqa: BLE001 - one bad record never hides the others
+            problem = f"{type(error).__name__}: {error}"
+        if problem:
+            if unreadable is None:
+                raise CorrespondError(f"draft record {key!r} cannot be read: {problem}")
+            unreadable.append(str(key))
+            continue
         if state is not None and record.get("state") != state:
             continue
         if (

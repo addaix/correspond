@@ -1026,7 +1026,7 @@ def _draft_line(record: dict) -> str:
         state = "held (expired)"
     return (
         f"{record['id']} {state:<9} {record['ref']}"
-        f"{' · ' + record['subject'] if record.get('subject') else ''}"
+        f"{' · ' + str(record['subject']) if record.get('subject') else ''}"
         f"{' · send by ' + str(record['send_by']) if record.get('send_by') else ''}{flags}"
     )
 
@@ -1087,20 +1087,25 @@ def draft(
 def drafts(
     *, state: str | None = None, expects_reply: bool = False, since: str | None = None
 ) -> dict:
-    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only: a held write past 7 days is listed as held (expired); it ends when a write is next kept or a release is asked."""
+    """The outbound records, oldest first, without their text: `state` is drafted, ready, sent, stale, abandoned, failed or held (a write the before_send check held for the operator's approval, with its age); `expects_reply` keeps those that expect a reply (`drafts --state sent --expects-reply` is what awaits an answer); `since` (ISO time or an age such as 7d) keeps those changed since. Reads only: a held write past 7 days is listed as held (expired); it ends when a write is next kept or a release is asked. A record whose file is damaged is named under `unreadable`, and the others are listed."""
     from correspond import drafts as _drafts
     from correspond.model import parse_since
 
+    unreadable: list[str] = []
     found = _drafts.drafts(
         state=state or None,
         expects_reply=True if expects_reply else None,
         since=parse_since(since) if since else None,
+        unreadable=unreadable,
     )
     lines = [_draft_line(r) for r in found]
     summary = f"{len(found)} draft record(s)" + (f" in state {state}" if state else "")
+    if unreadable:
+        summary += f"; {len(unreadable)} unreadable: {', '.join(unreadable)}"
     return {
         "ok": True,
         "drafts": found,
+        "unreadable": unreadable,
         "summary": summary,
         "text": "\n".join([summary, *lines]),
     }

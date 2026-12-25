@@ -1,0 +1,96 @@
+"""The listing of the outbound records when one of their files is damaged: the others are listed, and that one is named."""
+
+import json
+
+import pytest
+
+from correspond import drafts, tools
+from correspond.model import CorrespondError
+from correspond.stores import json_folder
+
+GOOD = {
+    "id": "dgood",
+    "ref": "fake:example/demo",
+    "state": "drafted",
+    "created_at": "2026-01-02T00:00:00+00:00",
+    "state_at": "2026-01-02T00:00:00+00:00",
+    "text": "hello",
+}
+
+DAMAGED = {
+    "cut off": '{"id": "dbad", "ref": "fake:exa',
+    "a JSON list": "[1, 2]",
+    "a number": "5",
+    "a time that is a number": json.dumps({**GOOD, "id": "dbad", "state_at": 5}),
+    "a created time that is a number": json.dumps({**GOOD, "id": "dbad", "created_at": 20260102}),
+    "a time that is a list": json.dumps({**GOOD, "id": "dbad", "state_at": [1]}),
+    "a held part that is a list": json.dumps({**GOOD, "id": "dbad", "state": "held", "held": [1]}),
+    "a held time that is a number": json.dumps({**GOOD, "id": "dbad", "state": "held", "held": {"at": 5}}),
+    "no id": json.dumps({k: v for k, v in GOOD.items() if k != "id"}),
+    "no conversation": json.dumps({k: v for k, v in {**GOOD, "id": "dbad"}.items() if k != "ref"}),
+}
+
+
+@pytest.fixture
+def folder():
+    records = json_folder("drafts")
+    records["dgood"] = GOOD
+    return records
+
+
+def _damage(folder, content, name="dbad"):
+    path = folder.folder / f"{name}.json"
+    path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+
+
+@pytest.mark.parametrize("content", DAMAGED.values(), ids=list(DAMAGED))
+def test_a_damaged_record_is_named_and_the_others_are_listed(folder, content):
+    _damage(folder, content)
+    found = tools.drafts()
+    assert found["ok"] is True
+    assert [r["id"] for r in found["drafts"]] == ["dgood"]
+    assert found["unreadable"] == ["dbad"]
+    assert found["summary"].startswith("1 draft record(s)")
+    assert "dbad" in found["text"] and "dbad" in found["summary"]
+
+
+def test_a_file_that_is_not_text_is_named_too(folder):
+    _damage(folder, b"\xff\xfe\x00")
+    assert tools.drafts()["unreadable"] == ["dbad"]
+
+
+def test_a_filter_does_not_hide_that_a_record_is_damaged(folder):
+    _damage(folder, DAMAGED["cut off"])
+    found = tools.drafts(state="sent", expects_reply=True, since="2026-06-01")
+    assert (found["drafts"], found["unreadable"]) == ([], ["dbad"])
+
+
+def test_nothing_damaged_says_so(folder):
+    found = tools.drafts()
+    assert found["unreadable"] == []
+    assert found["summary"] == "1 draft record(s)"
+
+
+@pytest.mark.parametrize("content", DAMAGED.values(), ids=list(DAMAGED))
+def test_the_python_listing_names_the_damaged_record_unless_told_to_pass_over_it(folder, content):
+    _damage(folder, content)
+    with pytest.raises(CorrespondError, match="dbad"):
+        drafts.drafts()
+    named = []
+    assert [r["id"] for r in drafts.drafts(unreadable=named)] == ["dgood"]
+    assert named == ["dbad"]
+
+
+def test_a_record_deleted_while_the_folder_is_read_is_not_damaged():
+    class Gone(dict):
+        def __getitem__(self, key):
+            if key == "dgone":
+                raise KeyError(key)
+            return super().__getitem__(key)
+
+    assert [r["id"] for r in drafts.drafts(store=Gone(dgood=GOOD, dgone={}))] == ["dgood"]
+
+
+def test_a_subject_that_is_a_number_is_still_shown(folder):
+    folder["dodd"] = {**GOOD, "id": "dodd", "subject": 2026}
+    assert "2026" in tools.drafts()["text"]
