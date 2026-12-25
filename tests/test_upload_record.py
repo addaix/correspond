@@ -77,18 +77,30 @@ def test_an_upload_that_never_left_is_not_recorded(files):
     files.fail = MissingRequirement("fake", "no password", fix="Set one.")
     failed = _upload(files, log)
     assert (failed.error_kind, failed.plan["nothing_posted"]) == ("unavailable", True)
-    files.fail = None
+    assert log == {}
 
+
+@pytest.mark.parametrize("write", ["upload", "send"])
+@pytest.mark.parametrize("still_there", [True, False], ids=["under way", "given up since"])
+def test_what_another_call_with_the_key_is_sending_is_not_recorded_here(files, write, still_there):
     class Taken(dict):
         """Somebody claims the key between the look and the claim, and has not finished."""
 
         def claim(self, key, record):
+            if still_there:
+                self[key] = record
             return False
 
-    files.sent.clear()
-    raced = _upload(files, log, idempotency_key="k", sends=Taken())
-    assert (raced.error_kind, files.sent) == ("unconfirmed", [])
-    assert log == {}
+    log = {}
+    if write == "upload":
+        result = _upload(files, log, idempotency_key="k", sends=Taken())
+    else:
+        result = correspond.send(
+            REF, "hi", registry={"fake": files}, sent_log=log, sends=Taken(), idempotency_key="k"
+        )
+    assert (result.ok, result.error_kind) == (False, "unconfirmed")
+    assert "nothing_posted" not in result.plan, "the other call may have posted it"
+    assert (files.sent, log) == ([], {})
 
 
 def test_an_upload_repeated_with_its_key_is_recorded_once(files):

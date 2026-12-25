@@ -1493,6 +1493,7 @@ def send(
                 error_kind=stopped.error_kind,
                 retryable=isinstance(stopped, policies.RefusedForNow),
             )
+    overtaken: list[bool] = []  # another call took the key first
     if key is not None:
         if sends is None:
             from correspond.stores import send_store
@@ -1508,6 +1509,7 @@ def send(
             sends,
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
+            overtaken=overtaken,
         )
     not_attempted: list[
         bool
@@ -1582,7 +1584,7 @@ def send(
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
-    if not dry_run and _went_out(result) and not not_attempted:
+    if not dry_run and _went_out(result) and not (not_attempted or overtaken):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
         claim = sends.get(key)
@@ -1643,11 +1645,13 @@ def _claiming(
     *,
     bound_to: str,
     taken: Callable[[], SendResult | None],
+    overtaken: list[bool],
 ) -> Callable[[bool], SendResult]:
     """``write`` with ``key`` claimed in ``sends`` right before the real write, and settled after it.
 
     The rehearsal claims nothing. When someone claimed the key since it was first read (a
-    retry that overlapped this call), nothing is written, and ``taken()`` answers instead.
+    retry that overlapped this call), nothing is written, ``taken()`` answers instead, and
+    ``overtaken`` gets a True: that outcome is the other call's, and its record too.
     A failure the platform reported before accepting anything
     (:data:`~correspond.idempotency.NOTHING_POSTED_KINDS`), one the adapter marked
     ``nothing_posted`` (a read before the write failed), and a mistake correspond raises
@@ -1661,11 +1665,12 @@ def _claiming(
             return write(True)
         record = claimed(key, ref.encoded, fingerprint=bound_to, at=idempotency.now())
         if not _claim(sends, key, record):
+            overtaken.append(True)
             return taken() or SendResult(
                 ok=False,
                 channel=ref.channel,
                 conversation=ref.encoded,
-                plan={"idempotency_key": key, "nothing_posted": True},  # by this one
+                plan={"idempotency_key": key},
                 error=f"another send with the idempotency key {key!r} is under way",
                 error_kind="unconfirmed",
             )
@@ -2003,6 +2008,7 @@ def upload(
         **({"native": native} if native else {}),
     }
     draft = Draft(text=name, native={"upload": upload})
+    overtaken: list[bool] = []  # another call took the key first
     key = None if idempotency_key is None else check_key(idempotency_key)
 
     def write(rehearse: bool) -> SendResult:
@@ -2031,6 +2037,7 @@ def upload(
             taken=lambda: _earlier_send(
                 adapter, ref, draft, key, sends, dry_run=False, read_back=False
             ),
+            overtaken=overtaken,
         )
     result = _checked_write(
         adapter,
@@ -2060,7 +2067,7 @@ def upload(
     )
     if source:  # what is really sent, whatever the name says
         result = dataclasses.replace(result, plan={"source": source, **result.plan})
-    if not dry_run and _went_out(result):
+    if not dry_run and _went_out(result) and not overtaken:
         result = _record_send(
             result, ref, draft, sent_log, None, None, key, operation="upload"
         )
