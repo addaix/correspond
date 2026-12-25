@@ -1259,7 +1259,13 @@ def _comparable(
     if earlier and (earlier.get("body_format") == "html") != (
         record.get("body_format") == "html"
     ):
-        if _body_words(earlier) == _body_words(record):
+        # an earlier release de-identified the markup, where a tag can split a name
+        same_text = (
+            earlier.get("body_format") == "html"
+            and earlier.get(DEIDENTIFIED_BY)
+            and earlier.get("text") == record.get("text")
+        )
+        if same_text or _body_words(earlier) == _body_words(record):
             earlier = {**earlier, "body": record.get("body")}
     html = ((earlier or {}).get("native") or {}).get("html")
     blank = _is_blank(message.text) and _is_blank((earlier or {}).get("text"))

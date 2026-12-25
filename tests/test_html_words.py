@@ -32,6 +32,14 @@ from correspond.channels.mail import _html_text
         ("<img alt=Ada's src=x>one <img alt=Ada's src=x>two", "one two"),
         ("<p class=x'>one</p '><p class=x'>two</p '>", "one\ntwo"),
         ("<a title = '1 > 0'>one</a>", "one"),
+        ('<a href=http://x.example/?q="a>one</a> <a href=http://x.example/?q="a>two</a>', "one two"),
+        ('<p class=a=">one</p><p class=a=">two</p>', "one\ntwo"),
+        ('<p =">one</p><p =">two</p>', "one\ntwo"),
+        ('<p a="b"=">one</p><p a="b"=">two</p>', "one\ntwo"),
+        ('<!a=">one<!b=">two', "onetwo"),
+        ('<?a=">one<?b=">two', "onetwo"),
+        ('<![if a=">one<![if b=">two', "onetwo"),
+        ("<p/title='>'/>one<br/>two", "one\ntwo"),
         ("<style><!-- p{} </style><p>one</p><!-- end --><p>two</p>", "one\ntwo"),
         ('<script>var x = "<!--";</script><p>one</p><!-- end -->two', "onetwo"),
         ('<img alt="<!--">one <!-- x -->two', "one two"),
@@ -68,8 +76,9 @@ def test_the_words_a_reader_sees(html, words):
         "<style>a</style><style>words",
         "words<a title='x><b>",
         "<a title='x' words",
+        "<style words </style",
     ],
-    ids=str.split("style comment script tag quote section value number hexadecimal second cut last"),
+    ids=str.split("style comment script tag quote section value number hexadecimal second cut last unended"),
 )
 def test_html_that_is_cut_off_or_odd_hides_no_words(html):
     assert "words" in _html_text(html)
@@ -81,7 +90,7 @@ def test_html_that_is_cut_off_or_odd_hides_no_words(html):
         "<a ", "<", "<!--", "<!-- --", "<style ", "<style>", "<script>", "</style", "</style ",
         '<a "', "<a '", "<a \"'", '<a ="', "<a b='", '<a "\' ', '"<a ', "&#", "&#1", "&", "&a",
         "\n", "<![", "<!--><style>", "<p", "</", "<?", '<a ">', "<a '\"<b \"'", " ", "-->",
-        '<a" ="', '<a ="<a =\'', "<!-- <style>", "<style ='", "= ", "<a =", '="<a ', "<a = ",
+        '<a" ="', '<a ="<a =\'', "<!-- <style>", "<style ='", "= ", "<a =", '="<a ', "<a = ", '<a b=c"', "<a/", "a=", "<!a='", "/", "<a b='c'",
     ],  # fmt: skip
 )
 def test_the_time_grows_with_the_size_alone(piece):

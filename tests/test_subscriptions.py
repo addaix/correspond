@@ -1224,6 +1224,23 @@ def test_an_html_email_stored_before_with_its_markup_is_not_queued_again(stores)
     assert edited.changed == 1
 
 
+def test_a_name_that_a_tag_split_in_an_earlier_copy_is_not_queued_again(stores):
+    def registry(labels):
+        body = "<p>Hi A<b>d</b>a</p>"
+        return _one_message({"labels": labels}, text="Hi Ada", body=body, body_format="html")
+
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=registry([]))
+    subs.set_rule("all", "Everything.", stores=stores)
+    deid = FakeDeidentifier()
+    _sync(stores, registry([]), deidentify=deid)
+    (key,) = stores["copies"]
+    old = {"body": "<p>Hi A<b>d</b>a</p>", "body_format": "html"}
+    stores["copies"][key] = {**stores["copies"][key], **old}  # as an earlier release
+    (again,) = _sync(stores, registry(["new"]), deidentify=deid)
+    assert (again.changed, again.queued) == (0, 0)
+    assert stores["copies"][key]["body"] == "Hi ##NAME_1##"
+
+
 @pytest.mark.parametrize("words", ["Hi <b>all</b>", '<img src="logo.png">'], ids=["words", "an image"])
 def test_switching_the_deidentifier_off_queues_no_html_email_again(stores, words):
     def registry(labels=(), body=f"<p>{words}</p>", text="" if "img" in words else "Hi all"):
@@ -1238,6 +1255,9 @@ def test_switching_the_deidentifier_off_queues_no_html_email_again(stores, words
     assert (copy["body"], copy["body_format"]) == (f"<p>{words}</p>", "html")
     (relabelled,) = _sync(stores, registry(["newer"]))
     assert (relabelled.changed, relabelled.queued) == (0, 0)
+    _sync(stores, registry(), deidentify=FakeDeidentifier())
+    (edited,) = _sync(stores, registry(body=f"<p>{words} and more</p>"))
+    assert edited.changed == 1, "its body alone changed"
     (edited,) = _sync(stores, registry(body="<p>Bye</p>", text="Bye"))
     assert edited.changed == 1
 

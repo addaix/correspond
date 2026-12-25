@@ -378,8 +378,19 @@ def _last(response: Any) -> str | None:
 
 #: What starts a comment (group 1), a style or a script (group 2), or any other tag.
 _OPENING_RE = re.compile(r"<(?:(!--)|(?=(style|script)[\s/>])|(?=[a-z/!?]))", re.I | re.A)
-#: The rest of a tag. A quote counts after ``=`` alone, as in ``alt=Ada's``: a ``>`` in a quoted value ends nothing.
-_TAG_REST_RE = re.compile(r"""(?:[^>=]++|=\s*+(?:"[^"]*+"|'[^']*+')?+)*+>""")
+#: The rest of a tag, read as a browser does: a ``>`` ends nothing in a quoted value, and a
+#: quote counts only where a value starts (not in ``alt=Ada's``, ``href=x?q="a`` or ``<!a=">``).
+_TAG_REST_RE = re.compile(
+    r"""
+    [!?] [^>]*+ >                       # a declaration: no quotes
+    | /?+ [^\s/>]*+                     # the name of the tag, then
+    (?: [\s/]++
+      | [^\s/>] [^\s/>=]*+              # the name of an attribute, which may have
+        (?: \s*+ = \s*+ (?: "[^"]*+" | '[^']*+' | [^\s>"'] [^\s>]*+ )?+ )?+  # a value
+    )*+ >
+    """,
+    re.A | re.X,
+)
 #: The rest of a tag where a quote is never closed: up to the next ``>``.
 _CUT_TAG_REST_RE = re.compile(r"[^<>]*+>")
 #: What ends each thing no reader sees; ``<!-->`` and ``<!--->`` are whole comments.
