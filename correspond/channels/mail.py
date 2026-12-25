@@ -66,7 +66,7 @@ from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
 from email.utils import formatdate, getaddresses, make_msgid, parsedate_to_datetime
-from html.parser import HTMLParser
+from html import unescape
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -376,34 +376,73 @@ def _last(response: Any) -> str | None:
     return found.decode() if isinstance(found, bytes) else str(found)
 
 
-class _TextOnly(HTMLParser):
-    _BREAKS = {"br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6"}
-
-    def __init__(self):
-        super().__init__()
-        self.parts: list[str] = []
-        self._hidden = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._hidden += 1
-        elif tag in self._BREAKS:
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._hidden:
-            self._hidden -= 1
-
-    def handle_data(self, data):
-        if not self._hidden:
-            self.parts.append(data)
+#: What starts a comment (group 1), a style or a script (group 2), or any other tag.
+_OPENING_RE = re.compile(r"<(?:(!--)|(?=(style|script)[\s/>])|(?=[a-z/!?]))", re.I | re.A)
+#: The rest of a tag, read as a browser does: a ``>`` ends nothing in a quoted value, and a
+#: quote counts only where a value starts (not in ``alt=Ada's``, ``href=x?q="a`` or ``<!a=">``).
+_TAG_REST_RE = re.compile(
+    r"""
+    [!?] [^>]*+ >                       # a declaration: no quotes
+    | /?+ [^\s/>]*+                     # the name of the tag, then
+    (?: [\s/]++
+      | [^\s/>] [^\s/>=]*+              # the name of an attribute, which may have
+        (?: \s*+ = \s*+ (?: "[^"]*+" | '[^']*+' | [^\s>"'] [^\s>]*+ )?+ )?+  # a value
+    )*+ >
+    """,
+    re.A | re.X,
+)
+#: The rest of a tag where a quote is never closed: up to the next ``>``.
+_CUT_TAG_REST_RE = re.compile(r"[^<>]*+>")
+#: What ends each thing no reader sees; ``<!-->`` and ``<!--->`` are whole comments.
+_EMPTY_COMMENT_RE = re.compile(r"-?>")
+_CLOSING_RES = {
+    "!--": re.compile(r"--!?>"),
+    "style": re.compile(r"</style[^<>]*+>", re.I | re.A),
+    "script": re.compile(r"</script[^<>]*+>", re.I | re.A),
+}
+#: The tags that start a line.
+_BREAK_RE = re.compile(r"<(?:br|p|div|li|tr|h[1-6])(?=[\s/>])", re.I | re.A)
+#: A character number longer than ``int()`` reads (its limit is 640 digits or more).
+_LONG_NUMBER_RE = re.compile(r"&#[0-9]{640,}+;?")
 
 
 def _html_text(html: str) -> str:
-    parser = _TextOnly()
-    parser.feed(html)
-    parser.close()
-    return re.sub(r"\n{3,}", "\n\n", "".join(parser.parts)).strip()
+    """The words of an HTML body, a block element starting a line. Never raises, and its time
+    grows with the size of ``html`` alone, whatever a sender wrote.
+
+    One pass from left to right, so a ``<!--`` in a script or a value starts no comment. What
+    is never closed (a comment, a style, a script) hides nothing: its contents are words.
+
+    >>> _html_text("<style>p {}</style><p title='a > b'>Hello, <b>A</b>da &amp; all</p><p>1 < 2")
+    'Hello, Ada & all\\n1 < 2'
+    """
+    html = _LONG_NUMBER_RE.sub("\ufffd", html)
+    words, at, look_from = [], 0, 0
+    never_closed, tag_rest = set(), _TAG_REST_RE  # each is looked for in vain only once
+    while opening := _OPENING_RE.search(html, look_from):
+        kind = opening[1] and "!--" or (opening[2] or "").lower()
+        if kind == "!--":
+            end = _EMPTY_COMMENT_RE.match(html, opening.end())
+        else:
+            end = tag_rest.match(html, opening.end())
+            if not end and tag_rest is _TAG_REST_RE:
+                tag_rest = _CUT_TAG_REST_RE
+                end = tag_rest.match(html, opening.end())
+        hides = kind == "!--" and not end or kind in ("style", "script") and end
+        if hides and kind not in never_closed:
+            after = end.end() if end else opening.end()
+            if closing := _CLOSING_RES[kind].search(html, after):
+                end = closing
+            else:
+                never_closed.add(kind)
+        look_from = end.end() if end else opening.end()
+        if end:
+            words.append(unescape(html[at : opening.start()]))
+            if _BREAK_RE.match(html, opening.start()):
+                words.append("\n")
+            at = look_from
+    words.append(unescape(html[at:]))
+    return re.sub(r"\n{3,}", "\n\n", "".join(words)).strip()
 
 
 def _from_addresses(raw: bytes) -> list[str]:
