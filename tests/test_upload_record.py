@@ -7,7 +7,7 @@ import pytest
 
 import correspond
 from correspond import tools
-from correspond.errors import ChannelError, Refused
+from correspond.errors import ChannelError, MissingRequirement, Refused
 from correspond.model import Support
 from correspond.testing import _EPOCH, FakeChannel, demo_message
 
@@ -70,6 +70,25 @@ def test_an_upload_that_may_have_gone_out_is_recorded_as_unconfirmed(files):
     assert not _upload(files, log).ok
     [record] = log.values()
     assert (record["state"], record["operation"]) == ("unconfirmed", "upload")
+
+
+def test_an_upload_that_never_left_is_not_recorded(files):
+    log = {}
+    files.fail = MissingRequirement("fake", "no password", fix="Set one.")
+    failed = _upload(files, log)
+    assert (failed.error_kind, failed.plan["nothing_posted"]) == ("unavailable", True)
+    files.fail = None
+
+    class Taken(dict):
+        """Somebody claims the key between the look and the claim, and has not finished."""
+
+        def claim(self, key, record):
+            return False
+
+    files.sent.clear()
+    raced = _upload(files, log, idempotency_key="k", sends=Taken())
+    assert (raced.error_kind, files.sent) == ("unconfirmed", [])
+    assert log == {}
 
 
 def test_an_upload_repeated_with_its_key_is_recorded_once(files):

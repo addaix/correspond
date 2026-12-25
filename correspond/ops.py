@@ -55,7 +55,6 @@ from correspond.errors import (
     ChannelError,
     CorrespondError,
     InvalidRef,
-    MissingRequirement,
     NotSupported,
     UnknownChannel,
 )
@@ -1666,18 +1665,14 @@ def _claiming(
                 ok=False,
                 channel=ref.channel,
                 conversation=ref.encoded,
-                plan={"idempotency_key": key},
+                plan={"idempotency_key": key, "nothing_posted": True},  # by this one
                 error=f"another send with the idempotency key {key!r} is under way",
                 error_kind="unconfirmed",
             )
         try:
             result = write(False)
         except ChannelError as error:
-            if (
-                error.nothing_posted
-                or error.kind in NOTHING_POSTED_KINDS
-                or isinstance(error, MissingRequirement)
-            ):
+            if error.nothing_posted or error.kind in NOTHING_POSTED_KINDS:
                 _release(sends, key, settled(record, FAILED, {"error_kind": error.kind}))
             raise
         except (NotSupported, InvalidRef) as error:

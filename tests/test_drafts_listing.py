@@ -26,6 +26,9 @@ DAMAGED = {
     "a time that is a list": json.dumps({**GOOD, "id": "dbad", "state_at": [1]}),
     "a held part that is a list": json.dumps({**GOOD, "id": "dbad", "state": "held", "held": [1]}),
     "a held time that is a number": json.dumps({**GOOD, "id": "dbad", "state": "held", "held": {"at": 5}}),
+    "a state that is a list": json.dumps({**GOOD, "id": "dbad", "state": ["held"]}),
+    "a state that is a record": json.dumps({**GOOD, "id": "dbad", "state": {"a": 1}}),
+    "a copy of another record": json.dumps(GOOD),
     "no id": json.dumps({k: v for k, v in GOOD.items() if k != "id"}),
     "no conversation": json.dumps({k: v for k, v in {**GOOD, "id": "dbad"}.items() if k != "ref"}),
 }
@@ -59,6 +62,20 @@ def test_a_file_that_is_not_text_is_named_too(folder):
     assert tools.drafts()["unreadable"] == ["dbad"]
 
 
+def test_a_copy_a_sync_tool_left_is_named(folder):
+    _damage(folder, json.dumps(GOOD), name="dgood (conflicted copy)")
+    found = tools.drafts()
+    assert ([r["id"] for r in found["drafts"]], found["unreadable"]) == (["dgood"], ["dgood (conflicted copy)"])
+
+
+def test_a_link_to_nothing_is_named(folder):
+    try:
+        (folder.folder / "dlink.json").symlink_to(folder.folder / "nowhere")
+    except OSError:
+        pytest.skip("this system makes no links")
+    assert tools.drafts()["unreadable"] == ["dlink"]
+
+
 def test_a_filter_does_not_hide_that_a_record_is_damaged(folder):
     _damage(folder, DAMAGED["cut off"])
     found = tools.drafts(state="sent", expects_reply=True, since="2026-06-01")
@@ -85,7 +102,7 @@ def test_a_record_deleted_while_the_folder_is_read_is_not_damaged():
     class Gone(dict):
         def __getitem__(self, key):
             if key == "dgone":
-                raise KeyError(key)
+                del self[key]
             return super().__getitem__(key)
 
     assert [r["id"] for r in drafts.drafts(store=Gone(dgood=GOOD, dgone={}))] == ["dgood"]

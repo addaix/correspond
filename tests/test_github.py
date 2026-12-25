@@ -2673,6 +2673,8 @@ def test_the_dry_run_refuses_a_message_the_real_call_refuses(ref, message_id, wh
         (f"github:{REPO}#6", "discussioncomment-7"),
         (f"github:{REPO}#3", "discussion_r5"),
         (f"github:{REPO}#3", "issuecomment-7"),
+        (f"github:{REPO}#6", "D_kwDOexample"),
+        (f"github:{REPO}#6", "DC_kwDOexample"),
     ],
 )
 def test_the_dry_run_still_plans_a_message_that_can_be_changed(ref, message_id):

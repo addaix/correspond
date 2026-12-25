@@ -618,12 +618,16 @@ def get(draft_id: str, *, store: Mapping[str, Any] | None = None) -> dict:
     return _shown(records[draft_id])
 
 
-def _listable(record: Any) -> str | None:
-    """Why ``record`` cannot be listed (not a record, or a field the listing needs is damaged), else None."""
+def _listable(record: Any, key: str) -> str | None:
+    """Why the ``record`` kept under ``key`` cannot be listed (not a record, a copy of another, or a field the listing needs is damaged), else None."""
     if not isinstance(record, Mapping):
         return "not a record"
     if missing := [k for k in ("id", "ref") if not isinstance(record.get(k), str)]:
         return f"no {' and no '.join(missing)}"
+    if record["id"] != key:
+        return f"it says it is {record['id']!r}"
+    if not isinstance(record.get("state") or "", str):
+        return f"its state is {record['state']!r}"
     held = record.get("held") or {}
     if not isinstance(held, Mapping):
         return "its held part is not a record"
@@ -665,9 +669,11 @@ def drafts(
     for key in sorted(records):
         try:
             record = records[key]
-            problem = _listable(record)
-        except KeyError:  # deleted since the folder was listed
-            continue
+            problem = _listable(record, key)
+        except KeyError:
+            if key not in list(records):  # deleted since the folder was listed
+                continue
+            problem = "its name is no record's, or it is a link to nothing"
         except Exception as error:  # noqa: BLE001 - one bad record never hides the others
             problem = f"{type(error).__name__}: {error}"
         if problem:

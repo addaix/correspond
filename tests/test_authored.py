@@ -282,7 +282,11 @@ def test_a_thread_file_that_cannot_be_read_is_an_answer_not_a_crash(tmp_path, mo
     assert result["summary"].startswith(f"cannot read {path}: ")
 
 
-def test_a_thread_file_is_read_as_utf_8_whatever_the_machine_prefers(tmp_path):
+def test_a_thread_file_is_read_as_utf_8_whatever_the_machine_prefers(tmp_path, monkeypatch):
+    from pathlib import Path
+
     path = tmp_path / "thread.json"
     path.write_text('["Merci, à bientôt"]', encoding="utf-8")
+    real = Path.read_text  # as on a machine that prefers another encoding
+    monkeypatch.setattr(Path, "read_text", lambda self, encoding="cp1252", **k: real(self, encoding, **k))
     assert "à bientôt" in tools.authored_thread(str(path))["text"]
