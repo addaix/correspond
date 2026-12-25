@@ -224,6 +224,9 @@ class BeforeSendFailed(Stopped):
 class MissingRequirement(ChannelError):
     """Something the channel needs is not here: a credential, a binary, an extra, an OS."""
 
+    #: What is missing is missed before the platform is asked to write anything.
+    nothing_posted = True
+
     def __init__(
         self, channel: str, missing: str, *, fix: str, kind: str = "unavailable"
     ):

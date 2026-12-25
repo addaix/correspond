@@ -55,7 +55,6 @@ from correspond.errors import (
     ChannelError,
     CorrespondError,
     InvalidRef,
-    MissingRequirement,
     NotSupported,
     UnknownChannel,
 )
@@ -1135,6 +1134,13 @@ def _moved_result(
     )
 
 
+def _went_out(result: SendResult) -> bool:
+    """Whether a real write was posted, or failed in a way that may have posted it."""
+    return result.ok or (
+        result.error_kind in MAY_HAVE_GONE_OUT and not result.plan.get("nothing_posted")
+    )
+
+
 def _record_send(
     result: SendResult,
     ref: ConversationRef,
@@ -1143,6 +1149,8 @@ def _record_send(
     approval: str | None,
     rests_on: str | None,
     key: str | None,
+    *,
+    operation: str = "send",
 ) -> SendResult:
     """Record a real send in the sent log; a log that cannot be written never undoes the send, it is said in the plan."""
     from correspond import sendlog
@@ -1165,6 +1173,7 @@ def _record_send(
             idempotency_key=key,
             state="sent" if result.ok else "unconfirmed",
             overrides=result.plan.get("rulebook_overrides"),
+            operation=operation,
         )
     except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
         return dataclasses.replace(
@@ -1216,7 +1225,8 @@ def replies(
 
     ``to`` names the sent message: its message id (an email's with its angle brackets), or
     the ``rests_on`` reference kept with the send (the newest send that matches; with no
-    ``to``, the newest send that went out, one that may not have is passed over). The
+    ``to``, the newest send that went out: one that may not have, and a file sent alone with
+    :func:`upload`, are passed over). The
     conversation may be the one asked or, for a new GitHub issue, the ``#N`` it became. A
     message is a reply when
 
@@ -1246,13 +1256,17 @@ def replies(
         records = [r for r in records if to in (r.get("message_id"), r.get("rests_on"))]
     else:
         records = [
-            r for r in records if r.get("state", "sent") == "sent" and r.get("message_id")
+            r
+            for r in records
+            if r.get("state", "sent") == "sent"
+            and r.get("message_id")
+            and "operation" not in r  # a file sent alone is answered only when named
         ]
     if not records:
         raise CorrespondError(
             f"no recorded send in {asked}"
             + (f" matches {to!r}" if to else " that went out")
-            + " (only a message posted through correspond send is in the log)"
+            + " (only what was posted through correspond is in the log)"
         )
     record = records[-1]
     message_id = record.get("message_id")
@@ -1479,6 +1493,7 @@ def send(
                 error_kind=stopped.error_kind,
                 retryable=isinstance(stopped, policies.RefusedForNow),
             )
+    overtaken: list[bool] = []  # another call took the key first
     if key is not None:
         if sends is None:
             from correspond.stores import send_store
@@ -1494,6 +1509,7 @@ def send(
             sends,
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
+            overtaken=overtaken,
         )
     not_attempted: list[
         bool
@@ -1568,12 +1584,7 @@ def send(
     if draft.attachments:  # what is really sent: each file's own ref (a real path, say)
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
-    may_have_gone_out = (
-        result.error_kind in MAY_HAVE_GONE_OUT
-        and not not_attempted
-        and not result.plan.get("nothing_posted")
-    )
-    if not dry_run and (result.ok or may_have_gone_out):
+    if not dry_run and _went_out(result) and not (not_attempted or overtaken):
         result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
     if key is not None and not dry_run and result.ok:
         claim = sends.get(key)
@@ -1634,11 +1645,13 @@ def _claiming(
     *,
     bound_to: str,
     taken: Callable[[], SendResult | None],
+    overtaken: list[bool],
 ) -> Callable[[bool], SendResult]:
     """``write`` with ``key`` claimed in ``sends`` right before the real write, and settled after it.
 
     The rehearsal claims nothing. When someone claimed the key since it was first read (a
-    retry that overlapped this call), nothing is written, and ``taken()`` answers instead.
+    retry that overlapped this call), nothing is written, ``taken()`` answers instead, and
+    ``overtaken`` gets a True: that outcome is the other call's, and its record too.
     A failure the platform reported before accepting anything
     (:data:`~correspond.idempotency.NOTHING_POSTED_KINDS`), one the adapter marked
     ``nothing_posted`` (a read before the write failed), and a mistake correspond raises
@@ -1652,6 +1665,7 @@ def _claiming(
             return write(True)
         record = claimed(key, ref.encoded, fingerprint=bound_to, at=idempotency.now())
         if not _claim(sends, key, record):
+            overtaken.append(True)
             return taken() or SendResult(
                 ok=False,
                 channel=ref.channel,
@@ -1663,11 +1677,7 @@ def _claiming(
         try:
             result = write(False)
         except ChannelError as error:
-            if (
-                error.nothing_posted
-                or error.kind in NOTHING_POSTED_KINDS
-                or isinstance(error, MissingRequirement)
-            ):
+            if error.nothing_posted or error.kind in NOTHING_POSTED_KINDS:
                 _release(sends, key, settled(record, FAILED, {"error_kind": error.kind}))
             raise
         except (NotSupported, InvalidRef) as error:
@@ -1945,6 +1955,7 @@ def upload(
     rulebook: Any = None,
     override: Mapping[str, str] | Iterable[str] | str | None = None,
     reason: str | None = None,
+    sent_log: MutableMapping[str, Any] | None = None,
 ) -> SendResult:
     """Send a file to a conversation.
 
@@ -1962,6 +1973,9 @@ def upload(
 
     The outbound rulebook runs before that check, as for :func:`send`: an upload carries no
     text (its name is not prose), so only the rules over attachments and a record apply.
+
+    A real upload is recorded in ``sent_log`` as a send is (:func:`sent`), with ``operation``
+    ``upload``.
     """
     adapter, ref = _adapter_for(ref, "upload", registry)
     native = dict(native or {})
@@ -1994,6 +2008,7 @@ def upload(
         **({"native": native} if native else {}),
     }
     draft = Draft(text=name, native={"upload": upload})
+    overtaken: list[bool] = []  # another call took the key first
     key = None if idempotency_key is None else check_key(idempotency_key)
 
     def write(rehearse: bool) -> SendResult:
@@ -2022,6 +2037,7 @@ def upload(
             taken=lambda: _earlier_send(
                 adapter, ref, draft, key, sends, dry_run=False, read_back=False
             ),
+            overtaken=overtaken,
         )
     result = _checked_write(
         adapter,
@@ -2051,6 +2067,10 @@ def upload(
     )
     if source:  # what is really sent, whatever the name says
         result = dataclasses.replace(result, plan={"source": source, **result.plan})
+    if not dry_run and _went_out(result) and not overtaken:
+        result = _record_send(
+            result, ref, draft, sent_log, None, None, key, operation="upload"
+        )
     if key is not None and not dry_run and result.ok:
         record = sends.get(key)
         if record and record.get("state") == SENT and "idempotency" not in result.plan:
