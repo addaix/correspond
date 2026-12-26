@@ -7,7 +7,7 @@ from email.parser import BytesParser
 
 import pytest
 
-from correspond import drafts, tools
+from correspond import drafts, ops, tools
 from correspond.channels.mail import Email
 from correspond.errors import ChannelError, NotSupported
 from correspond.testing import FakeChannel, demo_channel, demo_message
@@ -710,6 +710,60 @@ def test_a_draft_that_changed_while_its_key_was_another_calls_is_left_as_it_is(f
     result = drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends=Changes(), now=NOW)
     assert result.error_kind == "unconfirmed"
     assert "text" not in store[draft_id] and {**store[draft_id], **other} == store[draft_id]
+
+
+@pytest.mark.parametrize("ends", ["rate_limited", "auth", "network"])
+def test_a_slow_first_send_does_not_undo_the_retry_that_went_out(fake, ends):
+    """While the first call waits, a second one cannot tell, the operator looks and retries, and the retry goes out."""
+    store, channel = {}, fake["fake"]
+    draft_id = _draft(fake, store)["draft"]["id"]
+    with_stores = dict(store=store, registry=fake, sent_log={}, sends={}, now=NOW)
+    post = channel.send
+
+    def slow(ref, draft, *, dry_run=False):
+        if dry_run:
+            return post(ref, draft, dry_run=True)
+        del channel.send  # only the first call is slow
+        assert drafts.send_draft(draft_id, **with_stores).error_kind == "unconfirmed"
+        assert drafts.mark(draft_id, retry=True, store=store, registry=fake, now=NOW)["ok"]
+        assert drafts.send_draft(draft_id, **with_stores).ok
+        raise ChannelError("the first call ends at last", kind=ends)
+
+    channel.send = slow
+    drafts.send_draft(draft_id, **with_stores)
+    assert store[draft_id]["state"] == "sent" and "text" not in store[draft_id]
+    drafts.send_draft(draft_id, **with_stores)
+    assert len(channel.sent) == 1
+
+
+@pytest.mark.parametrize("other", [{"state": "sent"}, {"state": "abandoned"}, {"attempt": 1}], ids=["sent", "abandoned", "retried"])
+def test_a_send_that_fails_leaves_what_was_settled_meanwhile(fake, other):
+    store, channel = {}, fake["fake"]
+    draft_id = _draft(fake, store)["draft"]["id"]
+    post = channel.send
+
+    def slow(ref, draft, *, dry_run=False):
+        if dry_run:
+            return post(ref, draft, dry_run=True)
+        store[draft_id] = {k: v for k, v in {**store[draft_id], **other}.items() if k != "text"}
+        raise ChannelError("no", kind="auth")
+
+    channel.send = slow
+    drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends={}, now=NOW)
+    assert "text" not in store[draft_id] and {**store[draft_id], **other} == store[draft_id]
+
+
+def test_a_send_that_may_have_gone_out_is_written_even_when_the_draft_changed(fake, monkeypatch):
+    store = {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+
+    def unsure(*args, **kwargs):
+        store[draft_id] = {**store[draft_id], "note": "changed"}
+        return ops.SendResult(ok=False, channel="fake", conversation=REF, error="no answer", error_kind="unconfirmed", plan={"sent_record": "log-9"})
+
+    monkeypatch.setattr(ops, "send", unsure)
+    drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends={}, now=NOW)
+    assert (store[draft_id]["state"], store[draft_id]["sent"]) == ("failed", "log-9")
 
 
 def test_a_send_log_that_cannot_be_settled_never_hides_a_send_that_went_out(fake):

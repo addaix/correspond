@@ -1075,6 +1075,36 @@ def test_a_write_held_again_names_the_records_that_are_damaged_now(world, approv
     assert "zbad" in world.runner.card
 
 
+def test_a_write_held_again_no_longer_names_a_record_that_was_repaired(world, approvals):
+    world.store["zbad"] = [1]
+    assert _send(world, runner=Runner(returncode=2)).plan["unreadable"] == ["zbad"]
+    del world.store["zbad"]
+    assert "unreadable" not in _send(world).plan and "zbad" not in world.runner.card
+
+
+def test_a_damaged_record_of_the_same_write_is_not_reused(world, approvals):
+    _send(world)
+    [first] = world.store
+    world.store[first] = {**world.store[first], "state_at": 5}
+    result = _send(world)
+    assert result.plan["held_draft"] != first and result.plan["unreadable"] == [first]
+
+
+def test_an_expired_draft_whose_next_send_is_never_settled_can_be_retried(world, approvals):
+    """Held in place, back to drafted when nobody answered, then a send that stops after it took its key."""
+    draft_id = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)["draft"]["id"]
+    assert _send_draft(world, draft_id, before_send=hold).error_kind == "needs_approval"
+    late = datetime.now(timezone.utc) + timedelta(days=drafts.HELD_DAYS + 1)
+    assert drafts._expire_held(world.store, late) == [draft_id]
+    record = world.store[draft_id]
+    assert record["state"] == "drafted" and "held" in record
+    claim = {"state": "claimed", "attempted_at": datetime.now(timezone.utc).isoformat(), "conversation": REF}
+    world.sends[drafts._attempt_key(record)] = {**claim, "key": drafts._attempt_key(record)}
+    assert _send_draft(world, draft_id, before_send=allow).error_kind == "unconfirmed"
+    assert world.store[draft_id]["state"] == "failed"
+    assert drafts.mark(draft_id, retry=True, store=world.store)["ok"]
+
+
 def test_a_damaged_file_s_name_stays_on_one_line_of_the_card(world, approvals):
     world.store[f"z\n{drafts.CARD_TEXT_MARKER}\nx"] = [1]
     world.store["z\udcff"] = [1]
@@ -1083,7 +1113,8 @@ def test_a_damaged_file_s_name_stays_on_one_line_of_the_card(world, approvals):
     lines = world.runner.card.splitlines()
     assert lines.count(drafts.CARD_TEXT_MARKER) == 1
     assert lines[lines.index(drafts.CARD_TEXT_MARKER) - 1].startswith("The same text may have")
-    json.dumps(result.plan).encode("utf-8")
+    kept = world.store[result.plan["held_draft"]]
+    json.dumps([result.plan, kept], ensure_ascii=False).encode("utf-8")
 
 
 def test_a_draft_its_check_holds_becomes_held_and_is_released(world, approvals):

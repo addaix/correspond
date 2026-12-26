@@ -628,6 +628,10 @@ def _listable(record: Any, key: str) -> str | None:
         return f"it says it is {record['id']!r}"
     if not isinstance(record.get("state") or "", str):
         return f"its state is {record['state']!r}"
+    if not isinstance(record.get("message_id") or "", str):
+        return f"its message_id is {record['message_id']!r}"
+    if not isinstance(record.get("history") or [], list):
+        return "its history is not a list"
     held = record.get("held") or {}
     if not isinstance(held, Mapping):
         return "its held part is not a record"
@@ -838,9 +842,10 @@ def mark(
         unreadable = [
             _file_name(key)
             for key, other, problem in others
-            if problem and not (other or {}).get("message_id")
+            if problem and not isinstance((other or {}).get("message_id"), str)
         ]
-        claimed = {r.get("message_id") for _, r, _ in others if r} | {
+        ids = ((r or {}).get("message_id") for _, r, _ in others)
+        claimed = {i for i in ids if isinstance(i, str)} | {
             e.get("message_id")
             for k, e in log.items()
             if k != record.get("sent")
@@ -1107,7 +1112,6 @@ def _send(
     # send posts nothing new, it reads back, and finds it (sent) or says it cannot tell
     adapter, ref = ops._adapter_for(record["ref"], "send", registry)
     to_send = _as_sent(record, adapter)
-    before = None if dry_run else records.get(draft_id)
     result = ops.send(
         ref,
         to_send,
@@ -1138,12 +1142,16 @@ def _send(
     overtaken = (  # another call has the key: a draft's own way out is --retry
         result.error_kind == "unconfirmed"
         and not result.plan.get("sent_record")
-        and record.get("state") != "failed"
-        and not (approval or record.get("held"))  # its key is the operator's: it waits
+        and record.get("state") != HELD  # its key is the operator's: it waits
     )
-    if overtaken and (latest := records.get(draft_id)) != before:
-        # that call, or the operator, settled the record meanwhile: it stands as it is
-        is_sent = isinstance(latest, Mapping) and latest.get("state") == SENT
+    latest = records.get(draft_id)
+    is_sent = isinstance(latest, Mapping) and latest.get("state") == SENT
+    settled = isinstance(latest, Mapping) and (  # by hand, or by another send
+        latest.get("state") in (SENT, ABANDONED)
+        or _attempt_key(latest) != _attempt_key(record)
+    )
+    if not result.ok and (settled or (overtaken and latest != record)):
+        # the record as it is now stands: what this call has would undo it
         answer = _already_sent(latest, sent_log) if is_sent else result
         return dataclasses.replace(answer, plan={**answer.plan, "draft": draft_id})
     if result.ok:
@@ -1635,19 +1643,21 @@ def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
             record = records[key]
             if not held_expired(record, now=now):
                 continue
+            record = dict(record)
+            if record.get("origin") == HELD:
+                record.pop("text", None)
+                _set_state(record, ABANDONED, now, note=f"{EXPIRED_NOTE}: abandoned")
+            else:
+                record["held"] = {
+                    k: v
+                    for k, v in (record.get("held") or {}).items()
+                    if k not in ("key_hash", "binding", "approval", "approval_error")
+                }
+                _set_state(
+                    record, "drafted", now, note=f"{EXPIRED_NOTE}: back to drafted"
+                )
         except Exception:  # noqa: BLE001 - one unreadable record never stops the others
             continue
-        record = dict(record)
-        if record.get("origin") == HELD:
-            record.pop("text", None)
-            _set_state(record, ABANDONED, now, note=f"{EXPIRED_NOTE}: abandoned")
-        else:
-            record["held"] = {
-                k: v
-                for k, v in (record.get("held") or {}).items()
-                if k not in ("key_hash", "binding", "approval", "approval_error")
-            }
-            _set_state(record, "drafted", now, note=f"{EXPIRED_NOTE}: back to drafted")
         records[key] = record
         expired.append(key)
     return expired
@@ -1674,7 +1684,7 @@ def _same_write(
     for _, found, problem in _records_read(records):
         if (
             found
-            and not problem
+            and not problem  # a damaged one is never reused
             and found.get("state") in states
             and found.get("ref") == conversation
             and found.get("body_hash") == body_hash

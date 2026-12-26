@@ -29,6 +29,8 @@ DAMAGED = {
     "a state that is a list": json.dumps({**GOOD, "id": "dbad", "state": ["held"]}),
     "a state that is a record": json.dumps({**GOOD, "id": "dbad", "state": {"a": 1}}),
     "a copy of another record": json.dumps(GOOD),
+    "a message id that is a list": json.dumps({**GOOD, "id": "dbad", "message_id": ["<a@mail.example.org>"]}),
+    "a history that is a text": json.dumps({**GOOD, "id": "dbad", "state": "held", "history": "none", "held": {"at": "2026-01-02T00:00:00+00:00"}}),
     "no id": json.dumps({k: v for k, v in GOOD.items() if k != "id"}),
     "no conversation": json.dumps({k: v for k, v in {**GOOD, "id": "dbad"}.items() if k != "ref"}),
 }
@@ -140,9 +142,18 @@ def test_the_message_id_of_a_damaged_record_is_compared_too(folder, damage):
     _damage(folder, json.dumps({**GOOD, "id": "dbad", "message_id": "<a@mail.example.org>", **damage}))
     marked = tools.draft_mark("dgood", sent="<a@mail.example.org>")
     assert marked["ok"] is False and "already another draft's" in marked["error"]
+    other = tools.draft_mark("dgood", sent="<b@mail.example.org>")
+    assert other["ok"] is True and "unreadable" not in other, "it was compared"
 
 
-@pytest.mark.parametrize("damage", [{"created_at": 5}, {"created_at": "soon"}, {"cc": 5}, {"mailbox": [1]}], ids=str)
+def test_a_second_copy_of_a_draft_does_not_keep_it_from_being_marked(folder):
+    folder["dgood"] = {**GOOD, "message_id": "<a@mail.example.org>"}
+    _damage(folder, json.dumps(folder["dgood"]), name="dgood-copy")
+    marked = drafts.mark("dgood", sent=True)
+    assert marked["ok"] is True and "unreadable" not in marked
+
+
+@pytest.mark.parametrize("damage", [{"created_at": 5}, {"created_at": "soon"}, {"state_at": 5}, {"cc": 5}, {"mailbox": [1]}, {"message_id": ["<a@mail.example.org>"]}], ids=str)
 def test_reading_the_mailbox_back_names_a_followed_record_that_is_damaged(folder, damage):
     record = {**GOOD, "id": "dbad", "ref": "email:ada@example.org", "message_id": "<a@mail.example.org>"}
     _damage(folder, json.dumps({**record, **damage}))
@@ -188,6 +199,16 @@ def test_a_write_is_kept_beside_each_kind_of_damaged_record(folder, content):
 def test_reading_the_mailbox_back_does_not_stop_on_a_second_copy_of_a_record(folder):
     _damage(folder, json.dumps(GOOD), name="dgood-copy")
     assert drafts.reconcile(registry={})["ok"] is True
+
+
+def test_a_second_copy_of_a_followed_record_is_not_called_damaged(folder):
+    followed = {**GOOD, "ref": "email:ada@example.org", "message_id": "<a@mail.example.org>"}
+    folder["dgood"] = followed
+    _damage(folder, json.dumps(followed), name="dgood-copy")
+    try:
+        drafts.reconcile(registry={})
+    except CorrespondError as error:  # there is no mailbox here to read
+        assert "dgood-copy" not in str(error)
 
 
 def test_a_subject_that_is_a_number_is_still_shown(folder):
