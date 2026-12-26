@@ -637,6 +637,11 @@ def _held_words(plan: Mapping[str, Any]) -> str:
             f"; same text already sent here: {plan.get('already_sent_at')} "
             f"({plan['already_sent']})"
         )
+    if plan.get("unreadable"):
+        words += (
+            "; the same text may be among the records that cannot be read: "
+            f"{', '.join(plan['unreadable'])}"
+        )
     approval = plan.get("approval")
     if approval:
         scheme = urlsplit(str(approval)).scheme
@@ -1139,6 +1144,11 @@ def draft_mark(
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
     summary = f"marked {_draft_line(marked['draft'])}"
+    if marked.get("unreadable"):
+        summary += (
+            "; not compared with the records that cannot be read: "
+            f"{', '.join(marked['unreadable'])}"
+        )
     return {**marked, "summary": summary, "text": summary}
 
 

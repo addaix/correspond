@@ -634,6 +634,69 @@ def test_a_refused_expunge_says_the_draft_is_flagged_deleted(monkeypatch):
     assert gone["outcome"] == "left" and "\\Deleted" in gone["reason"] and "may still show it" in gone["reason"]
 
 
+class Unfinished(dict):
+    """The send store when another call takes the key first (``at_claim``) and never finishes."""
+
+    at_claim = True
+
+    def claim(self, key, record):
+        if self.at_claim or key in self:
+            self[key] = record
+            return False
+        self[key] = record
+        return True
+
+
+def test_a_draft_whose_key_an_unfinished_call_has_is_failed_and_can_be_retried(fake):
+    store, sends, log = {}, Unfinished(), {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    with_stores = dict(store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+    first = drafts.send_draft(draft_id, **with_stores)
+    assert (first.ok, first.error_kind) == (False, "unconfirmed")
+    assert store[draft_id]["state"] == "failed" and "--retry" in first.error
+    assert store[draft_id]["text"] and log == {} and fake["fake"].sent == []
+    sends.at_claim = False
+    assert not drafts.send_draft(draft_id, **with_stores).ok, "not before the operator looked"
+    assert drafts.mark(draft_id, retry=True, store=store, registry=fake, now=NOW)["ok"]
+    assert drafts.send_draft(draft_id, **with_stores).ok
+    assert store[draft_id]["state"] == "sent" and (len(fake["fake"].sent), len(log)) == (1, 1)
+
+
+def test_a_draft_whose_send_stopped_before_its_outcome_was_written_can_be_retried(fake):
+    store, sends, log = {}, {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+    with_stores = dict(store=store, registry=fake, sent_log=log, sends=sends, now=NOW)
+
+    def killed(ref, draft, *, dry_run=False):
+        if not dry_run:
+            raise KeyboardInterrupt
+        return type(fake["fake"]).send(fake["fake"], ref, draft, dry_run=True)
+
+    fake["fake"].send = killed
+    with pytest.raises(KeyboardInterrupt):
+        drafts.send_draft(draft_id, **with_stores)
+    del fake["fake"].send
+    again = drafts.send_draft(draft_id, **with_stores)
+    assert again.error_kind == "unconfirmed" and store[draft_id]["state"] == "failed"
+    assert drafts.mark(draft_id, retry=True, store=store, registry=fake, now=NOW)["ok"]
+    assert drafts.send_draft(draft_id, **with_stores).ok
+    assert (len(fake["fake"].sent), len(log)) == (1, 1)
+
+
+def test_a_draft_that_the_other_call_sent_meanwhile_stays_sent(fake):
+    store, log = {}, {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+
+    class Finishes(Unfinished):
+        def claim(self, key, record):
+            store[draft_id] = {**store[draft_id], "state": "sent", "message_id": "m9"}
+            return super().claim(key, record)
+
+    result = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=Finishes(), now=NOW)
+    assert not result.ok and "--retry" not in result.error
+    assert (store[draft_id]["state"], store[draft_id]["message_id"]) == ("sent", "m9")
+
+
 def test_a_send_log_that_cannot_be_settled_never_hides_a_send_that_went_out(fake):
     class Broken(dict):
         def __setitem__(self, key, value):

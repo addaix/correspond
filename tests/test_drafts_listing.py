@@ -108,6 +108,38 @@ def test_a_record_deleted_while_the_folder_is_read_is_not_damaged():
     assert [r["id"] for r in drafts.drafts(store=Gone(dgood=GOOD, dgone={}))] == ["dgood"]
 
 
+def test_marking_a_draft_sent_passes_over_a_damaged_record_and_names_it(folder):
+    _damage(folder, DAMAGED["cut off"])
+    marked = tools.draft_mark("dgood", sent="<a@mail.example.org>")
+    assert marked["ok"] is True and folder["dgood"]["state"] == "sent"
+    assert marked["unreadable"] == ["dbad"] and "dbad" in marked["summary"]
+
+
+def test_marking_a_draft_sent_still_refuses_a_copy_that_a_record_after_a_damaged_one_has(folder):
+    _damage(folder, DAMAGED["cut off"])
+    folder["dlast"] = {**GOOD, "id": "dlast", "message_id": "<a@mail.example.org>"}
+    marked = tools.draft_mark("dgood", sent="<a@mail.example.org>")
+    assert marked["ok"] is False and "already another draft's" in marked["error"]
+    assert folder["dgood"]["state"] == "drafted"
+
+
+@pytest.mark.parametrize("content", [DAMAGED["cut off"], DAMAGED["a JSON list"], b"\xff\xfe\x00"], ids=["cut off", "a list", "not text"])
+def test_reading_the_mailbox_back_stops_on_a_damaged_record_and_names_it(folder, content):
+    _damage(folder, content)
+    _damage(folder, DAMAGED["a number"], name="dbad2")
+    before = {k: folder[k] for k in ["dgood"]}
+    with pytest.raises(CorrespondError, match="dbad.*dbad2"):
+        drafts.reconcile(registry={})
+    said = tools.drafts_sync()
+    assert said["ok"] is False and "'dbad'" in said["summary"] and "'dbad2'" in said["summary"]
+    assert {k: folder[k] for k in ["dgood"]} == before
+
+
+def test_reading_the_mailbox_back_does_not_stop_on_a_second_copy_of_a_record(folder):
+    _damage(folder, json.dumps(GOOD), name="dgood-copy")
+    assert drafts.reconcile(registry={})["ok"] is True
+
+
 def test_a_subject_that_is_a_number_is_still_shown(folder):
     folder["dodd"] = {**GOOD, "id": "dodd", "subject": 2026}
     assert "2026" in tools.drafts()["text"]

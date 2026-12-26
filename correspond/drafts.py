@@ -59,7 +59,7 @@ adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``
 ``rulebook`` (only on a send kept when the check held it, and only when that send named one:
 :data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and
 ``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text
-went to the conversation lately; ``key_hash`` and ``binding`` when it was shown; ``approval``
+went to the conversation lately; ``unreadable``, the records it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``approval``
 or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one
 adds ``released``.
 
@@ -642,6 +642,23 @@ def _listable(record: Any, key: str) -> str | None:
     return None
 
 
+def _records_read(
+    records: Mapping[str, Any],
+) -> Iterator[tuple[str, dict | None, str | None]]:
+    """``(key, record, None)`` for each record that can be read, by key, and ``(key, None, why)`` for a damaged one."""
+    for key in sorted(records):
+        try:
+            record = records[key]
+            problem = _listable(record, key)
+        except KeyError:
+            if key not in list(records):  # deleted since the folder was listed
+                continue
+            problem = "its name is no record's, or it is a link to nothing"
+        except Exception as error:  # noqa: BLE001 - one bad record never hides the others
+            problem = f"{type(error).__name__}: {error}"
+        yield (key, None, problem) if problem else (key, record, None)
+
+
 def drafts(
     *,
     state: str | None = None,
@@ -666,16 +683,7 @@ def drafts(
     records = _store(store)  # type: ignore[arg-type]
     current = _now(now)
     found = []
-    for key in sorted(records):
-        try:
-            record = records[key]
-            problem = _listable(record, key)
-        except KeyError:
-            if key not in list(records):  # deleted since the folder was listed
-                continue
-            problem = "its name is no record's, or it is a link to nothing"
-        except Exception as error:  # noqa: BLE001 - one bad record never hides the others
-            problem = f"{type(error).__name__}: {error}"
+    for key, record, problem in _records_read(records):
         if problem:
             if unreadable is None:
                 raise CorrespondError(f"draft record {key!r} cannot be read: {problem}")
@@ -729,9 +737,12 @@ def mark(
     (no text kept, its promises read first) and its send-log entry is settled, dated from
     when the draft last sat in Drafts so ``replies --to draft:<id>`` finds the answers;
     ``abandon`` would have recorded the wrong state. A record found discarded can be marked
-    sent (it was wrong); a sent or otherwise abandoned one changes no more.
+    sent (it was wrong); a sent or otherwise abandoned one changes no more. ``sent`` looks for
+    another record with that ``Message-ID``: the damaged ones, which it cannot look in, are
+    named under ``unreadable`` in the answer.
     """
     records = _store(store)
+    unreadable: list[str] = []
     if draft_id not in records:
         return _failure(
             f"no draft {draft_id!r} (`correspond drafts` lists them)", "not_found"
@@ -812,11 +823,9 @@ def mark(
             log = sent_store()
         # a copy is one draft's: a slipped paste must not make two claim it (its own log entries, retries included, do not count)
         own_entries = REPLY_REFERENCE.format(id=draft_id)
-        claimed = {
-            r.get("message_id")
-            for k, r in records.items()
-            if k != draft_id and isinstance(r, Mapping)
-        } | {
+        others = [found for found in _records_read(records) if found[0] != draft_id]
+        unreadable = [str(key) for key, _, problem in others if problem]
+        claimed = {r.get("message_id") for _, r, _ in others if r} | {
             e.get("message_id")
             for k, e in log.items()
             if k != record.get("sent")
@@ -859,7 +868,8 @@ def mark(
         if isinstance(recomputed, dict):
             return recomputed
     records[draft_id] = record
-    return {"ok": True, "draft": _shown(record)}
+    passed_over = {"unreadable": unreadable} if unreadable else {}
+    return {"ok": True, "draft": _shown(record), **passed_over}
 
 
 def _recheck(record: dict, *, registry: Any, rulebook: Any, now: datetime) -> dict | None:
@@ -928,6 +938,7 @@ def _held_plan(record: Mapping[str, Any]) -> dict:
             if went
             else {}
         ),
+        **({"unreadable": held["unreadable"]} if held.get("unreadable") else {}),
     }
 
 
@@ -1163,7 +1174,12 @@ def _send(
         result.plan.get("sent_record")
         or "sent_log" in result.plan  # its send record could not be written
         or record.get("state") == "failed"
+        or result.error_kind == "unconfirmed"  # another call has its key
     ):  # the write was attempted: it may have gone out
+        latest = records.get(draft_id)
+        if isinstance(latest, Mapping) and latest.get("state") == SENT:
+            # the call that had its key finished meanwhile: its record stands
+            return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
         result = dataclasses.replace(
@@ -1220,7 +1236,8 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
     ``Title``, ``Reply to`` and ``With`` values are not shown either (:data:`MASKED_HEADER`).
     The check's reason (``Held:``) is shown as the check gave it, so a check must not quote
     what it masks. A write
-    whose text already went to the conversation lately says so, last before the marker.
+    whose text already went to the conversation lately says so before the marker, and one kept
+    beside records that cannot be read names them there.
 
     >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\\naudience"},
     ...                  "notify": ["ada"], "attachments": [{"name": "a.csv"}], "audience": "not-public"}, "Hello."))
@@ -1285,6 +1302,11 @@ def card_text(record: Mapping[str, Any], text: str, *, masked: bool = False) -> 
         lines.append(
             f"Same text already sent here: {_value(went.get('at') or '?')} "
             f"({_value(went.get('where') or '?')})"
+        )
+    if held.get("unreadable"):
+        lines.append(
+            "The same text may have been sent or shown already: these records cannot be "
+            f"read: {_value(', '.join(map(str, held['unreadable'])))}"
         )
     return "\n".join([*lines, CARD_TEXT_MARKER, text])
 
@@ -1625,10 +1647,9 @@ def _expired(record: Mapping[str, Any]) -> bool:
 def _same_write(
     records: Mapping[str, Any], conversation: str, body_hash: str, states: Iterable[str]
 ) -> Iterable[dict]:
-    for key in sorted(records):
-        found = records[key]
+    for _, found, _ in _records_read(records):
         if (
-            isinstance(found, Mapping)
+            found
             and found.get("state") in states
             and found.get("ref") == conversation
             and found.get("body_hash") == body_hash
@@ -1733,6 +1754,9 @@ def _keep_held(
                 plan=plan,
                 now=current,
             )
+            damaged = [str(key) for key, _, problem in _records_read(records) if problem]
+            if damaged:  # one of them may be this very write
+                kept["held"]["unreadable"] = damaged
             went = _recently_sent(records, kept["ref"], kept["body_hash"], current)
             if went is not None:
                 kept["held"]["already_sent"] = {
@@ -2895,7 +2919,8 @@ def reconcile(
     the data root of ``store`` with it). ``cursors`` keeps, per account, when Drafts was last
     read (default ``drafts-sync/`` under ``data_dir``): a draft found there then was not sent
     before then, so no earlier message in Sent is taken as its copy. A discarded record is
-    followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy
+    followed by its Message-ID only (a damaged record stops the run with an error that names
+    it: its Message-ID is not known, so its copy could be taken for another draft's): on a server whose search cannot find a Message-ID, a copy
     that reaches Sent more than :data:`DISCARD_AFTER` after the draft left Drafts is not found.
     """
     from correspond import ops
@@ -2913,14 +2938,28 @@ def reconcile(
         for e in list(sent_log.values())
         if isinstance(e, Mapping) and e.get("message_id")
     }
+    damaged = []
     for record_id in list(records):
-        record = records[record_id]
+        try:
+            record = records[record_id]
+            if not isinstance(record, Mapping):
+                raise ValueError("not a record")
+            channel = None
+            if _followed(record, current):
+                channel = ConversationRef.parse(record["ref"]).channel
+        except OSError:  # it may pass: the caller says whether to try again
+            raise
+        except Exception as error:  # noqa: BLE001 - named with the others
+            damaged.append(f"{record_id!r} ({type(error).__name__}: {error})")
+            continue
         if record.get("message_id"):
             known.add(str(record["message_id"]))
-        if _followed(record, current):
-            followed.setdefault(ConversationRef.parse(record["ref"]).channel, []).append(
-                record
-            )
+        if channel is not None:
+            followed.setdefault(channel, []).append(record)
+    if damaged:  # whose copy a message is cannot be told without them
+        raise CorrespondError(
+            f"these draft records cannot be read, so nothing was compared: {', '.join(damaged)}"
+        )
     names = (
         [account]
         if account

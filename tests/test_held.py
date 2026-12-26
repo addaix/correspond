@@ -998,6 +998,26 @@ def test_a_repost_after_a_release_is_kept_and_shown_saying_so(world, approvals):
     assert _release(world, again.key).ok and len(world.channel.sent) == 2
 
 
+def test_a_write_held_beside_damaged_records_is_kept_and_its_card_names_them(world, approvals):
+    class Damaged(dict):
+        def __getitem__(self, key):
+            if key == "abad":
+                raise ValueError("cut off")
+            return super().__getitem__(key)
+
+    world.store = Damaged(abad=None, zbad=[1])
+    result = _send(world)
+    assert result.error_kind == "needs_approval" and "held_draft_error" not in result.plan
+    assert result.plan["unreadable"] == ["abad", "zbad"]
+    assert "abad, zbad" in tools._write_result(result)["summary"]
+    lines = world.runner.card.splitlines()
+    assert lines[lines.index(drafts.CARD_TEXT_MARKER) - 1].endswith("abad, zbad")
+    # the same write again is still the same record, shown once
+    again = _send(world, runner=(second := Runner()))
+    assert again.plan["held_draft"] == result.plan["held_draft"] and second.calls == []
+    assert _release(world, world.runner.key).ok
+
+
 def test_a_draft_its_check_holds_becomes_held_and_is_released(world, approvals):
     made = drafts.draft(
         REF, "Hello Ada, the export is fixed.", store=world.store, registry=world.registry

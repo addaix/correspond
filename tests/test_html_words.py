@@ -77,8 +77,9 @@ def test_the_words_a_reader_sees(html, words):
         "words<a title='x><b>",
         "<a title='x' words",
         "<style words </style",
+        '<style words a="</style>"',
     ],
-    ids=str.split("style comment script tag quote section value number hexadecimal second cut last unended"),
+    ids=str.split("style comment script tag quote section value number hexadecimal second cut last unended quoted"),
 )
 def test_html_that_is_cut_off_or_odd_hides_no_words(html):
     assert "words" in _html_text(html)
