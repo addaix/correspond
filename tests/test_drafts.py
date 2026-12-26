@@ -730,7 +730,10 @@ def test_a_slow_first_send_does_not_undo_the_retry_that_went_out(fake, ends):
         raise ChannelError("the first call ends at last", kind=ends)
 
     channel.send = slow
-    drafts.send_draft(draft_id, **with_stores)
+    first = drafts.send_draft(draft_id, **with_stores)
+    # only a call that cannot have posted may answer that nothing more was sent
+    assert first.ok == (ends != "network") and first.plan.get("draft") == draft_id
+    assert bool(first.plan.get("sent_record")) == (ends == "network")
     assert store[draft_id]["state"] == "sent" and "text" not in store[draft_id]
     drafts.send_draft(draft_id, **with_stores)
     assert len(channel.sent) == 1
@@ -751,6 +754,66 @@ def test_a_send_that_fails_leaves_what_was_settled_meanwhile(fake, other):
     channel.send = slow
     drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends={}, now=NOW)
     assert "text" not in store[draft_id] and {**store[draft_id], **other} == store[draft_id]
+
+
+@pytest.mark.parametrize("meanwhile", ["retried", "abandoned"])
+def test_a_first_send_that_may_have_posted_says_so_on_a_draft_that_was_not_sent(fake, meanwhile):
+    """The operator looked before the first message landed: the draft waits until they look again."""
+    store, channel = {}, fake["fake"]
+    draft_id = _draft(fake, store)["draft"]["id"]
+    with_stores = dict(store=store, registry=fake, sent_log={}, sends={}, now=NOW)
+    post = channel.send
+
+    def slow(ref, draft, *, dry_run=False):
+        if dry_run:
+            return post(ref, draft, dry_run=True)
+        del channel.send
+        if meanwhile == "retried":
+            assert drafts.send_draft(draft_id, **with_stores).error_kind == "unconfirmed"
+            assert drafts.mark(draft_id, retry=True, store=store, registry=fake, now=NOW)["ok"]
+        else:
+            store[draft_id] = {**store[draft_id], "state": "abandoned"}
+        post(ref, draft)
+        raise ChannelError("the connection dropped after the post", kind="network")
+
+    channel.send = slow
+    assert drafts.send_draft(draft_id, **with_stores).error_kind == "network"
+    assert store[draft_id]["state"] == "failed" and store[draft_id]["sent"]
+    drafts.send_draft(draft_id, **with_stores)
+    assert len(channel.sent) == 1
+
+
+@pytest.mark.parametrize("ends", [None, "network"])
+@pytest.mark.parametrize("error", [TimeoutError("busy"), ValueError("cut off")], ids=["disk", "damaged"])
+def test_a_record_that_cannot_be_read_after_the_send_hides_nothing(fake, ends, error):
+    class Unreadable(dict):
+        posted = False
+
+        def __getitem__(self, key):
+            if self.posted:
+                raise error
+            return super().__getitem__(key)
+
+        def get(self, key, default=None):
+            return self[key] if key in self else default
+
+    store, channel = Unreadable(), fake["fake"]
+    draft_id = _draft(fake, store)["draft"]["id"]
+    post = channel.send
+
+    def send(ref, draft, *, dry_run=False):
+        result = post(ref, draft, dry_run=dry_run)
+        if not dry_run:
+            store.posted = True
+            if ends:
+                raise ChannelError("no answer", kind=ends)
+        return result
+
+    channel.send = send
+    result = drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends={}, now=NOW)
+    assert (result.ok, result.error_kind) == (ends is None, ends)
+    store.posted = False
+    assert store[draft_id]["state"] == ("failed" if ends else "sent")
 
 
 def test_a_send_that_may_have_gone_out_is_written_even_when_the_draft_changed(fake, monkeypatch):

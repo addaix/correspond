@@ -1139,21 +1139,33 @@ def _send(
         result.plan.get("held_draft") == draft_id
     ):  # the check held it: the record is held now
         record = dict(records[draft_id])
+    may_have_gone = result.error_kind in ops.MAY_HAVE_GONE_OUT and bool(
+        result.plan.get("sent_record")
+        or "sent_log" in result.plan  # its send record could not be written
+    )
     overtaken = (  # another call has the key: a draft's own way out is --retry
         result.error_kind == "unconfirmed"
-        and not result.plan.get("sent_record")
+        and not may_have_gone
         and record.get("state") != HELD  # its key is the operator's: it waits
     )
-    latest = records.get(draft_id)
-    is_sent = isinstance(latest, Mapping) and latest.get("state") == SENT
-    settled = isinstance(latest, Mapping) and (  # by hand, or by another send
-        latest.get("state") in (SENT, ABANDONED)
-        or _attempt_key(latest) != _attempt_key(record)
-    )
-    if not result.ok and (settled or (overtaken and latest != record)):
-        # the record as it is now stands: what this call has would undo it
-        answer = _already_sent(latest, sent_log) if is_sent else result
-        return dataclasses.replace(answer, plan={**answer.plan, "draft": draft_id})
+    if not result.ok:
+        try:
+            latest = records.get(draft_id)
+            is_sent = isinstance(latest, Mapping) and latest.get("state") == SENT
+            settled = isinstance(latest, Mapping) and (  # by hand, or by another send
+                latest.get("state") == ABANDONED
+                or _attempt_key(latest) != _attempt_key(record)
+            )
+        except Exception:  # noqa: BLE001 - what came of this call is written all the same
+            latest, is_sent, settled = record, False, False
+        # a call that may have posted says so on any record that is not sent
+        if is_sent or (
+            not may_have_gone and (settled or (overtaken and latest != record))
+        ):
+            # the record as it is now stands: what this call has would undo it
+            use_sent = is_sent and not may_have_gone
+            answer = _already_sent(latest, sent_log) if use_sent else result
+            return dataclasses.replace(answer, plan={**answer.plan, "draft": draft_id})
     if result.ok:
         # what the message promised, as gists with dates: read before the text is dropped
         _promises_of(record, sent_at=current, deidentify=deidentify, local=now is None)
@@ -1206,11 +1218,12 @@ def _send(
             "others wrote in the conversation after the draft was made"
         )
         _set_state(record, "stale", current, note=record["stale_reason"])
-    elif result.error_kind in ops.MAY_HAVE_GONE_OUT and (
-        result.plan.get("sent_record")
-        or "sent_log" in result.plan  # its send record could not be written
-        or record.get("state") == "failed"
+    elif (
+        may_have_gone
         or overtaken
+        or (
+            result.error_kind in ops.MAY_HAVE_GONE_OUT and record.get("state") == "failed"
+        )
     ):  # the write was attempted: it may have gone out
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
