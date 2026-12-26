@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=06430935"></script>
+    <script src="../_static/documentation_options.js?v=a23b8d2c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.126" />
+  <meta name="docsearch:version" content="0.0.127" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -494,7 +494,7 @@ adds <code class="docutils literal notranslate"><span class="pre">priority</span
 <code class="docutils literal notranslate"><span class="pre">rulebook</span></code> (only on a send kept when the check held it, and only when that send named one:
 <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_NONE</span></code> or <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_GIVEN</span></code>; <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> applies it) and
 <code class="docutils literal notranslate"><span class="pre">held</span></code> (<code class="docutils literal notranslate"><span class="pre">{reason,</span> <span class="pre">details,</span> <span class="pre">by,</span> <span class="pre">at}</span></code>, the check’s answer; <code class="docutils literal notranslate"><span class="pre">already_sent</span></code> when its text
-went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
+went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>, the records it could not be compared with; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
 or <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> from the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>; <code class="docutils literal notranslate"><span class="pre">settled_by</span></code> once it went); a released one
 adds <code class="docutils literal notranslate"><span class="pre">released</span></code>.</p>
 <p>The text of a draft is kept under the data root until it is sent, then only its hash: a
@@ -647,7 +647,8 @@ compact JSON), so no value can add a line; the text follows the line
 <code class="docutils literal notranslate"><span class="pre">Title</span></code>, <code class="docutils literal notranslate"><span class="pre">Reply</span> <span class="pre">to</span></code> and <code class="docutils literal notranslate"><span class="pre">With</span></code> values are not shown either (<code class="xref py py-data docutils literal notranslate"><span class="pre">MASKED_HEADER</span></code>).
 The check’s reason (<code class="docutils literal notranslate"><span class="pre">Held:</span></code>) is shown as the check gave it, so a check must not quote
 what it masks. A write
-whose text already went to the conversation lately says so, last before the marker.</p>
+whose text already went to the conversation lately says so before the marker, and one kept
+beside records that cannot be read names them there.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">card_text</span><span class="p">({</span><span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"fake:example/demo"</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">:</span> <span class="s2">"Export"</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"public</span><span class="se">\n</span><span class="s2">audience"</span><span class="p">},</span>
 <span class="gp">... </span>                 <span class="s2">"notify"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ada"</span><span class="p">],</span> <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"a.csv"</span><span class="p">}],</span> <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"not-public"</span><span class="p">},</span> <span class="s2">"Hello."</span><span class="p">))</span>
 <span class="go">Post to fake:example/demo</span>
@@ -796,7 +797,10 @@ mailbox could not match does not carry: give the copy’s). The record becomes <
 (no text kept, its promises read first) and its send-log entry is settled, dated from
 when the draft last sat in Drafts so <code class="docutils literal notranslate"><span class="pre">replies</span> <span class="pre">--to</span> <span class="pre">draft:&lt;id&gt;</span></code> finds the answers;
 <code class="docutils literal notranslate"><span class="pre">abandon</span></code> would have recorded the wrong state. A record found discarded can be marked
-sent (it was wrong); a sent or otherwise abandoned one changes no more.</p>
+sent (it was wrong); a sent or otherwise abandoned one changes no more. <code class="docutils literal notranslate"><span class="pre">sent</span></code> looks for
+another record with that <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code>: the damaged ones, which it cannot look in, are
+named under <code class="docutils literal notranslate"><span class="pre">unreadable</span></code> in the answer (a damaged one whose <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> can be
+read is compared all the same).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -847,7 +851,8 @@ the send log. <code class="docutils literal notranslate"><span class="pre">key</
 the data root of <code class="docutils literal notranslate"><span class="pre">store</span></code> with it). <code class="docutils literal notranslate"><span class="pre">cursors</span></code> keeps, per account, when Drafts was last
 read (default <code class="docutils literal notranslate"><span class="pre">drafts-sync/</span></code> under <code class="docutils literal notranslate"><span class="pre">data_dir</span></code>): a draft found there then was not sent
 before then, so no earlier message in Sent is taken as its copy. A discarded record is
-followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy
+followed by its Message-ID only (a damaged record stops the run with an error that names
+it: its Message-ID is not known, so its copy could be taken for another draft’s): on a server whose search cannot find a Message-ID, a copy
 that reaches Sent more than <code class="xref py py-data docutils literal notranslate"><span class="pre">DISCARD_AFTER</span></code> after the draft left Drafts is not found.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -913,7 +918,8 @@ check leaves the record <code class="docutils literal notranslate"><span class="
 rule overridable as on <code class="docutils literal notranslate"><span class="pre">send</span></code>), <code class="docutils literal notranslate"><span class="pre">seen_through</span></code> stops it when others wrote since (and
 marks the record stale), then the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check. The send carries the record’s
 <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> where the channel takes one, an idempotency key bound to the record (a
-retry never posts twice), and <code class="docutils literal notranslate"><span class="pre">rests_on=&quot;draft:&lt;id&gt;&quot;</span></code>, so <code class="docutils literal notranslate"><span class="pre">replies</span> <span class="pre">--to</span> <span class="pre">draft:&lt;id&gt;</span></code>
+retry never posts twice; a draft whose key another call took and never settled becomes
+<code class="docutils literal notranslate"><span class="pre">failed</span></code>, for the operator to look and <code class="docutils literal notranslate"><span class="pre">--retry</span></code>), and <code class="docutils literal notranslate"><span class="pre">rests_on=&quot;draft:&lt;id&gt;&quot;</span></code>, so <code class="docutils literal notranslate"><span class="pre">replies</span> <span class="pre">--to</span> <span class="pre">draft:&lt;id&gt;</span></code>
 finds the answers. Once sent, the record names the send’s log entry and keeps no text.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">held</span></code> record asks the check again: an approval given through the check itself
 (it now lets the write go) sends it and the record becomes <code class="docutils literal notranslate"><span class="pre">sent</span></code>; a check that holds

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=06430935"></script>
+    <script src="../../_static/documentation_options.js?v=a23b8d2c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.126" />
+  <meta name="docsearch:version" content="0.0.127" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1375,6 +1375,11 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"; same text already sent here: </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'already_sent_at'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
             <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">plan</span><span class="p">[</span><span class="s1">'already_sent'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unreadable"</span><span class="p">):</span>
+        <span class="n">words</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="s2">"; the same text may be among the records that cannot be read: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plan</span><span class="p">[</span><span class="s1">'unreadable'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="n">approval</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"approval"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">approval</span><span class="p">:</span>
         <span class="n">scheme</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">approval</span><span class="p">))</span><span class="o">.</span><span class="n">scheme</span>
@@ -1892,6 +1897,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]:</span>
         <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">marked</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"error"</span><span class="p">],</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">marked</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]}</span>
     <span class="n">summary</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"marked </span><span class="si">{</span><span class="n">_draft_line</span><span class="p">(</span><span class="n">marked</span><span class="p">[</span><span class="s1">'draft'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">marked</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unreadable"</span><span class="p">):</span>
+        <span class="n">summary</span> <span class="o">+=</span> <span class="p">(</span>
+            <span class="s2">"; not compared with the records that cannot be read: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">marked</span><span class="p">[</span><span class="s1">'unreadable'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">marked</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">}</span>
 
 
@@ -1904,7 +1914,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies &lt;ref&gt; --to draft:&lt;id&gt;` finds the answers. Run it with `dry_run` first."""</span>
+<span class="w">    </span><span class="sd">"""Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. One whose key another send took and did not settle is `unconfirmed` and becomes `failed`: `draft-mark --retry` once the operator has looked. Once sent, the record names the send's log entry and keeps no text; `replies &lt;ref&gt; --to draft:&lt;id&gt;` finds the answers. Run it with `dry_run` first."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">drafts</span> <span class="k">as</span> <span class="n">_drafts</span>
 
     <span class="k">return</span> <span class="n">_write_result</span><span class="p">(</span>

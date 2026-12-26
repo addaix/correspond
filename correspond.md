@@ -1,4 +1,4 @@
-> built 2026-12-25 23:52 UTC from 4bb31b7 (main) · correspond 0.0.126. Details: build_info.json
+> built 2026-12-26 01:13 UTC from 81e36f3 (main) · correspond 0.0.127. Details: build_info.json
 
 # index.html.md
 
@@ -4872,7 +4872,7 @@ adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
 `rulebook` (only on a send kept when the check held it, and only when that send named one:
 `RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](_autosummary/correspond.drafts.html.md#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
-went to the conversation lately; `key_hash` and `binding` when it was shown; `approval`
+went to the conversation lately; `unreadable`, the records it could not be compared with; `key_hash` and `binding` when it was shown; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
 adds `released`.
 
@@ -4966,7 +4966,8 @@ compact JSON), so no value can add a line; the text follows the line
 `Title`, `Reply to` and `With` values are not shown either (`MASKED_HEADER`).
 The check’s reason (`Held:`) is shown as the check gave it, so a check must not quote
 what it masks. A write
-whose text already went to the conversation lately says so, last before the marker.
+whose text already went to the conversation lately says so before the marker, and one kept
+beside records that cannot be read names them there.
 
 ```pycon
 >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\naudience"},
@@ -5092,7 +5093,10 @@ mailbox could not match does not carry: give the copy’s). The record becomes `
 (no text kept, its promises read first) and its send-log entry is settled, dated from
 when the draft last sat in Drafts so `replies --to draft:<id>` finds the answers;
 `abandon` would have recorded the wrong state. A record found discarded can be marked
-sent (it was wrong); a sent or otherwise abandoned one changes no more.
+sent (it was wrong); a sent or otherwise abandoned one changes no more. `sent` looks for
+another record with that `Message-ID`: the damaged ones, which it cannot look in, are
+named under `unreadable` in the answer (a damaged one whose `Message-ID` can be
+read is compared all the same).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -5138,7 +5142,8 @@ the send log. `key` is the hashing key (default [`hash_key()`](_autosummary/corr
 the data root of `store` with it). `cursors` keeps, per account, when Drafts was last
 read (default `drafts-sync/` under `data_dir`): a draft found there then was not sent
 before then, so no earlier message in Sent is taken as its copy. A discarded record is
-followed by its Message-ID only: on a server whose search cannot find a Message-ID, a copy
+followed by its Message-ID only (a damaged record stops the run with an error that names
+it: its Message-ID is not known, so its copy could be taken for another draft’s): on a server whose search cannot find a Message-ID, a copy
 that reaches Sent more than `DISCARD_AFTER` after the draft left Drafts is not found.
 
 * **Return type:**
@@ -5202,7 +5207,8 @@ The pinned files are read again (a changed hash, or a file gone, stops it), a
 rule overridable as on `send`), `seen_through` stops it when others wrote since (and
 marks the record stale), then the `before_send` check. The send carries the record’s
 `Message-ID` where the channel takes one, an idempotency key bound to the record (a
-retry never posts twice), and `rests_on="draft:<id>"`, so `replies --to draft:<id>`
+retry never posts twice; a draft whose key another call took and never settled becomes
+`failed`, for the operator to look and `--retry`), and `rests_on="draft:<id>"`, so `replies --to draft:<id>`
 finds the answers. Once sent, the record names the send’s log entry and keeps no text.
 
 A `held` record asks the check again: an approval given through the check itself
@@ -10098,16 +10104,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 23:52 UTC** from commit 4bb31b7 on branch main, for **correspond 0.0.126** (from pyproject.toml).
+This documentation was built on **2026-12-26 01:13 UTC** from commit 81e36f3 on branch main, for **correspond 0.0.127** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.127) is behind the latest release on PyPI (0.0.128): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4bb31b74b8073282df0ccc62505696503edcd405 |
+| Commit              | 81e36f32bb7bbe61f57aeb703c14e677ee60df71 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10118,9 +10126,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 51866625954                                                                   |
+| Run          | 51875513463                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 4bb31b74b8073282df0ccc62505696503edcd405 (in the history of the built commit) |
+| Event commit | 81e36f32bb7bbe61f57aeb703c14e677ee60df71 (in the history of the built commit) |
 
 ## Tools
 
@@ -10145,13 +10153,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.126, the same as the documented version.
+Latest release: 0.0.128, newer than the documented version (0.0.127).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 4bb31b74b8073282df0ccc62505696503edcd405
+git checkout 81e36f32bb7bbe61f57aeb703c14e677ee60df71
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
