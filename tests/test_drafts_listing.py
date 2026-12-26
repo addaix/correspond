@@ -135,6 +135,56 @@ def test_reading_the_mailbox_back_stops_on_a_damaged_record_and_names_it(folder,
     assert {k: folder[k] for k in ["dgood"]} == before
 
 
+@pytest.mark.parametrize("damage", [{"state_at": 5}, {"created_at": "soon"}, {"ref": None}], ids=str)
+def test_the_message_id_of_a_damaged_record_is_compared_too(folder, damage):
+    _damage(folder, json.dumps({**GOOD, "id": "dbad", "message_id": "<a@mail.example.org>", **damage}))
+    marked = tools.draft_mark("dgood", sent="<a@mail.example.org>")
+    assert marked["ok"] is False and "already another draft's" in marked["error"]
+
+
+@pytest.mark.parametrize("damage", [{"created_at": 5}, {"created_at": "soon"}, {"cc": 5}, {"mailbox": [1]}], ids=str)
+def test_reading_the_mailbox_back_names_a_followed_record_that_is_damaged(folder, damage):
+    record = {**GOOD, "id": "dbad", "ref": "email:ada@example.org", "message_id": "<a@mail.example.org>"}
+    _damage(folder, json.dumps({**record, **damage}))
+    with pytest.raises(CorrespondError, match="'dbad'"):
+        drafts.reconcile(registry={})
+
+
+def test_a_record_deleted_while_the_mailbox_is_read_back_is_not_damaged():
+    class Gone(dict):
+        def __getitem__(self, key):
+            if key == "dgone":
+                del self[key]
+            return super().__getitem__(key)
+
+    assert drafts.reconcile(registry={}, store=Gone(dgood=GOOD, dgone={}), sent_log={})["ok"] is True
+
+
+def test_a_disk_error_that_may_pass_is_still_one():
+    class Busy(dict):
+        def __getitem__(self, key):
+            raise TimeoutError("the disk is busy")
+
+    with pytest.raises(TimeoutError):
+        drafts.reconcile(registry={}, store=Busy(dgood=GOOD), sent_log={})
+
+
+@pytest.mark.parametrize("content", DAMAGED.values(), ids=list(DAMAGED))
+def test_a_write_is_kept_beside_each_kind_of_damaged_record(folder, content):
+    from correspond import ops
+    from correspond.errors import NeedsApproval
+    from correspond.testing import demo_channel
+
+    _damage(folder, content)
+
+    def hold(ref, draft, audience, **context):
+        raise NeedsApproval("wait")
+
+    result = ops.send("fake:example/demo", "Hello.", registry={"fake": demo_channel("fake")}, before_send=hold, sends={}, sent_log={})
+    assert "held_draft_error" not in result.plan and result.plan["unreadable"] == ["dbad"]
+    assert folder[result.plan["held_draft"]]["state"] == "held"
+
+
 def test_reading_the_mailbox_back_does_not_stop_on_a_second_copy_of_a_record(folder):
     _damage(folder, json.dumps(GOOD), name="dgood-copy")
     assert drafts.reconcile(registry={})["ok"] is True

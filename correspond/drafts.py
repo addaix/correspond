@@ -645,8 +645,9 @@ def _listable(record: Any, key: str) -> str | None:
 def _records_read(
     records: Mapping[str, Any],
 ) -> Iterator[tuple[str, dict | None, str | None]]:
-    """``(key, record, None)`` for each record that can be read, by key, and ``(key, None, why)`` for a damaged one."""
+    """``(key, record, None)`` for each record that can be read, by key, and ``(key, what there is of it, why)`` for a damaged one (``None`` when it is no record at all)."""
     for key in sorted(records):
+        record = None
         try:
             record = records[key]
             problem = _listable(record, key)
@@ -656,7 +657,12 @@ def _records_read(
             problem = "its name is no record's, or it is a link to nothing"
         except Exception as error:  # noqa: BLE001 - one bad record never hides the others
             problem = f"{type(error).__name__}: {error}"
-        yield (key, None, problem) if problem else (key, record, None)
+        yield key, record if isinstance(record, Mapping) else None, problem
+
+
+def _file_name(key: Any) -> str:
+    """A record's name as text that can be stored and shown, whatever bytes its file's name has."""
+    return str(key).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def drafts(
@@ -687,7 +693,7 @@ def drafts(
         if problem:
             if unreadable is None:
                 raise CorrespondError(f"draft record {key!r} cannot be read: {problem}")
-            unreadable.append(str(key))
+            unreadable.append(_file_name(key))
             continue
         if state is not None and record.get("state") != state:
             continue
@@ -739,7 +745,8 @@ def mark(
     ``abandon`` would have recorded the wrong state. A record found discarded can be marked
     sent (it was wrong); a sent or otherwise abandoned one changes no more. ``sent`` looks for
     another record with that ``Message-ID``: the damaged ones, which it cannot look in, are
-    named under ``unreadable`` in the answer.
+    named under ``unreadable`` in the answer (a damaged one whose ``Message-ID`` can be
+    read is compared all the same).
     """
     records = _store(store)
     unreadable: list[str] = []
@@ -823,8 +830,16 @@ def mark(
             log = sent_store()
         # a copy is one draft's: a slipped paste must not make two claim it (its own log entries, retries included, do not count)
         own_entries = REPLY_REFERENCE.format(id=draft_id)
-        others = [found for found in _records_read(records) if found[0] != draft_id]
-        unreadable = [str(key) for key, _, problem in others if problem]
+        others = [
+            (key, other, problem)
+            for key, other, problem in _records_read(records)
+            if draft_id not in (key, (other or {}).get("id"))
+        ]
+        unreadable = [
+            _file_name(key)
+            for key, other, problem in others
+            if problem and not (other or {}).get("message_id")
+        ]
         claimed = {r.get("message_id") for _, r, _ in others if r} | {
             e.get("message_id")
             for k, e in log.items()
@@ -966,7 +981,8 @@ def send_draft(
     rule overridable as on ``send``), ``seen_through`` stops it when others wrote since (and
     marks the record stale), then the ``before_send`` check. The send carries the record's
     ``Message-ID`` where the channel takes one, an idempotency key bound to the record (a
-    retry never posts twice), and ``rests_on="draft:<id>"``, so ``replies --to draft:<id>``
+    retry never posts twice; a draft whose key another call took and never settled becomes
+    ``failed``, for the operator to look and ``--retry``), and ``rests_on="draft:<id>"``, so ``replies --to draft:<id>``
     finds the answers. Once sent, the record names the send's log entry and keeps no text.
 
     A ``held`` record asks the check again: an approval given through the check itself
@@ -1091,6 +1107,7 @@ def _send(
     # send posts nothing new, it reads back, and finds it (sent) or says it cannot tell
     adapter, ref = ops._adapter_for(record["ref"], "send", registry)
     to_send = _as_sent(record, adapter)
+    before = None if dry_run else records.get(draft_id)
     result = ops.send(
         ref,
         to_send,
@@ -1118,6 +1135,17 @@ def _send(
         result.plan.get("held_draft") == draft_id
     ):  # the check held it: the record is held now
         record = dict(records[draft_id])
+    overtaken = (  # another call has the key: a draft's own way out is --retry
+        result.error_kind == "unconfirmed"
+        and not result.plan.get("sent_record")
+        and record.get("state") != "failed"
+        and not (approval or record.get("held"))  # its key is the operator's: it waits
+    )
+    if overtaken and (latest := records.get(draft_id)) != before:
+        # that call, or the operator, settled the record meanwhile: it stands as it is
+        is_sent = isinstance(latest, Mapping) and latest.get("state") == SENT
+        answer = _already_sent(latest, sent_log) if is_sent else result
+        return dataclasses.replace(answer, plan={**answer.plan, "draft": draft_id})
     if result.ok:
         # what the message promised, as gists with dates: read before the text is dropped
         _promises_of(record, sent_at=current, deidentify=deidentify, local=now is None)
@@ -1174,12 +1202,8 @@ def _send(
         result.plan.get("sent_record")
         or "sent_log" in result.plan  # its send record could not be written
         or record.get("state") == "failed"
-        or result.error_kind == "unconfirmed"  # another call has its key
+        or overtaken
     ):  # the write was attempted: it may have gone out
-        latest = records.get(draft_id)
-        if isinstance(latest, Mapping) and latest.get("state") == SENT:
-            # the call that had its key finished meanwhile: its record stands
-            return dataclasses.replace(result, plan={**result.plan, "draft": draft_id})
         record["sent"] = result.plan.get("sent_record") or record.get("sent")
         _set_state(record, "failed", current, note=f"{result.error_kind}: {result.error}")
         result = dataclasses.replace(
@@ -1609,9 +1633,9 @@ def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
     for key in list(records):
         try:
             record = records[key]
+            if not held_expired(record, now=now):
+                continue
         except Exception:  # noqa: BLE001 - one unreadable record never stops the others
-            continue
-        if not held_expired(record, now=now):
             continue
         record = dict(record)
         if record.get("origin") == HELD:
@@ -1647,9 +1671,10 @@ def _expired(record: Mapping[str, Any]) -> bool:
 def _same_write(
     records: Mapping[str, Any], conversation: str, body_hash: str, states: Iterable[str]
 ) -> Iterable[dict]:
-    for _, found, _ in _records_read(records):
+    for _, found, problem in _records_read(records):
         if (
             found
+            and not problem
             and found.get("state") in states
             and found.get("ref") == conversation
             and found.get("body_hash") == body_hash
@@ -1754,9 +1779,10 @@ def _keep_held(
                 plan=plan,
                 now=current,
             )
-            damaged = [str(key) for key, _, problem in _records_read(records) if problem]
-            if damaged:  # one of them may be this very write
-                kept["held"]["unreadable"] = damaged
+            damaged = [_file_name(k) for k, _, why in _records_read(records) if why]
+            # one of them may be this very write
+            beside = {"unreadable": damaged} if damaged else {}
+            kept["held"].update(beside)
             went = _recently_sent(records, kept["ref"], kept["body_hash"], current)
             if went is not None:
                 kept["held"]["already_sent"] = {
@@ -1776,6 +1802,8 @@ def _keep_held(
                 if options(again) == mine:  # the same write, the same options
                     _set_state(again, HELD, current, note=f"held again: {held['reason']}")
                     kept = again
+                    was = {k: v for k, v in kept["held"].items() if k != "unreadable"}
+                    kept["held"] = {**was, **beside}
                     break
             else:
                 while kept["id"] in records:  # never overwrite another record
@@ -2945,11 +2973,16 @@ def reconcile(
             if not isinstance(record, Mapping):
                 raise ValueError("not a record")
             channel = None
-            if _followed(record, current):
+            if _followed(record, current):  # with all that is compared of it below
                 channel = ConversationRef.parse(record["ref"]).channel
+                if why := _listable(record, record.get("id") or record_id):
+                    raise ValueError(why)
+                _fingerprint(record, b""), _floor(record, low=True), _floor(record)
         except OSError:  # it may pass: the caller says whether to try again
             raise
         except Exception as error:  # noqa: BLE001 - named with the others
+            if isinstance(error, KeyError) and record_id not in list(records):
+                continue  # deleted since the folder was listed
             damaged.append(f"{record_id!r} ({type(error).__name__}: {error})")
             continue
         if record.get("message_id"):

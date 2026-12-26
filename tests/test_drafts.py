@@ -693,8 +693,23 @@ def test_a_draft_that_the_other_call_sent_meanwhile_stays_sent(fake):
             return super().claim(key, record)
 
     result = drafts.send_draft(draft_id, store=store, registry=fake, sent_log=log, sends=Finishes(), now=NOW)
-    assert not result.ok and "--retry" not in result.error
+    assert (result.ok, result.message_id) == (True, "m9") and "nothing was sent again" in result.plan["release"]
     assert (store[draft_id]["state"], store[draft_id]["message_id"]) == ("sent", "m9")
+
+
+@pytest.mark.parametrize("other", [{"state": "abandoned"}, {"state": "failed", "sent": "log-1"}, {"attempt": 1}], ids=["abandoned", "failed", "retried"])
+def test_a_draft_that_changed_while_its_key_was_another_calls_is_left_as_it_is(fake, other):
+    store = {}
+    draft_id = _draft(fake, store)["draft"]["id"]
+
+    class Changes(Unfinished):
+        def claim(self, key, record):
+            store[draft_id] = {k: v for k, v in {**store[draft_id], **other}.items() if k != "text"}
+            return super().claim(key, record)
+
+    result = drafts.send_draft(draft_id, store=store, registry=fake, sent_log={}, sends=Changes(), now=NOW)
+    assert result.error_kind == "unconfirmed"
+    assert "text" not in store[draft_id] and {**store[draft_id], **other} == store[draft_id]
 
 
 def test_a_send_log_that_cannot_be_settled_never_hides_a_send_that_went_out(fake):
