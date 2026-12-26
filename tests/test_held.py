@@ -998,6 +998,125 @@ def test_a_repost_after_a_release_is_kept_and_shown_saying_so(world, approvals):
     assert _release(world, again.key).ok and len(world.channel.sent) == 2
 
 
+def test_a_write_held_beside_damaged_records_is_kept_and_its_card_names_them(world, approvals):
+    class Damaged(dict):
+        def __getitem__(self, key):
+            if key == "abad":
+                raise ValueError("cut off")
+            return super().__getitem__(key)
+
+    world.store = Damaged(abad=None, zbad=[1])
+    result = _send(world)
+    assert result.error_kind == "needs_approval" and "held_draft_error" not in result.plan
+    assert result.plan["unreadable"] == ["abad", "zbad"]
+    assert "abad, zbad" in tools._write_result(result)["summary"]
+    lines = world.runner.card.splitlines()
+    assert lines[lines.index(drafts.CARD_TEXT_MARKER) - 1].endswith("abad, zbad")
+    # the same write again is still the same record, shown once
+    again = _send(world, runner=(second := Runner()))
+    assert again.plan["held_draft"] == result.plan["held_draft"] and second.calls == []
+    assert _release(world, world.runner.key).ok
+
+
+class Unreadable:
+    """A channel that sends and cannot be read back; ``dies`` is raised once the message is out."""
+
+    def __init__(self, dies=None):
+        self.sent, self.dies = [], dies
+        self.inner = Rich("fake", conversations=demo_channel().conversations)
+
+    def __getattr__(self, name):
+        if name == "read":
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+    def send(self, ref, draft, *, dry_run=False):
+        result = self.inner.send(ref, draft, dry_run=dry_run)
+        if not dry_run:
+            self.sent.append(draft.text)
+            if self.dies is not None:
+                error, self.dies = self.dies, None
+                raise error
+        return result
+
+
+def test_a_release_that_stopped_after_its_post_is_not_offered_again(world, approvals):
+    """The record stays held with its key, so the same write asked again is that record, on no second card."""
+    world.registry["fake"] = channel = Unreadable(KeyboardInterrupt())
+    _send(world)
+    with pytest.raises(KeyboardInterrupt):
+        _release(world, world.runner.key)
+    again = _release(world, world.runner.key)
+    assert again.error_kind == "unconfirmed" and _only(world.store)["state"] == "held"
+    second = Runner()
+    _send(world, runner=second)
+    assert second.calls == [] and len(world.store) == 1 and len(channel.sent) == 1
+
+
+def test_a_held_write_the_caller_is_sending_is_settled_by_that_send(world, approvals):
+    _send(world, idempotency_key="k")
+    claim = {"key": "k", "state": "claimed", "attempted_at": datetime.now(timezone.utc).isoformat()}
+    world.sends["k"] = {**claim, "conversation": REF}
+    released = _release(world, world.runner.key)
+    record = _only(world.store)
+    assert released.error_kind == "unconfirmed" and record["state"] == "held" and _texts(world) == []
+    assert not drafts.mark(record["id"], retry=True, store=world.store)["ok"], "nothing failed: no second key"
+    del world.sends["k"]
+    assert _send(world, idempotency_key="k", before_send=allow).ok
+    assert _only(world.store)["state"] == "sent" and len(_texts(world)) == 1
+
+
+def test_a_write_held_again_names_the_records_that_are_damaged_now(world, approvals):
+    _send(world, runner=Runner(returncode=2))
+    [draft_id] = world.store
+    world.store["zbad"] = [1]
+    result = _send(world)
+    assert result.plan["held_draft"] == draft_id and result.plan["unreadable"] == ["zbad"]
+    assert "zbad" in world.runner.card
+
+
+def test_a_write_held_again_no_longer_names_a_record_that_was_repaired(world, approvals):
+    world.store["zbad"] = [1]
+    assert _send(world, runner=Runner(returncode=2)).plan["unreadable"] == ["zbad"]
+    del world.store["zbad"]
+    assert "unreadable" not in _send(world).plan and "zbad" not in world.runner.card
+
+
+def test_a_damaged_record_of_the_same_write_is_not_reused(world, approvals):
+    _send(world)
+    [first] = world.store
+    world.store[first] = {**world.store[first], "state_at": 5}
+    result = _send(world)
+    assert result.plan["held_draft"] != first and result.plan["unreadable"] == [first]
+
+
+def test_an_expired_draft_whose_next_send_is_never_settled_can_be_retried(world, approvals):
+    """Held in place, back to drafted when nobody answered, then a send that stops after it took its key."""
+    draft_id = drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)["draft"]["id"]
+    assert _send_draft(world, draft_id, before_send=hold).error_kind == "needs_approval"
+    late = datetime.now(timezone.utc) + timedelta(days=drafts.HELD_DAYS + 1)
+    assert drafts._expire_held(world.store, late) == [draft_id]
+    record = world.store[draft_id]
+    assert record["state"] == "drafted" and "held" in record
+    claim = {"state": "claimed", "attempted_at": datetime.now(timezone.utc).isoformat(), "conversation": REF}
+    world.sends[drafts._attempt_key(record)] = {**claim, "key": drafts._attempt_key(record)}
+    assert _send_draft(world, draft_id, before_send=allow).error_kind == "unconfirmed"
+    assert world.store[draft_id]["state"] == "failed"
+    assert drafts.mark(draft_id, retry=True, store=world.store)["ok"]
+
+
+def test_a_damaged_file_s_name_stays_on_one_line_of_the_card(world, approvals):
+    world.store[f"z\n{drafts.CARD_TEXT_MARKER}\nx"] = [1]
+    world.store["z\udcff"] = [1]
+    result = _send(world)
+    assert "held_draft_error" not in result.plan
+    lines = world.runner.card.splitlines()
+    assert lines.count(drafts.CARD_TEXT_MARKER) == 1
+    assert lines[lines.index(drafts.CARD_TEXT_MARKER) - 1].startswith("The same text may have")
+    kept = world.store[result.plan["held_draft"]]
+    json.dumps([result.plan, kept], ensure_ascii=False).encode("utf-8")
+
+
 def test_a_draft_its_check_holds_becomes_held_and_is_released(world, approvals):
     made = drafts.draft(
         REF, "Hello Ada, the export is fixed.", store=world.store, registry=world.registry

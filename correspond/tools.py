@@ -637,6 +637,11 @@ def _held_words(plan: Mapping[str, Any]) -> str:
             f"; same text already sent here: {plan.get('already_sent_at')} "
             f"({plan['already_sent']})"
         )
+    if plan.get("unreadable"):
+        words += (
+            "; the same text may be among the records that cannot be read: "
+            f"{', '.join(plan['unreadable'])}"
+        )
     approval = plan.get("approval")
     if approval:
         scheme = urlsplit(str(approval)).scheme
@@ -1139,6 +1144,11 @@ def draft_mark(
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
     summary = f"marked {_draft_line(marked['draft'])}"
+    if marked.get("unreadable"):
+        summary += (
+            "; not compared with the records that cannot be read: "
+            f"{', '.join(marked['unreadable'])}"
+        )
     return {**marked, "summary": summary, "text": summary}
 
 
@@ -1151,7 +1161,7 @@ def send_draft(
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
+    """Send a draft made with `draft`: every send-time check runs again against its record. The pinned files are read again (a changed or missing file stops it), a stale record, a passed `send_by` and a precondition not marked met stop it (`error_kind` `rulebook`, exit status 4; `override` and `reason` as for `send`, only when the operator says so), others writing in the conversation since it was drafted stop it (`conversation_moved`, exit status 3) and mark it stale, then the before_send check. A held draft asks the check again: if it now lets the draft go, it is sent; if it holds it again, it stays held (not shown a second time). A draft whose text the last read-back saw in Sent, to its people, is not sent (`unconfirmed`): the operator looks there, then `draft-mark --sent` or `--retry`. A retry never sends it twice. One whose key another send took and did not settle is `unconfirmed` and becomes `failed`: `draft-mark --retry` once the operator has looked. Once sent, the record names the send's log entry and keeps no text; `replies <ref> --to draft:<id>` finds the answers. Run it with `dry_run` first."""
     from correspond import drafts as _drafts
 
     return _write_result(

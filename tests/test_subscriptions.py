@@ -1224,6 +1224,16 @@ def test_an_html_email_stored_before_with_its_markup_is_not_queued_again(stores)
     assert edited.changed == 1
 
 
+def test_an_edit_that_turns_the_html_body_into_other_plain_words_is_queued(stores):
+    first = _one_message({}, text="Hello", body="<p>Hello</p>", body_format="html")
+    then = _one_message({}, text="Hello", body="Hello and goodbye", body_format="plain")
+    subs.subscribe("fake:example/demo", name="demo", stores=stores, registry=first)
+    subs.set_rule("all", "Everything.", stores=stores)
+    _sync(stores, first)
+    (edited,) = _sync(stores, then)
+    assert (edited.changed, edited.queued) == (1, 1), "no de-identifier wrote the copy"
+
+
 def test_a_name_that_a_tag_split_in_an_earlier_copy_is_not_queued_again(stores):
     def registry(labels):
         body = "<p>Hi A<b>d</b>a</p>"
