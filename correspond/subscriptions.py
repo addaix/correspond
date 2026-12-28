@@ -83,6 +83,7 @@ import subprocess
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
@@ -120,6 +121,7 @@ __all__ = [
     "parse_every",
     "pending",
     "remove_rule",
+    "rewrite_copies",
     "rule_history",
     "rules",
     "search",
@@ -980,7 +982,7 @@ def _fetch(
             except (NotSupported, InvalidRef) as error:
                 fetched.notes.append(f"{subscription.name}: no first read ({error})")
             except ChannelError as error:
-                if error.retryable:
+                if error.retryable or error.kind == "auth":
                     raise  # the backlog is still owed: fail now, retry at the next sync
                 fetched.notes.append(f"{subscription.name}: no first read ({error})")
         cursors = _OneCursor(state.get("cursor"))
@@ -1120,13 +1122,28 @@ def _words_of(html: str) -> str:
     everything outside the tags counts: no message stops a sync."""
     from html import unescape
 
-    from correspond.channels.mail import _LONG_NUMBER_RE, _html_text
+    from correspond.markup import LONG_NUMBER_RE, html_words
 
     try:
-        return _html_text(html)
+        return html_words(html)
     except Exception:
-        html = _LONG_NUMBER_RE.sub("\ufffd", html)
+        html = LONG_NUMBER_RE.sub("\ufffd", html)
         return " ".join(unescape(re.sub(r"<[^<>]*>", " ", html)).split())
+
+
+def _replace_texts(
+    slots: list[tuple[Any, Any]], deidentify: Callable[..., list[str]]
+) -> None:
+    """De-identify the texts at ``slots`` (``(holder, key)``), in one batch and in place."""
+    if not slots:
+        return
+    texts = deidentify([holder[key] for holder, key in slots], learn=True)
+    if not isinstance(texts, list) or len(texts) != len(slots):
+        raise CorrespondError(
+            f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
+        )
+    for (holder, key), text in zip(slots, texts):
+        holder[key] = text
 
 
 def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> None:
@@ -1144,15 +1161,7 @@ def _deidentified(records: list[dict], deidentify: Callable[..., list[str]]) -> 
     for record in records:
         if record.get("body_format") == "html" and isinstance(record.get("body"), str):
             record.update(body=_words_of(record["body"]), body_format="plain")
-    slots = [slot for record in records for slot in _text_slots(record)]
-    if slots:
-        texts = deidentify([holder[key] for holder, key in slots], learn=True)
-        if not isinstance(texts, list) or len(texts) != len(slots):
-            raise CorrespondError(
-                f"the de-identifier returned {len(texts) if isinstance(texts, list) else type(texts).__name__} texts for {len(slots)}"
-            )
-        for (holder, key), text in zip(slots, texts):
-            holder[key] = text
+    _replace_texts([slot for r in records for slot in _text_slots(r)], deidentify)
     for _, native in second_forms:
         del native["html"]
 
@@ -1211,6 +1220,123 @@ def _rewrite_copies(
             message[DEIDENTIFIED_BY] = tag
             store[key] = record  # each record carries its tag: a pass cut short resumes
     state["deidentified_by"] = tag
+
+
+#: How many records :func:`rewrite_copies` holds and writes at a time: stopped, it goes on from there.
+REWRITE_BATCH = 200
+
+
+def _kept_by_older(message: Any) -> list[str]:
+    """The ``native`` fields a de-identified message still has as they came, which an earlier version kept: ``html``, and the ``path`` of a Drive file, whose text is that path de-identified.
+
+    A path that reads as the text holds nothing the text does not, so it is left; and a
+    message no de-identifier wrote is :func:`sync`'s to rewrite.
+    """
+    if not isinstance(message, Mapping) or not message.get(DEIDENTIFIED_BY):
+        return []
+    native = message.get("native")
+    if not isinstance(native, Mapping):
+        return []
+    path, parts = native.get("path"), native.get("path_parts")
+    in_clear = (
+        "google_native" in native  # Drive's, by whatever name its account has
+        and isinstance(path, str)
+        and isinstance(parts, list)
+        and path != message.get("text")
+        and path == "/".join(map(str, parts))
+    )
+    return ["html"] * ("html" in native) + ["path"] * in_clear
+
+
+def _rewrite_older(
+    messages: list[tuple[dict, list[str]]], deidentify: Callable[..., list[str]]
+) -> None:
+    """De-identify in place the fields :func:`_kept_by_older` names, and nothing else: a second pass over surrogates would garble them."""
+    slots: list[tuple[Any, Any]] = []
+    for message, fields in messages:
+        native = message["native"]
+        if "html" in fields:
+            html = native.pop("html")
+            if isinstance(html, str) and _is_blank(message.get("text")):
+                message["text"] = _words_of(html)
+                slots.append((message, "text"))
+        if "path" in fields:
+            native["path"] = message["text"]
+            parts = native["path_parts"]
+            slots += [(parts, n) for n, part in enumerate(parts) if isinstance(part, str)]
+    _replace_texts([(holder, key) for holder, key in slots if holder[key]], deidentify)
+
+
+def rewrite_copies(
+    *,
+    write: bool = False,
+    stores: Mapping[str, MutableMapping] | None = None,
+    deidentify: Callable[..., list[str]] | None | str = CONFIGURED,
+) -> dict:
+    """De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message's HTML form (``native.html``) and a Drive file's path.
+
+    The result is what :func:`sync` stores today, without waiting for the message to change:
+    the HTML form is left out (its words, de-identified, are the text where that is blank),
+    the path is the text, and its parts are de-identified. A body that is HTML, which versions
+    up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a
+    name that a tag cuts cannot be told from the surrogates beside it. ``html_bodies`` counts
+    those. Without ``write`` it only counts, and calls no de-identifier.
+    ``{"written", "copies", "work_items", "fields", "html_bodies", "unreadable"}``: how many
+    records, how many hold each field, and the keys that could not be read.
+    Records are written a batch at a time, each whole, so a run cut short is run again. One
+    that was settled, removed or written again since it was read is left alone. The caller
+    serialises it with :func:`sync`.
+    """
+    stores = _stores(stores)
+    deidentify = _deidentifier(deidentify) if write else None
+    if write and deidentify is None:
+        raise CorrespondError(
+            f"no de-identifier is configured ({DEIDENTIFY_KEY} in the config file): nothing was rewritten"
+        )
+    counts, fields, html_bodies, unreadable = Counter(), Counter(), 0, []
+    for name, inner in (("copies", None), ("queue", "message")):
+        store, keys = stores[name], list(stores[name])
+        for start in range(0, len(keys), REWRITE_BATCH):
+            found = []
+            for key in keys[start : start + REWRITE_BATCH]:
+                try:
+                    as_read = store[key]
+                    record = deepcopy(as_read)
+                    message = record[inner] if inner else record
+                except (KeyError, ValueError, TypeError):
+                    unreadable.append(f"{name}/{key}")
+                    continue
+                if isinstance(message, Mapping) and message.get(DEIDENTIFIED_BY):
+                    html_bodies += message.get("body_format") == "html"
+                if kept := _kept_by_older(message):
+                    found.append((key, record, message, kept, as_read))
+            if write:
+                try:
+                    _rewrite_older([(m, kept) for _, _, m, kept, _ in found], deidentify)
+                except Exception as error:
+                    done = counts["copies"] + counts["queue"]
+                    raise CorrespondError(
+                        f"the de-identifier failed ({type(error).__name__}: {error}); {done} records are rewritten, and another run does the rest"
+                    ) from error
+            for key, record, _, kept, as_read in found:
+                if write:
+                    # ``done`` and ``unsubscribe`` wait for no lock: never bring back what they removed
+                    try:
+                        if store[key] != as_read:
+                            continue
+                    except (KeyError, ValueError):
+                        continue
+                    store[key] = record
+                counts[name] += 1
+                fields.update(kept)
+    return {
+        "written": write,
+        "copies": counts["copies"],
+        "work_items": counts["queue"],
+        "fields": dict(sorted(fields.items())),
+        "html_bodies": html_bodies,
+        "unreadable": unreadable,
+    }
 
 
 def _digest(record: Mapping[str, Any], tag: str = "") -> str:

@@ -1601,14 +1601,67 @@ def test_an_app_posting_under_a_persons_user_id_is_not_the_persons_own_post(toke
     ]
 
 
-def test_a_token_that_cannot_say_who_it_is_marks_nothing_as_self_and_is_asked_once(token):
-    api = FakeSlackApi(
-        [_msg(f"17600000{i:02d}.000100", "x", user="U0BOT") for i in range(5)],
-        errors={"auth.test": "invalid_auth"},
-    )
-    messages = correspond.read(f"slack:{CHANNEL}", registry=_api_registry(api))
-    assert len(messages) == 5 and not any(m.author.is_self for m in messages)
-    assert [n for n, _ in api.calls].count("auth.test") == 1
+@pytest.mark.parametrize(("said", "kind"), [("invalid_auth", "auth"), ("internal_error", "unavailable")])
+def test_a_read_that_cannot_tell_whose_messages_are_its_own_fails_and_the_next_asks_again(token, said, kind):
+    history = [_msg(f"17600000{i:02d}.000100", "x", user="U0BOT") for i in range(5)]
+    api = FakeSlackApi(history, errors={"auth.test": said})
+    registry = _api_registry(api)
+    for asked in (1, 2):
+        with pytest.raises(correspond.ChannelError) as caught:
+            correspond.read(f"slack:{CHANNEL}", registry=registry)
+        assert caught.value.kind == kind
+        assert [n for n, _ in api.calls].count("auth.test") == asked
+    api.errors.clear()
+    messages = correspond.read(f"slack:{CHANNEL}", registry=registry)
+    assert [m.author.is_self for m in messages] == [True] * 5
+
+
+def test_an_auth_test_that_names_nobody_is_no_answer(token):
+    class Nameless(FakeSlackApi):
+        def __call__(self, method, url, **kw):
+            if url.endswith("auth.test"):
+                return self._json({"ok": True})
+            return super().__call__(method, url, **kw)
+
+    with pytest.raises(correspond.ChannelError, match="this account's own"):
+        correspond.read(f"slack:{CHANNEL}", registry=_api_registry(Nameless([_msg("1760000000.000100", "x")])))
+
+
+@pytest.mark.parametrize(
+    ("kind", "becomes", "retryable"),
+    [("permission", "auth", False), ("auth", "auth", False), ("not_found", "unavailable", True), ("rate_limited", "rate_limited", True)],
+)
+def test_a_failed_lookup_is_an_error_of_its_own(kind, becomes, retryable):
+    from correspond.channels._http import unknown_account
+    from correspond.errors import MissingRequirement
+
+    said = unknown_account(correspond.ChannelError("no", kind=kind, retry_after=7))
+    assert (said.kind, said.retryable, said.retry_after) == (becomes, retryable, 7)
+    missing = MissingRequirement("slack", "no token", fix="set it")
+    assert unknown_account(missing) is missing
+
+
+def test_a_post_that_went_out_is_a_success_though_slack_does_not_say_whose_it_is(token):
+    api = FakeSlackApi(errors={"auth.test": "internal_error"})
+    registry = _api_registry(api)
+    for _ in range(2):
+        sent = correspond.send(f"slack:{CHANNEL}", "Hello", registry=registry)
+        assert sent.ok and sent.message_id and sent.account is None
+    assert [n for n, _ in api.calls].count("auth.test") == 1, "not asked again at once"
+
+
+@pytest.mark.parametrize("said", ["internal_error", "invalid_auth"])
+def test_a_first_sync_that_cannot_tell_its_own_messages_copies_them_at_the_next(token, said):
+    from correspond import subscriptions as subs
+
+    stores = {name: {} for name in ("subscriptions", "rules", "copies", "state", "queue")}
+    api = FakeSlackApi([_msg("1750000000.000100", "an old one")], errors={"auth.test": said})
+    registry = _api_registry(api)
+    subs.subscribe(f"slack:{CHANNEL}", name="demo", stores=stores, registry=registry)
+    (first,) = subs.sync(stores=stores, registry=registry, deidentify=None).results
+    api.errors.clear()
+    (second,) = subs.sync(stores=stores, registry=registry, deidentify=None).results
+    assert (first.ok, second.ok, second.new) == (False, True, 1)
 
 
 # ------------------------------------------------------------------------- guests
