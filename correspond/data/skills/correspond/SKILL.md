@@ -54,6 +54,7 @@ Add `--json` to any command for the full result. A result with `ok: false` exits
 ```bash
 correspond read github:owner/repo#12 --limit 20
 correspond read email:someone@example.org --since 2026-09-01T00:00:00Z
+correspond read-file "budget 2027" --conversation general --kind excel   # the text of one file shared on Slack; also by its link or id
 ```
 
 Each message shows its author, its **authenticity grade**, its id and its text. Two rules change what you do:

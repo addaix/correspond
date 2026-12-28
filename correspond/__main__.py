@@ -120,6 +120,15 @@ HELP = {
         "overwrite": {"help": "replace a file already there that holds other bytes"},
         "dry_run": {"help": "list what would be saved; write nothing"},
     },
+    "read-file": {
+        "file": {
+            "help": "the file's link, the link of the message that carries it, its id, or words of its name"
+        },
+        "channel": {"help": "the channel or account that has it (default slack)"},
+        "conversation": {"help": "only files shared there, e.g. general"},
+        "author": {"help": "only files this person shared: words of their name"},
+        "kind": {"help": "word, pdf, powerpoint, excel or text"},
+    },
     "import-export": {
         "path": {"help": "the export: the .zip from Export chat, or its _chat.txt"},
         "ref": {

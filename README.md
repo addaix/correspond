@@ -164,6 +164,15 @@ correspond save-attachments whatsapp-desktop:book-club ./videos --since 1d --aut
 
 writes the files that came with a conversation's messages into a folder, original bytes unchanged, each named by its message's time (this machine's zone) and author (`2026-09-11_123042_me_clip.mp4`). `--since` / `--until` bound the window, `--author` keeps one author's (`me`, or part of a name), `--media-type` keeps a kind (`video/`, `image/`), `--dry-run` lists what would be saved. A file already there with other bytes is left alone unless `--overwrite`; one the channel cannot fetch (a video the app never downloaded) is reported `missing`. It writes into a folder the caller names, so no MCP server exposes it. In Python: `correspond.attachments.save_attachments`.
 
+## Reading a shared file
+
+```bash
+correspond read-file "budget 2027" --conversation general --kind excel
+correspond read-file https://example.slack.com/files/U0EXAMPLE1/F0EXAMPLE1/plan.docx
+```
+
+prints the text of one file shared on Slack (Word, PDF, PowerPoint, Excel, HTML, plain text) as Markdown. Name it by its link, the link of the message that carries it, its id, or words of its name, narrowed with `--conversation`, `--author` and `--kind`. When files of several names fit, it lists them and reads none. A link of another workspace than the account's is refused by name (`--channel acme` reads the account `acme`). Files over 25 MB, scans (no text of their own) and the old binary formats (`.doc`, `.ppt`) are refused with the reason. It writes nothing, so the MCP server serves it. The token needs `files:read`; the converters are an extra: `pip install 'correspond[files]'`. In Python: `correspond.files.read_file`.
+
 ## Listening
 
 ```bash
