@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=ee59aaf7"></script>
+    <script src="../../../_static/documentation_options.js?v=0d7dcda5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.129" />
+  <meta name="docsearch:version" content="0.0.130" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -775,7 +775,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_qs</span><span class="p">,</span> <span class="n">urlencode</span><span class="p">,</span> <span class="n">urlsplit</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">settings</span> <span class="k">as</span> <span class="n">_settings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">retry_after_seconds</span><span class="p">,</span> <span class="n">urllib_http</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">retry_after_seconds</span><span class="p">,</span> <span class="n">unknown_account</span><span class="p">,</span> <span class="n">urllib_http</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._slack_archive</span><span class="w"> </span><span class="kn">import</span> <span class="n">ARCHIVE_KIND</span><span class="p">,</span> <span class="n">SlackArchive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._slack_hosts</span><span class="w"> </span><span class="kn">import</span> <span class="n">API_BASE</span><span class="p">,</span> <span class="n">api_base</span><span class="p">,</span> <span class="n">on_slack_host</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._slack_socket</span><span class="w"> </span><span class="kn">import</span> <span class="n">socket_window</span>
@@ -2979,19 +2979,35 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_own_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""The user and bot ids this token posts under (asked once, ``auth.test``); none when Slack would not say."""</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_account</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""The user and bot ids this token posts under (asked once, ``auth.test``).</span>
+
+<span class="sd">        Raises when Slack could not answer, and the next call asks again: a reading that took</span>
+<span class="sd">        that for "not mine" would give the account's own messages as somebody else's.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ask_account</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span><span class="o">.</span><span class="n">own_ids</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_account</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">""":meth:`_ask_account`, or ``None`` when Slack would not say, then not asked for a while: a write that went out stands."""</span>
+        <span class="n">workspace</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ask_account</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
+            <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="n">USER_RETRY_S</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ask_account</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""</span>
         <span class="n">workspace</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_workspace</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">workspace</span><span class="o">.</span><span class="n">account</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="s2">"auth.test"</span><span class="p">,</span> <span class="p">{},</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
-            <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
-                <span class="n">workspace</span><span class="o">.</span><span class="n">account_refused_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="n">USER_RETRY_S</span>
-                <span class="k">return</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bot_id"</span><span class="p">)):</span>
+                    <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span><span class="s2">"Slack named no user"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">unknown_account</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">team_url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="kc">None</span>
             <span class="n">workspace</span><span class="o">.</span><span class="n">own_ids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
                 <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"user_id"</span><span class="p">,</span> <span class="s2">"bot_id"</span><span class="p">)</span> <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>

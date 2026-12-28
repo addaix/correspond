@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=ee59aaf7"></script>
+    <script src="../../../_static/documentation_options.js?v=0d7dcda5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.129" />
+  <meta name="docsearch:version" content="0.0.130" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -795,7 +795,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify</span><span class="p">,</span> <span class="n">retry_after_seconds</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify</span><span class="p">,</span> <span class="n">retry_after_seconds</span><span class="p">,</span> <span class="n">unknown_account</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.errors</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ChannelError</span><span class="p">,</span>
     <span class="n">CorrespondError</span><span class="p">,</span>
@@ -1884,16 +1884,31 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="n">items</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">date</span>
         <span class="k">return</span> <span class="n">items</span><span class="p">,</span> <span class="kc">True</span><span class="p">,</span> <span class="n">date</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_whoami</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ask_login</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The login the token acts as, asked once; ``None`` for a token that is no user's (an app's).</span>
+
+<span class="sd">        Raises when GitHub could not answer, and the next call asks again: a reading that</span>
+<span class="sd">        took that for "not mine" would give the account's own messages as somebody else's.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="o">=</span> <span class="nb">str</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span><span class="o">.</span><span class="n">json</span><span class="p">()</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-            <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="o">=</span> <span class="s2">""</span>
+                <span class="n">user</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="n">ChannelError</span><span class="p">(</span><span class="s2">"GitHub named no user"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"unavailable"</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">user</span><span class="p">[</span><span class="s2">"login"</span><span class="p">])</span>
+            <span class="k">except</span> <span class="n">ChannelError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">error</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">"permission"</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">unknown_account</span><span class="p">(</span><span class="n">error</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+                <span class="k">if</span> <span class="s2">"not accessible by integration"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># an app's token: it never will</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="ow">or</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_account</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Account</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">login</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_whoami</span><span class="p">()</span>
+<span class="w">        </span><span class="sd">"""Whose name a write went out under; ``None`` when GitHub would not say: the write stands."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">login</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ask_login</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">ChannelError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">Account</span><span class="p">(</span><span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="n">login</span><span class="p">,</span> <span class="n">acts_as</span><span class="o">=</span><span class="s2">"user"</span><span class="p">)</span> <span class="k">if</span> <span class="n">login</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_identity</span><span class="p">(</span>
@@ -1915,7 +1930,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">is_bot</span><span class="o">=</span><span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"Bot"</span>
             <span class="ow">or</span> <span class="n">user</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"__typename"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"Bot"</span>
             <span class="ow">or</span> <span class="n">login</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"[bot]"</span><span class="p">),</span>
-            <span class="n">is_self</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_login</span><span class="p">)</span> <span class="ow">and</span> <span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_login</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span>
+            <span class="n">is_self</span><span class="o">=</span><span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">_login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">authority</span><span class="o">=</span><span class="n">association</span><span class="p">,</span>
         <span class="p">)</span>
 
@@ -1936,7 +1951,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">include_read</span><span class="o">=</span><span class="n">ref</span><span class="o">.</span><span class="n">id</span> <span class="o">==</span> <span class="n">INBOX_ALL</span>
             <span class="p">)</span>
         <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parts</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">allow_state</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_whoami</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ask_login</span><span class="p">()</span>
         <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_repository</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_state</span><span class="p">(</span><span class="n">ref</span><span class="p">))</span>
         <span class="n">issue</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_api</span><span class="p">(</span><span class="sa">f</span><span class="s2">"repos/</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">/issues/</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">allow</span><span class="o">=</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="mi">410</span><span class="p">))</span>
@@ -2588,7 +2603,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">cursor</span><span class="p">,</span> <span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="o">-</span> <span class="n">LISTEN_LOOKBACK</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">microsecond</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">stamp</span> <span class="o">=</span> <span class="n">format_time</span><span class="p">(</span><span class="n">position</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_whoami</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ask_login</span><span class="p">()</span>
         <span class="n">repository</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="p">(</span>
             <span class="n">channel</span><span class="o">=</span><span class="n">NAME</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"repository"</span>
         <span class="p">)</span>

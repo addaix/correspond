@@ -1,4 +1,4 @@
-> built 2026-12-28 14:12 UTC from 1fcbab4 (main) · correspond 0.0.129. Details: build_info.json
+> built 2026-12-28 14:40 UTC from 12d3f09 (main) · correspond 0.0.130. Details: build_info.json
 
 # index.html.md
 
@@ -727,6 +727,9 @@ the same send may then be tried again, whatever `kind` says.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Who a channel says sent something: its native id and what the platform attests about it. Not a person.
+
+`is_self`: whether it is the account that reads; `None` when the platform does not
+say which account that is (a GitHub app’s token), so a caller that must know can tell.
 
 #### *property* address *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -6488,6 +6491,9 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Who a channel says sent something: its native id and what the platform attests about it. Not a person.
 
+`is_self`: whether it is the account that reads; `None` when the platform does not
+say which account that is (a GitHub app’s token), so a caller that must know can tell.
+
 #### *property* address *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 the form a people registry resolves.
@@ -10238,7 +10244,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 14:12 UTC** from commit 1fcbab4 on branch main, for **correspond 0.0.129** (from pyproject.toml).
+This documentation was built on **2026-12-28 14:40 UTC** from commit 12d3f09 on branch main, for **correspond 0.0.130** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -10247,7 +10253,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4 |
+| Commit              | 12d3f0945c838ad031e80f7ab426cf5f850bcdb7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10258,9 +10264,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 52311861063                                                                   |
+| Run          | 52316936521                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4 (in the history of the built commit) |
+| Event commit | 12d3f0945c838ad031e80f7ab426cf5f850bcdb7 (in the history of the built commit) |
 
 ## Tools
 
@@ -10285,13 +10291,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.129, the same as the documented version.
+Latest release: 0.0.130, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4
+git checkout 12d3f0945c838ad031e80f7ab426cf5f850bcdb7
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

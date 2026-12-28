@@ -311,6 +311,9 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Who a channel says sent something: its native id and what the platform attests about it. Not a person.
 
+`is_self`: whether it is the account that reads; `None` when the platform does not
+say which account that is (a GitHub app’s token), so a caller that must know can tell.
+
 #### *property* address *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 the form a people registry resolves.
