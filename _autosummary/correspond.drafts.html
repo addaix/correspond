@@ -29,22 +29,22 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=c6155191" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=a23b8d2c"></script>
+    <script src="../_static/documentation_options.js?v=4a212eee"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.127" />
+  <meta name="docsearch:version" content="0.0.128" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -80,7 +80,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
@@ -95,7 +96,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -164,10 +165,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -209,10 +210,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -478,11 +479,17 @@ held write nobody released expires after <a class="reference internal" href="#co
 release is asked (never by a listing, which only shows it <code class="docutils literal notranslate"><span class="pre">held</span> <span class="pre">(expired)</span></code>): one kept from
 a plain send is <code class="docutils literal notranslate"><span class="pre">abandoned</span></code>, its text dropped, so declining needs no call; a draft the
 operator made, held in place, goes back to <code class="docutils literal notranslate"><span class="pre">drafted</span></code> with its text, its key cleared.
-<code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--abandon</span></code> ends one at once. Only <code class="docutils literal notranslate"><span class="pre">send</span></code> is kept: an edit, a reaction, an
+<code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--abandon</span></code> ends one at once. A held write whose send was cut short (its
+idempotency key is taken, its outcome unknown) stays <code class="docutils literal notranslate"><span class="pre">held</span></code>, and a release only reads back:
+the operator settles it, <code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--sent</span></code> when it went, <code class="docutils literal notranslate"><span class="pre">--retry</span></code> when it did not (the
+card’s key is withdrawn, and only the next send that is held shows a new one). A card for a
+text that such a send may already have posted says so. Only <code class="docutils literal notranslate"><span class="pre">send</span></code> is kept: an edit, a reaction, an
 upload or a close the check holds is not.</p>
 <p><strong>Fields:</strong> <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">ref</span></code>, <code class="docutils literal notranslate"><span class="pre">account</span></code>, <code class="docutils literal notranslate"><span class="pre">platform_draft_id</span></code>, <code class="docutils literal notranslate"><span class="pre">message_id</span></code>, <code class="docutils literal notranslate"><span class="pre">thread</span></code>,
 <code class="docutils literal notranslate"><span class="pre">recipients</span></code> (<code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;handle&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">subject</span></code>, <code class="docutils literal notranslate"><span class="pre">body_hash</span></code> (the payload hash of
-<a class="reference internal" href="correspond.idempotency.html#correspond.idempotency.fingerprint" title="correspond.idempotency.fingerprint"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.idempotency.fingerprint()</span></code></a>, which approvals bind to), <code class="docutils literal notranslate"><span class="pre">attachments</span></code>
+<a class="reference internal" href="correspond.idempotency.html#correspond.idempotency.fingerprint" title="correspond.idempotency.fingerprint"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.idempotency.fingerprint()</span></code></a>, which approvals bind to), <code class="docutils literal notranslate"><span class="pre">content_hash</span></code> (the
+same without the <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code>, only on a draft that has one: what says that two messages
+have the same text), <code class="docutils literal notranslate"><span class="pre">attachments</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{name,</span> <span class="pre">path,</span> <span class="pre">sha256,</span> <span class="pre">source,</span> <span class="pre">shown}</span></code>), <code class="docutils literal notranslate"><span class="pre">intent</span></code>, <code class="docutils literal notranslate"><span class="pre">send_by</span></code>, <code class="docutils literal notranslate"><span class="pre">origin</span></code>
 (<code class="docutils literal notranslate"><span class="pre">correspond</span></code>, <code class="docutils literal notranslate"><span class="pre">held</span></code> for a send kept when the check held it, or <code class="docutils literal notranslate"><span class="pre">adopted</span></code> for a draft
 made elsewhere), <code class="docutils literal notranslate"><span class="pre">preconditions</span></code>
@@ -494,7 +501,8 @@ adds <code class="docutils literal notranslate"><span class="pre">priority</span
 <code class="docutils literal notranslate"><span class="pre">rulebook</span></code> (only on a send kept when the check held it, and only when that send named one:
 <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_NONE</span></code> or <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_GIVEN</span></code>; <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> applies it) and
 <code class="docutils literal notranslate"><span class="pre">held</span></code> (<code class="docutils literal notranslate"><span class="pre">{reason,</span> <span class="pre">details,</span> <span class="pre">by,</span> <span class="pre">at}</span></code>, the check’s answer; <code class="docutils literal notranslate"><span class="pre">already_sent</span></code> when its text
-went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>, the records it could not be compared with; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
+went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">may_have_gone</span></code>, when a send of its text was tried that was
+never confirmed; <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>, when its own was, as its last send found; <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>, the records it could not be compared with; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">revoked</span></code> and <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code>, the keys that no longer work, and why; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
 or <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> from the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>; <code class="docutils literal notranslate"><span class="pre">settled_by</span></code> once it went); a released one
 adds <code class="docutils literal notranslate"><span class="pre">released</span></code>.</p>
 <p>The text of a draft is kept under the data root until it is sent, then only its hash: a
@@ -647,8 +655,9 @@ compact JSON), so no value can add a line; the text follows the line
 <code class="docutils literal notranslate"><span class="pre">Title</span></code>, <code class="docutils literal notranslate"><span class="pre">Reply</span> <span class="pre">to</span></code> and <code class="docutils literal notranslate"><span class="pre">With</span></code> values are not shown either (<code class="xref py py-data docutils literal notranslate"><span class="pre">MASKED_HEADER</span></code>).
 The check’s reason (<code class="docutils literal notranslate"><span class="pre">Held:</span></code>) is shown as the check gave it, so a check must not quote
 what it masks. A write
-whose text already went to the conversation lately says so before the marker, and one kept
-beside records that cannot be read names them there.</p>
+whose text already went to the conversation lately, or may have (a send of it was tried and
+never confirmed), says so before the marker, and one kept beside records that cannot be
+read names them there.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">card_text</span><span class="p">({</span><span class="s2">"ref"</span><span class="p">:</span> <span class="s2">"fake:example/demo"</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">:</span> <span class="s2">"Export"</span><span class="p">,</span> <span class="s2">"held"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"public</span><span class="se">\n</span><span class="s2">audience"</span><span class="p">},</span>
 <span class="gp">... </span>                 <span class="s2">"notify"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ada"</span><span class="p">],</span> <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"a.csv"</span><span class="p">}],</span> <span class="s2">"audience"</span><span class="p">:</span> <span class="s2">"not-public"</span><span class="p">},</span> <span class="s2">"Hello."</span><span class="p">))</span>
 <span class="go">Post to fake:example/demo</span>
@@ -781,7 +790,7 @@ table (where TOML puts a line written after one), raise <code class="xref py py-
 
 <dl class="py function">
 <dt class="sig sig-object py" id="correspond.drafts.mark">
-<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">met</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">abandon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.mark" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">correspond.drafts.</span></span><span class="sig-name descname"><span class="pre">mark</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">draft_id</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">met</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">abandon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">registry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rulebook</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sent_log</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/drafts.html#mark"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.drafts.mark" title="Link to this definition">#</a></dt>
 <dd><p>Record what an agent or the operator established about a draft, and recompute its state.</p>
 <p><code class="docutils literal notranslate"><span class="pre">shown</span></code> maps an attachment’s name to a link to where the operator saw it; <code class="docutils literal notranslate"><span class="pre">met</span></code> maps a
 precondition (its text, or its 1-based number) to whether it is met; <code class="docutils literal notranslate"><span class="pre">abandon</span></code> ends
@@ -790,17 +799,26 @@ the operator has checked it did not: its next send gets a new idempotency key (t
 one stays bound to the attempt that may have gone out). On any open record it also
 dismisses the messages in Sent that stopped its send because they have its text: the
 operator looked, and none is its copy (one found later stops it again). Copies that no
-refusal has named yet are named first, and nothing changes until it is asked again. <code class="docutils literal notranslate"><span class="pre">sent</span></code> is the way out of a
+refusal has named yet are named first, and nothing changes until it is asked again. A
+<code class="docutils literal notranslate"><span class="pre">held</span></code> write is retried only when a send of it was tried and never confirmed (its key in
+<code class="docutils literal notranslate"><span class="pre">sends</span></code>): the first call says when, and changes nothing (as for copies); the same call again withdraws
+its card’s key and leaves it <code class="docutils literal notranslate"><span class="pre">held</span></code>, so that its next send asks the check, which shows a
+new card if it holds it. <code class="docutils literal notranslate"><span class="pre">sent</span></code> is the way out of a
 record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
 went: the sent copy’s <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> (<code class="docutils literal notranslate"><span class="pre">True</span></code> keeps the draft’s own, which a copy the
-mailbox could not match does not carry: give the copy’s). The record becomes <code class="docutils literal notranslate"><span class="pre">sent</span></code>
+mailbox could not match does not carry: give the copy’s), or, on a channel without
+Message-IDs, the platform’s own id for it (<code class="docutils literal notranslate"><span class="pre">True</span></code> when it is not known). The record becomes <code class="docutils literal notranslate"><span class="pre">sent</span></code>
 (no text kept, its promises read first) and its send-log entry is settled, dated from
 when the draft last sat in Drafts so <code class="docutils literal notranslate"><span class="pre">replies</span> <span class="pre">--to</span> <span class="pre">draft:&lt;id&gt;</span></code> finds the answers;
 <code class="docutils literal notranslate"><span class="pre">abandon</span></code> would have recorded the wrong state. A record found discarded can be marked
-sent (it was wrong); a sent or otherwise abandoned one changes no more. <code class="docutils literal notranslate"><span class="pre">sent</span></code> looks for
+sent (it was wrong), and so can an abandoned or expired one whose send may have gone out; a sent or otherwise abandoned one changes no more. <code class="docutils literal notranslate"><span class="pre">sent</span></code> looks for
 another record with that <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code>: the damaged ones, which it cannot look in, are
 named under <code class="docutils literal notranslate"><span class="pre">unreadable</span></code> in the answer (a damaged one whose <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> can be
-read is compared all the same).</p>
+read is compared all the same). The other <code class="docutils literal notranslate"><span class="pre">held</span></code> records of the same text to the same
+conversation are settled with it, as by any send that goes out (<code class="docutils literal notranslate"><span class="pre">held_settled</span></code>): no card
+of theirs posts it again (<code class="docutils literal notranslate"><span class="pre">held_not_settled</span></code>: those whose record could not be written).
+One with a copy of its own in Drafts stays held. Off email, what is no <code class="docutils literal notranslate"><span class="pre">Message-ID</span></code> settles only a record whose
+send was tried.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -883,7 +901,8 @@ it could already send without the check. So the send log says what is proven,
 <p>Refused, nothing sent: a key that does not parse or names no record (raise
 <code class="xref py py-class docutils literal notranslate"><span class="pre">CorrespondError</span></code>); a nonce whose hash is not the record’s; a record not <code class="docutils literal notranslate"><span class="pre">held</span></code>
 (<code class="docutils literal notranslate"><span class="pre">failed</span></code> only after a release of its own, its send possibly out); one past
-<a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a> (expired first, here); a record changed since it was shown (its binding, computed
+<a class="reference internal" href="#correspond.drafts.HELD_DAYS" title="correspond.drafts.HELD_DAYS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_DAYS</span></code></a> (expired first, here); one whose text another record sent, or may have,
+since its card was shown (the key is withdrawn: the next card says so); a record changed since it was shown (its binding, computed
 again from its text and files as they are now, differs).</p>
 <p>The send is <a class="reference internal" href="#correspond.drafts.send_draft" title="correspond.drafts.send_draft"><code class="xref py py-func docutils literal notranslate"><span class="pre">send_draft()</span></code></a>’s, with one difference: the <code class="docutils literal notranslate"><span class="pre">before_send</span></code> check is not
 asked again, since its answer was the hold and the release is the reply. The bypass is
@@ -900,7 +919,9 @@ policy, <code class="docutils literal notranslate"><span class="pre">seen_throug
 <code class="docutils literal notranslate"><span class="pre">draft-&lt;id&gt;</span></code>). A record already <code class="docutils literal notranslate"><span class="pre">sent</span></code> (by a release, or by a send the check let
 through) answers its message and posts nothing; a release that posted and then
 crashed before the record changed is answered, the second time, from the key’s settled
-send (or by reading the conversation back), never posted again. A stop by another
+send (or by reading the conversation back), never posted again. When neither says whether
+it went, the answer is <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code> and the record stays <code class="docutils literal notranslate"><span class="pre">held</span></code> until the operator
+settles it (<a class="reference internal" href="#correspond.drafts.mark" title="correspond.drafts.mark"><code class="xref py py-func docutils literal notranslate"><span class="pre">mark()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">sent</span></code> or <code class="docutils literal notranslate"><span class="pre">retry</span></code>). A stop by another
 check leaves the record <code class="docutils literal notranslate"><span class="pre">held</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -1029,9 +1050,9 @@ from the mail client.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1043,7 +1064,7 @@ from the mail client.</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>

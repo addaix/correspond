@@ -44,12 +44,18 @@ held write nobody released expires after [`HELD_DAYS`](#correspond.drafts.HELD_D
 release is asked (never by a listing, which only shows it `held (expired)`): one kept from
 a plain send is `abandoned`, its text dropped, so declining needs no call; a draft the
 operator made, held in place, goes back to `drafted` with its text, its key cleared.
-`draft-mark --abandon` ends one at once. Only `send` is kept: an edit, a reaction, an
+`draft-mark --abandon` ends one at once. A held write whose send was cut short (its
+idempotency key is taken, its outcome unknown) stays `held`, and a release only reads back:
+the operator settles it, `draft-mark --sent` when it went, `--retry` when it did not (the
+card’s key is withdrawn, and only the next send that is held shows a new one). A card for a
+text that such a send may already have posted says so. Only `send` is kept: an edit, a reaction, an
 upload or a close the check holds is not.
 
 **Fields:** `id`, `ref`, `account`, `platform_draft_id`, `message_id`, `thread`,
 `recipients` (`<channel>:<handle>`), `subject`, `body_hash` (the payload hash of
-[`correspond.idempotency.fingerprint()`](correspond.idempotency.html.md#correspond.idempotency.fingerprint), which approvals bind to), `attachments`
+[`correspond.idempotency.fingerprint()`](correspond.idempotency.html.md#correspond.idempotency.fingerprint), which approvals bind to), `content_hash` (the
+same without the `Message-ID`, only on a draft that has one: what says that two messages
+have the same text), `attachments`
 (`{name, path, sha256, source, shown}`), `intent`, `send_by`, `origin`
 (`correspond`, `held` for a send kept when the check held it, or `adopted` for a draft
 made elsewhere), `preconditions`
@@ -61,7 +67,8 @@ adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
 `rulebook` (only on a send kept when the check held it, and only when that send named one:
 `RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
-went to the conversation lately; `unreadable`, the records it could not be compared with; `key_hash` and `binding` when it was shown; `approval`
+went to the conversation lately; `may_have_gone`, when a send of its text was tried that was
+never confirmed; `unconfirmed`, when its own was, as its last send found; `unreadable`, the records it could not be compared with; `key_hash` and `binding` when it was shown; `revoked` and `withdrawn`, the keys that no longer work, and why; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
 adds `released`.
 
@@ -155,8 +162,9 @@ compact JSON), so no value can add a line; the text follows the line
 `Title`, `Reply to` and `With` values are not shown either (`MASKED_HEADER`).
 The check’s reason (`Held:`) is shown as the check gave it, so a check must not quote
 what it masks. A write
-whose text already went to the conversation lately says so before the marker, and one kept
-beside records that cannot be read names them there.
+whose text already went to the conversation lately, or may have (a send of it was tried and
+never confirmed), says so before the marker, and one kept beside records that cannot be
+read names them there.
 
 ```pycon
 >>> print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\naudience"},
@@ -264,7 +272,7 @@ A short name for a key, kept in each record it hashed: a record kept under anoth
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.drafts.mark(draft_id, `*`, shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, deidentify='configured', now=None)
+### correspond.drafts.mark(draft_id, `*`, shown=None, met=None, abandon=False, retry=False, sent=False, store=None, registry=None, rulebook=None, sent_log=None, sends=None, deidentify='configured', now=None)
 
 Record what an agent or the operator established about a draft, and recompute its state.
 
@@ -275,17 +283,26 @@ the operator has checked it did not: its next send gets a new idempotency key (t
 one stays bound to the attempt that may have gone out). On any open record it also
 dismisses the messages in Sent that stopped its send because they have its text: the
 operator looked, and none is its copy (one found later stops it again). Copies that no
-refusal has named yet are named first, and nothing changes until it is asked again. `sent` is the way out of a
+refusal has named yet are named first, and nothing changes until it is asked again. A
+`held` write is retried only when a send of it was tried and never confirmed (its key in
+`sends`): the first call says when, and changes nothing (as for copies); the same call again withdraws
+its card’s key and leaves it `held`, so that its next send asks the check, which shows a
+new card if it holds it. `sent` is the way out of a
 record the mailbox could not settle (“CHECK BY HAND”) when the operator found that it
 went: the sent copy’s `Message-ID` (`True` keeps the draft’s own, which a copy the
-mailbox could not match does not carry: give the copy’s). The record becomes `sent`
+mailbox could not match does not carry: give the copy’s), or, on a channel without
+Message-IDs, the platform’s own id for it (`True` when it is not known). The record becomes `sent`
 (no text kept, its promises read first) and its send-log entry is settled, dated from
 when the draft last sat in Drafts so `replies --to draft:<id>` finds the answers;
 `abandon` would have recorded the wrong state. A record found discarded can be marked
-sent (it was wrong); a sent or otherwise abandoned one changes no more. `sent` looks for
+sent (it was wrong), and so can an abandoned or expired one whose send may have gone out; a sent or otherwise abandoned one changes no more. `sent` looks for
 another record with that `Message-ID`: the damaged ones, which it cannot look in, are
 named under `unreadable` in the answer (a damaged one whose `Message-ID` can be
-read is compared all the same).
+read is compared all the same). The other `held` records of the same text to the same
+conversation are settled with it, as by any send that goes out (`held_settled`): no card
+of theirs posts it again (`held_not_settled`: those whose record could not be written).
+One with a copy of its own in Drafts stays held. Off email, what is no `Message-ID` settles only a record whose
+send was tried.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -362,7 +379,8 @@ it could already send without the check. So the send log says what is proven,
 Refused, nothing sent: a key that does not parse or names no record (raise
 `CorrespondError`); a nonce whose hash is not the record’s; a record not `held`
 (`failed` only after a release of its own, its send possibly out); one past
-[`HELD_DAYS`](#correspond.drafts.HELD_DAYS) (expired first, here); a record changed since it was shown (its binding, computed
+[`HELD_DAYS`](#correspond.drafts.HELD_DAYS) (expired first, here); one whose text another record sent, or may have,
+since its card was shown (the key is withdrawn: the next card says so); a record changed since it was shown (its binding, computed
 again from its text and files as they are now, differs).
 
 The send is [`send_draft()`](#correspond.drafts.send_draft)’s, with one difference: the `before_send` check is not
@@ -381,7 +399,9 @@ Idempotent: the send carries the record’s idempotency key (the caller’s, els
 `draft-<id>`). A record already `sent` (by a release, or by a send the check let
 through) answers its message and posts nothing; a release that posted and then
 crashed before the record changed is answered, the second time, from the key’s settled
-send (or by reading the conversation back), never posted again. A stop by another
+send (or by reading the conversation back), never posted again. When neither says whether
+it went, the answer is `unconfirmed` and the record stays `held` until the operator
+settles it ([`mark()`](#correspond.drafts.mark), `sent` or `retry`). A stop by another
 check leaves the record `held`.
 
 * **Return type:**

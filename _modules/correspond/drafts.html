@@ -26,22 +26,22 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
     <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=c6155191" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=a23b8d2c"></script>
+    <script src="../../_static/documentation_options.js?v=4a212eee"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.127" />
+  <meta name="docsearch:version" content="0.0.128" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -433,7 +433,8 @@ window.runMermaid = runMermaid;</script>
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../../search.html"
@@ -448,7 +449,7 @@ window.runMermaid = runMermaid;</script>
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -517,10 +518,10 @@ window.runMermaid = runMermaid;</script>
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -562,10 +563,10 @@ window.runMermaid = runMermaid;</script>
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -756,12 +757,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">release is asked (never by a listing, which only shows it ``held (expired)``): one kept from</span>
 <span class="sd">a plain send is ``abandoned``, its text dropped, so declining needs no call; a draft the</span>
 <span class="sd">operator made, held in place, goes back to ``drafted`` with its text, its key cleared.</span>
-<span class="sd">``draft-mark --abandon`` ends one at once. Only ``send`` is kept: an edit, a reaction, an</span>
+<span class="sd">``draft-mark --abandon`` ends one at once. A held write whose send was cut short (its</span>
+<span class="sd">idempotency key is taken, its outcome unknown) stays ``held``, and a release only reads back:</span>
+<span class="sd">the operator settles it, ``draft-mark --sent`` when it went, ``--retry`` when it did not (the</span>
+<span class="sd">card's key is withdrawn, and only the next send that is held shows a new one). A card for a</span>
+<span class="sd">text that such a send may already have posted says so. Only ``send`` is kept: an edit, a reaction, an</span>
 <span class="sd">upload or a close the check holds is not.</span>
 
 <span class="sd">**Fields:** ``id``, ``ref``, ``account``, ``platform_draft_id``, ``message_id``, ``thread``,</span>
 <span class="sd">``recipients`` (``&lt;channel&gt;:&lt;handle&gt;``), ``subject``, ``body_hash`` (the payload hash of</span>
-<span class="sd">:func:`correspond.idempotency.fingerprint`, which approvals bind to), ``attachments``</span>
+<span class="sd">:func:`correspond.idempotency.fingerprint`, which approvals bind to), ``content_hash`` (the</span>
+<span class="sd">same without the ``Message-ID``, only on a draft that has one: what says that two messages</span>
+<span class="sd">have the same text), ``attachments``</span>
 <span class="sd">(``{name, path, sha256, source, shown}``), ``intent``, ``send_by``, ``origin``</span>
 <span class="sd">(``correspond``, ``held`` for a send kept when the check held it, or ``adopted`` for a draft</span>
 <span class="sd">made elsewhere), ``preconditions``</span>
@@ -773,7 +780,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``rulebook`` (only on a send kept when the check held it, and only when that send named one:</span>
 <span class="sd">:data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and</span>
 <span class="sd">``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text</span>
-<span class="sd">went to the conversation lately; ``unreadable``, the records it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``approval``</span>
+<span class="sd">went to the conversation lately; ``may_have_gone``, when a send of its text was tried that was</span>
+<span class="sd">never confirmed; ``unconfirmed``, when its own was, as its last send found; ``unreadable``, the records it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``revoked`` and ``withdrawn``, the keys that no longer work, and why; ``approval``</span>
 <span class="sd">or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one</span>
 <span class="sd">adds ``released``.</span>
 
@@ -805,7 +813,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
@@ -887,10 +895,14 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: The longest fragment (after ``#``) of a link that is kept, and the characters it may hold.</span>
 <span class="n">MAX_FRAGMENT_CHARS</span> <span class="o">=</span> <span class="mi">128</span>
 <span class="n">_SAFE_FRAGMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9._~/-]+"</span><span class="p">)</span>
+<span class="c1">#: The most attempts a record can count: more is a damaged count.</span>
+<span class="n">MAX_ATTEMPTS</span> <span class="o">=</span> <span class="mi">1000</span>
 <span class="c1">#: How many withdrawn keys a held record remembers, to answer a release with one truthfully.</span>
 <span class="n">REVOKED_MAX</span> <span class="o">=</span> <span class="mi">5</span>
 <span class="c1">#: What a masked card shows in place of a header value.</span>
 <span class="n">MASKED_HEADER</span> <span class="o">=</span> <span class="s2">"[not shown: the check masked this write]"</span>
+<span class="c1">#: The history note of a held write whose text the operator found sent, by another record.</span>
+<span class="n">SAME_MARKED_SENT</span> <span class="o">=</span> <span class="s2">"the operator marked the same text sent"</span>
 <span class="c1">#: The history note a held write gets when it expires.</span>
 <span class="n">EXPIRED_NOTE</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"expired: held for more than </span><span class="si">{</span><span class="n">HELD_DAYS</span><span class="si">}</span><span class="s2"> days"</span>
 <span class="c1">#: The line of a card between its header and the text.</span>
@@ -989,6 +1001,28 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_hashes</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">adapter</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``body_hash``, and ``content_hash`` where a ``Message-ID`` makes it another one."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">fingerprint</span>
+
+    <span class="n">to_send</span> <span class="o">=</span> <span class="n">_as_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">adapter</span><span class="p">)</span>
+    <span class="n">record</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">to_send</span><span class="p">)</span>
+    <span class="n">content</span> <span class="o">=</span> <span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">_unnamed</span><span class="p">(</span><span class="n">to_send</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">content</span> <span class="o">!=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">]:</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"content_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">content</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_unnamed</span><span class="p">(</span><span class="n">the_draft</span><span class="p">:</span> <span class="n">Draft</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Draft</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``the_draft`` without a ``Message-ID`` of its own."""</span>
+    <span class="n">native</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">the_draft</span><span class="o">.</span><span class="n">native</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"message_id"</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">the_draft</span><span class="p">,</span> <span class="n">native</span><span class="o">=</span><span class="n">native</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_content_hash</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What two records of the same words, to the same conversation, share: ``body_hash`` without the ``Message-ID``, which is each draft's own."""</span>
+    <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content_hash"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_promises_of</span><span class="p">(</span>
     <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">sent_at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">deidentify</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"configured"</span><span class="p">,</span> <span class="n">local</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1039,6 +1073,52 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">attempt</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idempotency_key"</span><span class="p">):</span>
         <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"idempotency_key"</span><span class="p">])</span>
     <span class="k">return</span> <span class="sa">f</span><span class="s2">"draft-</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">attempt</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">attempt</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_attempt_keys</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The idempotency key of each attempt to send ``record``, the first one first; ``None`` when their count is damaged."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">latest</span> <span class="o">&lt;=</span> <span class="n">MAX_ATTEMPTS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">_attempt_key</span><span class="p">({</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"attempt"</span><span class="p">:</span> <span class="n">n</span><span class="p">})</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">latest</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_attempts</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(attempt, what its idempotency key did)`` for each attempt to send ``record`` that went out or may have, the latest first.</span>
+
+<span class="sd">    An attempt never made, and one the platform refused, are left out. What cannot be read (the</span>
+<span class="sd">    key's entry, the count of the record's attempts) counts as one that may have gone.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">FAILED</span>
+
+    <span class="k">if</span> <span class="n">sends</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_store</span>
+
+        <span class="n">sends</span> <span class="o">=</span> <span class="n">send_store</span><span class="p">()</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="n">_attempt_keys</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">keys</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="mi">0</span><span class="p">,</span> <span class="p">{}</span>
+        <span class="k">return</span>
+    <span class="k">for</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="nb">enumerate</span><span class="p">(</span><span class="n">keys</span><span class="p">))):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="n">sends</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - unreadable: it cannot be said that nothing went</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="n">entry</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">FAILED</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">its_own</span> <span class="o">=</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idempotency_key"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">its_own</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)):</span>
+            <span class="k">yield</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">entry</span>  <span class="c1"># else the caller's key, used for another message</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_attempted_at</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempted_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"at an unknown time"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_recipients</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="n">ConversationRef</span><span class="p">,</span> <span class="n">draft</span><span class="p">:</span> <span class="n">Draft</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1307,11 +1387,8 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"platform_draft"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">adapter</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> has no drafts: correspond holds the text until the send"</span>
         <span class="p">}</span>
     <span class="c1"># a dry run of a channel that picks the Message-ID when saving cannot know the hash yet</span>
-    <span class="n">record</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">save</span><span class="p">)</span>
-        <span class="k">else</span> <span class="n">fingerprint</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">_as_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">adapter</span><span class="p">))</span>
-    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">dry_run</span> <span class="ow">and</span> <span class="nb">callable</span><span class="p">(</span><span class="n">save</span><span class="p">)):</span>
+        <span class="n">_set_hashes</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">parsed</span><span class="p">,</span> <span class="n">adapter</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
         <span class="n">records</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
         <span class="k">while</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>  <span class="c1"># never overwrite another record</span>
@@ -1453,6 +1530,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">registry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">sent_log</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">deidentify</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="s2">"configured"</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
@@ -1465,27 +1543,40 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    one stays bound to the attempt that may have gone out). On any open record it also</span>
 <span class="sd">    dismisses the messages in Sent that stopped its send because they have its text: the</span>
 <span class="sd">    operator looked, and none is its copy (one found later stops it again). Copies that no</span>
-<span class="sd">    refusal has named yet are named first, and nothing changes until it is asked again. ``sent`` is the way out of a</span>
+<span class="sd">    refusal has named yet are named first, and nothing changes until it is asked again. A</span>
+<span class="sd">    ``held`` write is retried only when a send of it was tried and never confirmed (its key in</span>
+<span class="sd">    ``sends``): the first call says when, and changes nothing (as for copies); the same call again withdraws</span>
+<span class="sd">    its card's key and leaves it ``held``, so that its next send asks the check, which shows a</span>
+<span class="sd">    new card if it holds it. ``sent`` is the way out of a</span>
 <span class="sd">    record the mailbox could not settle ("CHECK BY HAND") when the operator found that it</span>
 <span class="sd">    went: the sent copy's ``Message-ID`` (``True`` keeps the draft's own, which a copy the</span>
-<span class="sd">    mailbox could not match does not carry: give the copy's). The record becomes ``sent``</span>
+<span class="sd">    mailbox could not match does not carry: give the copy's), or, on a channel without</span>
+<span class="sd">    Message-IDs, the platform's own id for it (``True`` when it is not known). The record becomes ``sent``</span>
 <span class="sd">    (no text kept, its promises read first) and its send-log entry is settled, dated from</span>
 <span class="sd">    when the draft last sat in Drafts so ``replies --to draft:&lt;id&gt;`` finds the answers;</span>
 <span class="sd">    ``abandon`` would have recorded the wrong state. A record found discarded can be marked</span>
-<span class="sd">    sent (it was wrong); a sent or otherwise abandoned one changes no more. ``sent`` looks for</span>
+<span class="sd">    sent (it was wrong), and so can an abandoned or expired one whose send may have gone out; a sent or otherwise abandoned one changes no more. ``sent`` looks for</span>
 <span class="sd">    another record with that ``Message-ID``: the damaged ones, which it cannot look in, are</span>
 <span class="sd">    named under ``unreadable`` in the answer (a damaged one whose ``Message-ID`` can be</span>
-<span class="sd">    read is compared all the same).</span>
+<span class="sd">    read is compared all the same). The other ``held`` records of the same text to the same</span>
+<span class="sd">    conversation are settled with it, as by any send that goes out (``held_settled``): no card</span>
+<span class="sd">    of theirs posts it again (``held_not_settled``: those whose record could not be written).</span>
+<span class="sd">    One with a copy of its own in Drafts stays held. Off email, what is no ``Message-ID`` settles only a record whose</span>
+<span class="sd">    send was tried.</span>
 <span class="sd">    """</span>
     <span class="n">records</span> <span class="o">=</span> <span class="n">_store</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
     <span class="n">unreadable</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">others_settled</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">not_settled</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">draft_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"no draft </span><span class="si">{</span><span class="n">draft_id</span><span class="si">!r}</span><span class="s2"> (`correspond drafts` lists them)"</span><span class="p">,</span> <span class="s2">"not_found"</span>
         <span class="p">)</span>
     <span class="n">record</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">])</span>
     <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">SENT</span><span class="p">,</span> <span class="n">ABANDONED</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-        <span class="n">sent</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">)</span>
+        <span class="n">sent</span>
+        <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">_attempts</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)))</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'state'</span><span class="p">]</span><span class="si">}</span><span class="s2">: it changes no more"</span><span class="p">,</span> <span class="s2">"validation"</span>
@@ -1515,7 +1606,13 @@ window.runMermaid = runMermaid;</script>
             <span class="n">p</span><span class="p">[</span><span class="s2">"met"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">retry</span><span class="p">:</span>
         <span class="n">copies</span> <span class="o">=</span> <span class="n">_copies_waiting</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">ADOPTED</span> <span class="k">else</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">copies</span><span class="p">:</span>
+        <span class="n">tried</span> <span class="o">=</span> <span class="n">_held_attempt</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tried</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">tried</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"sent"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> went out (</span><span class="si">{</span><span class="n">_attempted_at</span><span class="p">(</span><span class="n">tried</span><span class="p">)</span><span class="si">}</span><span class="s2">): `send-draft </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">` settles it, and posts nothing"</span><span class="p">,</span>
+                <span class="s2">"validation"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">copies</span> <span class="ow">and</span> <span class="n">tried</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'state'</span><span class="p">)</span><span class="si">}</span><span class="s2">: only a failed send is retried, or a draft stopped by a copy in Sent"</span><span class="p">,</span>
                 <span class="s2">"validation"</span><span class="p">,</span>
@@ -1527,6 +1624,18 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_copies_said</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2"> (nothing changed yet: once they have looked at each, the same command again)"</span><span class="p">,</span>
                 <span class="s2">"unconfirmed"</span><span class="p">,</span>
             <span class="p">)</span>
+        <span class="n">held</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="k">if</span> <span class="n">tried</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">copies</span><span class="p">:</span>
+            <span class="n">tried_at</span> <span class="o">=</span> <span class="n">_attempted_at</span><span class="p">(</span><span class="n">tried</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"retry_asked"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">tried_at</span><span class="p">:</span>  <span class="c1"># not named to anyone yet, either</span>
+                <span class="n">asked</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">held</span><span class="p">,</span> <span class="s2">"retry_asked"</span><span class="p">:</span> <span class="n">tried_at</span><span class="p">}</span>
+                <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">],</span> <span class="s2">"held"</span><span class="p">:</span> <span class="n">asked</span><span class="p">}</span>
+                <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"a send of </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> was tried (</span><span class="si">{</span><span class="n">tried_at</span><span class="si">}</span><span class="s2">) and may have gone out, or may still be under way: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_held_ways_out</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2"> (nothing changed yet: once they have looked, the same command again, "</span>
+                    <span class="sa">f</span><span class="s2">"then `send-draft </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">`)"</span><span class="p">,</span>
+                    <span class="s2">"unconfirmed"</span><span class="p">,</span>
+                <span class="p">)</span>
         <span class="n">note</span> <span class="o">=</span> <span class="s2">"retry: the operator checked it did not go out"</span>
         <span class="n">box</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mailbox"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
         <span class="k">if</span> <span class="n">copies</span><span class="p">:</span>
@@ -1537,19 +1646,42 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span><span class="p">:</span>
             <span class="n">record</span><span class="p">[</span><span class="s2">"attempt"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
             <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"drafted"</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">tried</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># still held, with no key: only a new hold shows a card</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"attempt"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"approval"</span><span class="p">,</span> <span class="s2">"approval_error"</span><span class="p">,</span> <span class="s2">"retry_asked"</span><span class="p">,</span> <span class="s2">"unconfirmed"</span><span class="p">):</span>
+                <span class="n">held</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">held</span> <span class="o">=</span> <span class="n">_withdrawn</span><span class="p">(</span><span class="n">held</span><span class="p">,</span> <span class="s2">"the write was retried since"</span><span class="p">)</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">held</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">current</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()}</span>  <span class="c1"># waits anew</span>
+            <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>  <span class="c1"># nothing was tried yet: the same draft, with its key and what it waits for</span>
             <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">sent</span> <span class="ow">and</span> <span class="n">abandon</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span><span class="s2">"a draft is either sent or abandoned, not both"</span><span class="p">,</span> <span class="s2">"validation"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">sent</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_REFERENCE_CHARS</span><span class="p">,</span> <span class="n">_channel_names</span>
+
         <span class="n">message_id</span> <span class="o">=</span> <span class="n">sent</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">message_id</span><span class="p">:</span>
+        <span class="n">by_message_id</span> <span class="o">=</span> <span class="s2">"email"</span> <span class="ow">in</span> <span class="n">_channel_names</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="n">by_message_id</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">message_id</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> has no Message-ID: give the sent copy's"</span><span class="p">,</span> <span class="s2">"validation"</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">MESSAGE_ID_LIKE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">sent</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">by_message_id</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">MESSAGE_ID_LIKE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">sent</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sent</span><span class="si">!r}</span><span class="s2"> is not a Message-ID (&lt;id@host&gt;): give the sent copy's, or none to keep the draft's own"</span><span class="p">,</span>
+                <span class="s2">"validation"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">one_word</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sent</span><span class="o">.</span><span class="n">isprintable</span><span class="p">()</span> <span class="ow">and</span> <span class="n">sent</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="o">==</span> <span class="p">[</span><span class="n">sent</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">by_message_id</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">one_word</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">sent</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_REFERENCE_CHARS</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
+                    <span class="s2">"that is not a message's id (one word): give the one the platform shows, or `true` when it is not known"</span><span class="p">,</span>
+                    <span class="s2">"validation"</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="n">named</span> <span class="o">=</span> <span class="n">by_message_id</span> <span class="ow">or</span> <span class="n">MESSAGE_ID_LIKE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message_id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">named</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_attempts</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"no send of </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> was tried, so there is none to settle (`draft-mark </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> --abandon` ends it)"</span><span class="p">,</span>
                 <span class="s2">"validation"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">log</span> <span class="o">=</span> <span class="n">sent_log</span>
@@ -1559,6 +1691,15 @@ window.runMermaid = runMermaid;</script>
             <span class="n">log</span> <span class="o">=</span> <span class="n">sent_store</span><span class="p">()</span>
         <span class="c1"># a copy is one draft's: a slipped paste must not make two claim it (its own log entries, retries included, do not count)</span>
         <span class="n">own_entries</span> <span class="o">=</span> <span class="n">REPLY_REFERENCE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">draft_id</span><span class="p">)</span>
+        <span class="n">own_keys</span> <span class="o">=</span> <span class="n">_attempt_keys</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">is_own</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">"""Whether a log entry is a send of this very record, whatever that send rests on."""</span>
+            <span class="k">return</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rests_on"</span><span class="p">)</span> <span class="o">==</span> <span class="n">own_entries</span> <span class="ow">or</span> <span class="p">(</span>
+                <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idempotency_key"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">own_keys</span>
+                <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fingerprint"</span><span class="p">)</span> <span class="o">==</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span>
+            <span class="p">)</span>
+
         <span class="n">others</span> <span class="o">=</span> <span class="p">[</span>
             <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">_records_read</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
@@ -1569,15 +1710,25 @@ window.runMermaid = runMermaid;</script>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">others</span>
             <span class="k">if</span> <span class="n">problem</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">((</span><span class="n">other</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span>
         <span class="p">]</span>
-        <span class="n">ids</span> <span class="o">=</span> <span class="p">((</span><span class="n">r</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">others</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">could_be_it</span><span class="p">(</span><span class="n">where</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">"""A Message-ID is one message's anywhere; a platform may number each conversation's."""</span>
+            <span class="k">return</span> <span class="n">by_message_id</span> <span class="ow">or</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])</span>
+
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">r</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">others</span>
+            <span class="k">if</span> <span class="n">could_be_it</span><span class="p">((</span><span class="n">r</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">))</span>
+        <span class="p">)</span>
         <span class="n">claimed</span> <span class="o">=</span> <span class="p">{</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">str</span><span class="p">)}</span> <span class="o">|</span> <span class="p">{</span>
             <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span>
             <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
-            <span class="ow">and</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rests_on"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">own_entries</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_own</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">could_be_it</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"conversation"</span><span class="p">))</span>
         <span class="p">}</span>
-        <span class="k">if</span> <span class="n">message_id</span> <span class="ow">in</span> <span class="n">claimed</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">message_id</span> <span class="ow">and</span> <span class="n">message_id</span> <span class="ow">in</span> <span class="n">claimed</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_failure</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message_id</span><span class="si">}</span><span class="s2"> is already another draft's or log entry's sent copy"</span><span class="p">,</span>
                 <span class="s2">"validation"</span><span class="p">,</span>
@@ -1597,7 +1748,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">record</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">message_id</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"sent_via"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"operator"</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">):</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">],</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"operator"</span><span class="p">}</span>
         <span class="n">record</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"discarded"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent"</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_own</span><span class="p">(</span><span class="n">e</span><span class="p">)),</span> <span class="kc">None</span>
+        <span class="p">)</span>
         <span class="n">_settle_sent_log</span><span class="p">(</span>
             <span class="n">record</span><span class="p">,</span>
             <span class="p">{</span><span class="s2">"message_id"</span><span class="p">:</span> <span class="n">message_id</span><span class="p">,</span> <span class="s2">"sent_at"</span><span class="p">:</span> <span class="n">went</span><span class="p">},</span>
@@ -1606,6 +1762,10 @@ window.runMermaid = runMermaid;</script>
             <span class="n">by</span><span class="o">=</span><span class="s2">"operator"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"marked sent by the operator"</span><span class="p">)</span>
+        <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="n">others_settled</span><span class="p">,</span> <span class="n">not_settled</span> <span class="o">=</span> <span class="n">_settle_same</span><span class="p">(</span>
+            <span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"operator"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">SAME_MARKED_SENT</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">current</span>
+        <span class="p">)</span>
     <span class="k">elif</span> <span class="n">abandon</span><span class="p">:</span>
         <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ABANDONED</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"abandoned"</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
@@ -1613,9 +1773,58 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">recomputed</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">recomputed</span>
     <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
-    <span class="n">passed_over</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">unreadable</span><span class="p">}</span> <span class="k">if</span> <span class="n">unreadable</span> <span class="k">else</span> <span class="p">{}</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"draft"</span><span class="p">:</span> <span class="n">_shown</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="o">**</span><span class="n">passed_over</span><span class="p">}</span></div>
+    <span class="n">beside</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">unreadable</span><span class="p">,</span>
+        <span class="s2">"held_settled"</span><span class="p">:</span> <span class="n">others_settled</span><span class="p">,</span>
+        <span class="s2">"held_not_settled"</span><span class="p">:</span> <span class="n">not_settled</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"draft"</span><span class="p">:</span> <span class="n">_shown</span><span class="p">(</span><span class="n">record</span><span class="p">),</span>
+        <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">beside</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span><span class="p">},</span>
+    <span class="p">}</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_held_attempt</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the idempotency key of a held write did, when its send was tried and went or may have; ``None`` for one never tried, and for any other record."""</span>
+    <span class="k">return</span> <span class="n">_open_attempt</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)</span> <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">HELD</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_open_attempt</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the idempotency key ``record`` is to be sent with did already, when that send went or may have."""</span>
+    <span class="n">attempt</span><span class="p">,</span> <span class="n">entry</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">_attempts</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">),</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">entry</span> <span class="k">if</span> <span class="n">attempt</span> <span class="o">==</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mark_it_sent</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the operator does to find a send that was never confirmed, and to say that it went."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">_channel_names</span>
+
+    <span class="n">where</span><span class="p">,</span> <span class="n">its_id</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="s2">"its id, or true"</span>
+    <span class="k">if</span> <span class="s2">"email"</span> <span class="ow">in</span> <span class="n">_channel_names</span><span class="p">(</span><span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">])):</span>
+        <span class="n">where</span><span class="p">,</span> <span class="n">its_id</span> <span class="o">=</span> <span class="s2">"Sent"</span><span class="p">,</span> <span class="s2">"the Message-ID of the sent copy"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"the operator looks in </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">, then `draft-mark </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> --sent &lt;</span><span class="si">{</span><span class="n">its_id</span><span class="si">}</span><span class="s2">&gt;` if it is there"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_held_ways_out</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How the operator settles a held write whose send was never confirmed."""</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_mark_it_sent</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">, or `draft-mark </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> --retry` if it is not"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_nothing_sent</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""" "Nothing was sent", or what can be said of a record whose send was tried."""</span>
+    <span class="n">tried</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">_attempted_at</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">_attempts</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)),</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tried</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"nothing was sent"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"a send of it was tried (</span><span class="si">{</span><span class="n">tried</span><span class="si">}</span><span class="s2">) and may have gone out; nothing was posted by this call; "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_mark_it_sent</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_recheck</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">registry</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">rulebook</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1684,7 +1893,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">went</span>
             <span class="k">else</span> <span class="p">{}</span>
         <span class="p">),</span>
-        <span class="o">**</span><span class="p">({</span><span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">held</span><span class="p">[</span><span class="s2">"unreadable"</span><span class="p">]}</span> <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unreadable"</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}),</span>
+        <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">held</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"may_have_gone"</span><span class="p">,</span> <span class="s2">"unreadable"</span><span class="p">)</span> <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)},</span>
     <span class="p">}</span>
 
 
@@ -1848,7 +2057,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">registry</span><span class="o">=</span><span class="n">registry</span><span class="p">,</span>
         <span class="n">before_send</span><span class="o">=</span><span class="n">before_send</span><span class="p">,</span>
         <span class="n">require_check</span><span class="o">=</span><span class="n">require_check</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"require_check"</span><span class="p">)),</span>
-        <span class="n">idempotency_key</span><span class="o">=</span><span class="n">_attempt_key</span><span class="p">(</span><span class="n">record</span><span class="p">),</span>
+        <span class="n">idempotency_key</span><span class="o">=</span><span class="n">_send_key</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">),</span>
         <span class="n">sends</span><span class="o">=</span><span class="n">sends</span><span class="p">,</span>
         <span class="n">audience</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audience"</span><span class="p">),</span>
         <span class="n">seen_through</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"seen_through"</span><span class="p">),</span>
@@ -1960,8 +2169,19 @@ window.runMermaid = runMermaid;</script>
             <span class="n">result</span><span class="p">,</span>
             <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">; once you have checked it did not go out, `draft-mark </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> --retry` sends it again"</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="k">elif</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">HELD</span> <span class="ow">and</span> <span class="n">approval</span><span class="p">:</span>
-        <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"not released: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_kind</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">ok</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">HELD</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">_open_attempt</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># no send of it may have gone after all</span>
+            <span class="n">held</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"unconfirmed"</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">approval</span><span class="p">:</span>
+            <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"not released: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error_kind</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">error_kind</span> <span class="o">==</span> <span class="s2">"unconfirmed"</span><span class="p">:</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">][</span><span class="s2">"unconfirmed"</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unconfirmed"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+                <span class="n">result</span><span class="p">,</span>
+                <span class="n">error</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">: nothing was posted by this call; </span><span class="si">{</span><span class="n">_held_ways_out</span><span class="p">(</span><span class="n">record</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="k">if</span> <span class="s2">"rulebook"</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="p">:</span>  <span class="c1"># the send's own verdict (an override changes it)</span>
         <span class="n">record</span><span class="p">[</span><span class="s2">"check"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">"when"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">,</span>
@@ -1976,6 +2196,17 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1"># ------------------------------------------------------------ held writes: kept, shown, released</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_send_key</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The key ``record`` is sent with: its attempt's own (:func:`_attempt_key`), or an earlier attempt's that went out after all, so that send is answered and nothing is posted."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">SENT</span> <span class="k">as</span> <span class="n">WENT</span>
+
+    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">_attempts</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">WENT</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">_attempt_key</span><span class="p">({</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"attempt"</span><span class="p">:</span> <span class="n">attempt</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">_attempt_key</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_one_line</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_APPROVAL_CHARS</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2012,8 +2243,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``Title``, ``Reply to`` and ``With`` values are not shown either (:data:`MASKED_HEADER`).</span>
 <span class="sd">    The check's reason (``Held:``) is shown as the check gave it, so a check must not quote</span>
 <span class="sd">    what it masks. A write</span>
-<span class="sd">    whose text already went to the conversation lately says so before the marker, and one kept</span>
-<span class="sd">    beside records that cannot be read names them there.</span>
+<span class="sd">    whose text already went to the conversation lately, or may have (a send of it was tried and</span>
+<span class="sd">    never confirmed), says so before the marker, and one kept beside records that cannot be</span>
+<span class="sd">    read names them there.</span>
 
 <span class="sd">    &gt;&gt;&gt; print(card_text({"ref": "fake:example/demo", "subject": "Export", "held": {"reason": "public\\naudience"},</span>
 <span class="sd">    ...                  "notify": ["ada"], "attachments": [{"name": "a.csv"}], "audience": "not-public"}, "Hello."))</span>
@@ -2078,6 +2310,11 @@ window.runMermaid = runMermaid;</script>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Same text already sent here: </span><span class="si">{</span><span class="n">_value</span><span class="p">(</span><span class="n">went</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'at'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'?'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
             <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">_value</span><span class="p">(</span><span class="n">went</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'where'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'?'</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"may_have_gone"</span><span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">"The same text may already have been sent here: a send of it was tried "</span>
+            <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">_value</span><span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="s1">'may_have_gone'</span><span class="p">])</span><span class="si">}</span><span class="s2">) and never confirmed"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unreadable"</span><span class="p">):</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
@@ -2317,7 +2554,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"line"</span><span class="p">:</span> <span class="n">plan</span><span class="p">[</span><span class="s2">"rulebook"</span><span class="p">],</span>
             <span class="s2">"rules"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook_rules"</span><span class="p">),</span>
         <span class="p">}</span>
-    <span class="n">record</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">fingerprint</span><span class="p">(</span><span class="n">ref</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">_as_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">adapter</span><span class="p">))</span>
+    <span class="n">_set_hashes</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">adapter</span><span class="p">)</span>
     <span class="n">_set_state</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"held: </span><span class="si">{</span><span class="n">held</span><span class="p">[</span><span class="s1">'reason'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">record</span>
 
@@ -2334,7 +2571,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"rests_on"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rests_on"</span><span class="p">),</span>
         <span class="s2">"require_check"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"require_check"</span><span class="p">)),</span>
         <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idempotency_key"</span><span class="p">),</span>
-        <span class="s2">"attempt"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
+        <span class="s2">"attempt"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attempt"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">"id"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
         <span class="s2">"origin"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"origin"</span><span class="p">),</span>
         <span class="s2">"send_by"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"send_by"</span><span class="p">),</span>
@@ -2414,13 +2651,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">expired</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_withdrawn</span><span class="p">(</span><span class="n">held</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""``held`` with its key withdrawn (the command that was given it failed): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""</span>
-    <span class="n">revoked</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">,</span> <span class="p">()),</span> <span class="n">held</span><span class="p">[</span><span class="s2">"key_hash"</span><span class="p">]][</span><span class="o">-</span><span class="n">REVOKED_MAX</span><span class="p">:]</span>
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"key_hash"</span><span class="p">,</span> <span class="s2">"binding"</span><span class="p">)},</span>
-        <span class="s2">"revoked"</span><span class="p">:</span> <span class="n">revoked</span><span class="p">,</span>
-    <span class="p">}</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_withdrawn</span><span class="p">(</span><span class="n">held</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``held`` with its key withdrawn (the command that was given it failed, or ``why``): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""</span>
+    <span class="n">dropped</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"key_hash"</span><span class="p">,</span> <span class="s2">"binding"</span><span class="p">,</span> <span class="s2">"withdrawn"</span><span class="p">,</span> <span class="s2">"approval"</span><span class="p">)</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">dropped</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">why</span><span class="p">:</span>
+        <span class="n">kept</span><span class="p">[</span><span class="s2">"withdrawn"</span><span class="p">]</span> <span class="o">=</span> <span class="n">why</span>
+    <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_hash"</span><span class="p">):</span>
+        <span class="n">kept</span><span class="p">[</span><span class="s2">"revoked"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">held</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">,</span> <span class="p">()),</span> <span class="n">held</span><span class="p">[</span><span class="s2">"key_hash"</span><span class="p">]][</span><span class="o">-</span><span class="n">REVOKED_MAX</span><span class="p">:]</span>
+    <span class="k">return</span> <span class="n">kept</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_expired</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -2430,29 +2669,93 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_same_write</span><span class="p">(</span>
-    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">states</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">content</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">states</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The records of the same words (:func:`_content_hash`) to the same conversation, in one of ``states``."""</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">_records_read</span><span class="p">(</span><span class="n">records</span><span class="p">):</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="n">found</span>
             <span class="ow">and</span> <span class="ow">not</span> <span class="n">problem</span>  <span class="c1"># a damaged one is never reused</span>
             <span class="ow">and</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">states</span>
             <span class="ow">and</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">)</span> <span class="o">==</span> <span class="n">conversation</span>
-            <span class="ow">and</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span> <span class="o">==</span> <span class="n">body_hash</span>
+            <span class="ow">and</span> <span class="n">_content_hash</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">==</span> <span class="n">content</span>
         <span class="p">):</span>
             <span class="k">yield</span> <span class="nb">dict</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_recently_sent</span><span class="p">(</span>
-    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body_hash</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">content</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""A held write with this text, to this conversation, that went out (released, or sent once the check let it) within :data:`HELD_RESEND_DAYS`."""</span>
-    <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">conversation</span><span class="p">,</span> <span class="n">body_hash</span><span class="p">,</span> <span class="p">(</span><span class="n">SENT</span><span class="p">,)):</span>
-        <span class="n">settled</span> <span class="o">=</span> <span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"settled_by"</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">"""The latest record of this text, to this conversation, that went out within :data:`HELD_RESEND_DAYS`, however it went: released, sent as a draft, or found in the mailbox."""</span>
+    <span class="n">latest</span><span class="p">,</span> <span class="n">latest_at</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">conversation</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="p">(</span><span class="n">SENT</span><span class="p">,)):</span>
         <span class="n">at</span> <span class="o">=</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_at"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">settled</span> <span class="ow">and</span> <span class="n">at</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">HELD_RESEND_DAYS</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">found</span>
-    <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">recent</span> <span class="o">=</span> <span class="n">at</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">at</span> <span class="o">&lt;=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">HELD_RESEND_DAYS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">recent</span> <span class="ow">and</span> <span class="p">(</span><span class="n">latest</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">at</span> <span class="o">&gt;</span> <span class="n">latest_at</span><span class="p">):</span>
+            <span class="n">latest</span><span class="p">,</span> <span class="n">latest_at</span> <span class="o">=</span> <span class="n">found</span><span class="p">,</span> <span class="n">at</span>
+    <span class="k">return</span> <span class="n">latest</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sent_before</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by_others</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a card says of the earlier sends of ``record``'s text, by ``record`` or by any other (only those, ``by_others``): ``already_sent`` for one that went (its record says so, or only its key), ``may_have_gone`` (when) for one that was tried and never confirmed.</span>
+
+<span class="sd">    An unconfirmed one that was abandoned since counts for :data:`HELD_RESEND_DAYS` after it was tried, any</span>
+<span class="sd">    other until the operator settles it.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.idempotency</span><span class="w"> </span><span class="kn">import</span> <span class="n">SENT</span> <span class="k">as</span> <span class="n">WENT</span>
+
+    <span class="n">said</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">unsettled</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">DRAFT_STATES</span> <span class="k">if</span> <span class="n">s</span> <span class="o">!=</span> <span class="n">SENT</span><span class="p">]</span>
+    <span class="n">same</span> <span class="o">=</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">_content_hash</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">unsettled</span><span class="p">)</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">found</span> <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">same</span> <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span>
+    <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">others</span> <span class="k">if</span> <span class="n">by_others</span> <span class="k">else</span> <span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="o">*</span><span class="n">others</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">_attempts</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">sends</span><span class="p">):</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="n">_attempted_at</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">ABANDONED</span> <span class="ow">and</span> <span class="n">_long_ago</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">WENT</span><span class="p">:</span>
+                <span class="n">result</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span>
+                <span class="n">result</span> <span class="o">=</span> <span class="n">result</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+                <span class="n">where</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">found</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+                <span class="n">said</span><span class="p">[</span><span class="s2">"already_sent"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">[:</span><span class="mi">10</span><span class="p">],</span> <span class="s2">"where"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">where</span><span class="p">)}</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">said</span><span class="p">[</span><span class="s2">"may_have_gone"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"may_have_gone"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">went</span> <span class="o">:=</span> <span class="n">_recently_sent</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">_content_hash</span><span class="p">(</span><span class="n">record</span><span class="p">),</span> <span class="n">now</span><span class="p">):</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">went</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">]</span>
+        <span class="n">said</span><span class="p">[</span><span class="s2">"already_sent"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"where"</span><span class="p">:</span> <span class="n">_where</span><span class="p">(</span><span class="n">went</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="n">said</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_not_on_card</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why the card that was shown for ``record`` no longer says enough: another record's send of the same text went, or may have, that it does not name. ``""`` when it does."""</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">_sent_before</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">by_others</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"already_sent"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"already_sent"</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="s2">"the same text was sent since it was shown"</span>
+    <span class="k">if</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"may_have_gone"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="o">&gt;</span> <span class="p">(</span><span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"may_have_gone"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">"a send of the same text was tried since it was shown, and may have gone out"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_long_ago</span><span class="p">(</span><span class="n">at</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">now</span> <span class="o">-</span> <span class="n">parse_time</span><span class="p">(</span><span class="n">at</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">HELD_RESEND_DAYS</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">CorrespondError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>  <span class="c1"># at an unknown time</span>
+        <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_where</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2475,6 +2778,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
     <span class="n">config</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -2487,7 +2791,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    preconditions are among them), whatever ``rulebook`` this send had. Otherwise the open ``held`` record of the same write, with the same</span>
 <span class="sd">    options (:func:`_bound`), is reused (a hold with other options is a record of its own),</span>
 <span class="sd">    else a new record is made. A text that went to this conversation within</span>
-<span class="sd">    :data:`HELD_RESEND_DAYS` is kept and shown like any other, its card saying so.</span>
+<span class="sd">    :data:`HELD_RESEND_DAYS` is kept and shown like any other, its card saying so; so does the</span>
+<span class="sd">    card of a text that a send never confirmed may have posted (``sends``, :func:`_may_have_gone`).</span>
 
 <span class="sd">    A record is shown when it has no key yet (new, or its earlier showing failed or had no</span>
 <span class="sd">    command), the config names a ``held_command``, and its text is at most</span>
@@ -2515,6 +2820,10 @@ window.runMermaid = runMermaid;</script>
         <span class="p">}</span>
         <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a draft's own send: the record itself is held</span>
             <span class="n">kept</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]])</span>
+            <span class="k">if</span> <span class="n">_expired</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"text"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">:</span>  <span class="c1"># never a card for no text</span>
+                <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kept</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> expired after </span><span class="si">{</span><span class="n">HELD_DAYS</span><span class="si">}</span><span class="s2"> days unreleased and its text is gone: write it again"</span>
+                <span class="p">)</span>
             <span class="n">others</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>  <span class="c1"># this send had rules of its own</span>
             <span class="k">if</span> <span class="n">others</span><span class="p">:</span>
                 <span class="n">held</span><span class="p">[</span><span class="s2">"default_rules"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># for its card</span>
@@ -2544,12 +2853,6 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># one of them may be this very write</span>
             <span class="n">beside</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">damaged</span><span class="p">}</span> <span class="k">if</span> <span class="n">damaged</span> <span class="k">else</span> <span class="p">{}</span>
             <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">beside</span><span class="p">)</span>
-            <span class="n">went</span> <span class="o">=</span> <span class="n">_recently_sent</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">],</span> <span class="n">current</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">went</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">][</span><span class="s2">"already_sent"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-                    <span class="s2">"at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">went</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">10</span><span class="p">],</span>
-                    <span class="s2">"where"</span><span class="p">:</span> <span class="n">_where</span><span class="p">(</span><span class="n">went</span><span class="p">),</span>
-                <span class="p">}</span>
 
             <span class="k">def</span><span class="w"> </span><span class="nf">options</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
                 <span class="k">return</span> <span class="p">{</span>
@@ -2559,7 +2862,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">}</span>
 
             <span class="n">mine</span> <span class="o">=</span> <span class="n">options</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">again</span> <span class="ow">in</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"body_hash"</span><span class="p">],</span> <span class="p">(</span><span class="n">HELD</span><span class="p">,)):</span>
+            <span class="k">for</span> <span class="n">again</span> <span class="ow">in</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">_content_hash</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span> <span class="p">(</span><span class="n">HELD</span><span class="p">,)):</span>
                 <span class="k">if</span> <span class="n">options</span><span class="p">(</span><span class="n">again</span><span class="p">)</span> <span class="o">==</span> <span class="n">mine</span><span class="p">:</span>  <span class="c1"># the same write, the same options</span>
                     <span class="n">_set_state</span><span class="p">(</span><span class="n">again</span><span class="p">,</span> <span class="n">HELD</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="sa">f</span><span class="s2">"held again: </span><span class="si">{</span><span class="n">held</span><span class="p">[</span><span class="s1">'reason'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
                     <span class="n">kept</span> <span class="o">=</span> <span class="n">again</span>
@@ -2569,12 +2872,22 @@ window.runMermaid = runMermaid;</script>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">while</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>  <span class="c1"># never overwrite another record</span>
                     <span class="n">kept</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"d"</span> <span class="o">+</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_hash"</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">why</span> <span class="o">:=</span> <span class="n">_not_on_card</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">current</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_withdrawn</span><span class="p">(</span><span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">],</span> <span class="n">why</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_hash"</span><span class="p">):</span>  <span class="c1"># what its card is to say; else as it said</span>
+            <span class="n">stale</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"already_sent"</span><span class="p">,</span> <span class="s2">"may_have_gone"</span><span class="p">,</span> <span class="s2">"unconfirmed"</span><span class="p">)</span>
+            <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stale</span><span class="p">},</span>
+                <span class="o">**</span><span class="n">_sent_before</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">current</span><span class="p">),</span>
+            <span class="p">}</span>
         <span class="n">records</span><span class="p">[</span><span class="n">kept</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">kept</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - the write is held either way; keeping it is extra</span>
         <span class="k">return</span> <span class="p">{</span><span class="s2">"held_draft_error"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)}</span>
     <span class="k">if</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
         <span class="s2">"key_hash"</span>
-    <span class="p">):</span>  <span class="c1"># shown before: never a second key, never a second card</span>
+    <span class="p">):</span>  <span class="c1"># its card says enough: no second key, no second card</span>
         <span class="k">return</span> <span class="n">_held_plan</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">command</span> <span class="o">=</span> <span class="n">held_command</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
@@ -2663,17 +2976,58 @@ window.runMermaid = runMermaid;</script>
             <span class="n">waiting</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">found</span><span class="p">))</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">waiting</span><span class="p">:</span>  <span class="c1"># the common case: nothing held here, and no file read again</span>
         <span class="k">return</span> <span class="p">[],</span> <span class="n">unreadable</span>
-    <span class="n">body_hash</span> <span class="o">=</span> <span class="n">_sent_hash</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">the_draft</span><span class="p">)</span>
-    <span class="n">settled</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">text_hash</span> <span class="o">=</span> <span class="n">_sent_hash</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">_unnamed</span><span class="p">(</span><span class="n">the_draft</span><span class="p">))</span>
+    <span class="n">went</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"sent"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">),</span>
+        <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">message_id</span><span class="p">,</span>
+        <span class="s2">"url"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">url</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="s2">"sent by a send the check let through"</span>
+    <span class="n">settled</span><span class="p">,</span> <span class="n">failed</span> <span class="o">=</span> <span class="n">_settle_each</span><span class="p">(</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">waiting</span><span class="p">,</span> <span class="n">text_hash</span><span class="p">,</span> <span class="n">went</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="s2">"send"</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">current</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">settled</span><span class="p">,</span> <span class="n">unreadable</span> <span class="o">+</span> <span class="n">failed</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settle_same</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Settle as ``sent``, like ``record``, the other ``held`` records of its text to its conversation, as :func:`_settle_held` does for a send."""</span>
+    <span class="n">text_hash</span> <span class="o">=</span> <span class="n">_content_hash</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="n">others</span> <span class="o">=</span> <span class="n">_same_write</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="n">text_hash</span><span class="p">,</span> <span class="p">(</span><span class="n">HELD</span><span class="p">,))</span> <span class="k">if</span> <span class="n">text_hash</span> <span class="k">else</span> <span class="p">()</span>
+    <span class="n">waiting</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">others</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="n">_settle_each</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">waiting</span><span class="p">,</span> <span class="n">text_hash</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">by</span><span class="o">=</span><span class="n">by</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settle_each</span><span class="p">(</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">waiting</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span>
+    <span class="n">text_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">went</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">by</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(ids settled, ids not written)`` of the ``waiting`` records whose ``body_hash`` is ``text_hash``: their text dropped, pointing at the send that ``went``.</span>
+
+<span class="sd">    One with a ``Message-ID`` of its own has another ``body_hash``, and stays held: its copy</span>
+<span class="sd">    is still in Drafts, where it can be sent by hand, and its card says what went</span>
+<span class="sd">    (:func:`_not_on_card`).</span>
+<span class="sd">    """</span>
+    <span class="n">settled</span><span class="p">,</span> <span class="n">unreadable</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">waiting</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">body_hash</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_hash"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">text_hash</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">found</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="n">found</span><span class="p">[</span><span class="s2">"sent"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">plan</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sent_record"</span><span class="p">)</span>
-        <span class="n">found</span><span class="p">[</span><span class="s2">"message_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">message_id</span>
-        <span class="n">found</span><span class="p">[</span><span class="s2">"url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">url</span>
-        <span class="n">found</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="s2">"send"</span><span class="p">}</span>
-        <span class="n">_set_state</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s2">"sent by a send the check let through"</span><span class="p">)</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">went</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"sent"</span><span class="p">,</span> <span class="s2">"message_id"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">)})</span>
+        <span class="n">found</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span> <span class="s2">"settled_by"</span><span class="p">:</span> <span class="n">by</span><span class="p">}</span>
+        <span class="n">_set_state</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">SENT</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">records</span><span class="p">[</span><span class="n">found</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">found</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 - named by id, never by path</span>
@@ -2745,6 +3099,23 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_withdrawn_card</span><span class="p">(</span>
+    <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sends</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a release with a withdrawn key answers: why, and what the operator can do now."""</span>
+    <span class="n">draft_id</span><span class="p">,</span> <span class="n">state</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="n">ABANDONED</span><span class="p">:</span>
+        <span class="n">now_what</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> was abandoned since"</span>
+    <span class="k">elif</span> <span class="n">_open_attempt</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">now_what</span> <span class="o">=</span> <span class="n">_held_ways_out</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_hash"</span><span class="p">):</span>
+        <span class="n">now_what</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"approve the newer card for </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">now_what</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"`send-draft </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">` asks the check again, which shows a new card if it holds the write"</span>
+    <span class="n">why</span> <span class="o">=</span> <span class="n">why</span> <span class="ow">or</span> <span class="s2">"the approval command failed after showing it"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"this card was withdrawn: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">; nothing was posted by this call; </span><span class="si">{</span><span class="n">now_what</span><span class="si">}</span><span class="s2">"</span>
+
+
 <div class="viewcode-block" id="release">
 <a class="viewcode-back" href="../../_autosummary/correspond.drafts.html#correspond.drafts.release">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">release</span><span class="p">(</span>
@@ -2780,7 +3151,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Refused, nothing sent: a key that does not parse or names no record (raise</span>
 <span class="sd">    :class:`CorrespondError`); a nonce whose hash is not the record's; a record not ``held``</span>
 <span class="sd">    (``failed`` only after a release of its own, its send possibly out); one past</span>
-<span class="sd">    :data:`HELD_DAYS` (expired first, here); a record changed since it was shown (its binding, computed</span>
+<span class="sd">    :data:`HELD_DAYS` (expired first, here); one whose text another record sent, or may have,</span>
+<span class="sd">    since its card was shown (the key is withdrawn: the next card says so); a record changed since it was shown (its binding, computed</span>
 <span class="sd">    again from its text and files as they are now, differs).</span>
 
 <span class="sd">    The send is :func:`send_draft`'s, with one difference: the ``before_send`` check is not</span>
@@ -2799,7 +3171,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``draft-&lt;id&gt;``). A record already ``sent`` (by a release, or by a send the check let</span>
 <span class="sd">    through) answers its message and posts nothing; a release that posted and then</span>
 <span class="sd">    crashed before the record changed is answered, the second time, from the key's settled</span>
-<span class="sd">    send (or by reading the conversation back), never posted again. A stop by another</span>
+<span class="sd">    send (or by reading the conversation back), never posted again. When neither says whether</span>
+<span class="sd">    it went, the answer is ``unconfirmed`` and the record stays ``held`` until the operator</span>
+<span class="sd">    settles it (:func:`mark`, ``sent`` or ``retry``). A stop by another</span>
 <span class="sd">    check leaves the record ``held``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">ops</span>
@@ -2815,7 +3189,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">if</span> <span class="n">_expired</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span>
             <span class="n">record</span><span class="p">,</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> expired after </span><span class="si">{</span><span class="n">HELD_DAYS</span><span class="si">}</span><span class="s2"> days unreleased: nothing was sent"</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> expired after </span><span class="si">{</span><span class="n">HELD_DAYS</span><span class="si">}</span><span class="s2"> days unreleased: </span><span class="si">{</span><span class="n">_nothing_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span><span class="w"> </span><span class="n">sends</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="n">key_hash</span> <span class="o">=</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key_hash"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">key_hash</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">_key_hash</span><span class="p">(</span><span class="n">nonce</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">key_hash</span><span class="p">)):</span>
@@ -2824,17 +3198,24 @@ window.runMermaid = runMermaid;</script>
             <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">old</span><span class="p">))</span>
             <span class="k">for</span> <span class="n">old</span> <span class="ow">in</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"revoked"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
         <span class="p">):</span>
+            <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="n">SENT</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">_already_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sent_log</span><span class="p">)</span>
+            <span class="n">why</span> <span class="o">=</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"withdrawn"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">why</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">HELD</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">_withdrawn_card</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">why</span><span class="p">,</span> <span class="n">sends</span><span class="p">))</span>
             <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span>
                 <span class="n">record</span><span class="p">,</span>
                 <span class="s2">"this card was withdrawn because the approval command failed after showing it: "</span>
-                <span class="sa">f</span><span class="s2">"nothing was sent; approve the newer card for </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">, or send it again"</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_nothing_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span><span class="w"> </span><span class="n">sends</span><span class="p">)</span><span class="si">}</span><span class="s2">; approve the newer card for </span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2">, or send it again"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="s2">"not the key of a held write: nothing was sent"</span><span class="p">)</span>
     <span class="n">state</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">state</span> <span class="o">==</span> <span class="n">SENT</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_already_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sent_log</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">state</span> <span class="o">==</span> <span class="n">HELD</span> <span class="ow">or</span> <span class="p">(</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"released"</span><span class="p">))):</span>
-        <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">, not held: nothing was sent"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span>
+            <span class="n">record</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">draft_id</span><span class="si">}</span><span class="s2"> is </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2">, not held: </span><span class="si">{</span><span class="n">_nothing_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span><span class="w"> </span><span class="n">sends</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
     <span class="n">adapter</span><span class="p">,</span> <span class="n">parsed</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">_adapter_for</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"ref"</span><span class="p">],</span> <span class="s2">"send"</span><span class="p">,</span> <span class="n">registry</span><span class="p">)</span>
     <span class="n">now_hash</span> <span class="o">=</span> <span class="n">fingerprint</span><span class="p">(</span><span class="n">parsed</span><span class="o">.</span><span class="n">encoded</span><span class="p">,</span> <span class="n">_as_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">adapter</span><span class="p">))</span>
     <span class="n">expected</span> <span class="o">=</span> <span class="nb">str</span><span class="p">((</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"held"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"binding"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
@@ -2842,6 +3223,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span>
             <span class="n">record</span><span class="p">,</span> <span class="s2">"the held write changed since it was shown: nothing was sent"</span>
         <span class="p">)</span>
+    <span class="k">if</span> <span class="n">_open_attempt</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="n">why</span> <span class="o">:=</span> <span class="n">_not_on_card</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">sends</span><span class="p">,</span> <span class="n">current</span><span class="p">)</span>
+    <span class="p">):</span>  <span class="c1"># what was approved is not what the operator would now be shown</span>
+        <span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_withdrawn</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"held"</span><span class="p">],</span> <span class="n">why</span><span class="p">)</span>
+        <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="k">return</span> <span class="n">_not_sent</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">_withdrawn_card</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">why</span><span class="p">,</span> <span class="n">sends</span><span class="p">))</span>
     <span class="n">record</span><span class="p">[</span><span class="s2">"released"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">current</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()}</span>
     <span class="n">records</span><span class="p">[</span><span class="n">draft_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>  <span class="c1"># the release is on the record before anything is posted</span>
     <span class="n">choice</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rulebook"</span><span class="p">)</span> <span class="k">if</span> <span class="n">rulebook</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
@@ -3976,9 +4363,9 @@ window.runMermaid = runMermaid;</script>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -3990,7 +4377,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>
