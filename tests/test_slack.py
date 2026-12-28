@@ -1616,6 +1616,31 @@ def test_a_read_that_cannot_tell_whose_messages_are_its_own_fails_and_the_next_a
     assert [m.author.is_self for m in messages] == [True] * 5
 
 
+def test_an_auth_test_that_names_nobody_is_no_answer(token):
+    class Nameless(FakeSlackApi):
+        def __call__(self, method, url, **kw):
+            if url.endswith("auth.test"):
+                return self._json({"ok": True})
+            return super().__call__(method, url, **kw)
+
+    with pytest.raises(correspond.ChannelError, match="this account's own"):
+        correspond.read(f"slack:{CHANNEL}", registry=_api_registry(Nameless([_msg("1760000000.000100", "x")])))
+
+
+@pytest.mark.parametrize(
+    ("kind", "becomes", "retryable"),
+    [("permission", "auth", False), ("auth", "auth", False), ("not_found", "unavailable", True), ("rate_limited", "rate_limited", True)],
+)
+def test_a_failed_lookup_is_an_error_of_its_own(kind, becomes, retryable):
+    from correspond.channels._http import unknown_account
+    from correspond.errors import MissingRequirement
+
+    said = unknown_account(correspond.ChannelError("no", kind=kind, retry_after=7))
+    assert (said.kind, said.retryable, said.retry_after) == (becomes, retryable, 7)
+    missing = MissingRequirement("slack", "no token", fix="set it")
+    assert unknown_account(missing) is missing
+
+
 def test_a_post_that_went_out_is_a_success_though_slack_does_not_say_whose_it_is(token):
     api = FakeSlackApi(errors={"auth.test": "internal_error"})
     registry = _api_registry(api)
