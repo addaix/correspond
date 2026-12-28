@@ -1578,6 +1578,7 @@ def send(
             },
             record=record,
             store=drafts_store,
+            sends=sends,
             run=held_runner,
         )
         result = dataclasses.replace(result, plan={**result.plan, **kept})
@@ -1762,7 +1763,7 @@ def _earlier_send(
         return SendResult(
             ok=False,
             **base,
-            plan={"idempotency_key": key},
+            plan={"idempotency_key": key, "unconfirmed": f"{check_it}, and {why}"},
             error=(
                 f"{check_it}, and {why}: check {ref.encoded}, then send with a new key "
                 f"if it is not there"
