@@ -249,3 +249,27 @@ def test_a_claimed_key_is_exclusive_and_appears_whole(tmp_path, monkeypatch, lin
     store["k"] = {**record, "state": "failed"}
     assert store.claim("k", record) and store["k"] == record
     assert [p.name for p in (tmp_path / "sends").iterdir()] == [store.name("k")], "no file left behind"
+
+
+@pytest.mark.parametrize("then", ["there", "gone", "busy"])
+def test_a_file_that_is_busy_for_a_moment_is_not_a_damaged_one(tmp_path, monkeypatch, then):
+    """Windows refuses to open a file that another process is replacing or deleting."""
+    from correspond import stores
+
+    store = stores.SendStore(tmp_path / "sends")
+    store["k"] = {"key": "k", "state": "sent", "conversation": "fake:a/b"}
+    tries, real = [], stores._text_of
+
+    def busy(path):
+        tries.append(path)
+        if then == "busy" or len(tries) < 3:
+            raise PermissionError(13, "in use")
+        if then == "gone":
+            raise FileNotFoundError(path)
+        return real(path)
+
+    monkeypatch.setattr(stores, "_REFUSES_BUSY_FILES", True)
+    monkeypatch.setattr(stores, "_BUSY_WAIT", 0)
+    monkeypatch.setattr(stores, "_text_of", busy)
+    assert list(store) == {"there": ["k"], "gone": [], "busy": [store.name("k")]}[then]
+    assert len(tries) == (20 if then == "busy" else 3)

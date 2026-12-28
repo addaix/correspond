@@ -157,22 +157,28 @@ class QuotedKeys(MutableMapping):
             return False
 
 
-#: How often, and how long apart in seconds, a file that another process has open is tried again (Windows refuses then).
+#: Whether the system refuses to open, replace or delete a file while another process does one of these (Windows).
+_REFUSES_BUSY_FILES = os.name == "nt"
+#: How often, and how long apart in seconds, such a file is tried again.
 _BUSY_TRIES, _BUSY_WAIT = 20, 0.05
 
 
-def _patiently(change: Callable[..., Any], *paths: Any) -> None:
-    """``change(*paths)``, tried again while another process holds the file open."""
+def _patiently(act: Callable[..., Any], *paths: Any) -> Any:
+    """``act(*paths)``, tried again while the file is busy (:data:`_REFUSES_BUSY_FILES`)."""
     import time
 
     for left in reversed(range(_BUSY_TRIES)):
         try:
-            change(*paths)
-            return
+            return act(*paths)
         except PermissionError:
-            if not left or os.name != "nt":
+            if not left or not _REFUSES_BUSY_FILES:
                 raise
             time.sleep(_BUSY_WAIT)
+
+
+def _text_of(path: str) -> str:
+    with open(path, encoding="utf-8") as file:
+        return file.read()
 
 
 def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path:
@@ -473,8 +479,7 @@ class SendStore(MutableMapping):
 
     def _read(self, path: str, key: Any) -> dict:
         try:
-            with open(path, encoding="utf-8") as file:
-                record = json.load(file)
+            record = json.loads(_patiently(_text_of, path))
             if isinstance(record, dict):
                 return record
         except FileNotFoundError:
@@ -562,14 +567,14 @@ class SendStore(MutableMapping):
         with open(temporary, "w", encoding="utf-8") as file:
             file.write(text)
         try:
-            os.link(temporary, path)
+            _patiently(os.link, temporary, path)
             return
         except FileExistsError:
             raise
         except (OSError, NotImplementedError, AttributeError):  # no hard links here
             handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         finally:
-            os.remove(temporary)
+            _patiently(os.remove, temporary)
         with os.fdopen(handle, "w", encoding="utf-8") as file:
             file.write(text)
 
