@@ -23,6 +23,7 @@ TOOL_NAMES = [
     "unanswered",
     "search_channel",
     "save_attachments",
+    "read_file",
     "listen",
     "audience",
     "check",

@@ -79,6 +79,11 @@ mcp = [
 server = [
     "uvicorn>=0.20",
 ]
+# The text of shared files (correspond read-file): Word, PDF, PowerPoint, Excel, HTML.
+files = [
+    "dn[pdf,word,excel,powerpoint,html]>=0.0.31",
+    "mammoth>=1.11",  # from this version it opens no file or address a document links to
+]
 # The Discord channel (a bot over REST) is optional.
 discord = [
     "discorddol>=0.0.7",  # allowed_mentions, reply_to, author role_ids, channel(id)
@@ -180,9 +185,9 @@ lint = []
 format = []
 
 # The MCP surfaces' tests (the channel server on the wire, through FastMCP internals)
-# are skipped without the mcp extra, so CI installs it.
+# are skipped without the mcp extra, so CI installs it; so are the file converters' tests.
 [tool.wads.ci.install]
-extras = "mcp"
+extras = "mcp,files"
 
 [tool.wads.ci.env]
 required_envvars = []
