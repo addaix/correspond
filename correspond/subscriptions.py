@@ -1239,7 +1239,8 @@ def _kept_by_older(message: Any) -> list[str]:
         return []
     path, parts = native.get("path"), native.get("path_parts")
     in_clear = (
-        isinstance(path, str)
+        "google_native" in native  # Drive's, by whatever name its account has
+        and isinstance(path, str)
         and isinstance(parts, list)
         and path != message.get("text")
         and path == "/".join(map(str, parts))
@@ -1276,11 +1277,15 @@ def rewrite_copies(
 
     The result is what :func:`sync` stores today, without waiting for the message to change:
     the HTML form is left out (its words, de-identified, are the text where that is blank),
-    the path is the text, and its parts are de-identified. Without ``write`` it only counts,
-    and calls no de-identifier. ``{"written", "copies", "work_items", "fields", "unreadable"}``:
-    how many records, how many hold each field, and the keys that could not be read.
-    Records are written a batch at a time, each whole, so a run cut short is run again.
-    The caller serialises it with :func:`sync`.
+    the path is the text, and its parts are de-identified. A body that is HTML, which versions
+    up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a
+    name that a tag cuts cannot be told from the surrogates beside it. ``html_bodies`` counts
+    those. Without ``write`` it only counts, and calls no de-identifier.
+    ``{"written", "copies", "work_items", "fields", "html_bodies", "unreadable"}``: how many
+    records, how many hold each field, and the keys that could not be read.
+    Records are written a batch at a time, each whole, so a run cut short is run again. One
+    that was settled, removed or written again since it was read is left alone. The caller
+    serialises it with :func:`sync`.
     """
     stores = _stores(stores)
     deidentify = _deidentifier(deidentify) if write else None
@@ -1288,31 +1293,48 @@ def rewrite_copies(
         raise CorrespondError(
             f"no de-identifier is configured ({DEIDENTIFY_KEY} in the config file): nothing was rewritten"
         )
-    counts, fields, unreadable = Counter(), Counter(), []
+    counts, fields, html_bodies, unreadable = Counter(), Counter(), 0, []
     for name, inner in (("copies", None), ("queue", "message")):
         store, keys = stores[name], list(stores[name])
         for start in range(0, len(keys), REWRITE_BATCH):
             found = []
             for key in keys[start : start + REWRITE_BATCH]:
                 try:
-                    record = deepcopy(store[key])
+                    as_read = store[key]
+                    record = deepcopy(as_read)
                     message = record[inner] if inner else record
                 except (KeyError, ValueError, TypeError):
                     unreadable.append(f"{name}/{key}")
                     continue
+                if isinstance(message, Mapping) and message.get(DEIDENTIFIED_BY):
+                    html_bodies += message.get("body_format") == "html"
                 if kept := _kept_by_older(message):
-                    found.append((key, record, message, kept))
-                    fields.update(kept)
-            counts[name] += len(found)
-            if write and found:
-                _rewrite_older([(m, kept) for _, _, m, kept in found], deidentify)
-                for key, record, _, _ in found:
+                    found.append((key, record, message, kept, as_read))
+            if write:
+                try:
+                    _rewrite_older([(m, kept) for _, _, m, kept, _ in found], deidentify)
+                except Exception as error:
+                    done = counts["copies"] + counts["queue"]
+                    raise CorrespondError(
+                        f"the de-identifier failed ({type(error).__name__}: {error}); {done} records are rewritten, and another run does the rest"
+                    ) from error
+            for key, record, _, kept, as_read in found:
+                if write:
+                    # ``done`` and ``unsubscribe`` wait for no lock: never bring back what they removed
+                    try:
+                        if store[key] != as_read:
+                            continue
+                    except (KeyError, ValueError):
+                        continue
                     store[key] = record
+                counts[name] += 1
+                fields.update(kept)
     return {
         "written": write,
         "copies": counts["copies"],
         "work_items": counts["queue"],
         "fields": dict(sorted(fields.items())),
+        "html_bodies": html_bodies,
         "unreadable": unreadable,
     }
 

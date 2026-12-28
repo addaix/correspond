@@ -129,9 +129,9 @@ SIGN_OFF_WINDOW = 400
 #: ends the line, or is followed by a comma or an exclamation and a short name, never by a
 #: sentence ("With regards to the bug, …" and "Thanks. See the attached." are not sign-offs).
 _SIGN_OFF = re.compile(
-    r"(?im)^\s*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"
+    r"(?im)^[^\S\n]*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"
     r"cordialement|bien\s+cordialement|amicalement|merci|bonne\s+journée|bien\s+à\s+vous|mit\s+freundlichen\s+grüßen|"
-    r"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^\s*--\s*$"
+    r"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^[^\S\n]*--\s*$"
 )
 #: An inline image part smaller than this is a tracking pixel, not a screenshot.
 MIN_INLINE_IMAGE_BYTES = 128
@@ -579,7 +579,8 @@ def html_text(
                 self.rest_quoted = True  # all that follows is the earlier message
                 return
             if self.header_at is not None:
-                self.label = (self.label + data.translate(_ZERO_WIDTH)).lstrip()
+                label = self.label + data.translate(_ZERO_WIDTH)
+                self.label = re.sub(r"\s+", " ", label).lstrip()  # so it stays short
                 label = self.label.rstrip()
                 if label:
                     if _OUTLOOK_FROM.match(label):  # Outlook's header: the rest is quoted

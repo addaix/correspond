@@ -132,5 +132,70 @@ def test_a_tag_s_first_attribute_counts_as_in_a_browser():
     assert html_text("<div class='a>b' class=gmail_quote>mine</div>", quoted=False) == "mine"
 
 
+@pytest.mark.parametrize(
+    ("title", "words"),
+    [
+        ("Use of <title>", "Use of <title>"),
+        ("a <!-- b", "a <!-- b"),
+        ("a <b c='", "a <b c='"),
+        ("1 &lt; 2", "1 < 2"),
+    ],
+)
+def test_a_title_hides_nothing_after_it(title, words):
+    html = f"<title>{title}</title><p>Dear [Name],</p><!-- c -->"
+    assert html_text(html) == "Dear [Name],"
+    assert html_words(html) == f"{words}\nDear [Name],"
+    found = check(Draft(text="", native={"html": html}), when="send")
+    assert found.blocking and "[Name]" in str(found)
+
+
+@pytest.mark.parametrize(
+    ("written", "href"),
+    [
+        ("x.pdf?a=1&copy=1", "x.pdf?a=1&copy=1"),
+        ("x.pdf?a&copyright", "x.pdf?a&copyright"),
+        ("x.pdf?a=1&amp;b=2&eacute;=3", "x.pdf?a=1&b=2é=3"),
+        ("x.pdf?&eacute&#65;", "x.pdf?éA"),
+    ],
+)
+def test_a_link_keeps_its_parameters_as_in_a_browser(written, href):
+    html_text(f"<a href='{written}'>file</a>", links=(links := []))
+    assert links == [href]
+
+
+@pytest.mark.parametrize(
+    ("start", "piece"),
+    [
+        ("<div style='border-top:solid'>a", "     <b>"),
+        ("", "\n\n\n\n<img src=cid:a>"),
+        ("x" * 400, "<img src=cid:a>"),
+    ],
+    ids=["label", "images", "window"],
+)
+def test_four_times_the_html_takes_the_rulebook_about_four_times_as_long(start, piece):
+    def seconds(n):
+        html = start + piece * n
+        times = []
+        for _ in range(3):
+            began = time.process_time()
+            html_text(html, quoted=False, signature=False, links=[])
+            times.append(time.process_time() - began)
+        return min(times)
+
+    assert seconds(8_000) < 10 * seconds(2_000) + 0.2  # the square: sixteen times
+
+
+def test_an_image_after_many_blank_lines_costs_no_more_than_another():
+    html = "\n" * 400 + "<img src=cid:a>" * 400
+    began = time.process_time()
+    html_text(html, quoted=False, signature=False, links=[])
+    assert time.process_time() - began < 2  # it took 9
+
+
+def test_outlook_s_header_is_found_when_its_label_comes_in_pieces():
+    html = "<p>Mine</p><div style='border-top:solid'> <b>From</b>  \n <b> :</b> Ada</div><p>old</p>"
+    assert html_text(html, quoted=False) == "Mine"
+
+
 def test_a_script_that_is_never_closed_hides_the_rest_as_in_a_browser():
     assert html_text("<p>one</p><script>var a = '[Name]'") == "one"

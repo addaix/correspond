@@ -1311,7 +1311,7 @@ def test_a_plain_form_with_one_visible_character_is_the_text(stores, text):
 
 # ---------------------------------------------- copies de-identified by an older version
 
-DRIVE = {"path": "HR/Ada/cv.pdf", "path_parts": ["HR", "Ada", "cv.pdf"], "version": "1"}
+DRIVE = {"google_native": False, "path": "HR/Ada/cv.pdf", "path_parts": ["HR", "Ada", "cv.pdf"], "version": "1"}
 HTML = {"html": "<p>Hi <b>A</b>da</p>"}
 
 
@@ -1344,7 +1344,7 @@ def test_older_copies_are_rewritten_as_a_sync_stores_them_today(stores, native, 
     before = json.dumps(_stored(stores))
     assert "Ada" in before or "<b>A</b>da" in before
     dry = subs.rewrite_copies(stores=stores)
-    assert dry == {"written": False, "copies": 1, "work_items": 1, "fields": {field: 2}, "unreadable": []}
+    assert dry == {"written": False, "copies": 1, "work_items": 1, "fields": {field: 2}, "html_bodies": 0, "unreadable": []}
     assert json.dumps(_stored(stores)) == before, "a dry run writes nothing"
 
     done = subs.rewrite_copies(write=True, stores=stores, deidentify=FakeDeidentifier())
@@ -1364,6 +1364,11 @@ def test_only_what_came_as_it_was_is_given_to_the_deidentifier(stores):
     stores["copies"]["demo/original"] = {**copy, "deidentified_by": ""}
     stores["copies"]["demo/plain-path"] = {**copy, "native": {"path": "docs/Ada.md"}}
     stores["copies"]["demo/other"] = {**copy, "native": None}
+    # a plugin's own path, whose text is something else, as today's sync stores it
+    plugin = {"path": "HR/##NAME_1##.md", "path_parts": ["HR", "##NAME_1##.md"]}
+    stores["copies"]["demo/plugin"] = {**copy, "native": plugin}
+    odd = {**DRIVE, "path_parts": ["HR", "##NAME_1##", "cv.pdf"]}  # its parts are done
+    stores["copies"]["demo/parts-done"] = {**copy, "native": odd}
     untouched = {k: json.dumps(v) for k, v in stores["copies"].items() if k != key}
     subs.rewrite_copies(write=True, stores=stores, deidentify=(deid := FakeDeidentifier()))
     assert deid.batches == [(["HR", "Ada", "cv.pdf"], True)] * 2  # the copy, the work item
@@ -1384,12 +1389,69 @@ def test_a_rewrite_that_fails_leaves_its_batch_as_it_was_and_goes_on_from_there(
             raise RuntimeError("the service is down")
         return deid(texts, learn=learn)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(CorrespondError, match="RuntimeError: the service is down.*1 records are"):
         subs.rewrite_copies(write=True, stores=stores, deidentify=stops)
     assert json.dumps(stores["copies"]["demo/second"]) == second
     assert subs.rewrite_copies(stores=stores)["copies"] == 1
     subs.rewrite_copies(write=True, stores=stores, deidentify=FakeDeidentifier())
     assert "Ada" not in json.dumps(_stored(stores))
+
+
+def test_a_rewrite_brings_back_nothing_that_was_settled_or_removed_meanwhile(stores):
+    _older(stores, DRIVE, "HR/Ada/cv.pdf")
+    (item,) = stores["queue"]
+    stores["queue"]["all/demo/again"] = json.loads(json.dumps(stores["queue"][item]))
+    deid, new = FakeDeidentifier(), "2030-01-01T00:00:00Z"
+
+    def meanwhile(texts, *, learn=True):
+        if not deid.batches:
+            subs.unsubscribe("demo", keep_copy=False, stores=stores)
+        else:
+            subs.done("all", [item], stores=stores)
+            again = stores["queue"]["all/demo/again"]
+            stores["queue"]["all/demo/again"] = {**again, "queued_at": new}
+        return deid(texts, learn=learn)
+
+    done = subs.rewrite_copies(write=True, stores=stores, deidentify=meanwhile)
+    assert len(deid.batches) == 2 and (done["copies"], done["work_items"]) == (0, 0)
+    assert not list(stores["copies"]) and list(stores["queue"]) == ["all/demo/again"]
+    assert stores["queue"]["all/demo/again"]["queued_at"] == new
+
+
+def test_an_html_body_an_older_version_deidentified_is_counted_and_left(stores):
+    _older(stores, {}, "Hi Ada")
+    (key,) = stores["copies"]
+    body = {"body": "<p>Hi A<b>da</b> and ##NAME_1##</p>", "body_format": "html"}
+    stores["copies"][key] = {**stores["copies"][key], **body}
+    found = subs.rewrite_copies(write=True, stores=stores, deidentify=(deid := FakeDeidentifier()))
+    assert (found["html_bodies"], found["copies"], deid.batches) == (1, 0, [])
+    assert stores["copies"][key]["body"] == body["body"]
+
+
+def test_a_rewrite_holds_the_lock_a_sync_takes(tmp_path, monkeypatch):
+    import threading
+
+    from correspond import tools
+    from correspond.stores import arrival_stamps
+
+    _older(subs.default_stores(data_dir=tmp_path), DRIVE, "HR/Ada/cv.pdf")
+    got, early = threading.Event(), []
+
+    def sync_starts():
+        with arrival_stamps("subscriptions", data_dir=str(tmp_path)).hold():
+            got.set()
+
+    waiting = threading.Thread(target=sync_starts, daemon=True)
+
+    def deidentify(texts, *, learn=True):
+        if not waiting.ident:
+            waiting.start()
+        early.append(got.wait(0.2))
+        return texts
+
+    monkeypatch.setattr(subs, "configured_deidentify", lambda **_: deidentify)
+    tools.rewrite_copies(write=True, data_dir=str(tmp_path))
+    assert early and not any(early) and got.wait(30)
 
 
 def test_a_rewrite_needs_a_deidentifier_and_names_what_it_cannot_read(stores):
@@ -1422,5 +1484,5 @@ def test_the_command_rewrites_only_when_told_to_and_no_agent_has_it(tmp_path, mo
     assert said["ok"] and said["summary"].startswith("would rewrite 1 copies and 1 work items; path: 2")
     assert "--write" in said["summary"] and json.dumps(_stored(stores)) == before
     done = tools.rewrite_copies(write=True, data_dir=str(tmp_path))
-    assert done["written"] and "Ada" not in json.dumps(_stored(stores))
+    assert done["ok"] and done["written"] and "Ada" not in json.dumps(_stored(stores))
     assert tools.rewrite_copies in tools.OPERATOR_TOOLS and tools.rewrite_copies not in tools.TOOLS

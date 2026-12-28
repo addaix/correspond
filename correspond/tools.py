@@ -2174,6 +2174,8 @@ def rewrite_copies(*, write: bool = False, data_dir: str | None = None) -> dict:
         + "".join(f"; {name}: {n}" for name, n in found["fields"].items())
         + ("" if write or not total else "; `--write` rewrites them")
     )
+    if found["html_bodies"]:
+        summary += f"; {found['html_bodies']} with an HTML body, de-identified with its markup, stay as they are until their message changes"
     if found["unreadable"]:
         summary += f"; not read: {', '.join(found['unreadable'])}"
     return {"ok": True, **found, "summary": summary, "text": summary}
