@@ -72,7 +72,7 @@ from correspond.errors import (
     nothing_posted_yet,
 )
 from correspond import conversation_audience
-from correspond.files import SharedFile
+from correspond.files import MAX_BYTES, SharedFile, plain
 from correspond.listening import built
 from correspond.model import (
     AUDIENCE_ONE,
@@ -312,10 +312,18 @@ SIGNATURE_MAX_AGE_S = 300
 TIMESTAMP_MAX_DIGITS = 12
 TS_RE = re.compile(r"^[0-9]{1,12}\.[0-9]{1,9}$")
 #: A file's id as Slack writes it, alone or in a file's link (``/files/U…/F…/name``, ``/files-pri/T…-F…/name``).
-FILE_ID_RE = re.compile(r"^F[A-Z0-9]{6,20}$")
-_FILE_PATH_RE = re.compile(r"^/files(?:-pri|-tmb)?/[A-Z0-9]+[/-](F[A-Z0-9]{6,20})(?:[/-]|$)")
+#: A digit is asked for, so that a capitalised word (``FORECAST``) stays a word.
+FILE_ID_RE = re.compile(r"^F(?=[A-Z0-9]*[0-9])[A-Z0-9]{6,20}$")
+_FILE_PATH_RE = re.compile(
+    r"^/files(?:-pri|-tmb)?/([A-Z0-9]+)[/-](F[A-Z0-9]{6,20})(?:[/-]|$)"
+)
+#: A link as Slack writes it in a message: ``<url|label>``.
+_ANGLED_RE = re.compile(r"^<(https?://[^|>\s]+)(?:\|[^>]*)?>$", re.I)
+_BARE_LINK_RE = re.compile(r"^[a-z0-9.-]+\.slack(?:-gov)?\.com/", re.I)
 #: A message's link: its conversation, then its ts without the dot.
-_MESSAGE_PATH_RE = re.compile(r"^/archives/([CGD][A-Z0-9]{8,20})/p([0-9]{10})([0-9]{6})/?$")
+_MESSAGE_PATH_RE = re.compile(
+    r"^/archives/([CGD][A-Z0-9]{8,20})/p([0-9]{10})([0-9]{6})/?$"
+)
 #: How many pages of ``files.list`` a search reads, of :data:`FILES_PAGE` each.
 FILES_PAGE, MAX_FILES_PAGES = 100, 5
 #: A user's id as Slack writes it (``U...`` or ``W...``), the only ids ``users.info`` is asked about.
@@ -488,6 +496,7 @@ class _Workspace:
     channel_ids: dict[str, str] = field(default_factory=dict)
     channel_names: dict[str, str] = field(default_factory=dict)  # id: name
     team_url: str | None = None  # https://<workspace>.slack.com/, from auth.test
+    team_ids: frozenset[str] = frozenset()  # its T... id, and its Enterprise Grid's E...
     channels_listed_at: float | None = None
     channels_next: str | None = None
     users: dict[str, tuple[float, dict | None]] = field(
@@ -1235,8 +1244,14 @@ class Slack:
             )
         return with_final_cursor(events, position if position != started else None)
 
-    def _file_attachment(self, f: Mapping[str, Any], token: str) -> Attachment:
-        """One of Slack's file records as an attachment, fetched with ``token`` from Slack's own hosts only."""
+    def _file_attachment(
+        self, f: Mapping[str, Any], token: str, *, max_bytes: int | None = None
+    ) -> Attachment:
+        """One of Slack's file records as an attachment, fetched with ``token`` from Slack's own hosts only.
+
+        ``max_bytes`` stops the download one byte past it, for a caller that refuses a larger file.
+        """
+        most = {} if max_bytes is None else {"max_body": max_bytes + 1}
 
         def loader(url: str, mime: str):
             def load() -> bytes:
@@ -1249,7 +1264,7 @@ class Slack:
                         kind="permission",
                     )
                 reply = self.http(
-                    "GET", url, headers={"Authorization": f"Bearer {token}"}
+                    "GET", url, headers={"Authorization": f"Bearer {token}"}, **most
                 )
                 if reply.status != 200:
                     raise ChannelError(
@@ -1400,50 +1415,86 @@ class Slack:
         to Slack's API only, never to the address in the link.
         """
         if FILE_ID_RE.match(locator):
-            return [self._file(locator)]
+            try:
+                return [self._file(locator)]
+            except ChannelError as error:
+                if error.kind != "not_found":
+                    raise
+                return None  # a word that looks like an id
+        if angled := _ANGLED_RE.match(locator):
+            locator = angled[1]
+        elif _BARE_LINK_RE.match(locator):
+            locator = f"https://{locator}"
         if not re.match(r"https?://", locator, re.I):
             return None
-        parts = urlsplit(locator)
-        if not on_slack_host(parts.hostname, self._api_base()):
-            raise InvalidRef(f"not a Slack link: it is on {parts.hostname}")
-        self._refuse_other_workspace(parts.hostname or "")
-        if found := _FILE_PATH_RE.match(parts.path):
-            return [self._file(found[1])]
-        if found := _MESSAGE_PATH_RE.match(parts.path):
-            channel, ts = found[1], f"{found[2]}.{found[3]}"
+        try:
+            parts = urlsplit(locator)
+            host = (parts.hostname or "").lower()
+        except ValueError:
+            raise InvalidRef("that link is malformed") from None
+        if not on_slack_host(host, self._api_base()):
+            raise InvalidRef(f"not a Slack link: it is on {plain(host)}")
+        file = _FILE_PATH_RE.match(parts.path)
+        self._refuse_other_workspace(host, file[1] if file else "")
+        if file:
+            return [self._file(file[2])]
+        if message := _MESSAGE_PATH_RE.match(parts.path):
+            ts = f"{message[2]}.{message[3]}"
             thread = (parse_qs(parts.query).get("thread_ts") or [ts])[0]
-            messages = self.read(self.parse_ref(f"{channel}/{thread}"), limit=1000)
-            files = [
-                f
-                for m in messages
-                if m.id == ts
-                for f in m.raw.get("files") or ()
-                if f.get("id")
-            ]
-            if not files:
-                raise ChannelError(
-                    "that message is not there, or carries no file", kind="not_found"
-                )
-            token = self._require_token("read a file")
-            return [self._shared_file(f, token) for f in files]
-        raise InvalidRef("a Slack link to a file or to the message that carries it")
+            return self._files_of(message[1], ts, thread if TS_RE.match(thread) else ts)
+        raise InvalidRef("give a Slack link to a file, or to the message that carries it")
 
-    def list_files(self, conversation: ConversationRef | None = None) -> list[SharedFile]:
-        """The files shared in ``conversation`` (or anywhere the token sees), newest first: ``files.list``."""
+    def _files_of(self, channel: str, ts: str, thread: str) -> list[SharedFile]:
+        """The files of one message, asked for alone however long its thread is."""
+        token = self._require_token("read a file")
+        data = self._api(
+            "conversations.replies",
+            {
+                "channel": channel,
+                "ts": thread,
+                "oldest": ts,
+                "latest": ts,
+                "inclusive": "true",
+                "limit": 2,  # Slack always adds the thread's parent
+            },
+            token=token,
+        )
+        files = [
+            f
+            for m in data.get("messages") or ()
+            if m.get("ts") == ts
+            for f in m.get("files") or ()
+            if f.get("id")
+        ]
+        if not files:
+            raise ChannelError(
+                "that message is not there, or carries no file", kind="not_found"
+            )
+        # a file from another organisation (Slack Connect) comes as its id alone
+        return [
+            self._shared_file(f, token) if f.get("name") else self._file(f["id"])
+            for f in files
+        ]
+
+    def list_files(
+        self, conversation: ConversationRef | None = None
+    ) -> tuple[list[SharedFile], bool]:
+        """The files shared in ``conversation`` (or anywhere the token sees), newest first (``files.list``), and whether that is all."""
         token = self._require_token("list files")
         channel = self._channel_id(conversation, token) if conversation else None
         found: list[dict] = []
-        for page in range(1, MAX_FILES_PAGES + 1):
+        pages = page = 1
+        while page <= min(pages, MAX_FILES_PAGES):
             data = self._api(
                 "files.list",
                 {"channel": channel, "count": FILES_PAGE, "page": page},
                 token=token,
             )
             found += data.get("files") or ()
-            if page >= int((data.get("paging") or {}).get("pages") or 1):
-                break
+            pages = int((data.get("paging") or {}).get("pages") or 1)
+            page += 1
         found.sort(key=lambda f: float(f.get("created") or 0), reverse=True)
-        return [self._shared_file(f, token) for f in found]
+        return [self._shared_file(f, token) for f in found], pages <= MAX_FILES_PAGES
 
     def _file(self, file_id: str) -> SharedFile:
         token = self._require_token("read a file")
@@ -1451,38 +1502,59 @@ class Slack:
         return self._shared_file(data.get("file") or {}, token)
 
     def _shared_file(self, f: Mapping[str, Any], token: str) -> SharedFile:
-        user = self._user(str(f.get("user") or ""), token) or {}
-        profile = user.get("profile") or {}
-        where = [*(f.get("channels") or ()), *(f.get("groups") or ()), *(f.get("ims") or ())]
+        author = str(f.get("user") or "")
+
+        def author_name() -> str:
+            user = self._user(author, token) or {}
+            profile = user.get("profile") or {}
+            return (
+                profile.get("real_name")
+                or user.get("real_name")
+                or profile.get("display_name")
+                or user.get("name")
+                or ""
+            )
+
         names = self._workspace(token).channel_names
+        where = [
+            c for key in ("channels", "groups", "ims") for c in f.get(key) or () if c
+        ]
         return SharedFile(
             id=str(f.get("id") or ""),
-            attachment=self._file_attachment(f, token),
+            attachment=self._file_attachment(f, token, max_bytes=MAX_BYTES),
             title=f.get("title") or "",
-            author=profile.get("real_name")
-            or user.get("real_name")
-            or profile.get("display_name")
-            or user.get("name")
-            or str(f.get("user") or ""),
+            author_id=author,
+            author_name=author_name,
             shared_at=_ts_time(str(f["created"])) if f.get("created") else None,
-            where=", ".join(
-                f"#{names[c]}" if c in names else "a direct message" if c[:1] == "D" else c
+            places={
+                c: f"#{names[c]}"
+                if c in names
+                else "a direct message"
+                if c[0] == "D"
+                else c
                 for c in where
-            ),
+            },
             url=f.get("permalink") or "",
         )
 
-    def _refuse_other_workspace(self, host: str) -> None:
-        """Refuse a link of a workspace the token does not belong to, naming the one it does."""
+    def _refuse_other_workspace(self, host: str, team: str) -> None:
+        """Refuse a link of a workspace the token does not belong to, naming the one it does.
+
+        ``team`` is what stands before the file's id in its link: a user, or the workspace's id.
+        """
         token = self._require_token("read a file")
+        self._ask_account(token)  # raises when Slack will not say whose the token is
         known = self._workspace(token)
-        if known.team_url is None and known.account is None:
-            self._account(token)
-        mine = urlsplit(known.team_url or "").hostname
-        shared = host in ("files.slack.com", "files.slack-gov.com", "app.slack.com")
-        if mine and host.lower() != mine and not shared:
+        mine = (urlsplit(known.team_url or "").hostname or "").lower()
+        if host in ("files.slack.com", "files.slack-gov.com", "app.slack.com"):
+            fits = not team.startswith(("T", "E")) or team in known.team_ids
+        else:  # an Enterprise Grid's own address stands for each of its workspaces
+            grid = any(i.startswith("E") for i in known.team_ids)
+            fits = host == mine or (grid and host.endswith(".enterprise.slack.com"))
+        if not fits:
             raise ChannelError(
-                f"that link is on {host}, and this account ({self.name}) reads {mine} only",
+                f"that link is of another workspace ({plain(host)}); this account "
+                f"({self.name}) reads {mine or 'its own'} only",
                 kind="permission",
             )
 
@@ -2367,6 +2439,9 @@ class Slack:
             except ChannelError as error:
                 raise unknown_account(error) from error
             workspace.team_url = str(data.get("url") or "") or None
+            workspace.team_ids = frozenset(
+                str(data[key]) for key in ("team_id", "enterprise_id") if data.get(key)
+            )
             workspace.own_ids = frozenset(
                 str(data[key]) for key in ("user_id", "bot_id") if data.get(key)
             )

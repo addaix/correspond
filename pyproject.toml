@@ -82,6 +82,7 @@ server = [
 # The text of shared files (correspond read-file): Word, PDF, PowerPoint, Excel, HTML.
 files = [
     "dn[pdf,word,excel,powerpoint,html]>=0.0.31",
+    "mammoth>=1.11",  # from this version it opens no file or address a document links to
 ]
 # The Discord channel (a bot over REST) is optional.
 discord = [
