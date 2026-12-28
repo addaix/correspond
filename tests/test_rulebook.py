@@ -271,9 +271,9 @@ def test_rulebook_takes_a_list_of_rules_and_an_empty_one_checks_nothing(fake):
 def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch):
     written = []
     monkeypatch.setattr(
-        type(fake),
+        fake,
         "edit",
-        lambda self, ref, mid, draft, dry_run=False: (
+        lambda ref, mid, draft, dry_run=False: (
             (dry_run or written.append(draft))
             and None
             or correspond.SendResult(
@@ -287,9 +287,9 @@ def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch
         raising=False,
     )
     monkeypatch.setattr(
-        type(fake),
+        fake,
         "upload",
-        lambda self, ref, name, data, media_type="", dry_run=False: (
+        lambda ref, name, data, media_type="", dry_run=False: (
             (dry_run or written.append(name))
             and None
             or correspond.SendResult(
@@ -315,9 +315,9 @@ def test_edit_runs_the_rulebook_and_upload_only_its_file_rules(fake, monkeypatch
 
 def test_react_is_not_ruled(fake, monkeypatch):
     monkeypatch.setattr(
-        type(fake),
+        fake,
         "react",
-        lambda self, ref, mid, reaction, dry_run=False: correspond.SendResult(
+        lambda ref, mid, reaction, dry_run=False: correspond.SendResult(
             ok=True,
             channel="fake",
             conversation=ref.encoded,

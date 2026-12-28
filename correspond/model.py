@@ -397,14 +397,18 @@ class ConversationRef:
 
 @dataclass(frozen=True, kw_only=True)
 class ChannelIdentity:
-    """Who a channel says sent something: its native id and what the platform attests about it. Not a person."""
+    """Who a channel says sent something: its native id and what the platform attests about it. Not a person.
+
+    ``is_self``: whether it is the account that reads; ``None`` when the platform does not
+    say which account that is (a GitHub app's token), so a caller that must know can tell.
+    """
 
     channel: str
     native_id: str
     handle: str | None = None
     display_name: str | None = None
     is_bot: bool = False
-    is_self: bool = False
+    is_self: bool | None = False
     authority: str | None = None
 
     @property
@@ -436,13 +440,14 @@ class ChannelIdentity:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ChannelIdentity:
         """The inverse of :meth:`to_dict`."""
+        own = data.get("is_self", False)
         return cls(
             channel=data["channel"],
             native_id=data.get("native_id", ""),
             handle=data.get("handle"),
             display_name=data.get("display_name"),
             is_bot=bool(data.get("is_bot", False)),
-            is_self=bool(data.get("is_self", False)),
+            is_self=None if own is None else bool(own),
             authority=data.get("authority"),
         )
 

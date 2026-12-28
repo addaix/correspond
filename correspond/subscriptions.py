@@ -982,7 +982,7 @@ def _fetch(
             except (NotSupported, InvalidRef) as error:
                 fetched.notes.append(f"{subscription.name}: no first read ({error})")
             except ChannelError as error:
-                if error.retryable:
+                if error.retryable or error.kind == "auth":
                     raise  # the backlog is still owed: fail now, retry at the next sync
                 fetched.notes.append(f"{subscription.name}: no first read ({error})")
         cursors = _OneCursor(state.get("cursor"))

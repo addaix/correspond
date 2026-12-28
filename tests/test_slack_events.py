@@ -148,9 +148,11 @@ def test_events_delivery_lists_created_edited_and_deleted_messages(monkeypatch):
         },
     }
 
-    def http(*args, **kwargs):  # users.info only; anything else is a test failure
+    def http(method, url, **kwargs):  # auth.test and users.info only; anything else is a test failure
         from correspond.channels._http import Response
 
+        if url.endswith("auth.test"):
+            return Response(200, {}, b'{"ok": true, "user_id": "U0BOT"}')
         return Response(200, {}, json.dumps({"ok": False, "error": "user_not_found"}).encode())
 
     registry = {"slack": Slack(http=http, keychain=lambda s: "", clock=lambda: NOW_S, events=store)}

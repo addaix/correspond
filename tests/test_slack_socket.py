@@ -153,7 +153,9 @@ def test_a_transport_failure_never_shows_the_app_token():
     assert APP_TOKEN not in str(caught.value) and caught.value.kind == "network"
 
 
-def _users_unknown(*args, **kwargs):
+def _users_unknown(method, url, **kwargs):
+    if url.endswith("auth.test"):
+        return Response(200, {}, b'{"ok": true, "user_id": "U0BOT"}')
     return Response(200, {}, json.dumps({"ok": False, "error": "user_not_found"}).encode())
 
 

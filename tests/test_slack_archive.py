@@ -177,7 +177,13 @@ def test_received_events_are_archived_with_edits_and_deletions_as_events(monkeyp
     }
     store = {}
     slack = Slack(
-        http=lambda *a, **k: Response(200, {}, b'{"ok": false, "error": "user_not_found"}'),
+        http=lambda method, url, **k: Response(
+            200,
+            {},
+            b'{"ok": true, "user_id": "U0BOT"}'
+            if url.endswith("auth.test")
+            else b'{"ok": false, "error": "user_not_found"}',
+        ),
         keychain=lambda s: "",
         clock=lambda: NOW,
         events=events,
