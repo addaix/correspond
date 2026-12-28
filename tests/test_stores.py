@@ -300,3 +300,20 @@ def test_a_failed_key_is_taken_again_by_one_of_many(tmp_path):
     with ThreadPoolExecutor(4) as pool:
         won = list(pool.map(lambda n: slow.claim("k", {"key": "k", "state": "attempted", "by": n}), range(4)))
     assert won.count(True) == 1 and store["k"]["by"] == won.index(True)
+
+
+@pytest.mark.parametrize(("refuses", "tries"), [(True, 20), (False, 1)])
+def test_a_file_that_stays_busy_is_an_error_in_the_end(monkeypatch, refuses, tries):
+    from correspond import stores
+
+    monkeypatch.setattr(stores, "_REFUSES_BUSY_FILES", refuses)
+    monkeypatch.setattr(stores, "_BUSY_WAIT", 0)
+    done = []
+
+    def busy(path):
+        done.append(path)
+        raise PermissionError(13, "in use")
+
+    with pytest.raises(PermissionError):
+        stores._patiently(busy, "f")
+    assert len(done) == tries

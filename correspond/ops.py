@@ -1401,7 +1401,7 @@ def send(
     under the data root (:func:`correspond.stores.send_store`). A mapping with a
     ``claim(key, record) -> bool`` (as that store has) is exclusive across processes; a
     plain one is checked, then set, which covers one process. A send without a key leaves a
-    mark of its own there while it is under way, which goes once the send is in the log: so a
+    mark of its own there while it is under way, which goes once the send is in the log (it stays when the send may have gone and is not logged): so a
     held write of the same text is never released without a word of it.
 
     ``stop_if`` is asked right before the real write, once the key is claimed: what it answers,

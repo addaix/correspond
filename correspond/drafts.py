@@ -67,7 +67,7 @@ adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``
 :data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and
 ``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text
 went to the conversation lately; ``may_have_gone``, when a send of its text was tried that was
-never confirmed; ``unconfirmed``, when its own was, as its last send found; ``unreadable`` and ``unreadable_sends``, the records and the entries of the send log it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``revoked`` and ``withdrawn``, the keys that no longer work, and why; ``approval``
+never confirmed; ``unconfirmed``, when its own was, as its last send found; ``unreadable`` and ``unreadable_sends``, the records, and the keys and entries of the send log, it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``revoked`` and ``withdrawn``, the keys that no longer work, and why; ``approval``
 or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one
 adds ``released``.
 
@@ -2075,7 +2075,7 @@ def _sent_before(
     sent_log: Mapping[str, Any] | None = None,
     by_others: bool = False,
 ) -> dict:
-    """What a card says of the earlier sends of ``record``'s text, by ``record``, by any other or by a plain send (without the attempt it is to be released with, ``by_others``): ``already_sent`` for the latest that went, ``may_have_gone`` (when) for one that was tried and never confirmed, ``unreadable_sends`` for the entries of the send log that cannot be read.
+    """What a card says of the earlier sends of ``record``'s text, by ``record``, by any other or by a plain send (without the attempt it is to be released with, ``by_others``): ``already_sent`` for the latest that went, ``may_have_gone`` (when) for one that was tried and never confirmed, ``unreadable_sends`` for the keys and the entries of the send log that cannot be read.
 
     An unconfirmed one that was abandoned since counts for :data:`HELD_RESEND_DAYS` after it was tried, any
     other until the operator settles it.

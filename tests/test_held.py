@@ -2532,3 +2532,45 @@ def test_a_file_that_leaves_something_out_is_the_same_file(world, approvals, tmp
     assert _send(world, before_send=allow, attachments=[file]).plan["held_settled"]
     _send(world, attachments=[dataclasses.replace(file, **said)], rests_on="msg-1")
     assert "Same text already sent here" in world.runner.card
+
+
+@pytest.mark.parametrize("entry", ["damaged", None])
+def test_a_key_that_is_no_entry_or_cannot_be_read_is_named(world, approvals, entry):
+    class Broken(dict):
+        def get(self, key, default=None):
+            if key == "k" and entry is None:
+                raise OSError("no permission")
+            return super().get(key, default)
+
+    world.sends = Broken(k=entry or {})
+    _send(world)
+    assert "these records cannot be read: k" in world.runner.card
+
+
+def test_a_send_that_failed_before_it_wrote_leaves_no_mark(world):
+    error = ChannelError("the parent could not be read", kind="network")
+    error.nothing_posted = True
+    real = world.channel.send
+
+    def failing(ref, draft, *, dry_run=False):
+        if dry_run:
+            return real(ref, draft, dry_run=True)
+        raise error
+
+    world.channel.send = failing
+    assert not _send(world, before_send=allow).ok and world.sends == {}
+
+
+def test_a_mark_that_can_be_neither_deleted_nor_settled_raises_nothing(world):
+    class Stuck(dict):
+        def __setitem__(self, key, value):
+            if key in self:
+                raise OSError("in use")
+            super().__setitem__(key, value)
+
+        def __delitem__(self, key):
+            raise OSError("in use")
+
+    world.sends = Stuck()
+    assert _send(world, before_send=allow).ok
+    assert [e["state"] for e in world.sends.values()] == ["attempted"], "it still says that it was tried"
