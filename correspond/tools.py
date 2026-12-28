@@ -637,6 +637,11 @@ def _held_words(plan: Mapping[str, Any]) -> str:
             f"; same text already sent here: {plan.get('already_sent_at')} "
             f"({plan['already_sent']})"
         )
+    if plan.get("may_have_gone"):
+        words += (
+            "; the same text may already have been sent here: a send of it was tried "
+            f"({plan['may_have_gone']}) and never confirmed"
+        )
     if plan.get("unreadable"):
         words += (
             "; the same text may be among the records that cannot be read: "
@@ -1020,7 +1025,9 @@ def _held_for(record: dict) -> str:
     if record.get("state") != "held" or age is None:
         return ""
     hours = int(age.total_seconds() // 3600)
-    return f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+    unsettled = record["held"].get("unconfirmed")
+    waited = f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+    return waited + (" · a send of it was never confirmed" if unsettled else "")
 
 
 def _draft_line(record: dict) -> str:
@@ -1126,7 +1133,7 @@ def draft_mark(
     retry: bool = False,
     sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy (copies not named to them yet are named first: ask again once they looked), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy (copies not named to them yet are named first: ask again once they looked), and a held write whose send was tried and never confirmed (the first call says when it was tried and changes nothing: show the operator the conversation, and only once they say it is not there ask again; its next `send-draft` asks the check, which shows a new card), `sent` is the way out of a draft the mailbox read-back left to check by hand, or of a send never confirmed, when the operator found that it went (`true`, or the sent copy's Message-ID, on a channel without them the platform's own id): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
@@ -1144,6 +1151,18 @@ def draft_mark(
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
     summary = f"marked {_draft_line(marked['draft'])}"
+    if retry and not (sent or abandon):
+        summary += f"; nothing was sent: `send-draft {draft_id}` sends it, or asks the check again"
+    if marked.get("held_settled"):
+        summary += (
+            "; settled with it, the same text held for approval: "
+            f"{', '.join(marked['held_settled'])}"
+        )
+    if marked.get("held_not_settled"):
+        summary += (
+            "; still held, as their records could not be written: "
+            f"{', '.join(marked['held_not_settled'])}"
+        )
     if marked.get("unreadable"):
         summary += (
             "; not compared with the records that cannot be read: "
@@ -2161,8 +2180,28 @@ def release(key: str) -> dict:
     return {**result.to_dict(), "summary": line, "text": line}
 
 
+@_as_result
+def rewrite_copies(*, write: bool = False, data_dir: str | None = None) -> dict:
+    """De-identify what an earlier version (up to 0.0.123) left as it came in the local copies and the work items it had de-identified: a message's HTML form and a Drive file's path. A one-off, for a config file with a `deidentify`. Says what it would rewrite; `--write` rewrites it, which cannot be undone (the message is still where it was read from). It reads and changes only what is under the data root, waits for a sync that is running, and may be run again: what is done is not done twice."""
+    from correspond.stores import arrival_stamps
+
+    with arrival_stamps("subscriptions", data_dir=data_dir).hold():
+        found = _subs().rewrite_copies(write=write, stores=_local(data_dir))
+    total = found["copies"] + found["work_items"]
+    summary = (
+        f"{'rewrote' if write else 'would rewrite'} {found['copies']} copies and {found['work_items']} work items"
+        + "".join(f"; {name}: {n}" for name, n in found["fields"].items())
+        + ("" if write or not total else "; `--write` rewrites them")
+    )
+    if found["html_bodies"]:
+        summary += f"; {found['html_bodies']} with an HTML body, de-identified with its markup, stay as they are until their message changes"
+    if found["unreadable"]:
+        summary += f"; not read: {', '.join(found['unreadable'])}"
+    return {"ok": True, **found, "summary": summary, "text": summary}
+
+
 #: Commands only the operator runs: the command line has them, no tool list (and so no MCP server) does.
-OPERATOR_TOOLS = [release]
+OPERATOR_TOOLS = [release, rewrite_copies]
 
 #: Every tool, in the order surfaces list them.
 TOOLS = [
