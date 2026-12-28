@@ -2014,6 +2014,11 @@ def _held_draft(world, own="<one@mail.example.org>", text="Hello Ada."):
     return made, world.runner.key
 
 
+def _latest(world):
+    """The key of the last entry of the log: by order, since two can have one time (Windows' clock is coarse)."""
+    return [*world.sent_log][-1]
+
+
 def _posts(world):
     return len(world.registry["fake"].sent)
 
@@ -2043,8 +2048,7 @@ def test_only_the_same_text_to_the_same_conversation_within_the_days_is_named(wo
     assert _send(world, "Hello Ada.", title="Another title", before_send=allow).ok
     old = datetime.now(timezone.utc) - timedelta(days=drafts.HELD_RESEND_DAYS, hours=1)
     assert _send(world, "Hello Ada.", before_send=allow).ok
-    *_, last = sorted(world.sent_log)
-    entry = world.sent_log.pop(last)
+    entry = world.sent_log.pop(_latest(world))
     world.sent_log[f"{old:%Y%m%dT%H%M%S%fZ}-x"] = {**entry, "at": old.isoformat()}
     assert _release(world, key).ok
 
@@ -2232,7 +2236,7 @@ def test_the_card_of_a_failed_release_that_was_held_again_says_it_was_withdrawn(
 def _log_again(world, *, days=0.0, **changes):
     """The latest entry of the send log once more, ``days`` ago, with ``changes``."""
     at = datetime.now(timezone.utc) - timedelta(days=days)
-    entry = {**world.sent_log[max(world.sent_log)], "at": at.isoformat(), **changes}
+    entry = {**world.sent_log[_latest(world)], "at": at.isoformat(), **changes}
     world.sent_log[f"{at:%Y%m%dT%H%M%S%fZ}-{len(world.sent_log)}"] = entry
 
 
@@ -2257,7 +2261,7 @@ def test_a_card_that_names_one_send_is_withdrawn_by_the_next(world, approvals):
 def test_the_latest_send_that_may_have_gone_is_the_one_a_card_must_name(world, approvals):
     draft_id, _ = _held_draft(world)
     assert _send(world, "Hello Ada.", before_send=allow).ok
-    entry = world.sent_log.pop(max(world.sent_log))
+    entry = world.sent_log.pop(_latest(world))
     world.sent_log["20300101T000000000000Z-x"] = {**entry, "state": "unconfirmed"}
     _asked_again(world, draft_id)
     _log_again(world, days=2)
@@ -2282,13 +2286,13 @@ def test_the_latest_send_that_may_have_gone_is_the_one_a_card_must_name(world, a
 )
 def test_which_entries_of_the_log_a_card_names(world, approvals, days, changes, named):
     assert _send(world, before_send=allow).ok
-    entry = world.sent_log[max(world.sent_log)]
+    entry = world.sent_log[_latest(world)]
     if "content_hash" in changes:
         changes = {**changes, "content_hash": entry["fingerprint"]}
     _log_again(world, days=days, **changes)
     del world.sent_log[min(world.sent_log, key=lambda k: world.sent_log[k] is not entry)]
     if changes == {"fingerprint": None}:
-        del world.sent_log[max(world.sent_log)]["fingerprint"]
+        del world.sent_log[_latest(world)]["fingerprint"]
     _send(world)
     assert ("already" in world.runner.card) is named, world.runner.card
 
@@ -2344,7 +2348,7 @@ def test_a_held_record_that_points_at_a_log_entry_does_not_hide_it(world, approv
     """As 0.0.129 could leave one: settled by another send, then held again."""
     draft_id, _ = _held_draft(world)
     assert _send(world, "Hello Ada.", before_send=allow).ok
-    world.store[draft_id]["sent"] = max(world.sent_log)
+    world.store[draft_id]["sent"] = _latest(world)
     assert "Same text already sent here" in _asked_again(world, draft_id)
 
 
@@ -2437,7 +2441,7 @@ def test_a_file_that_cannot_be_read_fails_as_it_did(world):
 
     file = Attachment(ref="file:report.csv", media_type="text/csv", name="report.csv", loader=gone)
     assert _send(world, before_send=allow, attachments=[file]).ok, "the fake reads no file"
-    assert "content_hash" not in world.sent_log[max(world.sent_log)]
+    assert "content_hash" not in world.sent_log[_latest(world)]
 
 
 def test_holding_and_releasing_while_others_send_loses_nothing(world, approvals):
