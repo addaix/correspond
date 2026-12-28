@@ -80,7 +80,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import quote
 
-from correspond.channels._http import classify, retry_after_seconds
+from correspond.channels._http import classify, retry_after_seconds, unknown_account
 from correspond.errors import (
     ChannelError,
     CorrespondError,
@@ -1169,11 +1169,15 @@ class GitHub:
         """
         if self._login is None:
             try:
-                self._login = str((self._api("user").json() or {}).get("login") or "")
+                user = self._api("user").json()
+                if not isinstance(user, Mapping) or not user.get("login"):
+                    raise ChannelError("GitHub named no user", kind="unavailable")
+                self._login = str(user["login"])
             except ChannelError as error:
                 if error.kind != "permission":
-                    raise
-                self._login = ""
+                    raise unknown_account(error) from error
+                if "not accessible by integration" in str(error).lower():
+                    self._login = ""  # an app's token: it never will
         return self._login or None
 
     def _account(self) -> Account | None:

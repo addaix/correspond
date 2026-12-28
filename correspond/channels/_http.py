@@ -30,13 +30,14 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from correspond.errors import ChannelError
+from correspond.errors import ChannelError, MissingRequirement
 
 __all__ = [
     "DEFAULT_TIMEOUT_S",
     "Response",
     "classify",
     "retry_after_seconds",
+    "unknown_account",
     "urllib_http",
 ]
 
@@ -257,6 +258,25 @@ def retry_after_seconds(headers: Mapping[str, str] | None) -> float | None:
             return max(0.0, parsedate_to_datetime(raw).timestamp() - time.time())
         except (TypeError, ValueError):
             return None
+
+
+def unknown_account(error: ChannelError) -> ChannelError:
+    """What a reading raises when the lookup of its own account failed with ``error``.
+
+    Never ``not_found`` or ``permission``, which a caller would take for the conversation's.
+    What a refused token did not cause may pass, so it is worth another try. A missing
+    requirement says itself what to do.
+    """
+    if isinstance(error, MissingRequirement):
+        return error
+    refused = error.kind in ("auth", "permission")
+    known = error.kind in ("network", "rate_limited")
+    return ChannelError(
+        f"could not tell which messages are this account's own: {error}",
+        kind="auth" if refused else error.kind if known else "unavailable",
+        retryable=not refused,
+        retry_after=error.retry_after,
+    )
 
 
 def classify(

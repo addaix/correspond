@@ -60,7 +60,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from correspond import settings as _settings
-from correspond.channels._http import retry_after_seconds, urllib_http
+from correspond.channels._http import retry_after_seconds, unknown_account, urllib_http
 from correspond.channels._slack_archive import ARCHIVE_KIND, SlackArchive
 from correspond.channels._slack_hosts import API_BASE, api_base, on_slack_host
 from correspond.channels._slack_socket import socket_window
@@ -2258,7 +2258,12 @@ class Slack:
         """Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""
         workspace = self._workspace(token)
         if workspace.account is None:
-            data = self._api("auth.test", {}, token=token)
+            try:
+                data = self._api("auth.test", {}, token=token)
+                if not (data.get("user_id") or data.get("bot_id")):
+                    raise ChannelError("Slack named no user", kind="unavailable")
+            except ChannelError as error:
+                raise unknown_account(error) from error
             workspace.team_url = str(data.get("url") or "") or None
             workspace.own_ids = frozenset(
                 str(data[key]) for key in ("user_id", "bot_id") if data.get(key)
