@@ -451,7 +451,7 @@ class SendStore(MutableMapping):
     aside and links it into place, which fails when there is one, so of two processes claiming one
     key at once exactly one wins, and no reader sees a claim without its record (where the file
     system has no hard links, the file is made by an exclusive create, then filled). A key
-    whose record says ``failed`` may be claimed again. A record that cannot be read (a
+    whose record says ``failed`` may be claimed again, by one claimer at a time. A record that cannot be read (a
     crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
     listed, and read, under the name of its file, since its key is lost.
 
@@ -553,8 +553,22 @@ class SendStore(MutableMapping):
         except FileExistsError:
             if self._read(path, key).get("state") != "failed":
                 return False
-            self[key] = record
+            with self._one_at_a_time():  # another may have taken it since: read again
+                if self._read(path, key).get("state") != "failed":
+                    return False
+                self[key] = record
         return True
+
+    @contextmanager
+    def _one_at_a_time(self) -> Iterator[None]:
+        """Held by one process (and thread) at a time; the system frees it when its holder dies."""
+        lock = os.path.join(self.folder, ".claims.lock")
+        with os.fdopen(os.open(lock, os.O_RDWR | os.O_CREAT, 0o600), "r+b") as file:
+            release = _lock(file)
+            try:
+                yield
+            finally:
+                release()
 
     @staticmethod
     def _create(path: str, text: str) -> None:

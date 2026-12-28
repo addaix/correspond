@@ -248,7 +248,8 @@ def test_a_claimed_key_is_exclusive_and_appears_whole(tmp_path, monkeypatch, lin
     assert seen[0] == [] and store["k"] == record
     store["k"] = {**record, "state": "failed"}
     assert store.claim("k", record) and store["k"] == record
-    assert [p.name for p in (tmp_path / "sends").iterdir()] == [store.name("k")], "no file left behind"
+    left = {p.name for p in (tmp_path / "sends").iterdir()}
+    assert left == {store.name("k"), ".claims.lock"}, "no other file left behind"
 
 
 @pytest.mark.parametrize("then", ["there", "gone", "busy"])
@@ -273,3 +274,29 @@ def test_a_file_that_is_busy_for_a_moment_is_not_a_damaged_one(tmp_path, monkeyp
     monkeypatch.setattr(stores, "_text_of", busy)
     assert list(store) == {"there": ["k"], "gone": [], "busy": [store.name("k")]}[then]
     assert len(tries) == (20 if then == "busy" else 3)
+
+
+def test_a_failed_key_is_taken_again_by_one_of_many(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from correspond.stores import SendStore
+
+    store, together = SendStore(tmp_path / "sends"), Barrier(4)
+
+    class Slow(SendStore):
+        def _read(self, path, key):
+            record = super()._read(path, key)
+            if not getattr(waited, "done", False):  # all four have read `failed` before one writes
+                waited.done = True
+                together.wait(10)
+            return record
+
+    from threading import local
+
+    waited = local()
+    store["k"] = {"key": "k", "state": "failed"}
+    slow = Slow(tmp_path / "sends")
+    with ThreadPoolExecutor(4) as pool:
+        won = list(pool.map(lambda n: slow.claim("k", {"key": "k", "state": "attempted", "by": n}), range(4)))
+    assert won.count(True) == 1 and store["k"]["by"] == won.index(True)
