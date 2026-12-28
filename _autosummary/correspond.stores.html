@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=0d7dcda5"></script>
+    <script src="../_static/documentation_options.js?v=a90549bc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.130" />
+  <meta name="docsearch:version" content="0.0.131" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -627,11 +627,13 @@ half of one. A file that does not parse (written by something else) raises
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a></p>
 <p>Idempotency records keyed by any key, each in <code class="docutils literal notranslate"><span class="pre">&lt;folder&gt;/&lt;sha256</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">key&gt;.json</span></code>, with an exclusive <a class="reference internal" href="#correspond.stores.SendStore.claim" title="correspond.stores.SendStore.claim"><code class="xref py py-meth docutils literal notranslate"><span class="pre">claim()</span></code></a>.</p>
 <p>Hashing keeps every file name short and safe whatever the key (the record keeps the key
-itself). The record file is its own claim: <a class="reference internal" href="#correspond.stores.SendStore.claim" title="correspond.stores.SendStore.claim"><code class="xref py py-meth docutils literal notranslate"><span class="pre">claim()</span></code></a> creates it with an exclusive
-create and writes the record through the same handle, so of two processes claiming one
-key at once exactly one wins, and no crash can leave a claim without a record. A key
-whose record says <code class="docutils literal notranslate"><span class="pre">failed</span></code> may be claimed again. A record that cannot be read (a
-crash while it was written) reads as an attempt of unknown outcome, dated by its file.</p>
+itself). The record file is its own claim: <a class="reference internal" href="#correspond.stores.SendStore.claim" title="correspond.stores.SendStore.claim"><code class="xref py py-meth docutils literal notranslate"><span class="pre">claim()</span></code></a> writes the record
+aside and links it into place, which fails when there is one, so of two processes claiming one
+key at once exactly one wins, and no reader sees a claim without its record (where the file
+system has no hard links, the file is made by an exclusive create, then filled). A key
+whose record says <code class="docutils literal notranslate"><span class="pre">failed</span></code> may be claimed again, by one claimer at a time. A record that cannot be read (a
+crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
+listed, and read, under the name of its file, since its key is lost.</p>
 <p>This is the contract <a class="reference internal" href="correspond.html#correspond.send" title="correspond.send"><code class="xref py py-func docutils literal notranslate"><span class="pre">correspond.send()</span></code></a> relies on: a <code class="docutils literal notranslate"><span class="pre">sends=</span></code> mapping with a
 <code class="docutils literal notranslate"><span class="pre">claim(key,</span> <span class="pre">record)</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> is exclusive across processes; a plain mapping is
 checked, then set, which covers one process only.</p>

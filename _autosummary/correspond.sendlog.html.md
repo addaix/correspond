@@ -26,13 +26,15 @@ tests. A send made with another tool leaves no record: post through [`correspond
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`sent`](#correspond.sendlog.sent)(log[, conversation, since])                  | The records of `log`, oldest first, for one `conversation` (encoded) and from `since` on.                                                                                              |
 
-### correspond.sendlog.record_send(log, conversation, result, `*`, fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None, operation='send')
+### correspond.sendlog.record_send(log, conversation, result, `*`, fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None, operation='send', content_hash=None)
 
 Add one record to `log` and return it, with its `key` in the log; `result` is the [`SendResult`](correspond.model.html.md#correspond.model.SendResult) as a dict.
 
 `overrides` are the outbound rulebook findings the send lifted, each `{rule, reason}`
 ([`correspond.rulebook`](correspond.rulebook.html.md#module-correspond.rulebook)), kept as `rulebook_overrides` when there are any.
 `operation` is kept when it is not a plain send (`upload`: a file sent alone).
+`content_hash` is the fingerprint of the same draft without a `Message-ID` of its own and with
+its files’ hashes, kept when it is another one: what a held write of the same text is compared with.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

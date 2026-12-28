@@ -29,7 +29,8 @@ each key did:
   two processes exactly one sends;
 - a key used again for another conversation or another draft is refused (`validation`).
 
-A dry run reads the store and writes nothing. Nothing is added to the text posted.
+A send without a key leaves a mark of its own in the store while it is under way
+([`send()`](correspond.html.md#correspond.send)), gone once the send is in the log (one that may have gone and is not logged keeps it). A dry run reads the store and writes nothing. Nothing is added to the text posted.
 
 ```pycon
 >>> record = claimed("k1", "fake:example/demo", fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
@@ -107,9 +108,12 @@ When `record`’s key was claimed.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.idempotency.claimed(key, conversation, `*`, fingerprint, at)
+### correspond.idempotency.claimed(key, conversation, `*`, fingerprint, at, content_hash=None)
 
 The record of `key` claimed at `at` for a real write to `conversation`.
+
+`content_hash` is kept when it is another than `fingerprint`, as in the send log
+([`correspond.sendlog.record_send()`](correspond.sendlog.html.md#correspond.sendlog.record_send)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

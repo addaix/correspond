@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=0d7dcda5"></script>
+    <script src="../_static/documentation_options.js?v=a90549bc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.130" />
+  <meta name="docsearch:version" content="0.0.131" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -484,7 +484,8 @@ operator made, held in place, goes back to <code class="docutils literal notrans
 idempotency key is taken, its outcome unknown) stays <code class="docutils literal notranslate"><span class="pre">held</span></code>, and a release only reads back:
 the operator settles it, <code class="docutils literal notranslate"><span class="pre">draft-mark</span> <span class="pre">--sent</span></code> when it went, <code class="docutils literal notranslate"><span class="pre">--retry</span></code> when it did not (the
 card’s key is withdrawn, and only the next send that is held shows a new one). A card for a
-text that such a send may already have posted says so. Only <code class="docutils literal notranslate"><span class="pre">send</span></code> is kept: an edit, a reaction, an
+text that such a send may already have posted says so, and one shown before any other send of its
+text posts nothing (<code class="xref py py-func docutils literal notranslate"><span class="pre">_other_sends()</span></code> finds the plain ones). Only <code class="docutils literal notranslate"><span class="pre">send</span></code> is kept: an edit, a reaction, an
 upload or a close the check holds is not.</p>
 <p><strong>Fields:</strong> <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">ref</span></code>, <code class="docutils literal notranslate"><span class="pre">account</span></code>, <code class="docutils literal notranslate"><span class="pre">platform_draft_id</span></code>, <code class="docutils literal notranslate"><span class="pre">message_id</span></code>, <code class="docutils literal notranslate"><span class="pre">thread</span></code>,
 <code class="docutils literal notranslate"><span class="pre">recipients</span></code> (<code class="docutils literal notranslate"><span class="pre">&lt;channel&gt;:&lt;handle&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">subject</span></code>, <code class="docutils literal notranslate"><span class="pre">body_hash</span></code> (the payload hash of
@@ -503,7 +504,7 @@ adds <code class="docutils literal notranslate"><span class="pre">priority</span
 <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_NONE</span></code> or <code class="xref py py-data docutils literal notranslate"><span class="pre">RULEBOOK_GIVEN</span></code>; <a class="reference internal" href="#correspond.drafts.release" title="correspond.drafts.release"><code class="xref py py-func docutils literal notranslate"><span class="pre">release()</span></code></a> applies it) and
 <code class="docutils literal notranslate"><span class="pre">held</span></code> (<code class="docutils literal notranslate"><span class="pre">{reason,</span> <span class="pre">details,</span> <span class="pre">by,</span> <span class="pre">at}</span></code>, the check’s answer; <code class="docutils literal notranslate"><span class="pre">already_sent</span></code> when its text
 went to the conversation lately; <code class="docutils literal notranslate"><span class="pre">may_have_gone</span></code>, when a send of its text was tried that was
-never confirmed; <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>, when its own was, as its last send found; <code class="docutils literal notranslate"><span class="pre">unreadable</span></code>, the records it could not be compared with; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">revoked</span></code> and <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code>, the keys that no longer work, and why; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
+never confirmed; <code class="docutils literal notranslate"><span class="pre">unconfirmed</span></code>, when its own was, as its last send found; <code class="docutils literal notranslate"><span class="pre">unreadable</span></code> and <code class="docutils literal notranslate"><span class="pre">unreadable_sends</span></code>, the records, and the keys and entries of the send log, it could not be compared with; <code class="docutils literal notranslate"><span class="pre">key_hash</span></code> and <code class="docutils literal notranslate"><span class="pre">binding</span></code> when it was shown; <code class="docutils literal notranslate"><span class="pre">revoked</span></code> and <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code>, the keys that no longer work, and why; <code class="docutils literal notranslate"><span class="pre">approval</span></code>
 or <code class="docutils literal notranslate"><span class="pre">approval_error</span></code> from the <code class="docutils literal notranslate"><span class="pre">held_command</span></code>; <code class="docutils literal notranslate"><span class="pre">settled_by</span></code> once it went); a released one
 adds <code class="docutils literal notranslate"><span class="pre">released</span></code>.</p>
 <p>The text of a draft is kept under the data root until it is sent, then only its hash: a

@@ -48,7 +48,8 @@ operator made, held in place, goes back to `drafted` with its text, its key clea
 idempotency key is taken, its outcome unknown) stays `held`, and a release only reads back:
 the operator settles it, `draft-mark --sent` when it went, `--retry` when it did not (the
 card’s key is withdrawn, and only the next send that is held shows a new one). A card for a
-text that such a send may already have posted says so. Only `send` is kept: an edit, a reaction, an
+text that such a send may already have posted says so, and one shown before any other send of its
+text posts nothing (`_other_sends()` finds the plain ones). Only `send` is kept: an edit, a reaction, an
 upload or a close the check holds is not.
 
 **Fields:** `id`, `ref`, `account`, `platform_draft_id`, `message_id`, `thread`,
@@ -68,7 +69,7 @@ adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
 `RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
 went to the conversation lately; `may_have_gone`, when a send of its text was tried that was
-never confirmed; `unconfirmed`, when its own was, as its last send found; `unreadable`, the records it could not be compared with; `key_hash` and `binding` when it was shown; `revoked` and `withdrawn`, the keys that no longer work, and why; `approval`
+never confirmed; `unconfirmed`, when its own was, as its last send found; `unreadable` and `unreadable_sends`, the records, and the keys and entries of the send log, it could not be compared with; `key_hash` and `binding` when it was shown; `revoked` and `withdrawn`, the keys that no longer work, and why; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
 adds `released`.
 

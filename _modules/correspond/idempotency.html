@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=0d7dcda5"></script>
+    <script src="../../_static/documentation_options.js?v=a90549bc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.130" />
+  <meta name="docsearch:version" content="0.0.131" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -742,7 +742,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  two processes exactly one sends;</span>
 <span class="sd">- a key used again for another conversation or another draft is refused (``validation``).</span>
 
-<span class="sd">A dry run reads the store and writes nothing. Nothing is added to the text posted.</span>
+<span class="sd">A send without a key leaves a mark of its own in the store while it is under way</span>
+<span class="sd">(:func:`~correspond.send`), gone once the send is in the log (one that may have gone and is not logged keeps it). A dry run reads the store and writes nothing. Nothing is added to the text posted.</span>
 
 <span class="sd">&gt;&gt;&gt; record = claimed("k1", "fake:example/demo", fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))</span>
 <span class="sd">&gt;&gt;&gt; record["state"], record["attempted_at"]</span>
@@ -864,10 +865,21 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="claimed">
 <a class="viewcode-back" href="../../_autosummary/correspond.idempotency.html#correspond.idempotency.claimed">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">claimed</span><span class="p">(</span>
-    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">datetime</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">conversation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">fingerprint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+    <span class="n">content_hash</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The record of ``key`` claimed at ``at`` for a real write to ``conversation``."""</span>
+<span class="w">    </span><span class="sd">"""The record of ``key`` claimed at ``at`` for a real write to ``conversation``.</span>
+
+<span class="sd">    ``content_hash`` is kept when it is another than ``fingerprint``, as in the send log</span>
+<span class="sd">    (:func:`correspond.sendlog.record_send`).</span>
+<span class="sd">    """</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">content_hash</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">fingerprint</span><span class="p">)</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"content_hash"</span><span class="p">:</span> <span class="n">content_hash</span><span class="p">}</span>
     <span class="k">return</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">own</span><span class="p">,</span>
         <span class="s2">"key"</span><span class="p">:</span> <span class="n">key</span><span class="p">,</span>
         <span class="s2">"conversation"</span><span class="p">:</span> <span class="n">conversation</span><span class="p">,</span>
         <span class="s2">"fingerprint"</span><span class="p">:</span> <span class="n">fingerprint</span><span class="p">,</span>

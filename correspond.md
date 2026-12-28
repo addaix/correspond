@@ -1,4 +1,4 @@
-> built 2026-12-28 14:40 UTC from 12d3f09 (main) · correspond 0.0.130. Details: build_info.json
+> built 2026-12-28 15:13 UTC from f2dc15b (main) · correspond 0.0.131. Details: build_info.json
 
 # index.html.md
 
@@ -49,7 +49,7 @@ Every v0.1 adapter uses the Python standard library. Apprise, Google Drive and D
 
 **Drafts, from draft to sent.** `correspond draft <ref> "text" [--attach a.pdf] [--send-by DATE] [--expects-reply] [--precondition "…"] [--intent "…"]` runs the outbound rulebook at draft time and, on a pass, makes one outbound record for the message (a draft the rules block is not made, on any channel). On email the draft is saved in the mailbox’s Drafts folder (IMAP `APPEND`, flagged `\Draft`, with a `Message-ID` correspond chose, which the send keeps); elsewhere correspond holds the text under its data root until the send. Files are pinned by their SHA-256. `correspond drafts [--state drafted|ready|sent|stale|abandoned|failed|held] [--expects-reply]` lists the records without their text, and names under `unreadable` a record file that cannot be read; `correspond draft-mark <id> [--shown "cv.pdf=<link>"] [--met "1=true"] [--abandon] [--retry] [--sent <Message-ID>]` records what was established; `correspond send-draft <id>` re-runs every send-time check against the record (a changed or missing file, a stale record, a passed `--send-by`, an unmet precondition stop it, and others writing since `--seen-through` make it stale) and sends it, once, however often it is retried. A send that may have gone out (the connection dropped mid-write) leaves the record `failed`: `send-draft` then only reads back, and finds it (`sent`) or says it cannot tell (or, when `drafts-sync` saw possible copies in Sent, names them); once the operator has checked it did not go out, `draft-mark <id> --retry` lets the next `send-draft` post it. On email the saved draft is removed from Drafts after the send (the plan’s `platform_draft` says so, or says to check Drafts by hand). The sent record names the send’s log entry and keeps no text, and lists the promises the message made (`promises: [{gist, complete_by, basis: "inferred"}]`: what the sender committed to in 25 words or fewer, never the text, with `Friday` or `tomorrow` resolved against the send time; a phrase that needs a guess, such as `next week`, leaves the date out; `correspond.promises`); `correspond replies <ref> --to draft:<id>` finds the answers, and `drafts --state sent --expects-reply` is what awaits one (acquaint’s awaited replies read it; correspond knows no people). `correspond drafts-sync [<account>]` (also run by `python -m correspond sync`) reads each open email record back from the Drafts and Sent folders, read-only: its `Message-ID` in Sent (or exactly one message in Sent on its thread, to its To and Cc, after it was drafted, with its text) makes it `sent` and settles its log entry; gone from Drafts with nothing in Sent makes it `abandoned` (`discarded`), never `sent` (one marked `--retry` is still to go and stays open; for 30 days it is still looked for in Sent by its `Message-ID` alone); an unreadable folder or an ambiguous match is reported `unknown` and settles nothing, but once the draft has left Drafts, a message in Sent with its text, to one of its recipients at least, stops `send-draft` (`unconfirmed`) until the operator has looked: `draft-mark <id> --sent <Message-ID>` when it is its copy, `--retry` when none is (it dismisses only copies already named to them; the server’s own storage time, INTERNALDATE, only widens what a person is asked to check, next to the sender’s `Date`: neither decides alone, and a copy with no date at all is left to be checked by hand; and `draft-mark <id> --sent <Message-ID>` is how the operator settles it once they have: the record becomes `sent`, its log entry settled). A failed send found in neither folder, and a record nothing has settled for 30 days because Sent holds more than is compared, are left to a person too. A record only a person can settle is reported as `attention` by `sync` (shown, never failing the run; only a problem retrying cannot fix is `blocked`), and by `drafts-sync` as `needs_operator` with exit 0. With `adopt_drafts = true` under `[email]`, a draft another tool saved gets a record (`origin: adopted`: keyed hashes of whom, which thread and what text, its files’ SHA-256s, the ids of the rules that fire, its subject and recipients through the configured de-identifier; the text stays in the mailbox), and one the rulebook blocks is reported on every run while it is in Drafts. Python: `correspond.drafts`.
 
-**Held writes, kept for the operator’s approval.** A real `send` that the `before_send` check holds (`needs_approval`) is not lost: it is kept as a draft record in state `held`, with everything needed to send it later exactly as it was (text, title, reply, priority, copies, native fields, `notify`, files pinned by hash, and the send’s `audience`, `require_check`, `seen_through`, `rests_on`, `idempotency_key`, and the rulebook overrides its verdict used). The result still answers `needs_approval` with the check’s reason, and its plan names the record (`held_draft`). No platform draft is made for it (nothing is saved in a mailbox), a dry run keeps nothing, and a write refused, stopped by the rulebook or a policy, or whose conversation moved is not kept. The same write held again with the same options is one record; with other options (a stricter audience, say) it is a record of its own. A text that already went to the conversation in the last 7 days is kept and shown like any other, its card and its result saying `Same text already sent here: <date> (<where>)`. A draft whose own `send-draft` is held becomes `held` in place. Only `send` is kept: an edit, a reaction, an upload or a close the check holds is not. With `held_command` set (see Configuration), the write is shown on the operator’s approval surface with a fresh key; the operator’s Approve runs `correspond release <key>`, which sends it once, without asking the `before_send` check again (its answer was the hold) while the rulebook, the `audience` policy and `seen_through` run again. The key is a secret between correspond and the approval surface: whoever holds it can send the write, so the record keeps only its hash, no listing or log shows it, and a write held without a `held_command` cannot be released this way. A record changed since it was shown (its text, its files, its options) is not released. What the key proves, and its limit: it keeps a held write from being released by anything that only sees listings or goes through a confined tool surface (the MCP tools, a session allowed only some commands); a process running as the operator that wraps the send or replaces the config can obtain it, as it could already send without the check. So the send log records `released with its key (<draft id>)`, not who released it. `release` is a command-line command only, never an MCP tool: it is the operator’s act, not the agent’s. An approval given through the check itself works too: `send-draft` on a held record asks the check again, and any send of the same text to the same conversation that goes out settles the held record as sent, so a later release posts nothing. Declining needs no call: a held write nobody releases expires after 7 days, ended when a write is next kept or a release is asked: one kept from a plain `send` becomes `abandoned`, its text dropped; a draft you made with `correspond draft`, held in place, goes back to `drafted` with its text, its key cleared. `correspond draft-mark <id> --abandon` ends one at once. When a send of it was cut short and never confirmed (the process stopped after the post, or another call holds its `idempotency_key`), the write stays `held` and a release only reads the conversation back: `unconfirmed` when that cannot tell. The operator looks there and settles it: `draft-mark <id> --sent <its id>` (`--sent true` when the id is not known) if it went, `draft-mark <id> --retry` if it did not. The first `--retry` says when the send was tried and changes nothing; the second withdraws the old card’s key and gives no new one: the next `send-draft` asks the check again, and a new card is shown only if it holds the write. The card and the result of any write whose text such a send may already have posted say `The same text may already have been sent here`, with the time it was tried. A card shown before that send posts nothing when it is approved: its key is withdrawn, and the next `send-draft` shows a card that says so. `--sent` settles the other held writes of the same text too, except a draft with a copy of its own in the mailbox’s Drafts, which stays held. `correspond drafts --state held` shows how long each has waited, and `held (expired)` for one past its time; listing never changes a record.
+**Held writes, kept for the operator’s approval.** A real `send` that the `before_send` check holds (`needs_approval`) is not lost: it is kept as a draft record in state `held`, with everything needed to send it later exactly as it was (text, title, reply, priority, copies, native fields, `notify`, files pinned by hash, and the send’s `audience`, `require_check`, `seen_through`, `rests_on`, `idempotency_key`, and the rulebook overrides its verdict used). The result still answers `needs_approval` with the check’s reason, and its plan names the record (`held_draft`). No platform draft is made for it (nothing is saved in a mailbox), a dry run keeps nothing, and a write refused, stopped by the rulebook or a policy, or whose conversation moved is not kept. The same write held again with the same options is one record; with other options (a stricter audience, say) it is a record of its own. A text that already went to the conversation in the last 7 days is kept and shown like any other, its card and its result saying `Same text already sent here: <date> (<where>)`. A draft whose own `send-draft` is held becomes `held` in place. Only `send` is kept: an edit, a reaction, an upload or a close the check holds is not. With `held_command` set (see Configuration), the write is shown on the operator’s approval surface with a fresh key; the operator’s Approve runs `correspond release <key>`, which sends it once, without asking the `before_send` check again (its answer was the hold) while the rulebook, the `audience` policy and `seen_through` run again. The key is a secret between correspond and the approval surface: whoever holds it can send the write, so the record keeps only its hash, no listing or log shows it, and a write held without a `held_command` cannot be released this way. A record changed since it was shown (its text, its files, its options) is not released. What the key proves, and its limit: it keeps a held write from being released by anything that only sees listings or goes through a confined tool surface (the MCP tools, a session allowed only some commands); a process running as the operator that wraps the send or replaces the config can obtain it, as it could already send without the check. So the send log records `released with its key (<draft id>)`, not who released it. `release` is a command-line command only, never an MCP tool: it is the operator’s act, not the agent’s. An approval given through the check itself works too: `send-draft` on a held record asks the check again, and any send of the same text to the same conversation that goes out settles the held record as sent, so a later release posts nothing. Declining needs no call: a held write nobody releases expires after 7 days, ended when a write is next kept or a release is asked: one kept from a plain `send` becomes `abandoned`, its text dropped; a draft you made with `correspond draft`, held in place, goes back to `drafted` with its text, its key cleared. `correspond draft-mark <id> --abandon` ends one at once. When a send of it was cut short and never confirmed (the process stopped after the post, or another call holds its `idempotency_key`), the write stays `held` and a release only reads the conversation back: `unconfirmed` when that cannot tell. The operator looks there and settles it: `draft-mark <id> --sent <its id>` (`--sent true` when the id is not known) if it went, `draft-mark <id> --retry` if it did not. The first `--retry` says when the send was tried and changes nothing; the second withdraws the old card’s key and gives no new one: the next `send-draft` asks the check again, and a new card is shown only if it holds the write. The card and the result of any write whose text such a send may already have posted say `The same text may already have been sent here`, with the time it was tried. A card shown before any other send of its text (a release, a draft, a plain `send`, one still under way) posts nothing when it is approved: its key is withdrawn, and the next `send-draft` shows a card that says so. Of two cards for one text approved at the same moment, one at most posts; when each sees the other, neither does, and both writes stay held. A send made with another tool, or by another machine, is not seen. `--sent` settles the other held writes of the same text too, except a draft with a copy of its own in the mailbox’s Drafts, which stays held. `correspond drafts --state held` shows how long each has waited, and `held (expired)` for one past its time; listing never changes a record.
 
 **What awaits a reply.** `correspond conversations <channel>` lists a channel’s conversations as the channel itself does, most recently active first, each with its unread count and the last message a person wrote; `correspond unanswered <channel> [--since 7d] [--groups]` keeps those whose last message is not yours (a reaction, or an answer given elsewhere, is not seen, so it errs towards listing a conversation). `correspond search-channel <channel>:* "words"` asks the channel to search its own messages (every word, newest first), unlike `search`, which reads correspond’s local copies. Python: `correspond.ops.conversations`, `unanswered`, `search`. Built for `whatsapp-desktop` so far (`capabilities` grades `conversations` and `search` per channel). `exclude_chats` (JIDs or name slugs) hides chats from every read, listing and search; declare an account (`[accounts.wa] channel = "whatsapp-desktop"`) to give one audience its own list.
 
@@ -157,7 +157,7 @@ scope: public
 - **Every write (`send`, `edit`, `react`, `upload`, `label`, `unlabel`, `close`, `reopen`) passes the `before_send` check** (after the rulebook, on the writes it covers) (an upload’s check sees only the file name), on the dry run too. The plan shows `audience` (who can read it, in words), `audience_hash`, `before_send` (the verdict) and `before_send_check` (the `module:attr` of the check that ran, on real writes too, so a log of results shows which went out unchecked). With nothing configured the check lets the write go ahead, so the audience line is all it adds; a caller that must not write unchecked passes `--require-check` (or sets `CORRESPOND_REQUIRE_CHECK=1`), and then a write with no real check configured stops with `before_send_unavailable`. A check can stop the write: `refused` (not as written, not here) or `needs_approval` (wait for the operator), with any details it attached in `before_send_details`. A configured check that does not load stops every write (`before_send_unavailable`), and one that crashes stops that write (`before_send_failed`). Nothing is sent in any of these cases, and `--allow-send` on the MCP server does not skip the check.
 - The check guards drafts, not the process running correspond: whoever sets its environment or edits the config file (`$CORRESPOND_CONFIG` can point at another file) chooses the check. Commands that write without correspond (`gh issue comment`, say) are covered by liaise’s hook, not by this check.
 - A write that fails is a result, not an exception: `ok: false`, an `error_kind` (`auth`, `permission`, `not_found`, `rate_limited`, `network`, `validation`, `unavailable`, `unconfirmed`, one of the four check kinds above, `rulebook` or `rulebook_unavailable` (the outbound rulebook), or `conversation_moved`), and whether a retry can help (`retryable`, `retry_after`).
-- **`--idempotency-key KEY` (`idempotency_key=` in Python) keeps a message from going out twice.** A channel can post and then fail (the platform took the message, and its answer never came), so a retry would post it again. With a key, correspond remembers what the key did (under the data root, in `sends/`): the same key after a send that went out posts nothing and returns that result. After a failure that may have posted (`network`, `unavailable`, a crash), it reads the conversation back for its own message with the same text and returns it if found. If it cannot confirm, it sends nothing and fails with `unconfirmed`: check the conversation, then send with a new key. A key reused for a different message is refused (`validation`). Nothing is added to the posted text. Two processes sending with the same key at the same moment are not covered.
+- **`--idempotency-key KEY` (`idempotency_key=` in Python) keeps a message from going out twice.** A channel can post and then fail (the platform took the message, and its answer never came), so a retry would post it again. With a key, correspond remembers what the key did (under the data root, in `sends/`; a send without one leaves a mark there, without its text, until it is in the sent log; one that may have gone and is not logged keeps it): the same key after a send that went out posts nothing and returns that result. After a failure that may have posted (`network`, `unavailable`, a crash), it reads the conversation back for its own message with the same text and returns it if found. If it cannot confirm, it sends nothing and fails with `unconfirmed`: check the conversation, then send with a new key. A key reused for a different message is refused (`validation`). Nothing is added to the posted text. Of two processes sending with the same key at the same moment, one sends.
 - `-` as the text reads it from stdin; `--json` prints the whole result.
 
 ## Saving attachments
@@ -1298,7 +1298,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](_autosummary/correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>)
+### correspond.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>, stop_if=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -1346,7 +1346,13 @@ gone out is confirmed by reading the conversation back, or refused as `unconfirm
 ([`correspond.idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)). `sends` is where keys are kept: by default files
 under the data root ([`correspond.stores.send_store()`](_autosummary/correspond.stores.html.md#correspond.stores.send_store)). A mapping with a
 `claim(key, record) -> bool` (as that store has) is exclusive across processes; a
-plain one is checked, then set, which covers one process.
+plain one is checked, then set, which covers one process. A send without a key leaves a
+mark of its own there while it is under way, which goes once the send is in the log (it stays when the send may have gone and is not logged): so a
+held write of the same text is never released without a word of it.
+
+`stop_if` is asked right before the real write, once the key is claimed: what it answers,
+when not empty, is why nothing is posted ([`correspond.drafts.release()`](_autosummary/correspond.drafts.html.md#correspond.drafts.release) looks there for
+another send of the same text).
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
@@ -4863,7 +4869,8 @@ operator made, held in place, goes back to `drafted` with its text, its key clea
 idempotency key is taken, its outcome unknown) stays `held`, and a release only reads back:
 the operator settles it, `draft-mark --sent` when it went, `--retry` when it did not (the
 card’s key is withdrawn, and only the next send that is held shows a new one). A card for a
-text that such a send may already have posted says so. Only `send` is kept: an edit, a reaction, an
+text that such a send may already have posted says so, and one shown before any other send of its
+text posts nothing (`_other_sends()` finds the plain ones). Only `send` is kept: an edit, a reaction, an
 upload or a close the check holds is not.
 
 **Fields:** `id`, `ref`, `account`, `platform_draft_id`, `message_id`, `thread`,
@@ -4883,7 +4890,7 @@ adds `priority`, `native`, `notify`, `audience`, `idempotency_key`, `rests_on`,
 `RULEBOOK_NONE` or `RULEBOOK_GIVEN`; [`release()`](_autosummary/correspond.drafts.html.md#correspond.drafts.release) applies it) and
 `held` (`{reason, details, by, at}`, the check’s answer; `already_sent` when its text
 went to the conversation lately; `may_have_gone`, when a send of its text was tried that was
-never confirmed; `unconfirmed`, when its own was, as its last send found; `unreadable`, the records it could not be compared with; `key_hash` and `binding` when it was shown; `revoked` and `withdrawn`, the keys that no longer work, and why; `approval`
+never confirmed; `unconfirmed`, when its own was, as its last send found; `unreadable` and `unreadable_sends`, the records, and the keys and entries of the send log, it could not be compared with; `key_hash` and `binding` when it was shown; `revoked` and `withdrawn`, the keys that no longer work, and why; `approval`
 or `approval_error` from the `held_command`; `settled_by` once it went); a released one
 adds `released`.
 
@@ -5476,7 +5483,8 @@ each key did:
   two processes exactly one sends;
 - a key used again for another conversation or another draft is refused (`validation`).
 
-A dry run reads the store and writes nothing. Nothing is added to the text posted.
+A send without a key leaves a mark of its own in the store while it is under way
+([`send()`](_autosummary/correspond.html.md#correspond.send)), gone once the send is in the log (one that may have gone and is not logged keeps it). A dry run reads the store and writes nothing. Nothing is added to the text posted.
 
 ```pycon
 >>> record = claimed("k1", "fake:example/demo", fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
@@ -5554,9 +5562,12 @@ When `record`’s key was claimed.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### correspond.idempotency.claimed(key, conversation, `*`, fingerprint, at)
+### correspond.idempotency.claimed(key, conversation, `*`, fingerprint, at, content_hash=None)
 
 The record of `key` claimed at `at` for a real write to `conversation`.
+
+`content_hash` is kept when it is another than `fingerprint`, as in the send log
+([`correspond.sendlog.record_send()`](_autosummary/correspond.sendlog.html.md#correspond.sendlog.record_send)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -7256,7 +7267,7 @@ The channel’s own search (not correspond’s local copies): messages holding e
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Message`](_autosummary/correspond.model.html.md#correspond.model.Message)]
 
-### correspond.ops.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>)
+### correspond.ops.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>, stop_if=None)
 
 Send `text` (or a [`Draft`](_autosummary/correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -7304,7 +7315,13 @@ gone out is confirmed by reading the conversation back, or refused as `unconfirm
 ([`correspond.idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)). `sends` is where keys are kept: by default files
 under the data root ([`correspond.stores.send_store()`](_autosummary/correspond.stores.html.md#correspond.stores.send_store)). A mapping with a
 `claim(key, record) -> bool` (as that store has) is exclusive across processes; a
-plain one is checked, then set, which covers one process.
+plain one is checked, then set, which covers one process. A send without a key leaves a
+mark of its own there while it is under way, which goes once the send is in the log (it stays when the send may have gone and is not logged): so a
+held write of the same text is never released without a word of it.
+
+`stop_if` is asked right before the real write, once the key is claimed: what it answers,
+when not empty, is why nothing is posted ([`correspond.drafts.release()`](_autosummary/correspond.drafts.html.md#correspond.drafts.release) looks there for
+another send of the same text).
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
@@ -8773,13 +8790,15 @@ tests. A send made with another tool leaves no record: post through [`correspond
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`sent`](_autosummary/correspond.sendlog.html.md#correspond.sendlog.sent)(log[, conversation, since])                  | The records of `log`, oldest first, for one `conversation` (encoded) and from `since` on.                                                                                              |
 
-### correspond.sendlog.record_send(log, conversation, result, `*`, fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None, operation='send')
+### correspond.sendlog.record_send(log, conversation, result, `*`, fingerprint, at, approval=None, rests_on=None, idempotency_key=None, state='sent', overrides=None, operation='send', content_hash=None)
 
 Add one record to `log` and return it, with its `key` in the log; `result` is the [`SendResult`](_autosummary/correspond.model.html.md#correspond.model.SendResult) as a dict.
 
 `overrides` are the outbound rulebook findings the send lifted, each `{rule, reason}`
 ([`correspond.rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)), kept as `rulebook_overrides` when there are any.
 `operation` is kept when it is not a plain send (`upload`: a file sent alone).
+`content_hash` is the fingerprint of the same draft without a `Message-ID` of its own and with
+its files’ hashes, kept when it is another one: what a held write of the same text is compared with.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -9057,11 +9076,13 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 Idempotency records keyed by any key, each in `<folder>/<sha256 of the key>.json`, with an exclusive [`claim()`](_autosummary/correspond.stores.html.md#correspond.stores.SendStore.claim).
 
 Hashing keeps every file name short and safe whatever the key (the record keeps the key
-itself). The record file is its own claim: [`claim()`](_autosummary/correspond.stores.html.md#correspond.stores.SendStore.claim) creates it with an exclusive
-create and writes the record through the same handle, so of two processes claiming one
-key at once exactly one wins, and no crash can leave a claim without a record. A key
-whose record says `failed` may be claimed again. A record that cannot be read (a
-crash while it was written) reads as an attempt of unknown outcome, dated by its file.
+itself). The record file is its own claim: [`claim()`](_autosummary/correspond.stores.html.md#correspond.stores.SendStore.claim) writes the record
+aside and links it into place, which fails when there is one, so of two processes claiming one
+key at once exactly one wins, and no reader sees a claim without its record (where the file
+system has no hard links, the file is made by an exclusive create, then filled). A key
+whose record says `failed` may be claimed again, by one claimer at a time. A record that cannot be read (a
+crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
+listed, and read, under the name of its file, since its key is lost.
 
 This is the contract [`correspond.send()`](_autosummary/correspond.html.md#correspond.send) relies on: a `sends=` mapping with a
 `claim(key, record) -> bool` is exclusive across processes; a plain mapping is
@@ -10244,16 +10265,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 14:40 UTC** from commit 12d3f09 on branch main, for **correspond 0.0.130** (from pyproject.toml).
+This documentation was built on **2026-12-28 15:13 UTC** from commit f2dc15b on branch main, for **correspond 0.0.131** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.131) is behind the latest release on PyPI (0.0.132): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 12d3f0945c838ad031e80f7ab426cf5f850bcdb7 |
+| Commit              | f2dc15b69ba52b1c45c00e11aca58654899532c4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10264,9 +10287,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 52316936521                                                                   |
+| Run          | 52322822731                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 12d3f0945c838ad031e80f7ab426cf5f850bcdb7 (in the history of the built commit) |
+| Event commit | f2dc15b69ba52b1c45c00e11aca58654899532c4 (in the history of the built commit) |
 
 ## Tools
 
@@ -10291,13 +10314,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.130, the same as the documented version.
+Latest release: 0.0.132, newer than the documented version (0.0.131).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 12d3f0945c838ad031e80f7ab426cf5f850bcdb7
+git checkout f2dc15b69ba52b1c45c00e11aca58654899532c4
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -140,11 +140,13 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 Idempotency records keyed by any key, each in `<folder>/<sha256 of the key>.json`, with an exclusive [`claim()`](#correspond.stores.SendStore.claim).
 
 Hashing keeps every file name short and safe whatever the key (the record keeps the key
-itself). The record file is its own claim: [`claim()`](#correspond.stores.SendStore.claim) creates it with an exclusive
-create and writes the record through the same handle, so of two processes claiming one
-key at once exactly one wins, and no crash can leave a claim without a record. A key
-whose record says `failed` may be claimed again. A record that cannot be read (a
-crash while it was written) reads as an attempt of unknown outcome, dated by its file.
+itself). The record file is its own claim: [`claim()`](#correspond.stores.SendStore.claim) writes the record
+aside and links it into place, which fails when there is one, so of two processes claiming one
+key at once exactly one wins, and no reader sees a claim without its record (where the file
+system has no hard links, the file is made by an exclusive create, then filled). A key
+whose record says `failed` may be claimed again, by one claimer at a time. A record that cannot be read (a
+crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
+listed, and read, under the name of its file, since its key is lost.
 
 This is the contract [`correspond.send()`](correspond.html.md#correspond.send) relies on: a `sends=` mapping with a
 `claim(key, record) -> bool` is exclusive across processes; a plain mapping is

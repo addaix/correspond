@@ -881,7 +881,7 @@ Run the chain (bindings, thread continuity, metadata rules, classifier) and retu
 * **Return type:**
   [`RouteDecision`](correspond.routing.html.md#correspond.routing.RouteDecision) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### correspond.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>)
+### correspond.send(ref, text, \*, title=None, reply_to=None, priority=None, cc=(), bcc=(), native=None, notify=(), attachments=(), dry_run=False, registry=None, before_send=None, require_check=False, idempotency_key=None, sends=None, audience=None, seen_through=None, approval=None, rests_on=None, sent_log=None, rulebook=None, override=None, reason=None, record=None, drafts_store=None, held_runner=<function run>, stop_if=None)
 
 Send `text` (or a [`Draft`](correspond.model.html.md#correspond.model.Draft)) to a conversation; `dry_run` shows the plan and sends nothing.
 
@@ -929,7 +929,13 @@ gone out is confirmed by reading the conversation back, or refused as `unconfirm
 ([`correspond.idempotency`](correspond.idempotency.html.md#module-correspond.idempotency)). `sends` is where keys are kept: by default files
 under the data root ([`correspond.stores.send_store()`](correspond.stores.html.md#correspond.stores.send_store)). A mapping with a
 `claim(key, record) -> bool` (as that store has) is exclusive across processes; a
-plain one is checked, then set, which covers one process.
+plain one is checked, then set, which covers one process. A send without a key leaves a
+mark of its own there while it is under way, which goes once the send is in the log (it stays when the send may have gone and is not logged): so a
+held write of the same text is never released without a word of it.
+
+`stop_if` is asked right before the real write, once the key is claimed: what it answers,
+when not empty, is why nothing is posted ([`correspond.drafts.release()`](correspond.drafts.html.md#correspond.drafts.release) looks there for
+another send of the same text).
 
 A real send the check holds (`needs_approval`) is kept as a `held` record of
 [`correspond.drafts`](correspond.drafts.html.md#module-correspond.drafts) (`drafts_store` replaces the default store), with the options
