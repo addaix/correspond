@@ -1578,6 +1578,7 @@ def send(
             },
             record=record,
             store=drafts_store,
+            sends=sends,
             run=held_runner,
         )
         result = dataclasses.replace(result, plan={**result.plan, **kept})

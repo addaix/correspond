@@ -637,6 +637,11 @@ def _held_words(plan: Mapping[str, Any]) -> str:
             f"; same text already sent here: {plan.get('already_sent_at')} "
             f"({plan['already_sent']})"
         )
+    if plan.get("may_have_gone"):
+        words += (
+            "; the same text may already have been sent here: a send of it was tried "
+            f"({plan['may_have_gone']}) and never confirmed"
+        )
     if plan.get("unreadable"):
         words += (
             "; the same text may be among the records that cannot be read: "
@@ -1126,7 +1131,7 @@ def draft_mark(
     retry: bool = False,
     sent: str | None = None,
 ) -> dict:
-    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy (copies not named to them yet are named first: ask again once they looked), `sent` is the way out of a draft the mailbox read-back left to check by hand when the operator found that it went (`true`, or the sent copy's Message-ID): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
+    """Record what was established about a draft, and recompute whether it is ready: `shown` maps an attachment's name to a link to where the operator saw it (`name=link`, several joined by `;`, or one per line), `met` a precondition (its 1-based number or its text) to true or false (`1=true`), `abandon` ends the record (a held write the operator declined, too), `retry` reopens a failed send once the operator checked it did not go out (the next send gets a new idempotency key), and lets a draft go that `send-draft` stopped because Sent holds its text, once they checked that no message there is its copy (copies not named to them yet are named first: ask again once they looked), and a held write whose send was tried and never confirmed (the first call says when it was tried and changes nothing: show the operator the conversation, and only once they say it is not there ask again; its next `send-draft` asks the check, which shows a new card), `sent` is the way out of a draft the mailbox read-back left to check by hand, or of a send never confirmed, when the operator found that it went (`true`, or the sent copy's Message-ID, on a channel without them the platform's own id): the record becomes sent and its log entry settled, so `replies --to draft:<id>` finds the answers. Changes only correspond's own records."""
     from correspond import drafts as _drafts
 
     met_values = {
