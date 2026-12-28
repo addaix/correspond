@@ -2335,8 +2335,27 @@ def test_a_callers_key_that_went_with_another_message_hides_nothing(world, appro
     world.registry["fake"] = WithMessageIds(None)
     _send(world, "Hello Ada.", native={"message_id": "<x@mail.example.org>"}, idempotency_key="case-9")
     assert _send(world, "Hello Ada.", before_send=allow, idempotency_key="case-9").ok
-    draft_id, _ = _held_draft(world)
+    world.sent_log.clear()  # only its key tells
+    _held_draft(world)
     assert "Same text already sent here" in world.runner.card
+
+
+def test_a_held_record_that_points_at_a_log_entry_does_not_hide_it(world, approvals):
+    """As 0.0.129 could leave one: settled by another send, then held again."""
+    draft_id, _ = _held_draft(world)
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    world.store[draft_id]["sent"] = max(world.sent_log)
+    assert "Same text already sent here" in _asked_again(world, draft_id)
+
+
+def test_a_card_no_longer_names_an_entry_that_can_be_read_again(world, approvals):
+    draft_id, _ = _held_draft(world)
+    name = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}-abc"
+    world.sent_log[name] = "damaged"
+    assert name in _asked_again(world, draft_id)
+    del world.sent_log[name]
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    assert name not in _asked_again(world, draft_id)
 
 
 @pytest.mark.parametrize("died", [True, False])
