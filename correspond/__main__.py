@@ -1,8 +1,9 @@
 # PYTHON_ARGCOMPLETE_OK
 """``correspond`` on the command line: ``cw`` over :data:`correspond.tools.TOOLS`, plus the operator's own commands.
 
-``auth`` (a consent in the browser) and ``release`` (:data:`correspond.tools.OPERATOR_TOOLS`:
-send a held write the operator approved) are on the command line only, never in a tool list.
+``auth`` (a consent in the browser) and :data:`correspond.tools.OPERATOR_TOOLS` (``release``:
+send a held write the operator approved; ``rewrite-copies``: de-identify what an older version
+left in the copies) are on the command line only, never in a tool list.
 
 ``--json`` anywhere prints the tool's result as JSON instead of text. ``-`` as the text of
 ``send`` or ``edit`` reads it from stdin. A result with ``ok: false`` exits with status 1 (2 when it needs the operator, 3 when a send's
