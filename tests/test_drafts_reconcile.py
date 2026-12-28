@@ -1036,6 +1036,12 @@ def test_draft_mark_sent_refuses_what_is_not_a_message_id_and_a_contradiction(ma
     assert not both["ok"] and mailbox["store"][record["id"]]["state"] not in ("sent", "abandoned") and mailbox["log"] == {}
 
 
+def test_draft_mark_sent_takes_a_long_message_id(mailbox):
+    record = _made(mailbox)
+    long = f"<{'a' * 220}@x.example.org>"
+    assert drafts.mark(record["id"], sent=long, store=mailbox["store"], sent_log=mailbox["log"])["ok"]
+
+
 def test_draft_mark_sent_is_dated_from_the_drafts_not_the_marking_and_keeps_the_promises(mailbox):
     record = _made(mailbox)
     stored = mailbox["store"][record["id"]]

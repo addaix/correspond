@@ -1025,7 +1025,9 @@ def _held_for(record: dict) -> str:
     if record.get("state") != "held" or age is None:
         return ""
     hours = int(age.total_seconds() // 3600)
-    return f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+    unsettled = record["held"].get("unconfirmed")
+    waited = f" · held {hours // 24}d" if hours >= 24 else f" · held {hours}h"
+    return waited + (" · a send of it was never confirmed" if unsettled else "")
 
 
 def _draft_line(record: dict) -> str:
@@ -1149,6 +1151,13 @@ def draft_mark(
     if not marked["ok"]:
         return {**marked, "summary": marked["error"], "text": marked["error"]}
     summary = f"marked {_draft_line(marked['draft'])}"
+    if retry and not (sent or abandon):
+        summary += f"; nothing was sent: `send-draft {draft_id}` sends it, or asks the check again"
+    if marked.get("held_settled"):
+        summary += (
+            "; settled with it, the same text held for approval: "
+            f"{', '.join(marked['held_settled'])}"
+        )
     if marked.get("unreadable"):
         summary += (
             "; not compared with the records that cannot be read: "
