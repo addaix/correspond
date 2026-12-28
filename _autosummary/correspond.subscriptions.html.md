@@ -82,29 +82,30 @@ JSON records under the data root ([`default_stores()`](#correspond.subscriptions
 
 ### Functions
 
-| [`default_name`](#correspond.subscriptions.default_name)(ref)                                 | A subscription name made from a reference.                                                                                                       |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`default_stores`](#correspond.subscriptions.default_stores)(\*[, data_dir])                    | Atomically written JSON records under the data root, one folder per store (see [`STORE_KINDS`](#correspond.subscriptions.STORE_KINDS)).    |
-| [`done`](#correspond.subscriptions.done)(rule[, keys, expected, stores])              | Settle work items (`keys`, or every pending item of `rule`): they leave the queue.                                                               |
-| [`find`](#correspond.subscriptions.find)(name_or_ref, \*[, stores])                   | The subscription with this name, else the one following this reference.                                                                          |
-| [`memory_stores`](#correspond.subscriptions.memory_stores)()                                   | Plain dicts: for tests and for a sync that keeps nothing.                                                                                        |
-| [`message_key`](#correspond.subscriptions.message_key)(conversation, message_id)             | The name of a message within a copy: its conversation and its id.                                                                                |
-| [`parse_every`](#correspond.subscriptions.parse_every)(text, \*[, what])                     | A pace such as `5m`, `6h`, `1d`: one number and a unit, a minute at least.                                                                       |
-| [`pending`](#correspond.subscriptions.pending)([rule, limit, stores])                    | The pending work items (of one rule, or all), oldest message first, each with its `key`.                                                         |
-| [`remove_rule`](#correspond.subscriptions.remove_rule)(name, \*[, stores])                   | Delete a processing rule (its pending work items stay).                                                                                          |
-| [`rule_history`](#correspond.subscriptions.rule_history)(name, \*[, stores])                  | The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.                                            |
-| [`rules`](#correspond.subscriptions.rules)(\*[, stores])                               | Every processing rule that can be read, by name.                                                                                                 |
-| [`search`](#correspond.subscriptions.search)([query, name, since, limit, stores, ...])  | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                                |
-| [`searchable_text`](#correspond.subscriptions.searchable_text)(record)                           | The text a search looks in: the message, its title or subject, its author's names.                                                               |
-| [`set_rule`](#correspond.subscriptions.set_rule)(name, instructions, \*[, context, ...])  | Add or replace a processing rule; a `match` that could never match is refused.                                                                   |
-| [`status`](#correspond.subscriptions.status)(\*[, stores])                              | Each subscription with its sync state: messages copied, last sync, newest message, last error, its pace and when it is next due.                 |
-| [`subscribe`](#correspond.subscriptions.subscribe)(ref, \*[, name, context, since, ...])   | Follow `ref` (stored in its canonical form) under `name`, asked `every` so often by `sync(due=True)`.                                            |
-| [`subscriptions`](#correspond.subscriptions.subscriptions)(\*[, stores])                       | Every subscription that can be read, by name.                                                                                                    |
-| [`sync`](#correspond.subscriptions.sync)([names, due, process, limit, stores, ...])   | Bring the local copy of every subscription (or those named) up to date; idempotent.                                                              |
-| [`thread`](#correspond.subscriptions.thread)(name, message_id, \*[, conversation, ...]) | A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.                           |
-| [`unsubscribe`](#correspond.subscriptions.unsubscribe)(name_or_ref, \*[, keep_copy, stores]) | Stop following a subscription; its local copy stays unless `keep_copy` is false.                                                                 |
-| [`watch`](#correspond.subscriptions.watch)(ref, \*[, name, instructions, match, ...])  | Listen to `ref` and, for each new message that <br/><br/>```<br/>``<br/>```<br/><br/>match\`\`es, run a command, send a notice or emit an event. |
-| [`window`](#correspond.subscriptions.window)(name, around, \*[, minutes, ...])          | The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).                   |
+| [`default_name`](#correspond.subscriptions.default_name)(ref)                                 | A subscription name made from a reference.                                                                                                                                  |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_stores`](#correspond.subscriptions.default_stores)(\*[, data_dir])                    | Atomically written JSON records under the data root, one folder per store (see [`STORE_KINDS`](#correspond.subscriptions.STORE_KINDS)).                               |
+| [`done`](#correspond.subscriptions.done)(rule[, keys, expected, stores])              | Settle work items (`keys`, or every pending item of `rule`): they leave the queue.                                                                                          |
+| [`find`](#correspond.subscriptions.find)(name_or_ref, \*[, stores])                   | The subscription with this name, else the one following this reference.                                                                                                     |
+| [`memory_stores`](#correspond.subscriptions.memory_stores)()                                   | Plain dicts: for tests and for a sync that keeps nothing.                                                                                                                   |
+| [`message_key`](#correspond.subscriptions.message_key)(conversation, message_id)             | The name of a message within a copy: its conversation and its id.                                                                                                           |
+| [`parse_every`](#correspond.subscriptions.parse_every)(text, \*[, what])                     | A pace such as `5m`, `6h`, `1d`: one number and a unit, a minute at least.                                                                                                  |
+| [`pending`](#correspond.subscriptions.pending)([rule, limit, stores])                    | The pending work items (of one rule, or all), oldest message first, each with its `key`.                                                                                    |
+| [`remove_rule`](#correspond.subscriptions.remove_rule)(name, \*[, stores])                   | Delete a processing rule (its pending work items stay).                                                                                                                     |
+| [`rewrite_copies`](#correspond.subscriptions.rewrite_copies)(\*[, write, stores, deidentify])   | De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message's HTML form (`native.html`) and a Drive file's path. |
+| [`rule_history`](#correspond.subscriptions.rule_history)(name, \*[, stores])                  | The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.                                                                       |
+| [`rules`](#correspond.subscriptions.rules)(\*[, stores])                               | Every processing rule that can be read, by name.                                                                                                                            |
+| [`search`](#correspond.subscriptions.search)([query, name, since, limit, stores, ...])  | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                                                           |
+| [`searchable_text`](#correspond.subscriptions.searchable_text)(record)                           | The text a search looks in: the message, its title or subject, its author's names.                                                                                          |
+| [`set_rule`](#correspond.subscriptions.set_rule)(name, instructions, \*[, context, ...])  | Add or replace a processing rule; a `match` that could never match is refused.                                                                                              |
+| [`status`](#correspond.subscriptions.status)(\*[, stores])                              | Each subscription with its sync state: messages copied, last sync, newest message, last error, its pace and when it is next due.                                            |
+| [`subscribe`](#correspond.subscriptions.subscribe)(ref, \*[, name, context, since, ...])   | Follow `ref` (stored in its canonical form) under `name`, asked `every` so often by `sync(due=True)`.                                                                       |
+| [`subscriptions`](#correspond.subscriptions.subscriptions)(\*[, stores])                       | Every subscription that can be read, by name.                                                                                                                               |
+| [`sync`](#correspond.subscriptions.sync)([names, due, process, limit, stores, ...])   | Bring the local copy of every subscription (or those named) up to date; idempotent.                                                                                         |
+| [`thread`](#correspond.subscriptions.thread)(name, message_id, \*[, conversation, ...]) | A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.                                                      |
+| [`unsubscribe`](#correspond.subscriptions.unsubscribe)(name_or_ref, \*[, keep_copy, stores]) | Stop following a subscription; its local copy stays unless `keep_copy` is false.                                                                                            |
+| [`watch`](#correspond.subscriptions.watch)(ref, \*[, name, instructions, match, ...])  | Listen to `ref` and, for each new message that <br/><br/>```<br/>``<br/>```<br/><br/>match\`\`es, run a command, send a notice or emit an event.                            |
+| [`window`](#correspond.subscriptions.window)(name, around, \*[, minutes, ...])          | The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).                                              |
 
 ### Classes
 
@@ -388,6 +389,25 @@ Delete a processing rule (its pending work items stay).
 
 * **Return type:**
   [`Rule`](#correspond.subscriptions.Rule)
+
+### correspond.subscriptions.rewrite_copies(`*`, write=False, stores=None, deidentify='configured')
+
+De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message’s HTML form (`native.html`) and a Drive file’s path.
+
+The result is what [`sync()`](#correspond.subscriptions.sync) stores today, without waiting for the message to change:
+the HTML form is left out (its words, de-identified, are the text where that is blank),
+the path is the text, and its parts are de-identified. A body that is HTML, which versions
+up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a
+name that a tag cuts cannot be told from the surrogates beside it. `html_bodies` counts
+those. Without `write` it only counts, and calls no de-identifier.
+`{"written", "copies", "work_items", "fields", "html_bodies", "unreadable"}`: how many
+records, how many hold each field, and the keys that could not be read.
+Records are written a batch at a time, each whole, so a run cut short is run again. One
+that was settled, removed or written again since it was read is left alone. The caller
+serialises it with [`sync()`](#correspond.subscriptions.sync).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.subscriptions.rule_history(name, `*`, stores=None)
 

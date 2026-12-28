@@ -24,6 +24,7 @@ correspond.subscriptions
       parse_every
       pending
       remove_rule
+      rewrite_copies
       rule_history
       rules
       search

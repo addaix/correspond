@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=4a212eee"></script>
+    <script src="../_static/documentation_options.js?v=ee59aaf7"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.128" />
+  <meta name="docsearch:version" content="0.0.129" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -353,6 +353,7 @@
 <li class="toctree-l2"><a class="reference internal" href="correspond.idempotency.html">correspond.idempotency</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.interrupts.html">correspond.interrupts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.listening.html">correspond.listening</a></li>
+<li class="toctree-l2"><a class="reference internal" href="correspond.markup.html">correspond.markup</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.mcp.html">correspond.mcp</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.model.html">correspond.model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="correspond.notify.html">correspond.notify</a></li>
@@ -545,43 +546,46 @@ JSON records under the data root (<a class="reference internal" href="#correspon
 <tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.remove_rule" title="correspond.subscriptions.remove_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_rule</span></code></a>(name, *[, stores])</p></td>
 <td><p>Delete a processing rule (its pending work items stay).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.rule_history" title="correspond.subscriptions.rule_history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rule_history</span></code></a>(name, *[, stores])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.rewrite_copies" title="correspond.subscriptions.rewrite_copies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rewrite_copies</span></code></a>(*[, write, stores, deidentify])</p></td>
+<td><p>De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message's HTML form (<code class="docutils literal notranslate"><span class="pre">native.html</span></code>) and a Drive file's path.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.rule_history" title="correspond.subscriptions.rule_history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rule_history</span></code></a>(name, *[, stores])</p></td>
 <td><p>The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.rules" title="correspond.subscriptions.rules"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rules</span></code></a>(*[, stores])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.rules" title="correspond.subscriptions.rules"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rules</span></code></a>(*[, stores])</p></td>
 <td><p>Every processing rule that can be read, by name.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.search" title="correspond.subscriptions.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>([query, name, since, limit, stores, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.search" title="correspond.subscriptions.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a>([query, name, since, limit, stores, ...])</p></td>
 <td><p>Messages of the local copies whose text, title or author has every word of <code class="docutils literal notranslate"><span class="pre">query</span></code>; newest first.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.searchable_text" title="correspond.subscriptions.searchable_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">searchable_text</span></code></a>(record)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.searchable_text" title="correspond.subscriptions.searchable_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">searchable_text</span></code></a>(record)</p></td>
 <td><p>The text a search looks in: the message, its title or subject, its author's names.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.set_rule" title="correspond.subscriptions.set_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_rule</span></code></a>(name, instructions, *[, context, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.set_rule" title="correspond.subscriptions.set_rule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_rule</span></code></a>(name, instructions, *[, context, ...])</p></td>
 <td><p>Add or replace a processing rule; a <code class="docutils literal notranslate"><span class="pre">match</span></code> that could never match is refused.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.status" title="correspond.subscriptions.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, stores])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.status" title="correspond.subscriptions.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, stores])</p></td>
 <td><p>Each subscription with its sync state: messages copied, last sync, newest message, last error, its pace and when it is next due.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.subscribe" title="correspond.subscriptions.subscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscribe</span></code></a>(ref, *[, name, context, since, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.subscribe" title="correspond.subscriptions.subscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscribe</span></code></a>(ref, *[, name, context, since, ...])</p></td>
 <td><p>Follow <code class="docutils literal notranslate"><span class="pre">ref</span></code> (stored in its canonical form) under <code class="docutils literal notranslate"><span class="pre">name</span></code>, asked <code class="docutils literal notranslate"><span class="pre">every</span></code> so often by <code class="docutils literal notranslate"><span class="pre">sync(due=True)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.subscriptions" title="correspond.subscriptions.subscriptions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscriptions</span></code></a>(*[, stores])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.subscriptions" title="correspond.subscriptions.subscriptions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subscriptions</span></code></a>(*[, stores])</p></td>
 <td><p>Every subscription that can be read, by name.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([names, due, process, limit, stores, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sync</span></code></a>([names, due, process, limit, stores, ...])</p></td>
 <td><p>Bring the local copy of every subscription (or those named) up to date; idempotent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.thread" title="correspond.subscriptions.thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thread</span></code></a>(name, message_id, *[, conversation, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.thread" title="correspond.subscriptions.thread"><code class="xref py py-obj docutils literal notranslate"><span class="pre">thread</span></code></a>(name, message_id, *[, conversation, ...])</p></td>
 <td><p>A message and the rest of its thread, from the local copy of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> (nothing is contacted); oldest first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.unsubscribe" title="correspond.subscriptions.unsubscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsubscribe</span></code></a>(name_or_ref, *[, keep_copy, stores])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.unsubscribe" title="correspond.subscriptions.unsubscribe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unsubscribe</span></code></a>(name_or_ref, *[, keep_copy, stores])</p></td>
 <td><p>Stop following a subscription; its local copy stays unless <code class="docutils literal notranslate"><span class="pre">keep_copy</span></code> is false.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.watch" title="correspond.subscriptions.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a>(ref, *[, name, instructions, match, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.watch" title="correspond.subscriptions.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a>(ref, *[, name, instructions, match, ...])</p></td>
 <td><p>Listen to <code class="docutils literal notranslate"><span class="pre">ref</span></code> and, for each new message that <a href="#id1"><span class="problematic" id="id2">``</span></a>match``es, run a command, send a notice or emit an event.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#correspond.subscriptions.window" title="correspond.subscriptions.window"><code class="xref py py-obj docutils literal notranslate"><span class="pre">window</span></code></a>(name, around, *[, minutes, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#correspond.subscriptions.window" title="correspond.subscriptions.window"><code class="xref py py-obj docutils literal notranslate"><span class="pre">window</span></code></a>(name, around, *[, minutes, ...])</p></td>
 <td><p>The copied messages of subscription <code class="docutils literal notranslate"><span class="pre">name</span></code> sent within <code class="docutils literal notranslate"><span class="pre">minutes</span></code> either side of <code class="docutils literal notranslate"><span class="pre">around</span></code>; oldest first (nothing is contacted).</p></td>
 </tr>
 </tbody>
@@ -1009,6 +1013,28 @@ again since (its message changed) stays pending.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="correspond.subscriptions.rewrite_copies">
+<span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">rewrite_copies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">write</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deidentify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'configured'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#rewrite_copies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.rewrite_copies" title="Link to this definition">#</a></dt>
+<dd><p>De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message’s HTML form (<code class="docutils literal notranslate"><span class="pre">native.html</span></code>) and a Drive file’s path.</p>
+<p>The result is what <a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-func docutils literal notranslate"><span class="pre">sync()</span></code></a> stores today, without waiting for the message to change:
+the HTML form is left out (its words, de-identified, are the text where that is blank),
+the path is the text, and its parts are de-identified. A body that is HTML, which versions
+up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a
+name that a tag cuts cannot be told from the surrogates beside it. <code class="docutils literal notranslate"><span class="pre">html_bodies</span></code> counts
+those. Without <code class="docutils literal notranslate"><span class="pre">write</span></code> it only counts, and calls no de-identifier.
+<code class="docutils literal notranslate"><span class="pre">{&quot;written&quot;,</span> <span class="pre">&quot;copies&quot;,</span> <span class="pre">&quot;work_items&quot;,</span> <span class="pre">&quot;fields&quot;,</span> <span class="pre">&quot;html_bodies&quot;,</span> <span class="pre">&quot;unreadable&quot;}</span></code>: how many
+records, how many hold each field, and the keys that could not be read.
+Records are written a batch at a time, each whole, so a run cut short is run again. One
+that was settled, removed or written again since it was read is left alone. The caller
+serialises it with <a class="reference internal" href="#correspond.subscriptions.sync" title="correspond.subscriptions.sync"><code class="xref py py-func docutils literal notranslate"><span class="pre">sync()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="correspond.subscriptions.rule_history">
 <span class="sig-prename descclassname"><span class="pre">correspond.subscriptions.</span></span><span class="sig-name descname"><span class="pre">rule_history</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">stores</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/correspond/subscriptions.html#rule_history"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#correspond.subscriptions.rule_history" title="Link to this definition">#</a></dt>
 <dd><p>The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.</p>
@@ -1300,6 +1326,7 @@ and so are deleted ones unless <code class="docutils literal notranslate"><span 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.parse_every"><code class="docutils literal notranslate"><span class="pre">parse_every()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.pending"><code class="docutils literal notranslate"><span class="pre">pending()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.remove_rule"><code class="docutils literal notranslate"><span class="pre">remove_rule()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.rewrite_copies"><code class="docutils literal notranslate"><span class="pre">rewrite_copies()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.rule_history"><code class="docutils literal notranslate"><span class="pre">rule_history()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.rules"><code class="docutils literal notranslate"><span class="pre">rules()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#correspond.subscriptions.search"><code class="docutils literal notranslate"><span class="pre">search()</span></code></a></li>

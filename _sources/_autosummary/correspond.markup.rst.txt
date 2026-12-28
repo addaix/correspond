@@ -1,0 +1,26 @@
+correspond.markup
+=================
+
+.. automodule:: correspond.markup
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LONG_NUMBER_RE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      html_pieces
+      html_words
+      tag_of
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Tag
+   

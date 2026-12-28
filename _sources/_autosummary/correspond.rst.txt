@@ -97,6 +97,7 @@
    idempotency
    interrupts
    listening
+   markup
    mcp
    model
    notify

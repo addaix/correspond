@@ -1,4 +1,4 @@
-> built 2026-12-28 14:04 UTC from 80e46fa (main) · correspond 0.0.128. Details: build_info.json
+> built 2026-12-28 14:12 UTC from 1fcbab4 (main) · correspond 0.0.129. Details: build_info.json
 
 # index.html.md
 
@@ -240,7 +240,7 @@ correspond pending                    # work items the rules queued, for an agen
 correspond done decisions             # settle them
 ```
 
-A subscription follows a reference under a name and a context. `sync` brings each one’s local copy up to date (one record per message, under the data root’s `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, only reads the channels (a rule with `--notify` then sends its notice), and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally one action: a command that gets the items as JSON on stdin, `--notify` or `--emit`, with `--at-most` and `--tell` as in a watch) turn new and changed messages into work items. With `deidentify = "module:attr"` at the top of the config file (for example `"nyms.text:pseudonymise_texts"`, with `deidentify_project = "correspond"`), every new or changed message’s text, title, author names, attachment names and, for a Drive file, path are de-identified before they are stored, and a message’s second, HTML form (`native.html`) is left out (its words are the text when the plain form is blank, without links and images; a plain form that only says that the message needs an HTML reader is all that is kept; an email that has only an HTML form keeps it as its body, de-identified as text), so the copies, the queue and the rules’ commands hold surrogates in those fields (not in the others: addresses, an email’s recipients, ids and the file names made from conversation ids, links, and what else an adapter keeps in `native`); rules still match the original, a search de-identifies its query the same way, and switching it on or changing it rewrites what is already kept. A copy that an earlier version de-identified keeps the fields it was stored with until its message changes. correspond has no scheduler: a scheduler runs `python -m correspond sync` (everything) or `sync --due` (only what its pace says is due), which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
+A subscription follows a reference under a name and a context. `sync` brings each one’s local copy up to date (one record per message, under the data root’s `copies/`), from its own cursor on channels that listen and from the newest copied message on channels that only read (and on Signal and Telegram, whose listen hands each message to one consumer); it is idempotent, only reads the channels (a rule with `--notify` then sends its notice), and runs take turns on a lock. Processing rules (a context glob, a routing pattern, instructions in words, and optionally one action: a command that gets the items as JSON on stdin, `--notify` or `--emit`, with `--at-most` and `--tell` as in a watch) turn new and changed messages into work items. With `deidentify = "module:attr"` at the top of the config file (for example `"nyms.text:pseudonymise_texts"`, with `deidentify_project = "correspond"`), every new or changed message’s text, title, author names, attachment names and, for a Drive file, path are de-identified before they are stored, and a message’s second, HTML form (`native.html`) is left out (its words are the text when the plain form is blank, without links and images; a plain form that only says that the message needs an HTML reader is all that is kept; an email that has only an HTML form keeps it as its body, de-identified as text), so the copies, the queue and the rules’ commands hold surrogates in those fields (not in the others: addresses, an email’s recipients, ids and the file names made from conversation ids, links, and what else an adapter keeps in `native`); rules still match the original, a search de-identifies its query the same way, and switching it on or changing it rewrites what is already kept. A copy that an earlier version de-identified keeps the fields it was stored with until its message changes; `correspond rewrite-copies` says how many copies and work items still hold a message’s HTML form or a Drive file’s path as it came, and `--write` de-identifies those two (it cannot be undone); a body that is HTML, which versions up to 0.0.126 de-identified with its markup, is only counted. correspond has no scheduler: a scheduler runs `python -m correspond sync` (everything) or `sync --due` (only what its pace says is due), which exits 0 when every subscription synced, 1 when a retry can fix what failed, and 2 when the operator must act. The `correspond-subscriptions` skill has the whole procedure, the environment an unattended run needs included.
 
 **How a channel reports a deletion, for every channel, plugins included:** a `message.deleted` event from `listen` (Slack, Discord), or a read message whose `native` sets `revoked` or `deleted` (WhatsApp desktop, wacli, WhatsApp exports). A fetched message whose `native` has `revoked` set means: the message with this id was deleted. `sync` marks its stored copy `native["deleted"]` (the words are kept) and queues nothing. `native` `deleted` means the same when a copy with that id is stored or comes in the same read. Otherwise it is a placeholder for a deletion that names no stored message, such as a WhatsApp export’s “This message was deleted.” row, whose id is its own: it is kept, shown by `search` and `thread` with `include_deleted`, and never queued for the rules. A message read again without its edit time keeps the `edited_at` its copy had, as long as its words are unchanged.
 
@@ -1414,36 +1414,37 @@ Grade an inbound delivery on `channel` from its headers and raw body.
 
 ### Modules
 
-| [`attachments`](_autosummary/correspond.attachments.html.md#module-correspond.attachments)                     | Save the files that came with a conversation's messages into a folder on this machine.                                           |
-|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| [`auth`](_autosummary/correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth <channel>`: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).     |
-| [`authored`](_autosummary/correspond.authored.html.md#module-correspond.authored)                           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers. |
-| [`channel`](_autosummary/correspond.channel.html.md#module-correspond.channel)                             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.        |
-| [`channels`](_autosummary/correspond.channels.html.md#module-correspond.channels)                           | The built-in channel adapters, one module each.                                                                                  |
-| [`conversation_audience`](_autosummary/correspond.conversation_audience.html.md#module-correspond.conversation_audience) | How many people a conversation is between, read from the platform's own ids.                                                     |
-| [`drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts)                               | Outbound drafts: one record per message, from the draft to the send.                                                             |
-| [`errors`](_autosummary/correspond.errors.html.md#module-correspond.errors)                               | What correspond raises, and the vocabulary a failed write reports.                                                               |
-| [`idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)                     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                     |
-| [`interrupts`](_autosummary/correspond.interrupts.html.md#module-correspond.interrupts)                       | Interrupt rules: "tell me at once when this person writes, for three days".                                                      |
-| [`listening`](_autosummary/correspond.listening.html.md#module-correspond.listening)                         | How each channel can tell that something happened: by push, over a held connection, or only when asked.                          |
-| [`mcp`](_autosummary/correspond.mcp.html.md#module-correspond.mcp)                                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                  |
-| [`model`](_autosummary/correspond.model.html.md#module-correspond.model)                                 | The data model every channel is described in.                                                                                    |
-| [`notify`](_autosummary/correspond.notify.html.md#module-correspond.notify)                               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                              |
-| [`ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)                                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                 |
-| [`outbound`](_autosummary/correspond.outbound.html.md#module-correspond.outbound)                           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                        |
-| [`policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)                           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                            |
-| [`promises`](_autosummary/correspond.promises.html.md#module-correspond.promises)                           | What a sent message promised: short gists with a resolved date, never the text.                                                  |
-| [`reactions`](_autosummary/correspond.reactions.html.md#module-correspond.reactions)                         | What a processing rule does with new messages: run a command, send a notice, or emit an event.                                   |
-| [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)                           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                       |
-| [`render`](_autosummary/correspond.render.html.md#module-correspond.render)                               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                     |
-| [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)                             | Deciding what a message is about: a transparent rule chain.                                                                      |
-| [`rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)                           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.    |
-| [`sendlog`](_autosummary/correspond.sendlog.html.md#module-correspond.sendlog)                             | The record of every real send: what correspond already said, and where.                                                          |
-| [`settings`](_autosummary/correspond.settings.html.md#module-correspond.settings)                           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                 |
-| [`stores`](_autosummary/correspond.stores.html.md#module-correspond.stores)                               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                           |
-| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#module-correspond.subscriptions)                 | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                 |
-| [`testing`](_autosummary/correspond.testing.html.md#module-correspond.testing)                             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                   |
-| [`tools`](_autosummary/correspond.tools.html.md#module-correspond.tools)                                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                          |
+| [`attachments`](_autosummary/correspond.attachments.html.md#module-correspond.attachments)                     | Save the files that came with a conversation's messages into a folder on this machine.                                                 |
+|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| [`auth`](_autosummary/correspond.auth.html.md#module-correspond.auth)                                   | `correspond auth <channel>`: the one-time OAuth consent of a channel that logs in with OAuth (email, gmail, gdrive, gforms).           |
+| [`authored`](_autosummary/correspond.authored.html.md#module-correspond.authored)                           | What the sender of an email actually wrote: their text, apart from quoted replies, forwarded blocks, signatures and disclaimers.       |
+| [`channel`](_autosummary/correspond.channel.html.md#module-correspond.channel)                             | Serve listeners as a Claude Code channel: new messages pushed into a running session, replies through the ordinary tools.              |
+| [`channels`](_autosummary/correspond.channels.html.md#module-correspond.channels)                           | The built-in channel adapters, one module each.                                                                                        |
+| [`conversation_audience`](_autosummary/correspond.conversation_audience.html.md#module-correspond.conversation_audience) | How many people a conversation is between, read from the platform's own ids.                                                           |
+| [`drafts`](_autosummary/correspond.drafts.html.md#module-correspond.drafts)                               | Outbound drafts: one record per message, from the draft to the send.                                                                   |
+| [`errors`](_autosummary/correspond.errors.html.md#module-correspond.errors)                               | What correspond raises, and the vocabulary a failed write reports.                                                                     |
+| [`idempotency`](_autosummary/correspond.idempotency.html.md#module-correspond.idempotency)                     | Idempotent sends: an `idempotency_key` keeps a message from going out twice.                                                           |
+| [`interrupts`](_autosummary/correspond.interrupts.html.md#module-correspond.interrupts)                       | Interrupt rules: "tell me at once when this person writes, for three days".                                                            |
+| [`listening`](_autosummary/correspond.listening.html.md#module-correspond.listening)                         | How each channel can tell that something happened: by push, over a held connection, or only when asked.                                |
+| [`markup`](_autosummary/correspond.markup.html.md#module-correspond.markup)                               | HTML that a stranger wrote, read in one pass: its words (`html_words()`), or its words and tags in turn (`html_pieces()`, `tag_of()`). |
+| [`mcp`](_autosummary/correspond.mcp.html.md#module-correspond.mcp)                                     | MCP over stdio: the same tools, for Claude Desktop and other local MCP clients.                                                        |
+| [`model`](_autosummary/correspond.model.html.md#module-correspond.model)                                 | The data model every channel is described in.                                                                                          |
+| [`notify`](_autosummary/correspond.notify.html.md#module-correspond.notify)                               | Make a draft's `notify` list a property of sending, not a rule a sender can forget.                                                    |
+| [`ops`](_autosummary/correspond.ops.html.md#module-correspond.ops)                                     | The operations: small protocols an adapter implements a subset of, and the verbs that call them.                                       |
+| [`outbound`](_autosummary/correspond.outbound.html.md#module-correspond.outbound)                           | The `before_send` check: what every write runs, with the conversation's audience, before anything leaves.                              |
+| [`policies`](_autosummary/correspond.policies.html.md#module-correspond.policies)                           | Named audience policies: a caller's promise about who may read what it writes, enforced at send time.                                  |
+| [`promises`](_autosummary/correspond.promises.html.md#module-correspond.promises)                           | What a sent message promised: short gists with a resolved date, never the text.                                                        |
+| [`reactions`](_autosummary/correspond.reactions.html.md#module-correspond.reactions)                         | What a processing rule does with new messages: run a command, send a notice, or emit an event.                                         |
+| [`registry`](_autosummary/correspond.registry.html.md#module-correspond.registry)                           | Which channels exist: the built-in channel table, the registry built from it, and what each channel needs.                             |
+| [`render`](_autosummary/correspond.render.html.md#module-correspond.render)                               | Turning a tool's result into terminal output: `(stdout, stderr, exit code)`.                                                           |
+| [`routing`](_autosummary/correspond.routing.html.md#module-correspond.routing)                             | Deciding what a message is about: a transparent rule chain.                                                                            |
+| [`rulebook`](_autosummary/correspond.rulebook.html.md#module-correspond.rulebook)                           | The outbound rulebook: declarative checks that every write verb, and the draft verb, run before a message is created or sent.          |
+| [`sendlog`](_autosummary/correspond.sendlog.html.md#module-correspond.sendlog)                             | The record of every real send: what correspond already said, and where.                                                                |
+| [`settings`](_autosummary/correspond.settings.html.md#module-correspond.settings)                           | Where correspond keeps state and reads configuration, and how it finds a secret.                                                       |
+| [`stores`](_autosummary/correspond.stores.html.md#module-correspond.stores)                               | The state stores: listen cursors, the web inbox's reports and blobs, the Telegram log.                                                 |
+| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#module-correspond.subscriptions)                 | Subscriptions: the conversations you follow, kept as a local copy that `sync` brings up to date.                                       |
+| [`testing`](_autosummary/correspond.testing.html.md#module-correspond.testing)                             | An in-memory channel for tests and rehearsals, and `python -m correspond.testing`: the CLI with it registered.                         |
+| [`tools`](_autosummary/correspond.tools.html.md#module-correspond.tools)                                 | The single source of truth for every surface: plain functions, flat arguments in, JSON-ready dicts out.                                |
 
 
 # _autosummary/correspond.attachments.html.md
@@ -1564,11 +1565,11 @@ they open a browser or prompt.
 * **Type:**
   The commands [`auth_main()`](_autosummary/correspond.auth.html.md#correspond.auth.auth_main) runs
 
-### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth', 'release'})*
+### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth', 'release', 'rewrite-copies'})*
 
 no agent surface offers them. Besides
-[`AUTH_COMMANDS`](_autosummary/correspond.auth.html.md#correspond.auth.AUTH_COMMANDS), `release` ([`correspond.tools.OPERATOR_TOOLS`](_autosummary/correspond.tools.html.md#correspond.tools.OPERATOR_TOOLS)) sends a held
-write the operator approved.
+[`AUTH_COMMANDS`](_autosummary/correspond.auth.html.md#correspond.auth.AUTH_COMMANDS), those of [`correspond.tools.OPERATOR_TOOLS`](_autosummary/correspond.tools.html.md#correspond.tools.OPERATOR_TOOLS): `release` (sends
+a held write) and `rewrite-copies` (rewrites stored copies).
 
 * **Type:**
   Commands the CLI has that are no tools
@@ -5988,6 +5989,99 @@ only when it says `poll`.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
+# _autosummary/correspond.markup.html.md
+
+# correspond.markup
+
+HTML that a stranger wrote, read in one pass: its words ([`html_words()`](_autosummary/correspond.markup.html.md#correspond.markup.html_words)), or its words and tags in turn ([`html_pieces()`](_autosummary/correspond.markup.html.md#correspond.markup.html_pieces), [`tag_of()`](_autosummary/correspond.markup.html.md#correspond.markup.tag_of)).
+
+For the mail reader and the outbound rulebook, in place of `html.parser`, which on some
+Python versions raises on odd markup, or takes a time that grows with the square of its size.
+Nothing here raises, and the time grows with the size of the HTML alone.
+
+### Module Attributes
+
+| [`LONG_NUMBER_RE`](_autosummary/correspond.markup.html.md#correspond.markup.LONG_NUMBER_RE)   | A character number longer than `int()` reads (its limit is 640 digits or more).   |
+|-------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
+### Functions
+
+| [`html_pieces`](_autosummary/correspond.markup.html.md#correspond.markup.html_pieces)(html)   | `(words, markup)` from left to right: the words up to a tag, then that tag as it is written.   |
+|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`html_words`](_autosummary/correspond.markup.html.md#correspond.markup.html_words)(html)    | The words of an HTML body, a block element starting a line.                                    |
+| [`tag_of`](_autosummary/correspond.markup.html.md#correspond.markup.tag_of)(markup)      | The tag that a piece of markup is, or `None` for a declaration and for no markup.              |
+
+### Classes
+
+| [`Tag`](_autosummary/correspond.markup.html.md#correspond.markup.Tag)(name, closes, attributes)   | One tag: its name in lower case, whether it closes an element, and its attributes.   |
+|----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+
+### correspond.markup.LONG_NUMBER_RE *= re.compile('&#[0-9]{640,}+;?')*
+
+A character number longer than `int()` reads (its limit is 640 digits or more).
+
+### *class* correspond.markup.Tag(name, closes, attributes)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+One tag: its name in lower case, whether it closes an element, and its attributes.
+
+#### attributes *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+Alias for field number 2
+
+#### closes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Alias for field number 1
+
+#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Alias for field number 0
+
+### correspond.markup.html_pieces(html)
+
+`(words, markup)` from left to right: the words up to a tag, then that tag as it is written.
+
+The markup is `""` after the last words, and for what no reader sees: a comment, and a
+style or a script with its contents (a `<!--` in one, or in a value, starts no comment).
+A title has words alone: what looks like a tag or a comment in it is one of them.
+What is never closed hides nothing: its contents are words.
+
+```pycon
+>>> list(html_pieces("<p>1 &lt; 2<!-- <b> --></p>3"))
+[('', '<p>'), ('1 < 2', ''), ('', '</p>'), ('3', '')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### correspond.markup.html_words(html)
+
+The words of an HTML body, a block element starting a line.
+
+```pycon
+>>> html_words("<style>p {}</style><p title='a > b'>Hello, <b>A</b>da &amp; all</p><p>1 < 2")
+'Hello, Ada & all\n1 < 2'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### correspond.markup.tag_of(markup)
+
+The tag that a piece of markup is, or `None` for a declaration and for no markup. An attribute given twice keeps its first value, as in a browser.
+
+```pycon
+>>> tag_of('<A HREF="x?a=1&amp;b" title=it\'s hidden>')
+Tag(name='a', closes=False, attributes={'href': 'x?a=1&b', 'title': "it's", 'hidden': ''})
+>>> tag_of("</p>"), tag_of("<!doctype html>"), tag_of("")
+(Tag(name='p', closes=True, attributes={}), None, None)
+```
+
+* **Return type:**
+  [`Tag`](_autosummary/correspond.markup.html.md#correspond.markup.Tag) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
 # _autosummary/correspond.mcp.html.md
 
 # correspond.mcp
@@ -9145,29 +9239,30 @@ JSON records under the data root ([`default_stores()`](_autosummary/correspond.s
 
 ### Functions
 
-| [`default_name`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.default_name)(ref)                                 | A subscription name made from a reference.                                                                                                       |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`default_stores`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.default_stores)(\*[, data_dir])                    | Atomically written JSON records under the data root, one folder per store (see [`STORE_KINDS`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.STORE_KINDS)).    |
-| [`done`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.done)(rule[, keys, expected, stores])              | Settle work items (`keys`, or every pending item of `rule`): they leave the queue.                                                               |
-| [`find`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.find)(name_or_ref, \*[, stores])                   | The subscription with this name, else the one following this reference.                                                                          |
-| [`memory_stores`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.memory_stores)()                                   | Plain dicts: for tests and for a sync that keeps nothing.                                                                                        |
-| [`message_key`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.message_key)(conversation, message_id)             | The name of a message within a copy: its conversation and its id.                                                                                |
-| [`parse_every`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.parse_every)(text, \*[, what])                     | A pace such as `5m`, `6h`, `1d`: one number and a unit, a minute at least.                                                                       |
-| [`pending`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.pending)([rule, limit, stores])                    | The pending work items (of one rule, or all), oldest message first, each with its `key`.                                                         |
-| [`remove_rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.remove_rule)(name, \*[, stores])                   | Delete a processing rule (its pending work items stay).                                                                                          |
-| [`rule_history`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.rule_history)(name, \*[, stores])                  | The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.                                            |
-| [`rules`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.rules)(\*[, stores])                               | Every processing rule that can be read, by name.                                                                                                 |
-| [`search`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.search)([query, name, since, limit, stores, ...])  | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                                |
-| [`searchable_text`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.searchable_text)(record)                           | The text a search looks in: the message, its title or subject, its author's names.                                                               |
-| [`set_rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.set_rule)(name, instructions, \*[, context, ...])  | Add or replace a processing rule; a `match` that could never match is refused.                                                                   |
-| [`status`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.status)(\*[, stores])                              | Each subscription with its sync state: messages copied, last sync, newest message, last error, its pace and when it is next due.                 |
-| [`subscribe`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.subscribe)(ref, \*[, name, context, since, ...])   | Follow `ref` (stored in its canonical form) under `name`, asked `every` so often by `sync(due=True)`.                                            |
-| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.subscriptions)(\*[, stores])                       | Every subscription that can be read, by name.                                                                                                    |
-| [`sync`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.sync)([names, due, process, limit, stores, ...])   | Bring the local copy of every subscription (or those named) up to date; idempotent.                                                              |
-| [`thread`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.thread)(name, message_id, \*[, conversation, ...]) | A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.                           |
-| [`unsubscribe`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.unsubscribe)(name_or_ref, \*[, keep_copy, stores]) | Stop following a subscription; its local copy stays unless `keep_copy` is false.                                                                 |
-| [`watch`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.watch)(ref, \*[, name, instructions, match, ...])  | Listen to `ref` and, for each new message that <br/><br/>```<br/>``<br/>```<br/><br/>match\`\`es, run a command, send a notice or emit an event. |
-| [`window`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.window)(name, around, \*[, minutes, ...])          | The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).                   |
+| [`default_name`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.default_name)(ref)                                 | A subscription name made from a reference.                                                                                                                                  |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`default_stores`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.default_stores)(\*[, data_dir])                    | Atomically written JSON records under the data root, one folder per store (see [`STORE_KINDS`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.STORE_KINDS)).                               |
+| [`done`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.done)(rule[, keys, expected, stores])              | Settle work items (`keys`, or every pending item of `rule`): they leave the queue.                                                                                          |
+| [`find`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.find)(name_or_ref, \*[, stores])                   | The subscription with this name, else the one following this reference.                                                                                                     |
+| [`memory_stores`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.memory_stores)()                                   | Plain dicts: for tests and for a sync that keeps nothing.                                                                                                                   |
+| [`message_key`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.message_key)(conversation, message_id)             | The name of a message within a copy: its conversation and its id.                                                                                                           |
+| [`parse_every`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.parse_every)(text, \*[, what])                     | A pace such as `5m`, `6h`, `1d`: one number and a unit, a minute at least.                                                                                                  |
+| [`pending`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.pending)([rule, limit, stores])                    | The pending work items (of one rule, or all), oldest message first, each with its `key`.                                                                                    |
+| [`remove_rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.remove_rule)(name, \*[, stores])                   | Delete a processing rule (its pending work items stay).                                                                                                                     |
+| [`rewrite_copies`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.rewrite_copies)(\*[, write, stores, deidentify])   | De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message's HTML form (`native.html`) and a Drive file's path. |
+| [`rule_history`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.rule_history)(name, \*[, stores])                  | The latest runs of a rule, oldest first: when, how many messages, whether it worked and what it said.                                                                       |
+| [`rules`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.rules)(\*[, stores])                               | Every processing rule that can be read, by name.                                                                                                                            |
+| [`search`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.search)([query, name, since, limit, stores, ...])  | Messages of the local copies whose text, title or author has every word of `query`; newest first.                                                                           |
+| [`searchable_text`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.searchable_text)(record)                           | The text a search looks in: the message, its title or subject, its author's names.                                                                                          |
+| [`set_rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.set_rule)(name, instructions, \*[, context, ...])  | Add or replace a processing rule; a `match` that could never match is refused.                                                                                              |
+| [`status`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.status)(\*[, stores])                              | Each subscription with its sync state: messages copied, last sync, newest message, last error, its pace and when it is next due.                                            |
+| [`subscribe`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.subscribe)(ref, \*[, name, context, since, ...])   | Follow `ref` (stored in its canonical form) under `name`, asked `every` so often by `sync(due=True)`.                                                                       |
+| [`subscriptions`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.subscriptions)(\*[, stores])                       | Every subscription that can be read, by name.                                                                                                                               |
+| [`sync`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.sync)([names, due, process, limit, stores, ...])   | Bring the local copy of every subscription (or those named) up to date; idempotent.                                                                                         |
+| [`thread`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.thread)(name, message_id, \*[, conversation, ...]) | A message and the rest of its thread, from the local copy of subscription `name` (nothing is contacted); oldest first.                                                      |
+| [`unsubscribe`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.unsubscribe)(name_or_ref, \*[, keep_copy, stores]) | Stop following a subscription; its local copy stays unless `keep_copy` is false.                                                                                            |
+| [`watch`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.watch)(ref, \*[, name, instructions, match, ...])  | Listen to `ref` and, for each new message that <br/><br/>```<br/>``<br/>```<br/><br/>match\`\`es, run a command, send a notice or emit an event.                            |
+| [`window`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.window)(name, around, \*[, minutes, ...])          | The copied messages of subscription `name` sent within `minutes` either side of `around`; oldest first (nothing is contacted).                                              |
 
 ### Classes
 
@@ -9451,6 +9546,25 @@ Delete a processing rule (its pending work items stay).
 
 * **Return type:**
   [`Rule`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.Rule)
+
+### correspond.subscriptions.rewrite_copies(`*`, write=False, stores=None, deidentify='configured')
+
+De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message’s HTML form (`native.html`) and a Drive file’s path.
+
+The result is what [`sync()`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.sync) stores today, without waiting for the message to change:
+the HTML form is left out (its words, de-identified, are the text where that is blank),
+the path is the text, and its parts are de-identified. A body that is HTML, which versions
+up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a
+name that a tag cuts cannot be told from the surrogates beside it. `html_bodies` counts
+those. Without `write` it only counts, and calls no de-identifier.
+`{"written", "copies", "work_items", "fields", "html_bodies", "unreadable"}`: how many
+records, how many hold each field, and the keys that could not be read.
+Records are written a batch at a time, each whole, so a run cut short is run again. One
+that was settled, removed or written again since it was read is left alone. The caller
+serialises it with [`sync()`](_autosummary/correspond.subscriptions.html.md#correspond.subscriptions.sync).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### correspond.subscriptions.rule_history(name, `*`, stores=None)
 
@@ -9773,7 +9887,7 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 | [`set_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                                                                  |
 | [`delete_webhook`](_autosummary/correspond.tools.html.md#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                                                                               |
 
-### correspond.tools.OPERATOR_TOOLS *= [<function release>]*
+### correspond.tools.OPERATOR_TOOLS *= [<function release>, <function rewrite_copies>]*
 
 the command line has them, no tool list (and so no MCP server) does.
 
@@ -10124,18 +10238,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 14:04 UTC** from commit 80e46fa on branch main, for **correspond 0.0.128** (from pyproject.toml).
+This documentation was built on **2026-12-28 14:12 UTC** from commit 1fcbab4 on branch main, for **correspond 0.0.129** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.128) is behind the latest release on PyPI (0.0.129): `pip install correspond` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 80e46faede18d09a08ba74306a31342967463221 |
+| Commit              | 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10146,9 +10258,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 52310608401                                                                   |
+| Run          | 52311861063                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 80e46faede18d09a08ba74306a31342967463221 (in the history of the built commit) |
+| Event commit | 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4 (in the history of the built commit) |
 
 ## Tools
 
@@ -10173,13 +10285,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.129, newer than the documented version (0.0.128).
+Latest release: 0.0.129, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 80e46faede18d09a08ba74306a31342967463221
+git checkout 1fcbab4c5a22f671e879e1d6d3ab144b538c24a4
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

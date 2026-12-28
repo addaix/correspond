@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=4a212eee"></script>
+    <script src="../../_static/documentation_options.js?v=ee59aaf7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.128" />
+  <meta name="docsearch:version" content="0.0.129" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -798,6 +798,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">fnmatch</span><span class="w"> </span><span class="kn">import</span> <span class="n">fnmatchcase</span>
@@ -835,6 +836,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"parse_every"</span><span class="p">,</span>
     <span class="s2">"pending"</span><span class="p">,</span>
     <span class="s2">"remove_rule"</span><span class="p">,</span>
+    <span class="s2">"rewrite_copies"</span><span class="p">,</span>
     <span class="s2">"rule_history"</span><span class="p">,</span>
     <span class="s2">"rules"</span><span class="p">,</span>
     <span class="s2">"search"</span><span class="p">,</span>
@@ -1907,13 +1909,28 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    everything outside the tags counts: no message stops a sync."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">unescape</span>
 
-    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.channels.mail</span><span class="w"> </span><span class="kn">import</span> <span class="n">_LONG_NUMBER_RE</span><span class="p">,</span> <span class="n">_html_text</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.markup</span><span class="w"> </span><span class="kn">import</span> <span class="n">LONG_NUMBER_RE</span><span class="p">,</span> <span class="n">html_words</span>
 
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_html_text</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">html_words</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-        <span class="n">html</span> <span class="o">=</span> <span class="n">_LONG_NUMBER_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">html</span><span class="p">)</span>
+        <span class="n">html</span> <span class="o">=</span> <span class="n">LONG_NUMBER_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">html</span><span class="p">)</span>
         <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unescape</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;[^&lt;&gt;]*&gt;"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">html</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_replace_texts</span><span class="p">(</span>
+    <span class="n">slots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""De-identify the texts at ``slots`` (``(holder, key)``), in one batch and in place."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">slots</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="n">deidentify</span><span class="p">([</span><span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">holder</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">slots</span><span class="p">],</span> <span class="n">learn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">slots</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the de-identifier returned </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nb">isinstance</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span><span class="w"> </span><span class="nb">list</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> texts for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">slots</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">holder</span><span class="p">,</span> <span class="n">key</span><span class="p">),</span> <span class="n">text</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">slots</span><span class="p">,</span> <span class="n">texts</span><span class="p">):</span>
+        <span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">text</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_deidentified</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1931,15 +1948,7 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span> <span class="nb">str</span><span class="p">):</span>
             <span class="n">record</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">body</span><span class="o">=</span><span class="n">_words_of</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"body"</span><span class="p">]),</span> <span class="n">body_format</span><span class="o">=</span><span class="s2">"plain"</span><span class="p">)</span>
-    <span class="n">slots</span> <span class="o">=</span> <span class="p">[</span><span class="n">slot</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">_text_slots</span><span class="p">(</span><span class="n">record</span><span class="p">)]</span>
-    <span class="k">if</span> <span class="n">slots</span><span class="p">:</span>
-        <span class="n">texts</span> <span class="o">=</span> <span class="n">deidentify</span><span class="p">([</span><span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">holder</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">slots</span><span class="p">],</span> <span class="n">learn</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">slots</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"the de-identifier returned </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nb">isinstance</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span><span class="w"> </span><span class="nb">list</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="n">texts</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> texts for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">slots</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="k">for</span> <span class="p">(</span><span class="n">holder</span><span class="p">,</span> <span class="n">key</span><span class="p">),</span> <span class="n">text</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">slots</span><span class="p">,</span> <span class="n">texts</span><span class="p">):</span>
-            <span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">text</span>
+    <span class="n">_replace_texts</span><span class="p">([</span><span class="n">slot</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">_text_slots</span><span class="p">(</span><span class="n">r</span><span class="p">)],</span> <span class="n">deidentify</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">native</span> <span class="ow">in</span> <span class="n">second_forms</span><span class="p">:</span>
         <span class="k">del</span> <span class="n">native</span><span class="p">[</span><span class="s2">"html"</span><span class="p">]</span>
 
@@ -1998,6 +2007,126 @@ window.runMermaid = runMermaid;</script>
             <span class="n">message</span><span class="p">[</span><span class="n">DEIDENTIFIED_BY</span><span class="p">]</span> <span class="o">=</span> <span class="n">tag</span>
             <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>  <span class="c1"># each record carries its tag: a pass cut short resumes</span>
     <span class="n">state</span><span class="p">[</span><span class="s2">"deidentified_by"</span><span class="p">]</span> <span class="o">=</span> <span class="n">tag</span>
+
+
+<span class="c1">#: How many records :func:`rewrite_copies` holds and writes at a time: stopped, it goes on from there.</span>
+<span class="n">REWRITE_BATCH</span> <span class="o">=</span> <span class="mi">200</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_kept_by_older</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``native`` fields a de-identified message still has as they came, which an earlier version kept: ``html``, and the ``path`` of a Drive file, whose text is that path de-identified.</span>
+
+<span class="sd">    A path that reads as the text holds nothing the text does not, so it is left; and a</span>
+<span class="sd">    message no de-identifier wrote is :func:`sync`'s to rewrite.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">DEIDENTIFIED_BY</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">native</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"native"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">native</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">path</span><span class="p">,</span> <span class="n">parts</span> <span class="o">=</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">),</span> <span class="n">native</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path_parts"</span><span class="p">)</span>
+    <span class="n">in_clear</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"google_native"</span> <span class="ow">in</span> <span class="n">native</span>  <span class="c1"># Drive's, by whatever name its account has</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">path</span> <span class="o">!=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">path</span> <span class="o">==</span> <span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">parts</span><span class="p">))</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="s2">"html"</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="s2">"html"</span> <span class="ow">in</span> <span class="n">native</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="o">*</span> <span class="n">in_clear</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_rewrite_older</span><span class="p">(</span>
+    <span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]],</span> <span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""De-identify in place the fields :func:`_kept_by_older` names, and nothing else: a second pass over surrogates would garble them."""</span>
+    <span class="n">slots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">message</span><span class="p">,</span> <span class="n">fields</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">:</span>
+        <span class="n">native</span> <span class="o">=</span> <span class="n">message</span><span class="p">[</span><span class="s2">"native"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s2">"html"</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
+            <span class="n">html</span> <span class="o">=</span> <span class="n">native</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_blank</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)):</span>
+                <span class="n">message</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_words_of</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+                <span class="n">slots</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">message</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="s2">"path"</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
+            <span class="n">native</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="o">=</span> <span class="n">message</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span>
+            <span class="n">parts</span> <span class="o">=</span> <span class="n">native</span><span class="p">[</span><span class="s2">"path_parts"</span><span class="p">]</span>
+            <span class="n">slots</span> <span class="o">+=</span> <span class="p">[(</span><span class="n">parts</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="nb">str</span><span class="p">)]</span>
+    <span class="n">_replace_texts</span><span class="p">([(</span><span class="n">holder</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">holder</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">slots</span> <span class="k">if</span> <span class="n">holder</span><span class="p">[</span><span class="n">key</span><span class="p">]],</span> <span class="n">deidentify</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="rewrite_copies">
+<a class="viewcode-back" href="../../_autosummary/correspond.subscriptions.html#correspond.subscriptions.rewrite_copies">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rewrite_copies</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">write</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">stores</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">deidentify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">CONFIGURED</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""De-identify what versions up to 0.0.123 left as it came in the copies and the work items they de-identified: a message's HTML form (``native.html``) and a Drive file's path.</span>
+
+<span class="sd">    The result is what :func:`sync` stores today, without waiting for the message to change:</span>
+<span class="sd">    the HTML form is left out (its words, de-identified, are the text where that is blank),</span>
+<span class="sd">    the path is the text, and its parts are de-identified. A body that is HTML, which versions</span>
+<span class="sd">    up to 0.0.126 de-identified with its markup, stays as it is until its message changes: a</span>
+<span class="sd">    name that a tag cuts cannot be told from the surrogates beside it. ``html_bodies`` counts</span>
+<span class="sd">    those. Without ``write`` it only counts, and calls no de-identifier.</span>
+<span class="sd">    ``{"written", "copies", "work_items", "fields", "html_bodies", "unreadable"}``: how many</span>
+<span class="sd">    records, how many hold each field, and the keys that could not be read.</span>
+<span class="sd">    Records are written a batch at a time, each whole, so a run cut short is run again. One</span>
+<span class="sd">    that was settled, removed or written again since it was read is left alone. The caller</span>
+<span class="sd">    serialises it with :func:`sync`.</span>
+<span class="sd">    """</span>
+    <span class="n">stores</span> <span class="o">=</span> <span class="n">_stores</span><span class="p">(</span><span class="n">stores</span><span class="p">)</span>
+    <span class="n">deidentify</span> <span class="o">=</span> <span class="n">_deidentifier</span><span class="p">(</span><span class="n">deidentify</span><span class="p">)</span> <span class="k">if</span> <span class="n">write</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">write</span> <span class="ow">and</span> <span class="n">deidentify</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"no de-identifier is configured (</span><span class="si">{</span><span class="n">DEIDENTIFY_KEY</span><span class="si">}</span><span class="s2"> in the config file): nothing was rewritten"</span>
+        <span class="p">)</span>
+    <span class="n">counts</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span> <span class="n">html_bodies</span><span class="p">,</span> <span class="n">unreadable</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">(),</span> <span class="n">Counter</span><span class="p">(),</span> <span class="mi">0</span><span class="p">,</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">inner</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"copies"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="p">(</span><span class="s2">"queue"</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">)):</span>
+        <span class="n">store</span><span class="p">,</span> <span class="n">keys</span> <span class="o">=</span> <span class="n">stores</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="nb">list</span><span class="p">(</span><span class="n">stores</span><span class="p">[</span><span class="n">name</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">),</span> <span class="n">REWRITE_BATCH</span><span class="p">):</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">REWRITE_BATCH</span><span class="p">]:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">as_read</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+                    <span class="n">record</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">as_read</span><span class="p">)</span>
+                    <span class="n">message</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="n">inner</span><span class="p">]</span> <span class="k">if</span> <span class="n">inner</span> <span class="k">else</span> <span class="n">record</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+                    <span class="n">unreadable</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                    <span class="k">continue</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">DEIDENTIFIED_BY</span><span class="p">):</span>
+                    <span class="n">html_bodies</span> <span class="o">+=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body_format"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"html"</span>
+                <span class="k">if</span> <span class="n">kept</span> <span class="o">:=</span> <span class="n">_kept_by_older</span><span class="p">(</span><span class="n">message</span><span class="p">):</span>
+                    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">message</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">as_read</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">write</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">_rewrite_older</span><span class="p">([(</span><span class="n">m</span><span class="p">,</span> <span class="n">kept</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">found</span><span class="p">],</span> <span class="n">deidentify</span><span class="p">)</span>
+                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                    <span class="n">done</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"copies"</span><span class="p">]</span> <span class="o">+</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"queue"</span><span class="p">]</span>
+                    <span class="k">raise</span> <span class="n">CorrespondError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"the de-identifier failed (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">); </span><span class="si">{</span><span class="n">done</span><span class="si">}</span><span class="s2"> records are rewritten, and another run does the rest"</span>
+                    <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">kept</span><span class="p">,</span> <span class="n">as_read</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">write</span><span class="p">:</span>
+                    <span class="c1"># ``done`` and ``unsubscribe`` wait for no lock: never bring back what they removed</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">!=</span> <span class="n">as_read</span><span class="p">:</span>
+                            <span class="k">continue</span>
+                    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                        <span class="k">continue</span>
+                    <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+                <span class="n">counts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">fields</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"written"</span><span class="p">:</span> <span class="n">write</span><span class="p">,</span>
+        <span class="s2">"copies"</span><span class="p">:</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"copies"</span><span class="p">],</span>
+        <span class="s2">"work_items"</span><span class="p">:</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"queue"</span><span class="p">],</span>
+        <span class="s2">"fields"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
+        <span class="s2">"html_bodies"</span><span class="p">:</span> <span class="n">html_bodies</span><span class="p">,</span>
+        <span class="s2">"unreadable"</span><span class="p">:</span> <span class="n">unreadable</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>

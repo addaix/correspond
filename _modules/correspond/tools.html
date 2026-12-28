@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=4a212eee"></script>
+    <script src="../../_static/documentation_options.js?v=ee59aaf7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.128" />
+  <meta name="docsearch:version" content="0.0.129" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3012,8 +3012,28 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="nd">@_as_result</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">rewrite_copies</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">write</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">data_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""De-identify what an earlier version (up to 0.0.123) left as it came in the local copies and the work items it had de-identified: a message's HTML form and a Drive file's path. A one-off, for a config file with a `deidentify`. Says what it would rewrite; `--write` rewrites it, which cannot be undone (the message is still where it was read from). It reads and changes only what is under the data root, waits for a sync that is running, and may be run again: what is done is not done twice."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.stores</span><span class="w"> </span><span class="kn">import</span> <span class="n">arrival_stamps</span>
+
+    <span class="k">with</span> <span class="n">arrival_stamps</span><span class="p">(</span><span class="s2">"subscriptions"</span><span class="p">,</span> <span class="n">data_dir</span><span class="o">=</span><span class="n">data_dir</span><span class="p">)</span><span class="o">.</span><span class="n">hold</span><span class="p">():</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_subs</span><span class="p">()</span><span class="o">.</span><span class="n">rewrite_copies</span><span class="p">(</span><span class="n">write</span><span class="o">=</span><span class="n">write</span><span class="p">,</span> <span class="n">stores</span><span class="o">=</span><span class="n">_local</span><span class="p">(</span><span class="n">data_dir</span><span class="p">))</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"copies"</span><span class="p">]</span> <span class="o">+</span> <span class="n">found</span><span class="p">[</span><span class="s2">"work_items"</span><span class="p">]</span>
+    <span class="n">summary</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'rewrote'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">write</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'would rewrite'</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'copies'</span><span class="p">]</span><span class="si">}</span><span class="s2"> copies and </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'work_items'</span><span class="p">]</span><span class="si">}</span><span class="s2"> work items"</span>
+        <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">found</span><span class="p">[</span><span class="s2">"fields"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+        <span class="o">+</span> <span class="p">(</span><span class="s2">""</span> <span class="k">if</span> <span class="n">write</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">total</span> <span class="k">else</span> <span class="s2">"; `--write` rewrites them"</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"html_bodies"</span><span class="p">]:</span>
+        <span class="n">summary</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="s1">'html_bodies'</span><span class="p">]</span><span class="si">}</span><span class="s2"> with an HTML body, de-identified with its markup, stay as they are until their message changes"</span>
+    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"unreadable"</span><span class="p">]:</span>
+        <span class="n">summary</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"; not read: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="s1">'unreadable'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">found</span><span class="p">,</span> <span class="s2">"summary"</span><span class="p">:</span> <span class="n">summary</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">summary</span><span class="p">}</span>
+
+
 <span class="c1">#: Commands only the operator runs: the command line has them, no tool list (and so no MCP server) does.</span>
-<span class="n">OPERATOR_TOOLS</span> <span class="o">=</span> <span class="p">[</span><span class="n">release</span><span class="p">]</span>
+<span class="n">OPERATOR_TOOLS</span> <span class="o">=</span> <span class="p">[</span><span class="n">release</span><span class="p">,</span> <span class="n">rewrite_copies</span><span class="p">]</span>
 
 <span class="c1">#: Every tool, in the order surfaces list them.</span>
 <span class="n">TOOLS</span> <span class="o">=</span> <span class="p">[</span>

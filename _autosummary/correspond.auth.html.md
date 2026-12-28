@@ -34,11 +34,11 @@ they open a browser or prompt.
 * **Type:**
   The commands [`auth_main()`](#correspond.auth.auth_main) runs
 
-### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth', 'release'})*
+### correspond.auth.OPERATOR_COMMANDS *= frozenset({'auth', 'release', 'rewrite-copies'})*
 
 no agent surface offers them. Besides
-[`AUTH_COMMANDS`](#correspond.auth.AUTH_COMMANDS), `release` ([`correspond.tools.OPERATOR_TOOLS`](correspond.tools.html.md#correspond.tools.OPERATOR_TOOLS)) sends a held
-write the operator approved.
+[`AUTH_COMMANDS`](#correspond.auth.AUTH_COMMANDS), those of [`correspond.tools.OPERATOR_TOOLS`](correspond.tools.html.md#correspond.tools.OPERATOR_TOOLS): `release` (sends
+a held write) and `rewrite-copies` (rewrites stored copies).
 
 * **Type:**
   Commands the CLI has that are no tools

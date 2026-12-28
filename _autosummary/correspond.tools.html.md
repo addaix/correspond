@@ -62,7 +62,7 @@ operation the channel lacks, a platform error) comes back as `ok: false` with an
 | [`set_webhook`](#correspond.tools.set_webhook)(channel, url, \*[, dry_run, ...])      | Have a channel's platform POST every update to `url` (HTTPS) instead of being polled (Telegram: with the configured webhook_secret, one connection at a time).                                                                                                  |
 | [`delete_webhook`](#correspond.tools.delete_webhook)(channel, \*[, ...])                 | Stop a channel's webhook delivery, so it can be polled again (listen then needs delivery = poll).                                                                                                                                                               |
 
-### correspond.tools.OPERATOR_TOOLS *= [<function release>]*
+### correspond.tools.OPERATOR_TOOLS *= [<function release>, <function rewrite_copies>]*
 
 the command line has them, no tool list (and so no MCP server) does.
 

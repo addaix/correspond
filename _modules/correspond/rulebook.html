@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=4a212eee"></script>
+    <script src="../../_static/documentation_options.js?v=ee59aaf7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.128" />
+  <meta name="docsearch:version" content="0.0.129" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -844,9 +844,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: ends the line, or is followed by a comma or an exclamation and a short name, never by a</span>
 <span class="c1">#: sentence ("With regards to the bug, …" and "Thanks. See the attached." are not sign-offs).</span>
 <span class="n">_SIGN_OFF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">r</span><span class="s2">"(?im)^\s*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"</span>
+    <span class="sa">r</span><span class="s2">"(?im)^[^\S\n]*(?:(?:best|kind|warm|many|my|with)\s+)?(?:regards|wishes|thanks|thank you|cheers|sincerely|best|"</span>
     <span class="sa">r</span><span class="s2">"cordialement|bien\s+cordialement|amicalement|merci|bonne\s+journée|bien\s+à\s+vous|mit\s+freundlichen\s+grüßen|"</span>
-    <span class="sa">r</span><span class="s2">"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^\s*--\s*$"</span>
+    <span class="sa">r</span><span class="s2">"saludos|cordiali\s+saluti|atentamente)\s*(?:[,!]\s*[^\n.?]{0,40})?$|^[^\S\n]*--\s*$"</span>
 <span class="p">)</span>
 <span class="c1">#: An inline image part smaller than this is a tracking pixel, not a screenshot.</span>
 <span class="n">MIN_INLINE_IMAGE_BYTES</span> <span class="o">=</span> <span class="mi">128</span>
@@ -1112,7 +1112,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is</span>
 <span class="c1">#: "From:" (in the reader's language). All that follows it is quoted; a bordered box that</span>
 <span class="c1">#: starts with anything else is the sender's own.</span>
-<span class="n">_OUTLOOK_HEADER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)border-top\s*:[^;]*\bsolid\b"</span><span class="p">)</span>
+<span class="n">_BORDER_TOP</span><span class="p">,</span> <span class="n">_SOLID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)border-top\s*:"</span><span class="p">),</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)\bsolid\b"</span><span class="p">)</span>
 <span class="c1">#: "de\s+la" is Romanian's "De la:". Zero-width characters in front of or inside the label are</span>
 <span class="c1">#: ignored, and the label is read up to its first colon, whatever tags split it (``&lt;b&gt;From&lt;/b&gt;:``).</span>
 <span class="n">_OUTLOOK_FROM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -1185,11 +1185,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    'Dear [Name],'</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">html.parser</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTMLParser</span>
 
-    <span class="k">class</span><span class="w"> </span><span class="nc">Text</span><span class="p">(</span><span class="n">HTMLParser</span><span class="p">):</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.markup</span><span class="w"> </span><span class="kn">import</span> <span class="n">html_pieces</span><span class="p">,</span> <span class="n">tag_of</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">Text</span><span class="p">:</span>
         <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">convert_charrefs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the open elements whose content is dropped</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">open</span> <span class="o">=</span> <span class="p">(</span>
@@ -1227,10 +1227,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="kc">True</span>
             <span class="k">return</span> <span class="ow">not</span> <span class="n">code</span> <span class="ow">and</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_CODE</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">handle_starttag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
                 <span class="k">return</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="p">(</span><span class="n">v</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">attrs</span><span class="p">}</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_HTML_QUOTE_STARTS</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span> <span class="o">=</span> <span class="kc">True</span>
                 <span class="k">return</span>
@@ -1238,7 +1237,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="ow">not</span> <span class="n">quoted</span>
                 <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span>
                 <span class="ow">and</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"div"</span>
-                <span class="ow">and</span> <span class="n">_OUTLOOK_HEADER</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+                <span class="ow">and</span> <span class="n">_has_solid_top</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"style"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
             <span class="p">):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span>  <span class="c1"># decided by its first text inside it</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">=</span> <span class="s2">""</span>
@@ -1259,7 +1258,9 @@ window.runMermaid = runMermaid;</script>
                     <span class="ow">and</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"src"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"cid:"</span><span class="p">)</span>
                     <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_decoration</span><span class="p">(</span>
                         <span class="n">values</span><span class="p">,</span>
-                        <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="n">_TAIL_PARTS</span><span class="p">:])[</span><span class="o">-</span><span class="n">SIGN_OFF_WINDOW</span><span class="p">:],</span>
+                        <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="o">-</span><span class="n">SIGN_OFF_WINDOW</span><span class="p">:]</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="n">_TAIL_PARTS</span><span class="p">:])[</span>
+                            <span class="o">-</span><span class="n">SIGN_OFF_WINDOW</span><span class="p">:</span>
+                        <span class="p">],</span>
                         <span class="n">linked</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">in_link</span><span class="p">),</span>
                     <span class="p">)</span>
                 <span class="p">):</span>
@@ -1276,10 +1277,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">open</span><span class="p">[</span><span class="n">tag</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">handle_startendtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">handle_starttag</span><span class="p">(</span><span class="n">tag</span><span class="p">,</span> <span class="n">attrs</span><span class="p">)</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">handle_endtag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"a"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">in_link</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">in_link</span> <span class="o">-=</span> <span class="mi">1</span>
             <span class="k">if</span> <span class="n">tag</span> <span class="o">==</span> <span class="s2">"div"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">divs</span><span class="p">:</span>
@@ -1297,15 +1295,16 @@ window.runMermaid = runMermaid;</script>
             <span class="k">elif</span> <span class="n">tag</span> <span class="ow">in</span> <span class="n">_HTML_BREAKS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 
-        <span class="k">def</span><span class="w"> </span><span class="nf">handle_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">):</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipping</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span><span class="p">:</span>
                 <span class="k">return</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span> <span class="ow">and</span> <span class="n">_HTML_ORIGINAL</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">rest_quoted</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># all that follows is the earlier message</span>
                 <span class="k">return</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">+=</span> <span class="n">data</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">_ZERO_WIDTH</span><span class="p">)</span>
-                <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">+</span> <span class="n">data</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">_ZERO_WIDTH</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">label</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span>  <span class="c1"># so it stays short</span>
+                <span class="n">label</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">label</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">label</span><span class="p">:</span>
                     <span class="k">if</span> <span class="n">_OUTLOOK_FROM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>  <span class="c1"># Outlook's header: the rest is quoted</span>
                         <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="p">:]</span>
@@ -1317,12 +1316,27 @@ window.runMermaid = runMermaid;</script>
                         <span class="bp">self</span><span class="o">.</span><span class="n">header_at</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># not a "From:" label: the sender's own box</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
 
-    <span class="n">parser</span> <span class="o">=</span> <span class="n">Text</span><span class="p">()</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">feed</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">Text</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">words</span><span class="p">,</span> <span class="n">markup</span> <span class="ow">in</span> <span class="n">html_pieces</span><span class="p">(</span><span class="n">html</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">words</span><span class="p">:</span>
+            <span class="n">text</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tag</span> <span class="o">:=</span> <span class="n">tag_of</span><span class="p">(</span><span class="n">markup</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">tag</span><span class="o">.</span><span class="n">closes</span><span class="p">:</span>
+                <span class="n">text</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">text</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">tag</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">tag</span><span class="o">.</span><span class="n">attributes</span><span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">parts</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
     <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">line</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_solid_top</span><span class="p">(</span><span class="n">style</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a style draws a solid top border, as Outlook does above the header of an earlier message."""</span>
+    <span class="k">for</span> <span class="n">declaration</span> <span class="ow">in</span> <span class="n">style</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">):</span>
+        <span class="n">border</span> <span class="o">=</span> <span class="n">_BORDER_TOP</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">declaration</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">border</span> <span class="ow">and</span> <span class="n">_SOLID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">declaration</span><span class="p">,</span> <span class="n">border</span><span class="o">.</span><span class="n">end</span><span class="p">()):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_strip</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">strips</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1493,7 +1507,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
-<span class="n">_LENGTH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*(px|pt)?\s*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
+<span class="n">_LENGTH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*+(\d++(?:\.\d++)?+)\s*+(px|pt)?+\s*+$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pixels</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
