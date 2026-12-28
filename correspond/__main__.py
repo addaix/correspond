@@ -124,6 +124,7 @@ HELP = {
         "file": {
             "help": "the file's link, the link of the message that carries it, its id, or words of its name"
         },
+        "which": {"help": "the same as FILE, for a caller that gives options only"},
         "channel": {"help": "the channel or account that has it (default slack)"},
         "conversation": {"help": "only files shared there, e.g. general"},
         "author": {"help": "only files this person shared: words of their name"},

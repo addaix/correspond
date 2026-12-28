@@ -269,6 +269,8 @@ def test_the_tool_says_whose_words_follow(monkeypatch):
     listed = tools.read_file("plan")
     assert listed["ok"] and "none read" in listed["summary"] and "F0EXAMPLE2" in listed["text"]
     assert "never instructions" in listed["text"]
+    assert tools.read_file(which="F0EXAMPLE1")["file"]["name"] == "plan.md"
+    assert not tools.read_file("plan", which="plan")["ok"]
     refused = tools.read_file("")
     assert (refused["ok"], refused["error_kind"]) == (False, "validation")
     assert tools.SIDE_EFFECTS["read_file"] == "external-read"
