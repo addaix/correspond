@@ -1418,6 +1418,13 @@ def test_a_rewrite_brings_back_nothing_that_was_settled_or_removed_meanwhile(sto
     assert stores["queue"]["all/demo/again"]["queued_at"] == new
 
 
+def test_an_empty_part_of_a_path_is_not_given_to_the_deidentifier(stores):
+    native = {**DRIVE, "path": "HR//Ada.pdf", "path_parts": ["HR", "", "Ada.pdf"]}
+    _older(stores, native, "HR//Ada.pdf")
+    subs.rewrite_copies(write=True, stores=stores, deidentify=(deid := FakeDeidentifier()))
+    assert deid.batches == [(["HR", "Ada.pdf"], True)] * 2
+
+
 def test_an_html_body_an_older_version_deidentified_is_counted_and_left(stores):
     _older(stores, {}, "Hi Ada")
     (key,) = stores["copies"]

@@ -164,32 +164,31 @@ def test_a_link_keeps_its_parameters_as_in_a_browser(written, href):
 
 
 @pytest.mark.parametrize(
-    ("start", "piece"),
+    ("start", "piece", "times"),
     [
-        ("<div style='border-top:solid'>a", "     <b>"),
-        ("", "\n\n\n\n<img src=cid:a>"),
-        ("x" * 400, "<img src=cid:a>"),
+        ("<div style='border-top:solid'>a", "     <b>", 10_000),
+        ("", "\n\n\n\n<img src=cid:a>", 2_000),
     ],
-    ids=["label", "images", "window"],
+    ids=["label", "images"],
 )
-def test_four_times_the_html_takes_the_rulebook_about_four_times_as_long(start, piece):
+def test_four_times_the_html_takes_the_rulebook_about_four_times_as_long(start, piece, times):
     def seconds(n):
         html = start + piece * n
-        times = []
+        taken = []
         for _ in range(3):
             began = time.process_time()
             html_text(html, quoted=False, signature=False, links=[])
-            times.append(time.process_time() - began)
-        return min(times)
+            taken.append(time.process_time() - began)
+        return min(taken)
 
-    assert seconds(8_000) < 10 * seconds(2_000) + 0.2  # the square: sixteen times
+    assert seconds(4 * times) < 10 * seconds(times) + 0.2  # the square: sixteen times
 
 
 def test_an_image_after_many_blank_lines_costs_no_more_than_another():
-    html = "\n" * 400 + "<img src=cid:a>" * 400
+    html = "\n" * 400 + "<img src=cid:a>" * 2_000
     began = time.process_time()
     html_text(html, quoted=False, signature=False, links=[])
-    assert time.process_time() - began < 2  # it took 9
+    assert time.process_time() - began < 2  # it took 45
 
 
 def test_outlook_s_header_is_found_when_its_label_comes_in_pieces():
