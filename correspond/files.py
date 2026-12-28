@@ -330,7 +330,12 @@ def convert_apart(
     env = {k: os.environ[k] for k in _CHILD_ENV if k in os.environ}
     env["PYTHONPATH"] = os.pathsep.join(p or os.getcwd() for p in sys.path)
     command = [sys.executable, "-P", "-m", "correspond.files", extension]
-    command += [str(max_chars), str(int(seconds) + 5), str(memory_bytes)]
+    command += [
+        str(max_chars),
+        str(int(seconds) + 5),
+        str(memory_bytes),
+        str(os.getpid()),
+    ]
     with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as answer:
         given.write(data)
         given.seek(0)
@@ -441,11 +446,12 @@ def read_file(
     }
 
 
-def _limit_this_process(seconds: int, memory_bytes: int) -> None:
+def _limit_this_process(seconds: int, memory_bytes: int, parent: int) -> None:
     """Limits this process keeps by itself, for when the one that watches it is killed.
 
     The clock ends it on macOS and Linux; Linux also bounds its memory (address space,
-    which runs well above what it holds, hence the margin).
+    which runs well above what it holds, hence the margin). ``parent`` is told, not looked up:
+    it may be gone before this process has started.
     """
     if hasattr(signal, "alarm"):
         signal.alarm(seconds)
@@ -455,7 +461,7 @@ def _limit_this_process(seconds: int, memory_bytes: int) -> None:
         most = 4 * memory_bytes
         resource.setrlimit(resource.RLIMIT_AS, (most, most))
 
-    def leave_with_the_parent(parent: int = os.getppid()) -> None:
+    def leave_with_the_parent() -> None:
         while os.getppid() == parent:
             time.sleep(0.25)
         os._exit(1)
@@ -465,10 +471,10 @@ def _limit_this_process(seconds: int, memory_bytes: int) -> None:
 
 
 def _convert_stdin(
-    extension: str, max_chars: str, seconds: str, memory_bytes: str
+    extension: str, max_chars: str, seconds: str, memory_bytes: str, parent: str
 ) -> None:
     """What :func:`convert_apart` runs: bytes on stdin, the text or the reason as JSON on stdout."""
-    _limit_this_process(int(seconds), int(memory_bytes))
+    _limit_this_process(int(seconds), int(memory_bytes), int(parent))
     try:
         said = {"text": to_text(sys.stdin.buffer.read(), extension)[: int(max_chars)]}
     except MissingRequirement as error:
