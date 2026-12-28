@@ -27,7 +27,8 @@ each key did:
   two processes exactly one sends;
 - a key used again for another conversation or another draft is refused (``validation``).
 
-A dry run reads the store and writes nothing. Nothing is added to the text posted.
+A send without a key leaves a mark of its own in the store while it is under way
+(:func:`~correspond.send`), gone once the send is in the log. A dry run reads the store and writes nothing. Nothing is added to the text posted.
 
 >>> record = claimed("k1", "fake:example/demo", fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
 >>> record["state"], record["attempted_at"]

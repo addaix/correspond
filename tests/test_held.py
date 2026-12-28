@@ -1998,3 +1998,231 @@ def test_release_says_when_the_platform_failed_and_may_be_tried_again(monkeypatc
 def test_release_still_calls_a_bad_key_a_validation_failure():
     result = tools.release("nonsense")
     assert (result["ok"], result["error_kind"]) == (False, "validation")
+
+
+# ------------------------------------------------------------------ every send of the text is on its card (#247)
+
+
+def _held_draft(world, own="<one@mail.example.org>", text="Hello Ada."):
+    """A draft with a Message-ID of its own, held and shown: no other send settles it."""
+    if not isinstance(world.registry["fake"], WithMessageIds):
+        world.registry["fake"] = WithMessageIds(None)
+    world.registry["fake"].own = own
+    made = drafts.draft(REF, text, store=world.store, registry=world.registry)["draft"]["id"]
+    world.registry["fake"].own = None
+    _send_draft(world, made, before_send=hold)
+    return made, world.runner.key
+
+
+def _posts(world):
+    return len(world.registry["fake"].sent)
+
+
+@pytest.mark.parametrize("key", [None, "case-9"])
+def test_a_card_shown_before_a_plain_send_of_its_text_posts_nothing_and_the_next_one_names_it(world, approvals, key):
+    draft_id, old = _held_draft(world)
+    assert _send(world, "Hello Ada.", before_send=allow, idempotency_key=key).ok
+    said = _release(world, old)
+    assert not said.ok and "the same text was sent since it was shown" in said.error
+    assert _posts(world) == 1 and world.store[draft_id]["state"] == "held"
+    _send_draft(world, draft_id, before_send=hold)
+    assert "Same text already sent here" in world.runner.card and world.runner.key != old
+    assert _release(world, world.runner.key).ok and _posts(world) == 2, "approved with the warning"
+
+
+def test_the_card_of_a_text_held_after_a_plain_send_names_it(world, approvals):
+    assert _send(world, before_send=allow).ok
+    _send(world)
+    assert "Same text already sent here" in world.runner.card
+    assert _release(world, world.runner.key).ok
+
+
+def test_only_the_same_text_to_the_same_conversation_within_the_days_is_named(world, approvals):
+    _, key = _held_draft(world)
+    assert _send(world, "Another text.", before_send=allow).ok
+    assert _send(world, "Hello Ada.", title="Another title", before_send=allow).ok
+    old = datetime.now(timezone.utc) - timedelta(days=drafts.HELD_RESEND_DAYS, hours=1)
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    *_, last = sorted(world.sent_log)
+    entry = world.sent_log.pop(last)
+    world.sent_log[f"{old:%Y%m%dT%H%M%S%fZ}-x"] = {**entry, "at": old.isoformat()}
+    assert _release(world, key).ok
+
+
+def test_a_plain_send_with_a_file_is_the_same_text_with_the_same_file(world, approvals, tmp_path):
+    report = tmp_path / "report.csv"
+    report.write_bytes(b"a,b\n1,2\n")
+
+    def file():
+        return Attachment(ref=f"file:{report}", media_type="text/csv", name="report.csv", loader=report.read_bytes)
+
+    assert _send(world, before_send=allow, attachments=[file()]).ok
+    _send(world, attachments=[file()])
+    assert "Same text already sent here" in world.runner.card
+    _send(world, runner=(other := Runner()))
+    assert "Same text already sent here" not in other.card, "without the file it is another message"
+
+
+@pytest.mark.parametrize("key", [None, "case-9"])
+def test_a_plain_send_that_may_have_gone_is_on_the_card(world, approvals, key):
+    draft_id, old = _held_draft(world)
+    world.registry["fake"].dies = ChannelError("dropped", kind="network")
+    assert not _send(world, "Hello Ada.", before_send=allow, idempotency_key=key).ok
+    assert "may have gone out" in _release(world, old).error
+    _send_draft(world, draft_id, before_send=hold)
+    assert "may already have been sent here" in world.runner.card
+
+
+@pytest.mark.parametrize("key", [None, "case-9"])
+def test_a_plain_send_whose_process_died_or_is_under_way_is_on_the_card(world, approvals, key):
+    _, old = _held_draft(world)
+
+    class Killed(BaseException):
+        pass
+
+    channel, seen = world.registry["fake"], []
+    real = channel.send
+
+    def dying(ref, draft, *, dry_run=False):
+        if dry_run:
+            return real(ref, draft, dry_run=True)
+        real(ref, draft)
+        seen.append(_release(world, old))  # approved while the other send is under way
+        raise Killed
+
+    channel.send = dying
+    with pytest.raises(Killed):
+        _send(world, "Hello Ada.", before_send=allow, idempotency_key=key)
+    channel.send = real
+    assert "may have gone out" in seen[0].error and _posts(world) == 1
+    assert "card was withdrawn" in _release(world, old).error and _posts(world) == 1
+
+
+def test_a_send_without_a_key_leaves_no_mark_once_it_is_in_the_log(world):
+    assert _send(world, before_send=allow).ok
+    world.channel.fail_next = "permission"
+    assert not _send(world, before_send=allow).ok
+    assert not _send(world).ok and not _send(world, before_send=allow, dry_run=True).error
+    assert world.sends == {}
+
+
+def test_a_send_that_could_not_be_logged_is_on_the_card_all_the_same(world, approvals):
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("no space left")
+
+    _, old = _held_draft(world)
+    world.sent_log = Full()
+    assert "not recorded" in _send(world, "Hello Ada.", before_send=allow).plan["sent_log"]
+    assert "the same text was sent since it was shown" in _release(world, old).error and _posts(world) == 1
+
+
+def test_a_mark_that_cannot_be_written_stops_no_plain_send(world):
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("no space left")
+
+    world.sends = Full()
+    assert _send(world, before_send=allow).ok and _texts(world) == ["Hello Ada, the export is fixed."]
+
+
+def test_a_log_entry_that_cannot_be_read_is_named_once_and_blocks_nothing_for_ever(world, approvals):
+    draft_id, old = _held_draft(world)
+    name = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%fZ}-abc"
+    world.sent_log[name] = "damaged"
+    assert "cannot be read" in _release(world, old).error and _posts(world) == 0
+    _send_draft(world, draft_id, before_send=hold)
+    assert name in world.runner.card
+    assert _release(world, world.runner.key).ok and _posts(world) == 1
+
+
+def test_of_two_releases_of_one_text_at_the_same_moment_one_at_most_posts(world, approvals):
+    first, key_one = _held_draft(world)
+    second, key_two = _held_draft(world, own="<two@mail.example.org>")
+    answers = []
+
+    class Racing(dict):
+        """The second release runs whole between the first one's look and its claim."""
+
+        def __setitem__(self, key, value):
+            if first in key and not answers:
+                answers.append(None)
+                answers[0] = _release(world, key_two)
+            super().__setitem__(key, value)
+
+    world.sends = Racing()
+    late = _release(world, key_one)
+    assert answers[0].ok and _posts(world) == 1
+    assert "the same text was sent since it was shown" in late.error
+    assert world.store[first]["state"] == "held" and world.store[second]["state"] == "sent"
+    _send_draft(world, first, before_send=hold)
+    assert "Same text already sent here" in world.runner.card
+    assert _release(world, world.runner.key).ok, "its key is free again"
+
+
+def test_two_releases_that_see_each_other_are_both_held_and_shown_anew(world, approvals):
+    first, key_one = _held_draft(world)
+    second, key_two = _held_draft(world, own="<two@mail.example.org>")
+    answers = []
+
+    class Racing(dict):
+        """The second release runs whole right after the first one's claim."""
+
+        def __setitem__(self, key, value):
+            super().__setitem__(key, value)
+            if first in key and not answers:
+                answers.append(None)
+                answers[0] = _release(world, key_two)
+
+    world.sends = Racing()
+    assert _release(world, key_one).ok and _posts(world) == 1
+    assert "may have gone out" in answers[0].error and world.store[second]["state"] == "held"
+
+
+def test_a_look_that_fails_posts_nothing_and_the_key_is_free_again(world, approvals, monkeypatch):
+    draft_id, old = _held_draft(world)
+    calls, real = [], drafts._not_on_card
+
+    def failing(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError("the folder is gone")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(drafts, "_not_on_card", failing)
+    said = _release(world, old)
+    assert "could not be read (OSError)" in said.error and _posts(world) == 0
+    _send_draft(world, draft_id, before_send=hold)
+    assert _release(world, world.runner.key).ok and _posts(world) == 1
+
+
+def test_two_records_with_one_callers_key_do_not_block_each_other(world, approvals):
+    _send(world, idempotency_key="case-9", runner=(one := Runner()))
+    _send(world, idempotency_key="case-9", rests_on="msg-1", runner=(two := Runner()))
+    assert _release(world, one.key).ok
+    assert "nothing was sent again" in str(_release(world, two.key).plan) and len(_texts(world)) == 1
+
+
+def test_each_withdrawn_card_keeps_its_own_reason(world, approvals):
+    draft_id, old = _held_draft(world)
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    assert "was sent since" in _release(world, old).error
+    world.runner = Runner(returncode=1)
+    _send_draft(world, draft_id, before_send=hold)
+    assert "was sent since" in _release(world, old).error
+    assert "approval command failed" in _release(world, world.runner.key).error
+
+
+def test_a_reason_kept_by_0_0_129_is_still_said(world, approvals):
+    draft_id, old = _held_draft(world)
+    held = drafts._withdrawn(world.store[draft_id]["held"], "x")
+    world.store[draft_id] = {**world.store[draft_id], "held": {**held, "withdrawn": "the write was retried since"}}
+    assert "the write was retried since" in _release(world, old).error
+
+
+def test_the_card_of_a_failed_release_that_was_held_again_says_it_was_withdrawn(world, approvals):
+    draft_id, old = _held_draft(world)
+    world.store[draft_id]["state"] = "failed"  # its release may have gone, and the operator looked
+    assert _mark(world, draft_id, retry=True)["ok"]
+    _send_draft(world, draft_id, before_send=hold)
+    assert world.runner.key != old and "withdrawn: the write was retried since" in _release(world, old).error

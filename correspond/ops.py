@@ -41,8 +41,10 @@ check that refuses, holds for approval, cannot be loaded or fails stops the writ
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import re
+import secrets
 import subprocess
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
@@ -1151,6 +1153,7 @@ def _record_send(
     key: str | None,
     *,
     operation: str = "send",
+    content_hash: str | None = None,
 ) -> SendResult:
     """Record a real send in the sent log; a log that cannot be written never undoes the send, it is said in the plan."""
     from correspond import sendlog
@@ -1174,6 +1177,7 @@ def _record_send(
             state="sent" if result.ok else "unconfirmed",
             overrides=result.plan.get("rulebook_overrides"),
             operation=operation,
+            content_hash=content_hash,
         )
     except Exception as error:  # noqa: BLE001 -- the message is out: say so, do not raise
         return dataclasses.replace(
@@ -1348,6 +1352,7 @@ def send(
     record: Mapping[str, Any] | None = None,
     drafts_store: MutableMapping[str, Any] | None = None,
     held_runner: Callable[..., Any] = subprocess.run,
+    stop_if: Callable[[], str] | None = None,
 ) -> SendResult:
     """Send ``text`` (or a :class:`~correspond.model.Draft`) to a conversation; ``dry_run`` shows the plan and sends nothing.
 
@@ -1395,7 +1400,13 @@ def send(
     (:mod:`correspond.idempotency`). ``sends`` is where keys are kept: by default files
     under the data root (:func:`correspond.stores.send_store`). A mapping with a
     ``claim(key, record) -> bool`` (as that store has) is exclusive across processes; a
-    plain one is checked, then set, which covers one process.
+    plain one is checked, then set, which covers one process. A send without a key leaves a
+    mark of its own there while it is under way, which goes once the send is in the log: so a
+    held write of the same text is never released without a word of it.
+
+    ``stop_if`` is asked right before the real write, once the key is claimed: what it answers,
+    when not empty, is why nothing is posted (:func:`correspond.drafts.release` looks there for
+    another send of the same text).
 
     A real send the check holds (``needs_approval``) is kept as a ``held`` record of
     :mod:`correspond.drafts` (``drafts_store`` replaces the default store), with the options
@@ -1475,7 +1486,33 @@ def send(
         return _invalid(adapter, ref, "send", dry_run, problem)
 
     def write(rehearse: bool) -> SendResult:
-        return adapter.send(ref, draft, dry_run=rehearse)
+        why = "" if rehearse or stop_if is None else stop_if()
+        if why:
+            return SendResult(
+                ok=False,
+                channel=adapter.name,
+                conversation=ref.encoded,
+                operation="send",
+                plan={"nothing_posted": True},
+                error=why,
+                error_kind="validation",
+            )
+        return adapter.send(ref, draft if rehearse else posted, dry_run=rehearse)
+
+    posted = _fetched_once(draft)
+
+    @functools.cache
+    def content() -> str | None:
+        return _content_of(ref, posted)
+
+    mark = None
+    if key is None and not dry_run:
+        if sends is None:
+            from correspond.stores import send_store
+
+            sends = send_store()
+        mark = f"{UNKEYED}{secrets.token_hex(8)}"
+        write = _marking(write, mark, ref, sends, content=content)
 
     if key is not None and audience:  # a replay answers ok, so the policy comes first
         from correspond import policies
@@ -1579,6 +1616,7 @@ def send(
             record=record,
             store=drafts_store,
             sends=sends,
+            sent_log=sent_log,
             run=held_runner,
         )
         result = dataclasses.replace(result, plan={**result.plan, **kept})
@@ -1586,7 +1624,18 @@ def send(
         files = [a.to_dict() for a in draft.attachments]
         result = dataclasses.replace(result, plan={**result.plan, "files": files})
     if not dry_run and _went_out(result) and not (not_attempted or overtaken):
-        result = _record_send(result, ref, draft, sent_log, approval, rests_on, key)
+        result = _record_send(
+            result,
+            ref,
+            draft,
+            sent_log,
+            approval,
+            rests_on,
+            key,
+            content_hash=content(),
+        )
+    if mark is not None:
+        _unmark(sends, mark, result)
     if key is not None and not dry_run and result.ok:
         claim = sends.get(key)
         if claim and claim.get("state") == SENT and "idempotency" not in result.plan:
@@ -1599,7 +1648,7 @@ def send(
         try:
             gone, bad = drafts._settle_held(
                 ref,
-                draft,
+                posted,
                 result,
                 exclude=(record or {}).get("id"),
                 store=drafts_store,
@@ -1617,6 +1666,82 @@ def send(
         if lines:
             result = dataclasses.replace(result, plan={**result.plan, **lines})
     return result
+
+
+#: How the mark of a send without an idempotency key begins, in the store of the keys.
+UNKEYED = "unkeyed-"
+
+
+def _fetched_once(draft: Draft) -> Draft:
+    """``draft``, each of its files fetched at most once however often it is read."""
+
+    def once(a: Attachment) -> Attachment:
+        if a.loader is None:
+            return a
+        return dataclasses.replace(a, loader=functools.cache(a.loader))
+
+    return dataclasses.replace(draft, attachments=tuple(map(once, draft.attachments)))
+
+
+def _content_of(ref: ConversationRef, draft: Draft) -> str | None:
+    """What a held write of the same text has as its ``content_hash``; ``None`` when a file cannot be read."""
+    from correspond import drafts
+
+    try:
+        return drafts._sent_hash(ref, drafts._unnamed(draft))
+    except Exception:  # noqa: BLE001 -- the send itself says what is wrong with the file
+        return None
+
+
+def _marking(
+    write: Callable[[bool], SendResult],
+    mark: str,
+    ref: ConversationRef,
+    sends: MutableMapping[str, Any],
+    *,
+    content: Callable[[], str | None],
+) -> Callable[[bool], SendResult]:
+    """``write``, of a send without a key, with its attempt in ``sends`` under ``mark`` right before the real write.
+
+    It stays there when the process dies before the send is in the log. A mark that cannot be
+    written stops nothing.
+    """
+
+    def marking_write(rehearse: bool) -> SendResult:
+        if rehearse:
+            return write(True)
+        try:
+            sends[mark] = claimed(
+                mark, ref.encoded, fingerprint=content(), at=idempotency.now()
+            )
+        except Exception:  # noqa: BLE001 -- as a log that cannot be written: the send goes on
+            pass
+        try:
+            return write(False)
+        except (NotSupported, InvalidRef):  # raised before the platform is contacted
+            _drop(sends, mark)
+            raise
+
+    return marking_write
+
+
+def _unmark(sends: MutableMapping[str, Any], mark: str, result: SendResult) -> None:
+    """Drop ``mark`` once the send is in the log, or posted nothing; one that went and could not be logged keeps it."""
+    if not _went_out(result) or result.plan.get("sent_record"):
+        _drop(sends, mark)
+        return
+    try:
+        if result.ok and (record := sends.get(mark)):
+            sends[mark] = settled(record, SENT, result.to_dict())
+    except Exception:  # noqa: BLE001 -- it still says that the send was tried
+        pass
+
+
+def _drop(sends: MutableMapping[str, Any], mark: str) -> None:
+    try:
+        del sends[mark]
+    except Exception:  # noqa: BLE001 -- never written, or it stays: a card then says that it was tried
+        pass
 
 
 def _claim(sends: MutableMapping[str, Any], key: str, record: Mapping[str, Any]) -> bool:
