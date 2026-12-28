@@ -1161,16 +1161,27 @@ class GitHub:
                 return items, False, date
         return items, True, date
 
-    def _whoami(self) -> str | None:
+    def _ask_login(self) -> str | None:
+        """The login the token acts as, asked once; ``None`` for a token that is no user's (an app's).
+
+        Raises when GitHub could not answer, and the next call asks again: a reading that
+        took that for "not mine" would give the account's own messages as somebody else's.
+        """
         if self._login is None:
             try:
                 self._login = str((self._api("user").json() or {}).get("login") or "")
-            except ChannelError:
+            except ChannelError as error:
+                if error.kind != "permission":
+                    raise
                 self._login = ""
         return self._login or None
 
     def _account(self) -> Account | None:
-        login = self._whoami()
+        """Whose name a write went out under; ``None`` when GitHub would not say: the write stands."""
+        try:
+            login = self._ask_login()
+        except ChannelError:
+            return None
         return Account(channel=NAME, id=login, acts_as="user") if login else None
 
     def _identity(
@@ -1192,7 +1203,7 @@ class GitHub:
             is_bot=user.get("type") == "Bot"
             or user.get("__typename") == "Bot"
             or login.endswith("[bot]"),
-            is_self=bool(self._login) and login.lower() == str(self._login).lower(),
+            is_self=login.lower() == self._login.lower() if self._login else None,
             authority=association,
         )
 
@@ -1211,7 +1222,7 @@ class GitHub:
                 since, limit, include_read=ref.id == INBOX_ALL
             )
         owner, repo, number = self._parts(ref, allow_state=True)
-        self._whoami()
+        self._ask_login()
         if number is None:
             return self._read_repository(owner, repo, since, limit, self._state(ref))
         issue = self._api(f"repos/{owner}/{repo}/issues/{number}", allow=(404, 410))
@@ -1857,7 +1868,7 @@ class GitHub:
             cursor, (datetime.now(timezone.utc) - LISTEN_LOOKBACK).replace(microsecond=0)
         )
         stamp = format_time(position)
-        self._whoami()
+        self._ask_login()
         repository = ConversationRef(
             channel=NAME, id=f"{owner}/{repo}", kind="repository"
         )

@@ -2235,19 +2235,30 @@ class Slack:
         )
 
     def _own_ids(self, token: str) -> frozenset[str]:
-        """The user and bot ids this token posts under (asked once, ``auth.test``); none when Slack would not say."""
-        self._account(token)
+        """The user and bot ids this token posts under (asked once, ``auth.test``).
+
+        Raises when Slack could not answer, and the next call asks again: a reading that took
+        that for "not mine" would give the account's own messages as somebody else's.
+        """
+        self._ask_account(token)
         return self._workspace(token).own_ids
 
     def _account(self, token: str) -> Account | None:
+        """:meth:`_ask_account`, or ``None`` when Slack would not say, then not asked for a while: a write that went out stands."""
+        workspace = self._workspace(token)
+        if workspace.account is None and self.clock() < workspace.account_refused_until:
+            return None
+        try:
+            return self._ask_account(token)
+        except ChannelError:
+            workspace.account_refused_until = self.clock() + USER_RETRY_S
+            return None
+
+    def _ask_account(self, token: str) -> Account:
         """Whose name the token posts under, asked of Slack once (``auth.test``): a bot or a person."""
         workspace = self._workspace(token)
-        if workspace.account is None and self.clock() >= workspace.account_refused_until:
-            try:
-                data = self._api("auth.test", {}, token=token)
-            except ChannelError:
-                workspace.account_refused_until = self.clock() + USER_RETRY_S
-                return None
+        if workspace.account is None:
+            data = self._api("auth.test", {}, token=token)
             workspace.team_url = str(data.get("url") or "") or None
             workspace.own_ids = frozenset(
                 str(data[key]) for key in ("user_id", "bot_id") if data.get(key)

@@ -224,6 +224,49 @@ def test_read_an_issue_with_its_comments():
     assert all(c["payload"] is None for c in gh.calls)
 
 
+def _own_comment(*answers):
+    """An issue with a comment by the reader, where GitHub answers "who am I" with ``answers`` in turn."""
+    left = list(answers)
+    comments = rf"repos/{REPO}/issues/1/comments\?per_page=100&page=1"
+    return ScriptedGh(
+        ("GET", "user", lambda _: left.pop(0) if len(left) > 1 else left[0]),
+        ("GET", rf"repos/{REPO}/issues/1", (200, _issue())),
+        ("GET", comments, (200, [_comment(11, user="example-bot")])),
+        ("POST", rf"repos/{REPO}/issues/1/comments", (201, _comment(12, user="example-bot"))),
+    )
+
+
+@pytest.mark.parametrize(("status", "kind"), [(502, "unavailable"), (401, "auth"), (429, "rate_limited")])
+def test_a_read_that_cannot_tell_whose_comments_are_its_own_fails_and_the_next_asks_again(status, kind):
+    gh = _own_comment((status, {"message": "no"}), (200, {"login": "example-bot"}))
+    registry = {"github": GitHub(run=gh)}
+    for reading in (correspond.read, lambda ref, **kw: list(correspond.listen(ref, **kw))):
+        gh_failed = _own_comment((status, {"message": "no"}))
+        with pytest.raises(correspond.ChannelError) as caught:
+            reading(f"github:{REPO}#1", registry={"github": GitHub(run=gh_failed)})
+        assert caught.value.kind == kind and gh_failed.paths() == ["user"]
+    with pytest.raises(correspond.ChannelError):
+        correspond.read(f"github:{REPO}#1", registry=registry)
+    for _ in range(2):
+        messages = correspond.read(f"github:{REPO}#1", registry=registry)
+        assert [m.author.is_self for m in messages] == [False, True]
+    assert gh.paths().count("user") == 2
+
+
+def test_the_token_of_an_app_reads_and_says_that_it_does_not_know_its_own_messages():
+    gh = _own_comment((403, {"message": "Resource not accessible by integration"}))
+    messages = _read(gh, f"github:{REPO}#1")
+    assert [m.author.is_self for m in messages] == [None, None]
+    stored = messages[1].author.to_dict()
+    assert stored["is_self"] is None and type(messages[1].author).from_dict(stored) == messages[1].author
+
+
+def test_a_comment_that_went_out_is_a_success_though_github_does_not_say_whose_it_is():
+    gh = _own_comment((502, {"message": "Bad Gateway"}))
+    sent = correspond.send(f"github:{REPO}#1", "Hello", registry={"github": GitHub(run=gh)})
+    assert sent.ok and sent.message_id == "issuecomment-12" and sent.account is None
+
+
 def test_a_number_that_is_no_issue_is_read_as_a_discussion_with_replies():
     reply = _post(502, created="2026-09-11T10:05:00Z", replies=None)
     gh = ScriptedGh(
