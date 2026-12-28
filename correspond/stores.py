@@ -24,9 +24,10 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import stat
 import warnings
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Callable, Iterator, MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -154,6 +155,30 @@ class QuotedKeys(MutableMapping):
             return self._id(key) in self.store
         except KeyError:
             return False
+
+
+#: Whether the system refuses to open, replace or delete a file while another process does one of these (Windows).
+_REFUSES_BUSY_FILES = os.name == "nt"
+#: How often, and how long apart in seconds, such a file is tried again.
+_BUSY_TRIES, _BUSY_WAIT = 20, 0.05
+
+
+def _patiently(act: Callable[..., Any], *paths: Any) -> Any:
+    """``act(*paths)``, tried again while the file is busy (:data:`_REFUSES_BUSY_FILES`)."""
+    import time
+
+    for left in reversed(range(_BUSY_TRIES)):
+        try:
+            return act(*paths)
+        except PermissionError:
+            if not left or not _REFUSES_BUSY_FILES:
+                raise
+            time.sleep(_BUSY_WAIT)
+
+
+def _text_of(path: str) -> str:
+    with open(path, encoding="utf-8") as file:
+        return file.read()
 
 
 def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path:
@@ -422,16 +447,20 @@ class SendStore(MutableMapping):
     """Idempotency records keyed by any key, each in ``<folder>/<sha256 of the key>.json``, with an exclusive :meth:`claim`.
 
     Hashing keeps every file name short and safe whatever the key (the record keeps the key
-    itself). The record file is its own claim: :meth:`claim` creates it with an exclusive
-    create and writes the record through the same handle, so of two processes claiming one
-    key at once exactly one wins, and no crash can leave a claim without a record. A key
-    whose record says ``failed`` may be claimed again. A record that cannot be read (a
-    crash while it was written) reads as an attempt of unknown outcome, dated by its file.
+    itself). The record file is its own claim: :meth:`claim` writes the record
+    aside and links it into place, which fails when there is one, so of two processes claiming one
+    key at once exactly one wins, and no reader sees a claim without its record (where the file
+    system has no hard links, the file is made by an exclusive create, then filled). A key
+    whose record says ``failed`` may be claimed again, by one claimer at a time. A record that cannot be read (a
+    crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
+    listed, and read, under the name of its file, since its key is lost.
 
     This is the contract :func:`correspond.send` relies on: a ``sends=`` mapping with a
     ``claim(key, record) -> bool`` is exclusive across processes; a plain mapping is
     checked, then set, which covers one process only.
     """
+
+    _FILE = re.compile(r"^[0-9a-f]{64}\.json$")
 
     def __init__(self, folder: str | os.PathLike):
         self.folder = os.fspath(folder)
@@ -444,19 +473,26 @@ class SendStore(MutableMapping):
         return hashlib.sha256(key.encode("utf-8")).hexdigest() + ".json"
 
     def _path(self, key: str) -> str:
+        if isinstance(key, str) and self._FILE.match(key):  # as a damaged one is listed
+            return os.path.join(self.folder, key)
         return os.path.join(self.folder, self.name(key))
 
     def _read(self, path: str, key: Any) -> dict:
         try:
-            with open(path, encoding="utf-8") as file:
-                return json.load(file)
+            record = json.loads(_patiently(_text_of, path))
+            if isinstance(record, dict):
+                return record
         except FileNotFoundError:
             raise KeyError(key) from None
         except (OSError, ValueError):
-            from datetime import datetime, timezone
+            pass
+        from datetime import datetime, timezone
 
+        try:
             moment = datetime.fromtimestamp(os.path.getmtime(path), timezone.utc)
-            return {"key": key, "state": "attempted", "attempted_at": moment.isoformat()}
+        except FileNotFoundError:  # gone since
+            raise KeyError(key) from None
+        return {"key": key, "state": "attempted", "attempted_at": moment.isoformat()}
 
     def __getitem__(self, key):
         return self._read(self._path(key), key)
@@ -467,11 +503,13 @@ class SendStore(MutableMapping):
         temporary = f"{path}.{os.getpid()}.tmp"
         with open(temporary, "w", encoding="utf-8") as file:
             json.dump(value, file)
-        os.replace(temporary, path)  # atomic: a reader never sees half a record
+        _patiently(
+            os.replace, temporary, path
+        )  # atomic: a reader never sees half a record
 
     def __delitem__(self, key):
         try:
-            os.remove(self._path(key))
+            _patiently(os.remove, self._path(key))
         except FileNotFoundError:
             raise KeyError(key) from None
 
@@ -480,7 +518,11 @@ class SendStore(MutableMapping):
             return
         for name in sorted(os.listdir(self.folder)):
             if name.endswith(".json"):
-                yield self._read(os.path.join(self.folder, name), name).get("key", name)
+                try:
+                    record = self._read(os.path.join(self.folder, name), name)
+                except KeyError:  # gone since the folder was listed
+                    continue
+                yield record.get("key", name)
 
     def __len__(self) -> int:
         if not os.path.isdir(self.folder):
@@ -507,15 +549,48 @@ class SendStore(MutableMapping):
         self._make_folder()
         path = self._path(key)
         try:
-            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            self._create(path, json.dumps(record))
         except FileExistsError:
             if self._read(path, key).get("state") != "failed":
                 return False
-            self[key] = record
-            return True
-        with os.fdopen(handle, "w", encoding="utf-8") as file:
-            json.dump(record, file)
+            with self._one_at_a_time():  # another may have taken it since: read again
+                if self._read(path, key).get("state") != "failed":
+                    return False
+                self[key] = record
         return True
+
+    @contextmanager
+    def _one_at_a_time(self) -> Iterator[None]:
+        """Held by one process (and thread) at a time; the system frees it when its holder dies."""
+        lock = os.path.join(self.folder, ".claims.lock")
+        with os.fdopen(os.open(lock, os.O_RDWR | os.O_CREAT, 0o600), "r+b") as file:
+            release = _lock(file)
+            try:
+                yield
+            finally:
+                release()
+
+    @staticmethod
+    def _create(path: str, text: str) -> None:
+        """The file ``path`` made with ``text``, whole at once; ``FileExistsError`` when there is one.
+
+        A reader of the folder never sees it half made, except where the file system has no
+        hard links: there it is made empty, then filled.
+        """
+        temporary = f"{path}.{secrets.token_hex(4)}.tmp"
+        with open(temporary, "w", encoding="utf-8") as file:
+            file.write(text)
+        try:
+            _patiently(os.link, temporary, path)
+            return
+        except FileExistsError:
+            raise
+        except (OSError, NotImplementedError, AttributeError):  # no hard links here
+            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        finally:
+            _patiently(os.remove, temporary)
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(text)
 
 
 def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:

@@ -226,3 +226,94 @@ def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
     kind = _use_a_store(tmp_path / "root")
     assert _mode(tmp_path / "elsewhere") == 0o755
     assert (tmp_path / "elsewhere" / kind).is_dir()
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_a_claimed_key_is_exclusive_and_appears_whole(tmp_path, monkeypatch, links):
+    import os
+
+    from correspond.stores import SendStore
+
+    store, seen, real = SendStore(tmp_path / "sends"), [], os.link
+
+    def link(source, target):
+        seen.append(list(store))  # what another process lists at that moment
+        if not links:
+            raise OSError("no hard links here")
+        real(source, target)
+
+    monkeypatch.setattr(os, "link", link)
+    record = {"key": "k", "state": "attempted", "conversation": "fake:a/b"}
+    assert store.claim("k", record) and not store.claim("k", {**record, "by": "another"})
+    assert seen[0] == [] and store["k"] == record
+    store["k"] = {**record, "state": "failed"}
+    assert store.claim("k", record) and store["k"] == record
+    left = {p.name for p in (tmp_path / "sends").iterdir()}
+    assert left == {store.name("k"), ".claims.lock"}, "no other file left behind"
+
+
+@pytest.mark.parametrize("then", ["there", "gone", "busy"])
+def test_a_file_that_is_busy_for_a_moment_is_not_a_damaged_one(tmp_path, monkeypatch, then):
+    """Windows refuses to open a file that another process is replacing or deleting."""
+    from correspond import stores
+
+    store = stores.SendStore(tmp_path / "sends")
+    store["k"] = {"key": "k", "state": "sent", "conversation": "fake:a/b"}
+    tries, real = [], stores._text_of
+
+    def busy(path):
+        tries.append(path)
+        if then == "busy" or len(tries) < 3:
+            raise PermissionError(13, "in use")
+        if then == "gone":
+            raise FileNotFoundError(path)
+        return real(path)
+
+    monkeypatch.setattr(stores, "_REFUSES_BUSY_FILES", True)
+    monkeypatch.setattr(stores, "_BUSY_WAIT", 0)
+    monkeypatch.setattr(stores, "_text_of", busy)
+    assert list(store) == {"there": ["k"], "gone": [], "busy": [store.name("k")]}[then]
+    assert len(tries) == (20 if then == "busy" else 3)
+
+
+def test_a_failed_key_is_taken_again_by_one_of_many(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from correspond.stores import SendStore
+
+    store, together = SendStore(tmp_path / "sends"), Barrier(4)
+
+    class Slow(SendStore):
+        def _read(self, path, key):
+            record = super()._read(path, key)
+            if not getattr(waited, "done", False):  # all four have read `failed` before one writes
+                waited.done = True
+                together.wait(10)
+            return record
+
+    from threading import local
+
+    waited = local()
+    store["k"] = {"key": "k", "state": "failed"}
+    slow = Slow(tmp_path / "sends")
+    with ThreadPoolExecutor(4) as pool:
+        won = list(pool.map(lambda n: slow.claim("k", {"key": "k", "state": "attempted", "by": n}), range(4)))
+    assert won.count(True) == 1 and store["k"]["by"] == won.index(True)
+
+
+@pytest.mark.parametrize(("refuses", "tries"), [(True, 20), (False, 1)])
+def test_a_file_that_stays_busy_is_an_error_in_the_end(monkeypatch, refuses, tries):
+    from correspond import stores
+
+    monkeypatch.setattr(stores, "_REFUSES_BUSY_FILES", refuses)
+    monkeypatch.setattr(stores, "_BUSY_WAIT", 0)
+    done = []
+
+    def busy(path):
+        done.append(path)
+        raise PermissionError(13, "in use")
+
+    with pytest.raises(PermissionError):
+        stores._patiently(busy, "f")
+    assert len(done) == tries

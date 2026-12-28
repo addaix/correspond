@@ -27,7 +27,8 @@ each key did:
   two processes exactly one sends;
 - a key used again for another conversation or another draft is refused (``validation``).
 
-A dry run reads the store and writes nothing. Nothing is added to the text posted.
+A send without a key leaves a mark of its own in the store while it is under way
+(:func:`~correspond.send`), gone once the send is in the log (one that may have gone and is not logged keeps it). A dry run reads the store and writes nothing. Nothing is added to the text posted.
 
 >>> record = claimed("k1", "fake:example/demo", fingerprint="f", at=parse_time("2026-09-22T12:00:00Z"))
 >>> record["state"], record["attempted_at"]
@@ -135,10 +136,21 @@ def recipients_hash(addresses: Iterable[str]) -> str:
 
 
 def claimed(
-    key: str, conversation: str, *, fingerprint: str, at: datetime
+    key: str,
+    conversation: str,
+    *,
+    fingerprint: str | None,
+    at: datetime,
+    content_hash: str | None = None,
 ) -> dict[str, Any]:
-    """The record of ``key`` claimed at ``at`` for a real write to ``conversation``."""
+    """The record of ``key`` claimed at ``at`` for a real write to ``conversation``.
+
+    ``content_hash`` is kept when it is another than ``fingerprint``, as in the send log
+    (:func:`correspond.sendlog.record_send`).
+    """
+    own = {} if content_hash in (None, fingerprint) else {"content_hash": content_hash}
     return {
+        **own,
         "key": key,
         "conversation": conversation,
         "fingerprint": fingerprint,
