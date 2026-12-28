@@ -26,7 +26,7 @@ import os
 import re
 import stat
 import warnings
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Callable, Iterator, MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -154,6 +154,24 @@ class QuotedKeys(MutableMapping):
             return self._id(key) in self.store
         except KeyError:
             return False
+
+
+#: How often, and how long apart in seconds, a file that another process has open is tried again (Windows refuses then).
+_BUSY_TRIES, _BUSY_WAIT = 20, 0.05
+
+
+def _patiently(change: Callable[..., Any], *paths: Any) -> None:
+    """``change(*paths)``, tried again while another process holds the file open."""
+    import time
+
+    for left in reversed(range(_BUSY_TRIES)):
+        try:
+            change(*paths)
+            return
+        except PermissionError:
+            if not left or os.name != "nt":
+                raise
+            time.sleep(_BUSY_WAIT)
 
 
 def private_dir(kind: str, *, data_dir: str | os.PathLike | None = None) -> Path:
@@ -426,12 +444,15 @@ class SendStore(MutableMapping):
     create and writes the record through the same handle, so of two processes claiming one
     key at once exactly one wins, and no crash can leave a claim without a record. A key
     whose record says ``failed`` may be claimed again. A record that cannot be read (a
-    crash while it was written) reads as an attempt of unknown outcome, dated by its file.
+    crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
+    listed, and read, under the name of its file, since its key is lost.
 
     This is the contract :func:`correspond.send` relies on: a ``sends=`` mapping with a
     ``claim(key, record) -> bool`` is exclusive across processes; a plain mapping is
     checked, then set, which covers one process only.
     """
+
+    _FILE = re.compile(r"^[0-9a-f]{64}\.json$")
 
     def __init__(self, folder: str | os.PathLike):
         self.folder = os.fspath(folder)
@@ -444,19 +465,27 @@ class SendStore(MutableMapping):
         return hashlib.sha256(key.encode("utf-8")).hexdigest() + ".json"
 
     def _path(self, key: str) -> str:
+        if isinstance(key, str) and self._FILE.match(key):  # as a damaged one is listed
+            return os.path.join(self.folder, key)
         return os.path.join(self.folder, self.name(key))
 
     def _read(self, path: str, key: Any) -> dict:
         try:
             with open(path, encoding="utf-8") as file:
-                return json.load(file)
+                record = json.load(file)
+            if isinstance(record, dict):
+                return record
         except FileNotFoundError:
             raise KeyError(key) from None
         except (OSError, ValueError):
-            from datetime import datetime, timezone
+            pass
+        from datetime import datetime, timezone
 
+        try:
             moment = datetime.fromtimestamp(os.path.getmtime(path), timezone.utc)
-            return {"key": key, "state": "attempted", "attempted_at": moment.isoformat()}
+        except FileNotFoundError:  # gone since
+            raise KeyError(key) from None
+        return {"key": key, "state": "attempted", "attempted_at": moment.isoformat()}
 
     def __getitem__(self, key):
         return self._read(self._path(key), key)
@@ -467,11 +496,13 @@ class SendStore(MutableMapping):
         temporary = f"{path}.{os.getpid()}.tmp"
         with open(temporary, "w", encoding="utf-8") as file:
             json.dump(value, file)
-        os.replace(temporary, path)  # atomic: a reader never sees half a record
+        _patiently(
+            os.replace, temporary, path
+        )  # atomic: a reader never sees half a record
 
     def __delitem__(self, key):
         try:
-            os.remove(self._path(key))
+            _patiently(os.remove, self._path(key))
         except FileNotFoundError:
             raise KeyError(key) from None
 
@@ -480,7 +511,11 @@ class SendStore(MutableMapping):
             return
         for name in sorted(os.listdir(self.folder)):
             if name.endswith(".json"):
-                yield self._read(os.path.join(self.folder, name), name).get("key", name)
+                try:
+                    record = self._read(os.path.join(self.folder, name), name)
+                except KeyError:  # gone since the folder was listed
+                    continue
+                yield record.get("key", name)
 
     def __len__(self) -> int:
         if not os.path.isdir(self.folder):

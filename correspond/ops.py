@@ -1507,12 +1507,17 @@ def send(
 
     mark = None
     if key is None and not dry_run:
-        if sends is None:
+        marks = sends
+        if marks is None:
             from correspond.stores import send_store
 
-            sends = send_store()
-        mark = f"{UNKEYED}{secrets.token_hex(8)}"
-        write = _marking(write, mark, ref, sends, content=content)
+            try:
+                marks = send_store()
+            except Exception:  # noqa: BLE001 -- the log cannot be written there either, and says so
+                pass
+        if marks is not None:
+            mark = f"{UNKEYED}{secrets.token_hex(8)}"
+            write = _marking(write, mark, ref, marks, content=content)
 
     if key is not None and audience:  # a replay answers ok, so the policy comes first
         from correspond import policies
@@ -1546,6 +1551,7 @@ def send(
             sends,
             bound_to=fingerprint(ref.encoded, draft),
             taken=lambda: _earlier_send(adapter, ref, draft, key, sends, dry_run=False),
+            content=content,
             overtaken=overtaken,
         )
     not_attempted: list[
@@ -1635,7 +1641,7 @@ def send(
             content_hash=content(),
         )
     if mark is not None:
-        _unmark(sends, mark, result)
+        _unmark(marks, mark, result)
     if key is not None and not dry_run and result.ok:
         claim = sends.get(key)
         if claim and claim.get("state") == SENT and "idempotency" not in result.plan:
@@ -1710,37 +1716,59 @@ def _marking(
     def marking_write(rehearse: bool) -> SendResult:
         if rehearse:
             return write(True)
+        record = claimed(mark, ref.encoded, fingerprint=content(), at=idempotency.now())
         try:
-            sends[mark] = claimed(
-                mark, ref.encoded, fingerprint=content(), at=idempotency.now()
-            )
+            sends[mark] = record
         except Exception:  # noqa: BLE001 -- as a log that cannot be written: the send goes on
-            pass
-        try:
             return write(False)
-        except (NotSupported, InvalidRef):  # raised before the platform is contacted
-            _drop(sends, mark)
+        try:
+            result = write(False)
+        except ChannelError as error:
+            if error.nothing_posted or error.kind in NOTHING_POSTED_KINDS:
+                _drop(sends, record, FAILED)
             raise
+        except (NotSupported, InvalidRef):  # raised before the platform is contacted
+            _drop(sends, record, FAILED)
+            raise
+        if not result.ok:
+            _drop(sends, record, FAILED)
+        return result
 
     return marking_write
 
 
 def _unmark(sends: MutableMapping[str, Any], mark: str, result: SendResult) -> None:
-    """Drop ``mark`` once the send is in the log, or posted nothing; one that went and could not be logged keeps it."""
-    if not _went_out(result) or result.plan.get("sent_record"):
-        _drop(sends, mark)
+    """Drop ``mark`` once the send is in the log; one that went and could not be logged keeps it, with where it is."""
+    try:
+        record = sends.get(mark)
+    except Exception:  # noqa: BLE001 -- it stays: it says that the send was tried
         return
-    try:
-        if result.ok and (record := sends.get(mark)):
-            sends[mark] = settled(record, SENT, result.to_dict())
-    except Exception:  # noqa: BLE001 -- it still says that the send was tried
-        pass
+    if not record or record.get("state") == FAILED:
+        return
+    where = {"message_id": result.message_id, "url": result.url}
+    if result.plan.get("sent_record"):
+        _drop(sends, record, SENT, where)
+    elif result.ok:
+        _settle_mark(sends, settled(record, SENT, where))
 
 
-def _drop(sends: MutableMapping[str, Any], mark: str) -> None:
+def _drop(
+    sends: MutableMapping[str, Any],
+    record: Mapping[str, Any],
+    state: str,
+    result: Mapping[str, Any] | None = None,
+) -> None:
+    """Delete a mark, or settle it as ``state`` where it cannot be deleted."""
     try:
-        del sends[mark]
-    except Exception:  # noqa: BLE001 -- never written, or it stays: a card then says that it was tried
+        del sends[record["key"]]
+    except Exception:  # noqa: BLE001 -- the message is out, or refused: this changes neither
+        _settle_mark(sends, settled(record, state, result))
+
+
+def _settle_mark(sends: MutableMapping[str, Any], record: Mapping[str, Any]) -> None:
+    try:
+        sends[record["key"]] = record
+    except Exception:  # noqa: BLE001 -- it stays as it was: tried, its outcome unknown
         pass
 
 
@@ -1772,6 +1800,7 @@ def _claiming(
     bound_to: str,
     taken: Callable[[], SendResult | None],
     overtaken: list[bool],
+    content: Callable[[], str | None] = lambda: None,
 ) -> Callable[[bool], SendResult]:
     """``write`` with ``key`` claimed in ``sends`` right before the real write, and settled after it.
 
@@ -1789,7 +1818,13 @@ def _claiming(
     def claiming_write(rehearse: bool) -> SendResult:
         if rehearse:
             return write(True)
-        record = claimed(key, ref.encoded, fingerprint=bound_to, at=idempotency.now())
+        record = claimed(
+            key,
+            ref.encoded,
+            fingerprint=bound_to,
+            at=idempotency.now(),
+            content_hash=content(),
+        )
         if not _claim(sends, key, record):
             overtaken.append(True)
             return taken() or SendResult(

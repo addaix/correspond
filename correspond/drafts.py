@@ -1974,15 +1974,15 @@ def _other_sends(
     """``(state, when, where)`` of each send of this text to this conversation, within :data:`HELD_RESEND_DAYS`, that none of the ``known`` records made: a plain send, with an idempotency key or without.
 
     ``state`` is ``sent``, or ``unconfirmed`` for one that may have gone (its outcome was never
-    known, it is still under way, or its process died), or ``unreadable`` for an entry of the log
-    that cannot be read (``where`` names it). The keys (``sends``) are read before the log: a
+    known, it is still under way, or its process died), or ``unreadable`` for a key or an entry of the
+    log that cannot be read (``where`` names it). The keys (``sends``) are read before the log: a
     send leaves its mark there until it is in the log, so it is in one or the other.
     """
     from correspond.idempotency import FAILED
 
     known = list(known)
     keys = {k: r for r in known for k in _attempt_keys(r) or ()}
-    entries = {r.get("sent") for r in known}
+    entries = {r.get("sent") for r in known if r.get("state") == SENT}
 
     def by_known(key: Any, entry: Mapping[str, Any]) -> bool:
         """Whether a record made that send: :func:`_attempts` tells of it."""
@@ -1996,18 +1996,30 @@ def _other_sends(
         from correspond.stores import send_store
 
         sends = send_store()
-    for key in list(sends):
+    try:
+        listed = list(sends)
+    except Exception:  # noqa: BLE001 - then it cannot be said that nothing went
+        listed = []
+        yield "unreadable", "", "the store of the idempotency keys"
+    for key in listed:
         try:
             entry = sends.get(key)
-        except Exception:  # noqa: BLE001 - written before its send posts, and damaged: it names no conversation
+            if (
+                entry is None
+            ):  # gone since: that send is in the log now, or posted nothing
+                continue
+            at, where = _attempted_at(entry), entry.get("conversation")
+        except Exception:  # noqa: BLE001 - named, never passed over
+            yield "unreadable", "", _file_name(key)
             continue
-        if not isinstance(entry, Mapping) or entry.get("state") == FAILED:
+        if entry.get("state") == FAILED or _long_ago(at, now) or by_known(key, entry):
             continue
-        if entry.get("conversation") != conversation or by_known(key, entry):
+        if where is None:  # damaged: it may be any send
+            yield "unreadable", "", _file_name(key)
             continue
-        at = _attempted_at(entry)
-        # a mark without a fingerprint is of a text whose file could not be read: it may be this one
-        if entry.get("fingerprint") in (None, content) and not _long_ago(at, now):
+        # one without a hash is of a text whose file could not be read: it may be this one
+        its = entry.get("content_hash") or entry.get("fingerprint")
+        if where == conversation and its in (None, content):
             result = entry.get("result")
             result = result if isinstance(result, Mapping) else {}
             state = SENT if entry.get("state") == SENT else "unconfirmed"
@@ -2063,7 +2075,7 @@ def _sent_before(
     sent_log: Mapping[str, Any] | None = None,
     by_others: bool = False,
 ) -> dict:
-    """What a card says of the earlier sends of ``record``'s text, by ``record``, by any other or by a plain send (without its own, ``by_others``): ``already_sent`` for the latest that went, ``may_have_gone`` (when) for one that was tried and never confirmed, ``unreadable_sends`` for the entries of the send log that cannot be read.
+    """What a card says of the earlier sends of ``record``'s text, by ``record``, by any other or by a plain send (without the attempt it is to be released with, ``by_others``): ``already_sent`` for the latest that went, ``may_have_gone`` (when) for one that was tried and never confirmed, ``unreadable_sends`` for the entries of the send log that cannot be read.
 
     An unconfirmed one that was abandoned since counts for :data:`HELD_RESEND_DAYS` after it was tried, any
     other until the operator settles it.
@@ -2075,16 +2087,16 @@ def _sent_before(
     content = _content_hash(record)
     same = _same_write(records, record["ref"], content, DRAFT_STATES)
     others = [found for found in same if found["id"] != record["id"]]
-    own_keys = set(_attempt_keys(record) or ()) if by_others else ()
-    for found in others if by_others else (record, *others):
+    this_attempt = _attempt_key(record) if by_others else None
+    for found in (record, *others):
         if found.get("state") == SENT:
             at = str(found.get("state_at") or "")
             if at and not _long_ago(at, now):
                 went.append((at, _where(found)))
             continue
         for attempt, entry in _attempts(found, sends):
-            if _attempt_key({**found, "attempt": attempt}) in own_keys:
-                continue  # one key of a caller's for two records: the send is this one's
+            if _attempt_key({**found, "attempt": attempt}) == this_attempt:
+                continue  # also where another record has the same key, a caller's
             at = _attempted_at(entry)
             if found.get("state") == ABANDONED and _long_ago(at, now):
                 continue
@@ -2107,7 +2119,7 @@ def _sent_before(
             said["may_have_gone"] = max(at, said.get("may_have_gone", ""))
     if went:
         at, where = max(went, key=lambda w: _moment(w[0]))
-        said["already_sent"] = {"at": at[:10], "where": where}
+        said["already_sent"] = {"at": at[:10], "where": where, "time": at}
     return said
 
 
@@ -2130,14 +2142,15 @@ def _not_on_card(
     """Why the card that was shown for ``record`` no longer says enough: another send of the same text went, or may have, that it does not name. ``""`` when it does."""
     shown = record.get("held") or {}
     said = _sent_before(records, record, sends, now, sent_log=sent_log, by_others=True)
-    if said.get("already_sent") not in (None, shown.get("already_sent")):
+    named, latest = shown.get("already_sent") or {}, said.get("already_sent") or {}
+    if any(named.get(k) != latest[k] for k in latest if k != "time" or "time" in named):
         return "the same text was sent since it was shown"
     if said.get("may_have_gone", "") > (shown.get("may_have_gone") or ""):
         return (
             "a send of the same text was tried since it was shown, and may have gone out"
         )
     if set(said.get("unreadable_sends", ())) - set(shown.get("unreadable_sends") or ()):
-        return "an entry of the send log that it does not name cannot be read"
+        return "some of what was sent cannot be read, and it does not say so"
     return ""
 
 
@@ -2211,6 +2224,8 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
+            if kept.get("state") == SENT:  # by another send, while the check ran
+                return {}
             if _expired(kept) and "text" not in kept:  # never a card for no text
                 raise CorrespondError(
                     f"{kept['id']} expired after {HELD_DAYS} days unreleased and its text is gone: write it again"
@@ -2436,16 +2451,18 @@ def _settle_each(
 
 
 def _sent_hash(ref: ConversationRef, the_draft: Draft) -> str:
-    """The ``body_hash`` a held record of ``the_draft`` would have: its files' hashes and sizes filled in as a record pins them."""
+    """The ``body_hash`` a held record of ``the_draft`` would have: what its files leave out filled in as a record pins them."""
     from correspond.idempotency import fingerprint
 
     def pinned(a: Attachment) -> Attachment:
-        if a.sha256 is not None and a.size is not None:
-            return a
-        data = a.content()
-        return dataclasses.replace(
-            a, sha256=hashlib.sha256(data).hexdigest(), size=len(data)
-        )
+        said = {
+            "name": a.name or os.path.basename(a.ref.removeprefix("file:")),
+            "media_type": a.media_type or "application/octet-stream",
+        }
+        if a.sha256 is None or a.size is None:
+            data = a.content()
+            said.update(sha256=hashlib.sha256(data).hexdigest(), size=len(data))
+        return dataclasses.replace(a, **said)
 
     if the_draft.attachments:
         the_draft = dataclasses.replace(

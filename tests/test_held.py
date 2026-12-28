@@ -14,7 +14,7 @@ import correspond
 from correspond import drafts, ops, policies, rulebook, tools
 from correspond.__main__ import main
 from correspond.channels.mail import Email
-from correspond.errors import ChannelError, CorrespondError, NeedsApproval, Refused
+from correspond.errors import ChannelError, CorrespondError, NeedsApproval, NotSupported, Refused
 from correspond.mcp import refs
 from correspond.model import Attachment, Support
 from correspond.testing import FakeChannel, demo_channel
@@ -2153,7 +2153,8 @@ def test_of_two_releases_of_one_text_at_the_same_moment_one_at_most_posts(world,
     world.sends = Racing()
     late = _release(world, key_one)
     assert answers[0].ok and _posts(world) == 1
-    assert "the same text was sent since it was shown" in late.error
+    assert "the same text was sent since it was shown" in late.error and "withdrawn" in late.error
+    assert "key_hash" not in world.store[first]["held"]
     assert world.store[first]["state"] == "held" and world.store[second]["state"] == "sent"
     _send_draft(world, first, before_send=hold)
     assert "Same text already sent here" in world.runner.card
@@ -2226,3 +2227,285 @@ def test_the_card_of_a_failed_release_that_was_held_again_says_it_was_withdrawn(
     assert _mark(world, draft_id, retry=True)["ok"]
     _send_draft(world, draft_id, before_send=hold)
     assert world.runner.key != old and "withdrawn: the write was retried since" in _release(world, old).error
+
+
+def _log_again(world, *, days=0.0, **changes):
+    """The latest entry of the send log once more, ``days`` ago, with ``changes``."""
+    at = datetime.now(timezone.utc) - timedelta(days=days)
+    entry = {**world.sent_log[max(world.sent_log)], "at": at.isoformat(), **changes}
+    world.sent_log[f"{at:%Y%m%dT%H%M%S%fZ}-{len(world.sent_log)}"] = entry
+
+
+def _asked_again(world, draft_id):
+    """The card that a new hold shows, or None when it shows none."""
+    before = len(world.runner.calls)
+    _send_draft(world, draft_id, before_send=hold)
+    return world.runner.card if len(world.runner.calls) > before else None
+
+
+def test_a_card_that_names_one_send_is_withdrawn_by_the_next(world, approvals):
+    draft_id, _ = _held_draft(world)
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    assert "Same text already sent here" in _asked_again(world, draft_id), "a new hold looks too"
+    assert _asked_again(world, draft_id) is None, "and shows nothing new when nothing went"
+    _log_again(world)  # the same day, the same place
+    assert "was sent since" in _release(world, world.runner.key).error and _posts(world) == 1
+    _asked_again(world, draft_id)
+    assert _release(world, world.runner.key).ok
+
+
+def test_the_latest_send_that_may_have_gone_is_the_one_a_card_must_name(world, approvals):
+    draft_id, _ = _held_draft(world)
+    assert _send(world, "Hello Ada.", before_send=allow).ok
+    entry = world.sent_log.pop(max(world.sent_log))
+    world.sent_log["20300101T000000000000Z-x"] = {**entry, "state": "unconfirmed"}
+    _asked_again(world, draft_id)
+    _log_again(world, days=2)
+    assert _asked_again(world, draft_id) is None, "an older one changes nothing"
+    late = (datetime.now(timezone.utc) + timedelta(seconds=5)).isoformat()
+    world.sends["k"] = {"key": "k", "state": "attempted", "conversation": REF, "attempted_at": late,
+                        "fingerprint": entry["fingerprint"]}  # fmt: skip
+    assert "may have gone out" in _release(world, world.runner.key).error
+
+
+@pytest.mark.parametrize(
+    ("days", "changes", "named"),
+    [
+        (6.9, {}, True),
+        (7.1, {}, False),
+        (0, {"operation": "upload"}, False),
+        (0, {"conversation": "fake:example/other"}, False),
+        (0, {"fingerprint": "another"}, False),
+        (0, {"fingerprint": "another", "content_hash": "same"}, True),
+        (0, {"fingerprint": None}, True),
+    ],
+)
+def test_which_entries_of_the_log_a_card_names(world, approvals, days, changes, named):
+    assert _send(world, before_send=allow).ok
+    entry = world.sent_log[max(world.sent_log)]
+    if "content_hash" in changes:
+        changes = {**changes, "content_hash": entry["fingerprint"]}
+    _log_again(world, days=days, **changes)
+    del world.sent_log[min(world.sent_log, key=lambda k: world.sent_log[k] is not entry)]
+    if changes == {"fingerprint": None}:
+        del world.sent_log[max(world.sent_log)]["fingerprint"]
+    _send(world)
+    assert ("already" in world.runner.card) is named, world.runner.card
+
+
+@pytest.mark.parametrize(
+    ("changes", "said"),
+    [
+        ({}, "may already have been sent"),
+        ({"state": "sent"}, "Same text already sent"),
+        ({"state": "failed"}, ""),
+        ({"conversation": "fake:example/other"}, ""),
+        ({"fingerprint": "another"}, ""),
+        ({"fingerprint": None}, "may already have been sent"),  # its file could not be read
+        ({"attempted_at": "2001-01-01T00:00:00+00:00"}, ""),
+        ({"conversation": None}, "cannot be read: k"),
+    ],
+)
+def test_which_keys_a_card_names(world, approvals, changes, said):
+    assert _send(world, before_send=allow).ok
+    [entry] = world.sent_log.values()
+    world.sent_log.clear()
+    key = {"key": "k", "state": "attempted", "conversation": REF, "fingerprint": entry["fingerprint"],
+           "attempted_at": entry["at"], "result": None}  # fmt: skip
+    world.sends["k"] = {**key, **changes}
+    _send(world)
+    assert (said in world.runner.card) if said else ("already" not in world.runner.card)
+
+
+@pytest.mark.parametrize("which", ["sends", "sent_log"])
+def test_a_store_that_cannot_be_listed_is_named_and_loses_nothing(world, approvals, which):
+    draft_id, old = _held_draft(world)
+
+    class Unlisted(dict):
+        def __iter__(self):
+            raise OSError("no permission")
+
+    setattr(world, which, Unlisted())
+    assert "does not say so" in _release(world, old).error and _posts(world) == 0
+    assert "these records cannot be read: the " in _asked_again(world, draft_id)
+    assert _release(world, world.runner.key).ok and _posts(world) == 1
+
+
+def test_a_callers_key_that_went_with_another_message_hides_nothing(world, approvals):
+    world.registry["fake"] = WithMessageIds(None)
+    _send(world, "Hello Ada.", native={"message_id": "<x@mail.example.org>"}, idempotency_key="case-9")
+    assert _send(world, "Hello Ada.", before_send=allow, idempotency_key="case-9").ok
+    draft_id, _ = _held_draft(world)
+    assert "Same text already sent here" in world.runner.card
+
+
+@pytest.mark.parametrize("died", [True, False])
+def test_a_send_with_a_key_and_a_message_id_of_its_own_is_the_same_text(world, approvals, died):
+    _, old = _held_draft(world)
+    if died:
+        world.registry["fake"].dies = KeyboardInterrupt()
+    send = lambda: _send(world, "Hello Ada.", before_send=allow, idempotency_key="case-9", native={"message_id": "<x@mail.example.org>"})  # noqa: E731
+    if died:
+        with pytest.raises(KeyboardInterrupt):
+            send()
+    else:
+        assert send().ok
+        world.sends.clear()
+    assert "card was withdrawn" in _release(world, old).error and _posts(world) == 1
+
+
+@pytest.mark.parametrize("key", [None, "case-9"])
+def test_a_failure_that_may_come_after_the_post_is_on_the_card(world, approvals, key):
+    """GitHub can commit a write and then report an error with no type."""
+    _, old = _held_draft(world)
+    world.registry["fake"].dies = ChannelError("something went wrong", kind="validation")
+    assert not _send(world, "Hello Ada.", before_send=allow, idempotency_key=key).ok
+    assert "may have gone out" in _release(world, old).error and _posts(world) == 1
+
+
+@pytest.mark.parametrize("error", [ChannelError("no", kind="permission"), NotSupported("send", "fake")])
+def test_a_refused_send_leaves_no_mark(world, error):
+    real = world.channel.send
+
+    def refusing(ref, draft, *, dry_run=False):
+        if not dry_run:
+            assert [e["state"] for e in world.sends.values()] == ["attempted"]
+            raise error
+        return real(ref, draft, dry_run=True)
+
+    world.channel.send = refusing
+    try:
+        assert not _send(world, before_send=allow).ok
+    except NotSupported:
+        pass
+    assert world.sends == {}
+
+
+def test_a_mark_that_cannot_be_deleted_is_settled(world, approvals):
+    class Kept(dict):
+        def __delitem__(self, key):
+            raise OSError("in use")
+
+    world.sends = Kept()
+    world.channel.fail_next = "permission"
+    assert not _send(world, before_send=allow).ok
+    assert _send(world, before_send=allow).ok
+    assert [e["state"] for e in world.sends.values()] == ["failed", "sent"]
+
+
+def test_no_key_mark_or_log_entry_holds_the_text(world):
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("no space left")
+
+    assert _send(world, "Secret words.", before_send=allow).ok
+    assert "Secret" not in json.dumps(world.sent_log)
+    world.sent_log = Full()
+    assert _send(world, "Secret words.", before_send=allow).ok
+    [mark] = world.sends.values()
+    assert mark["state"] == "sent" and mark["result"]["message_id"] and "Secret" not in json.dumps(mark)
+
+
+def test_a_data_root_that_cannot_be_used_stops_no_plain_send(world, monkeypatch):
+    monkeypatch.setenv("CORRESPOND_DATA_DIR", "relative/dir")
+    sent = ops.send(REF, "Hello Ada.", registry=world.registry, before_send=allow)
+    assert sent.ok and "not recorded" in sent.plan["sent_log"]
+
+
+def test_a_file_that_cannot_be_read_fails_as_it_did(world):
+    def gone():
+        raise FileNotFoundError("report.csv")
+
+    file = Attachment(ref="file:report.csv", media_type="text/csv", name="report.csv", loader=gone)
+    assert _send(world, before_send=allow, attachments=[file]).ok, "the fake reads no file"
+    assert "content_hash" not in world.sent_log[max(world.sent_log)]
+
+
+def test_holding_and_releasing_while_others_send_loses_nothing(world, approvals):
+    """The real store of the keys: marks come and go while it is listed."""
+    from threading import Event, Thread
+
+    from correspond.stores import send_store
+
+    world.sends, done = send_store(), Event()
+    for n in range(60):
+        world.sends[f"k{n}"] = {"key": f"k{n}", "state": "sent", "conversation": REF, "fingerprint": str(n),
+                                "attempted_at": datetime.now(timezone.utc).isoformat()}  # fmt: skip
+
+    def churn(name):
+        while not done.is_set():
+            world.sends[name] = {"key": name, "state": "attempted", "conversation": "fake:example/other",
+                                 "fingerprint": name, "attempted_at": datetime.now(timezone.utc).isoformat()}  # fmt: skip
+            del world.sends[name]
+
+    others = [Thread(target=churn, args=(f"unkeyed-{n}",)) for n in range(2)]
+    [t.start() for t in others]
+    try:
+        for n in range(15):
+            held = _send(world, f"Hello {n}.")
+            assert "held_draft_error" not in held.plan and "cannot be read" not in world.runner.card, held.plan
+            assert _release(world, world.runner.key).ok
+    finally:
+        done.set()
+        [t.join() for t in others]
+
+
+def test_a_damaged_key_file_is_named_once(world, approvals):
+    from correspond.stores import kind_dir, send_store
+
+    world.sends = send_store()
+    draft_id, old = _held_draft(world)
+    world.sends["lost"] = {}
+    [file] = [p for p in kind_dir("sends").iterdir() if p.name == world.sends.name("lost")]
+    for damage in ("", "[]"):
+        file.write_text(damage)
+        assert file.name in list(world.sends) and world.sends[file.name]["state"] == "attempted"
+    assert "does not say so" in _release(world, old).error and _posts(world) == 0
+    assert file.name in _asked_again(world, draft_id)
+    assert _release(world, world.runner.key).ok and _posts(world) == 1
+
+
+def test_a_record_that_another_send_settled_while_its_check_ran_stays_sent(world, approvals):
+    _send(world, "Hello Ada.")
+    draft_id = _only(world.store)["id"]
+
+    def slow_hold(ref, draft, audience, **context):
+        assert _send(world, "Hello Ada.", before_send=allow).ok
+        raise NeedsApproval("a public conversation")
+
+    said = _send_draft(world, draft_id, before_send=slow_hold)
+    assert said.ok and said.message_id and world.store[draft_id]["state"] == "sent"
+    _send(world, "Hello Ada.", rests_on="msg-1")
+    assert "Same text already sent here" in world.runner.card
+    assert _release(world, world.runner.key).ok and len(_texts(world)) == 2
+
+
+def test_a_send_with_a_key_the_record_was_tried_with_before_is_seen(world, approvals):
+    """The caller's key, free again after a refusal, sends while the card of the next attempt waits."""
+    world.registry["fake"] = channel = Unreadable(ChannelError("dropped", kind="network"))
+    _send(world, idempotency_key="case-9")
+    _release(world, world.runner.key)
+    draft_id = _only(world.store)["id"]
+    assert _mark(world, draft_id, retry=True)["ok"]
+    world.sends["case-9"] = {**world.sends["case-9"], "state": "failed"}
+    world.sent_log.clear()
+    _send_draft(world, draft_id, before_send=hold)
+    assert "already" not in world.runner.card
+    channel.dies = ChannelError("dropped", kind="network")
+    assert not _send(world, before_send=allow, idempotency_key="case-9").ok
+    assert "may have gone out" in _release(world, world.runner.key).error and len(channel.sent) == 2
+
+
+@pytest.mark.parametrize("left_out", [{"name": None}, {"media_type": ""}, {"size": None}])
+def test_a_file_that_leaves_something_out_is_the_same_file(world, approvals, tmp_path, left_out):
+    import hashlib
+
+    report = tmp_path / "report.csv"
+    report.write_bytes(b"a,b\n1,2\n")
+    said = {"name": "report.csv", "media_type": "application/octet-stream", "size": 8,
+            "sha256": hashlib.sha256(report.read_bytes()).hexdigest()}  # fmt: skip
+    file = Attachment(ref=f"file:{report}", loader=report.read_bytes, **{**said, **left_out})
+    _send(world, attachments=[file])
+    assert _send(world, before_send=allow, attachments=[file]).plan["held_settled"]
+    _send(world, attachments=[dataclasses.replace(file, **said)], rests_on="msg-1")
+    assert "Same text already sent here" in world.runner.card

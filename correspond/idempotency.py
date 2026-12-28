@@ -136,10 +136,21 @@ def recipients_hash(addresses: Iterable[str]) -> str:
 
 
 def claimed(
-    key: str, conversation: str, *, fingerprint: str, at: datetime
+    key: str,
+    conversation: str,
+    *,
+    fingerprint: str | None,
+    at: datetime,
+    content_hash: str | None = None,
 ) -> dict[str, Any]:
-    """The record of ``key`` claimed at ``at`` for a real write to ``conversation``."""
+    """The record of ``key`` claimed at ``at`` for a real write to ``conversation``.
+
+    ``content_hash`` is kept when it is another than ``fingerprint``, as in the send log
+    (:func:`correspond.sendlog.record_send`).
+    """
+    own = {} if content_hash in (None, fingerprint) else {"content_hash": content_hash}
     return {
+        **own,
         "key": key,
         "conversation": conversation,
         "fingerprint": fingerprint,
