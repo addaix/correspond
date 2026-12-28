@@ -1,0 +1,34 @@
+correspond.files
+================
+
+.. automodule:: correspond.files
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_BYTES
+      CONVERT_SECONDS
+      MAX_CHARS
+      MAX_LISTED
+      KINDS
+      READABLE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      convert_apart
+      find
+      plain
+      read_file
+      to_text
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      FileFinder
+      SharedFile
+   

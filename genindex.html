@@ -41,7 +41,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=a90549bc"></script>
+    <script src="_static/documentation_options.js?v=9efdc3d6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.131" />
+  <meta name="docsearch:version" content="0.0.132" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -879,6 +879,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.attachments.html#correspond.attachments.author_label">author_label() (in module correspond.attachments)</a>
 </li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.SharedFile.author_name">author_name() (correspond.files.SharedFile method)</a>
+</li>
       <li><a href="_autosummary/correspond.authored.html#correspond.authored.Authored">Authored (class in correspond.authored)</a>
 </li>
       <li><a href="_autosummary/correspond.authored.html#correspond.authored.authored">authored() (in module correspond.authored)</a>
@@ -1125,6 +1127,10 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.model.html#correspond.model.ConversationSummary">ConversationSummary (class in correspond.model)</a>
 </li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.convert_apart">convert_apart() (in module correspond.files)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.CONVERT_SECONDS">CONVERT_SECONDS (in module correspond.files)</a>
+</li>
       <li>
     correspond
 
@@ -1321,6 +1327,13 @@ window.runMermaid = runMermaid;</script>
 
       <ul>
         <li><a href="_autosummary/correspond.errors.html#module-correspond.errors">module</a>
+</li>
+      </ul></li>
+      <li>
+    correspond.files
+
+      <ul>
+        <li><a href="_autosummary/correspond.files.html#module-correspond.files">module</a>
 </li>
       </ul></li>
       <li>
@@ -1637,6 +1650,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channels.whatsapp.html#correspond.channels.whatsapp.export_text">export_text() (in module correspond.channels.whatsapp)</a>
 </li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.SharedFile.extension">extension (correspond.files.SharedFile property)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1655,10 +1670,20 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.attachments.html#correspond.attachments.file_part">file_part() (in module correspond.attachments)</a>
 </li>
-      <li><a href="_autosummary/correspond.promises.html#correspond.promises.find">find() (in module correspond.promises)</a>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.FileFinder">FileFinder (class in correspond.files)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.find">find() (in module correspond.files)</a>
 
       <ul>
+        <li><a href="_autosummary/correspond.promises.html#correspond.promises.find">(in module correspond.promises)</a>
+</li>
         <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.find">(in module correspond.subscriptions)</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/correspond.channels.slack.html#correspond.channels.slack.Slack.find_file">find_file() (correspond.channels.slack.Slack method)</a>
+
+      <ul>
+        <li><a href="_autosummary/correspond.files.html#correspond.files.FileFinder.find_file">(correspond.files.FileFinder method)</a>
 </li>
       </ul></li>
       <li><a href="_autosummary/correspond.rulebook.html#correspond.rulebook.Finding">Finding (class in correspond.rulebook)</a>
@@ -1683,6 +1708,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.authored.html#correspond.authored.Markers.forward_headers">forward_headers (correspond.authored.Markers attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.html#correspond.Account.from_dict">from_dict() (correspond.Account class method)</a>
 
       <ul>
@@ -1725,8 +1752,6 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.html#correspond.SendResult.from_dict">(correspond.SendResult class method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.authored.html#correspond.authored.Authored.full_text">full_text (correspond.authored.Authored property)</a>
 </li>
   </ul></td>
@@ -1899,8 +1924,12 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.stores.html#correspond.stores.kind_dir">kind_dir() (in module correspond.stores)</a>
 </li>
-      <li><a href="_autosummary/correspond.reactions.html#correspond.reactions.KINDS">KINDS (in module correspond.reactions)</a>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.KINDS">KINDS (in module correspond.files)</a>
+
+      <ul>
+        <li><a href="_autosummary/correspond.reactions.html#correspond.reactions.KINDS">(in module correspond.reactions)</a>
 </li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
@@ -1933,6 +1962,12 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channels.whatsapp_desktop.html#correspond.channels.whatsapp_desktop.WhatsAppDesktop.list_conversations">list_conversations() (correspond.channels.whatsapp_desktop.WhatsAppDesktop method)</a>
 </li>
+      <li><a href="_autosummary/correspond.channels.slack.html#correspond.channels.slack.Slack.list_files">list_files() (correspond.channels.slack.Slack method)</a>
+
+      <ul>
+        <li><a href="_autosummary/correspond.files.html#correspond.files.FileFinder.list_files">(correspond.files.FileFinder method)</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/correspond.channels.mail.html#correspond.channels.mail.LIST_LOCAL_PARTS">LIST_LOCAL_PARTS (in module correspond.channels.mail)</a>
 </li>
       <li><a href="_autosummary/correspond.html#correspond.listen">listen() (in module correspond)</a>
@@ -2007,11 +2042,17 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_AHEAD_DAYS">MAX_AHEAD_DAYS (in module correspond.promises)</a>
 </li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.MAX_BYTES">MAX_BYTES (in module correspond.files)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.MAX_CHARS">MAX_CHARS (in module correspond.files)</a>
+</li>
       <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_GIST_CHARS">MAX_GIST_CHARS (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_GIST_WORDS">MAX_GIST_WORDS (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.idempotency.html#correspond.idempotency.MAX_KEY_LENGTH">MAX_KEY_LENGTH (in module correspond.idempotency)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.MAX_LISTED">MAX_LISTED (in module correspond.files)</a>
 </li>
       <li><a href="_autosummary/correspond.promises.html#correspond.promises.MAX_PROMISES">MAX_PROMISES (in module correspond.promises)</a>
 </li>
@@ -2122,6 +2163,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/correspond.drafts.html#module-correspond.drafts">correspond.drafts</a>
 </li>
         <li><a href="_autosummary/correspond.errors.html#module-correspond.errors">correspond.errors</a>
+</li>
+        <li><a href="_autosummary/correspond.files.html#module-correspond.files">correspond.files</a>
 </li>
         <li><a href="_autosummary/correspond.idempotency.html#module-correspond.idempotency">correspond.idempotency</a>
 </li>
@@ -2324,15 +2367,19 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channel.html#correspond.channel.parse_verdict">parse_verdict() (in module correspond.channel)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.subscriptions.html#correspond.subscriptions.pending">pending() (in module correspond.subscriptions)</a>
 
       <ul>
         <li><a href="_autosummary/correspond.tools.html#correspond.tools.pending">(in module correspond.tools)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.channel.html#correspond.channel.permission_prompt">permission_prompt() (in module correspond.channel)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.SharedFile.places">places (correspond.files.SharedFile attribute)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.plain">plain() (in module correspond.files)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.discord.html#correspond.channels.discord.Discord.poll">poll() (correspond.channels.discord.Discord method)</a>
 
@@ -2466,6 +2513,14 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.channels.mail.html#correspond.channels.mail.Email.read_drafts">read_drafts() (correspond.channels.mail.Email method)</a>
 </li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.read_file">read_file() (in module correspond.files)</a>
+
+      <ul>
+        <li><a href="_autosummary/correspond.tools.html#correspond.tools.read_file">(in module correspond.tools)</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.READABLE">READABLE (in module correspond.files)</a>
+</li>
       <li><a href="_autosummary/correspond.html#correspond.Reader">Reader (class in correspond)</a>
 
       <ul>
@@ -2502,14 +2557,14 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/correspond.policies.html#correspond.policies.RefusedForNow">RefusedForNow</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.html#correspond.register_channel">register_channel() (in module correspond)</a>
 
       <ul>
         <li><a href="_autosummary/correspond.registry.html#correspond.registry.register_channel">(in module correspond.registry)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.promises.html#correspond.promises.REJECT">REJECT (in module correspond.promises)</a>
 </li>
       <li><a href="_autosummary/correspond.drafts.html#correspond.drafts.release">release() (in module correspond.drafts)</a>
@@ -2629,6 +2684,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/correspond.stores.html#correspond.stores.SafeKeys">SafeKeys (class in correspond.stores)</a>
 </li>
       <li><a href="_autosummary/correspond.interrupts.html#correspond.interrupts.Interrupt.said">said (correspond.interrupts.Interrupt attribute)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.SharedFile.same_as">same_as() (correspond.files.SharedFile method)</a>
 </li>
       <li><a href="_autosummary/correspond.attachments.html#correspond.attachments.save_attachments">save_attachments() (in module correspond.attachments)</a>
 
@@ -2779,6 +2836,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/correspond.rulebook.html#correspond.rulebook.SEVERITIES">SEVERITIES (in module correspond.rulebook)</a>
 </li>
       <li><a href="_autosummary/correspond.rulebook.html#correspond.rulebook.Rule.severity_on">severity_on() (correspond.rulebook.Rule method)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.SharedFile">SharedFile (class in correspond.files)</a>
 </li>
       <li><a href="_autosummary/correspond.rulebook.html#correspond.rulebook.shipped">shipped() (in module correspond.rulebook)</a>
 </li>
@@ -2969,6 +3028,8 @@ window.runMermaid = runMermaid;</script>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/correspond.channels.slack.html#correspond.channels.slack.to_mrkdwn">to_mrkdwn() (in module correspond.channels.slack)</a>
+</li>
+      <li><a href="_autosummary/correspond.files.html#correspond.files.to_text">to_text() (in module correspond.files)</a>
 </li>
       <li><a href="_autosummary/correspond.channels.webinbox.html#correspond.channels.webinbox.TokenBucket">TokenBucket (class in correspond.channels.webinbox)</a>
 </li>

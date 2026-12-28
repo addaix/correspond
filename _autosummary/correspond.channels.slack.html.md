@@ -100,6 +100,23 @@ post; with nothing: a draft.
 
 What the Events API receiver stored (read when `delivery` is `events`).
 
+#### find_file(locator)
+
+The file a link or an id names, or the files of the message a link names; `None` for anything else.
+
+A link of another workspace than the token’s is refused by name: the token is sent
+to Slack’s API only, never to the address in the link.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SharedFile`](correspond.files.html.md#correspond.files.SharedFile)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### list_files(conversation=None)
+
+The files shared in `conversation` (or anywhere the token sees), newest first (`files.list`), and whether that is all.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SharedFile`](correspond.files.html.md#correspond.files.SharedFile)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
 #### parse_ref(id)
 
 A channel’s id as Slack writes it, or its name, `#` optional, lower-cased; `/<thread ts>` after it names one thread.

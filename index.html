@@ -44,7 +44,7 @@
   <link rel=preload as=script href="_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="_static/documentation_options.js?v=a90549bc"></script>
+    <script src="_static/documentation_options.js?v=9efdc3d6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.131" />
+  <meta name="docsearch:version" content="0.0.132" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -592,6 +592,14 @@ scope: public
 </div>
 <p>writes the files that came with a conversation’s messages into a folder, original bytes unchanged, each named by its message’s time (this machine’s zone) and author (<code class="docutils literal notranslate"><span class="pre">2026-09-11_123042_me_clip.mp4</span></code>). <code class="docutils literal notranslate"><span class="pre">--since</span></code> / <code class="docutils literal notranslate"><span class="pre">--until</span></code> bound the window, <code class="docutils literal notranslate"><span class="pre">--author</span></code> keeps one author’s (<code class="docutils literal notranslate"><span class="pre">me</span></code>, or part of a name), <code class="docutils literal notranslate"><span class="pre">--media-type</span></code> keeps a kind (<code class="docutils literal notranslate"><span class="pre">video/</span></code>, <code class="docutils literal notranslate"><span class="pre">image/</span></code>), <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> lists what would be saved. A file already there with other bytes is left alone unless <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>; one the channel cannot fetch (a video the app never downloaded) is reported <code class="docutils literal notranslate"><span class="pre">missing</span></code>. It writes into a folder the caller names, so no MCP server exposes it. In Python: <code class="docutils literal notranslate"><span class="pre">correspond.attachments.save_attachments</span></code>.</p>
 </section>
+<section id="reading-a-shared-file">
+<h2>Reading a shared file<a class="headerlink" href="#reading-a-shared-file" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>correspond<span class="w"> </span>read-file<span class="w"> </span><span class="s2">"budget 2027"</span><span class="w"> </span>--conversation<span class="w"> </span>general<span class="w"> </span>--kind<span class="w"> </span>excel
+correspond<span class="w"> </span>read-file<span class="w"> </span>https://example.slack.com/files/U0EXAMPLE1/F0EXAMPLE1/plan.docx
+</pre></div>
+</div>
+<p>prints the text of one file shared on Slack (Word, PDF, PowerPoint, Excel, HTML, plain text) as Markdown. Name it by its link, the link of the message that carries it, its id, or words of its name, narrowed with <code class="docutils literal notranslate"><span class="pre">--conversation</span></code>, <code class="docutils literal notranslate"><span class="pre">--author</span></code> and <code class="docutils literal notranslate"><span class="pre">--kind</span></code>. When several files fit, it lists them and reads none (the newest is read when they are versions: one name, one author, one place). A search covers the newest 1000 files, and says so when there are more. A link of another workspace than the account’s is refused by name (<code class="docutils literal notranslate"><span class="pre">--channel</span> <span class="pre">acme</span></code> reads the account <code class="docutils literal notranslate"><span class="pre">acme</span></code>). A file is converted in a process of its own, stopped after 45 seconds or 1 GB of memory (on Windows, the time only). Files over 25 MB, scans (no text of their own) and the old binary formats (<code class="docutils literal notranslate"><span class="pre">.doc</span></code>, <code class="docutils literal notranslate"><span class="pre">.ppt</span></code>, <code class="docutils literal notranslate"><span class="pre">.xls</span></code>) are refused with the reason. It writes nothing, so the MCP server serves it. The token needs <code class="docutils literal notranslate"><span class="pre">files:read</span></code>; the converters are an extra: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'correspond[files]'</span></code>. In Python: <code class="docutils literal notranslate"><span class="pre">correspond.files.read_file</span></code>.</p>
+</section>
 <section id="listening">
 <h2>Listening<a class="headerlink" href="#listening" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>correspond<span class="w"> </span>listen<span class="w"> </span>github:owner/repo<span class="w">    </span><span class="c1"># issue, comment, review comment and discussion activity since the last listen</span>
@@ -813,7 +821,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-28 15:13 UTC from <a href="https://github.com/addaix/correspond/commit/f2dc15b69ba52b1c45c00e11aca58654899532c4">f2dc15b</a> (main) · correspond 0.0.131 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-28 16:57 UTC from <a href="https://github.com/addaix/correspond/commit/894cda6784c14e8363693776ae994cd701812a9b">894cda6</a> (main) · correspond 0.0.132 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -858,6 +866,7 @@ claude<span class="w"> </span>--dangerously-load-development-channels<span class
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#who-can-read-it">Who can read it</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#writing-dry-run-first">Writing: dry run first</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#saving-attachments">Saving attachments</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-a-shared-file">Reading a shared file</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#listening">Listening</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#watching-when-this-happens-notify-me-or-start-something">Watching: when this happens, notify me or start something</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#interrupt-rules-tell-me-at-once-for-a-while">Interrupt rules: tell me at once, for a while</a></li>

@@ -94,6 +94,7 @@
    conversation_audience
    drafts
    errors
+   files
    idempotency
    interrupts
    listening
