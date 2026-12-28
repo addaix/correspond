@@ -226,3 +226,26 @@ def test_a_linked_data_root_is_used_and_left_alone(tmp_path, umask_022):
     kind = _use_a_store(tmp_path / "root")
     assert _mode(tmp_path / "elsewhere") == 0o755
     assert (tmp_path / "elsewhere" / kind).is_dir()
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_a_claimed_key_is_exclusive_and_appears_whole(tmp_path, monkeypatch, links):
+    import os
+
+    from correspond.stores import SendStore
+
+    store, seen, real = SendStore(tmp_path / "sends"), [], os.link
+
+    def link(source, target):
+        seen.append(list(store))  # what another process lists at that moment
+        if not links:
+            raise OSError("no hard links here")
+        real(source, target)
+
+    monkeypatch.setattr(os, "link", link)
+    record = {"key": "k", "state": "attempted", "conversation": "fake:a/b"}
+    assert store.claim("k", record) and not store.claim("k", {**record, "by": "another"})
+    assert seen[0] == [] and store["k"] == record
+    store["k"] = {**record, "state": "failed"}
+    assert store.claim("k", record) and store["k"] == record
+    assert [p.name for p in (tmp_path / "sends").iterdir()] == [store.name("k")], "no file left behind"

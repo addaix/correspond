@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import stat
 import warnings
 from collections.abc import Callable, Iterator, MutableMapping
@@ -440,9 +441,10 @@ class SendStore(MutableMapping):
     """Idempotency records keyed by any key, each in ``<folder>/<sha256 of the key>.json``, with an exclusive :meth:`claim`.
 
     Hashing keeps every file name short and safe whatever the key (the record keeps the key
-    itself). The record file is its own claim: :meth:`claim` creates it with an exclusive
-    create and writes the record through the same handle, so of two processes claiming one
-    key at once exactly one wins, and no crash can leave a claim without a record. A key
+    itself). The record file is its own claim: :meth:`claim` writes the record
+    aside and links it into place, which fails when there is one, so of two processes claiming one
+    key at once exactly one wins, and no reader sees a claim without its record (where the file
+    system has no hard links, the file is made by an exclusive create, then filled). A key
     whose record says ``failed`` may be claimed again. A record that cannot be read (a
     crash while it was written) reads as an attempt of unknown outcome, dated by its file; it is
     listed, and read, under the name of its file, since its key is lost.
@@ -542,15 +544,34 @@ class SendStore(MutableMapping):
         self._make_folder()
         path = self._path(key)
         try:
-            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            self._create(path, json.dumps(record))
         except FileExistsError:
             if self._read(path, key).get("state") != "failed":
                 return False
             self[key] = record
-            return True
-        with os.fdopen(handle, "w", encoding="utf-8") as file:
-            json.dump(record, file)
         return True
+
+    @staticmethod
+    def _create(path: str, text: str) -> None:
+        """The file ``path`` made with ``text``, whole at once; ``FileExistsError`` when there is one.
+
+        A reader of the folder never sees it half made, except where the file system has no
+        hard links: there it is made empty, then filled.
+        """
+        temporary = f"{path}.{secrets.token_hex(4)}.tmp"
+        with open(temporary, "w", encoding="utf-8") as file:
+            file.write(text)
+        try:
+            os.link(temporary, path)
+            return
+        except FileExistsError:
+            raise
+        except (OSError, NotImplementedError, AttributeError):  # no hard links here
+            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        finally:
+            os.remove(temporary)
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(text)
 
 
 def send_store(*, data_dir: str | os.PathLike | None = None) -> SendStore:
