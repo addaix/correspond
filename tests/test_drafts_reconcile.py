@@ -248,6 +248,36 @@ def test_a_draft_sent_from_the_mail_client_with_its_message_id_is_sent(mailbox):
     assert [d["id"] for d in drafts.drafts(store=mailbox["store"], state="sent", expects_reply=True)] == [record["id"]]
 
 
+def test_the_card_of_a_draft_posts_nothing_once_its_text_is_found_sent_from_another(mailbox, monkeypatch):
+    from types import SimpleNamespace
+
+    from correspond.errors import NeedsApproval
+
+    def hold(ref, draft, audience, **context):
+        raise NeedsApproval("a person reads it")
+
+    keys, cards, smtp = [], [], FakeSmtp()
+
+    def run(argv, *, input, **kwargs):
+        keys.append(argv[-1])
+        cards.append(input)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(drafts, "held_command", lambda **_: ["show"])
+    monkeypatch.setattr(drafts, "_now", lambda now: now or LATER)
+    mailbox["registry"] = {"email": Email(imap=lambda: mailbox["box"], smtp=lambda: smtp)}
+    stores = {"store": mailbox["store"], "registry": mailbox["registry"], "sends": {}, "sent_log": mailbox["log"], "deidentify": None}
+    first, second = _made(mailbox), _made(mailbox)
+    drafts.send_draft(second["id"], before_send=hold, held_runner=run, now=LATER, **stores)
+    _sent_by_client(mailbox, first)
+    _sync(mailbox)
+    assert mailbox["store"][first["id"]]["state"] == "sent"
+    said = drafts.release(keys[0], now=LATER, **stores)
+    assert "the same text was sent since it was shown" in said.error and smtp.sent == []
+    drafts.send_draft(second["id"], before_send=hold, held_runner=run, now=LATER, **stores)
+    assert len(cards) == 2 and "Same text already sent here" in cards[1]
+
+
 def test_a_draft_sent_with_a_rewritten_message_id_is_found_by_the_fallback(mailbox):
     record = _made(mailbox, text="The export is fixed.\nAda", reply_to="<q1@example.org>")
     _sent_by_client(mailbox, record, message_id="<rewritten@mail.example.org>",

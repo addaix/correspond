@@ -1440,9 +1440,9 @@ def _send(
             error=f"{result.error}; once you have checked it did not go out, `draft-mark {draft_id} --retry` sends it again",
         )
     elif not result.ok and record.get("state") == HELD:
-        record["held"] = {
-            k: v for k, v in (record.get("held") or {}).items() if k != "unconfirmed"
-        }
+        if _open_attempt(record, sends) is None:  # no send of it may have gone after all
+            held = record.get("held") or {}
+            record["held"] = {k: v for k, v in held.items() if k != "unconfirmed"}
         if approval:
             _set_state(record, HELD, current, note=f"not released: {result.error_kind}")
         if result.error_kind == "unconfirmed":
@@ -1914,7 +1914,7 @@ def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
 
 def _withdrawn(held: Mapping[str, Any], why: str = "") -> dict:
     """``held`` with its key withdrawn (the command that was given it failed, or ``why``): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""
-    dropped = ("key_hash", "binding", "withdrawn")
+    dropped = ("key_hash", "binding", "withdrawn", "approval")
     kept = {k: v for k, v in held.items() if k not in dropped}
     if why:
         kept["withdrawn"] = why
@@ -1947,14 +1947,11 @@ def _same_write(
 def _recently_sent(
     records: Mapping[str, Any], conversation: str, content: str, now: datetime
 ) -> dict | None:
-    """A held write with this text, to this conversation, that went out (released, sent once the check let it, or found sent by the operator) within :data:`HELD_RESEND_DAYS`."""
+    """The latest record of this text, to this conversation, that went out within :data:`HELD_RESEND_DAYS`, however it went: released, sent as a draft, or found in the mailbox."""
     latest, latest_at = None, None
     for found in _same_write(records, conversation, content, (SENT,)):
-        settled = (found.get("held") or {}).get("settled_by") or (
-            found.get("sent_via") == "operator"
-        )
         at = parse_time(found.get("state_at"))
-        recent = settled and at and now - at <= timedelta(days=HELD_RESEND_DAYS)
+        recent = at and now - at <= timedelta(days=HELD_RESEND_DAYS)
         if recent and (latest is None or at > latest_at):
             latest, latest_at = found, at
     return latest
@@ -2084,6 +2081,10 @@ def _keep_held(
         }
         if record is not None:  # a draft's own send: the record itself is held
             kept = dict(records[record["id"]])
+            if _expired(kept) and "text" not in kept:  # never a card for no text
+                raise CorrespondError(
+                    f"{kept['id']} expired after {HELD_DAYS} days unreleased and its text is gone: write it again"
+                )
             others = options.get("rulebook") is not None  # this send had rules of its own
             if others:
                 held["default_rules"] = True  # for its card
@@ -2464,7 +2465,7 @@ def release(
             return _not_sent(
                 record,
                 "this card was withdrawn because the approval command failed after showing it: "
-                f"nothing was sent; approve the newer card for {draft_id}, or send it again",
+                f"{_nothing_sent(record, sends)}; approve the newer card for {draft_id}, or send it again",
             )
         return _not_sent(record, "not the key of a held write: nothing was sent")
     state = record.get("state")

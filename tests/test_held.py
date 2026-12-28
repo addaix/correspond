@@ -1465,6 +1465,24 @@ def test_a_draft_with_a_copy_of_its_own_stays_held_when_its_text_goes_and_its_ca
     assert "the same text was sent since it was shown" in said.error and len(channel.sent) == 1
 
 
+@pytest.mark.parametrize("shown", ["before", "after"])
+def test_a_text_that_went_as_a_draft_the_check_let_through_is_never_posted_by_an_older_card(world, approvals, shown):
+    world.registry["fake"] = channel = WithMessageIds(None)
+    made = [
+        drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)["draft"]["id"]
+        for channel.own in ("<one@mail.example.org>", "<two@mail.example.org>")
+    ]
+    if shown == "before":
+        _send_draft(world, made[1], before_send=hold)
+    assert _send_draft(world, made[0], before_send=allow).ok
+    if shown == "before":
+        said = _release(world, world.runner.key)
+        assert "the same text was sent since it was shown" in said.error and len(channel.sent) == 1
+    _send_draft(world, made[1], before_send=hold)
+    assert "Same text already sent here" in world.runner.card
+    assert _release(world, world.runner.key).ok and len(channel.sent) == 2, "approved with the warning"
+
+
 def test_a_send_settles_only_the_held_records_of_its_own_text(world, approvals):
     _send(world, runner=Runner(), rests_on="msg-1")
     _send(world, "Another text.", runner=(other := Runner()))
@@ -1514,6 +1532,28 @@ def test_the_card_of_a_retried_write_says_what_can_be_done_now(world, approvals,
             _send_draft(world, draft_id, before_send=allow)
         said = _release(world, key).error
         assert f"draft-mark {draft_id} --sent <" in said and "asks the check again" not in said
+
+
+def test_a_held_write_past_its_time_is_never_shown_without_its_text(world, approvals, monkeypatch):
+    _send(world)
+    draft_id = _only(world.store)["id"]
+    late = datetime.now(timezone.utc) + timedelta(days=drafts.HELD_DAYS + 1)
+    monkeypatch.setattr(drafts, "_now", lambda now: late)  # the check's hold has the time of day
+    said = _send_draft(world, draft_id, before_send=hold)
+    assert not said.ok and "its text is gone: write it again" in said.plan["held_draft_error"]
+    assert len(world.runner.calls) == 1 and world.store[draft_id]["state"] == "abandoned"
+
+
+def test_a_refusal_that_says_nothing_of_the_earlier_send_leaves_it_unconfirmed(world, approvals, monkeypatch):
+    key, draft_id = _stuck(world)
+    _release(world, key)
+
+    def refused(ref, draft, **kw):
+        return ops.SendResult(ok=False, channel="fake", conversation=REF, error="not here", error_kind="refused")
+
+    monkeypatch.setattr(ops, "send", refused)
+    assert _release(world, key).error_kind == "refused"
+    assert "never confirmed" in tools._draft_line(world.store[draft_id])
 
 
 def test_an_abandoned_write_that_may_have_gone_is_not_said_unsent(world, approvals):
