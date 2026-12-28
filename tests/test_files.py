@@ -331,7 +331,7 @@ def test_a_filter_without_a_word_is_refused():
 
 def test_a_link_is_refused_when_slack_does_not_say_whose_the_token_is():
     registry, _ = _registry(_file(1, "plan.md"), fails={"auth.test": "internal_error"})
-    with pytest.raises(ChannelError):
+    with pytest.raises(ChannelError, match="which workspace"):
         _read("https://other.slack.com/files/U0ADA/F0EXAMPLE1/plan.md", registry)
 
 
@@ -417,3 +417,51 @@ def test_stripping_pictures_takes_no_time_on_hostile_text(monkeypatch):
         began = time.monotonic()
         assert "![" not in files.to_text(b"", "html")
         assert time.monotonic() - began < 5
+
+
+def test_what_a_converter_gives_can_always_be_written_and_shows_no_picture(monkeypatch):
+    src = pytest.importorskip("dn.src")
+    monkeypatch.setitem(src.dflt_converters, "html", lambda b: "a\ud800 !![x](https://example.org/p.png)")
+    assert files.to_text(b"", "html").encode() == b"a? [x](https://example.org/p.png)"
+
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="needs POSIX signals")
+def test_a_conversion_ends_with_the_process_that_asked_for_it(tmp_path):
+    """The parent is killed outright while a slow workbook converts: nothing runs on."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    pytest.importorskip("dn")
+    pytest.importorskip("openpyxl")
+    book = tmp_path / "book.xlsx"
+    book.write_bytes(_xlsx("ZZ90000"))
+    script = (
+        "import sys, subprocess\nfrom correspond import files\npopen = subprocess.Popen\n"
+        "def said(command, **kw):\n    p = popen(command, **kw)\n"
+        "    if '-m' in command: print(p.pid, flush=True)\n    return p\n"
+        "files.subprocess.Popen = said\n"
+        "files.convert_apart(open(sys.argv[1], 'rb').read(), 'xlsx')\n"
+    )
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p or os.getcwd() for p in sys.path)}
+    parent = subprocess.Popen(
+        [sys.executable, "-c", script, str(book)], stdout=subprocess.PIPE, text=True, env=env
+    )
+    child = int(parent.stdout.readline())
+    time.sleep(1)
+    os.kill(child, 0)  # it is at work
+    parent.kill()
+    parent.wait()
+    parent.stdout.close()
+    ends = time.monotonic() + 20
+    while time.monotonic() < ends:
+        said = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True
+        ).stdout.strip()
+        if not said or said.startswith("Z"):
+            return
+        time.sleep(0.2)
+    os.kill(child, signal.SIGKILL)
+    raise AssertionError("the conversion outlived its parent")

@@ -23,9 +23,11 @@ import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import zipfile
@@ -289,9 +291,10 @@ def to_text(data: bytes, extension: str) -> str:
             f"it could not be converted ({type(error).__name__}): damaged, or protected by a password"
         ) from None
     text = _INLINE_IMAGE.sub(lambda m: f"[image: {m[1]}]" if m[1] else "[image]", text)
-    return text.replace(
-        "![", "["
-    )  # a link to a picture, which no reader fetches by itself
+    # what a hostile document gives need not be text that can be written out (a lone surrogate)
+    text = text.encode("utf-8", errors="replace").decode("utf-8")
+    # a picture becomes a link to it, which no reader fetches by itself
+    return re.sub(r"!+\[", "[", text)
 
 
 def _resident_bytes(pid: int) -> int:
@@ -319,14 +322,15 @@ def convert_apart(
     """:func:`to_text` in a process of its own, stopped past ``seconds`` or ``memory_bytes``.
 
     That process has none of this one's secrets in its environment. A text longer than
-    ``max_chars`` comes back cut to it.
+    ``max_chars`` comes back cut to it. Where there is no ``ps`` (Windows), only the time is limited.
     """
     _refuse_unreadable(extension)
     if extension in _PLAIN:
         return to_text(data, extension)[:max_chars]
     env = {k: os.environ[k] for k in _CHILD_ENV if k in os.environ}
     env["PYTHONPATH"] = os.pathsep.join(p or os.getcwd() for p in sys.path)
-    command = [sys.executable, "-P", "-m", "correspond.files", extension, str(max_chars)]
+    command = [sys.executable, "-P", "-m", "correspond.files", extension]
+    command += [str(max_chars), str(int(seconds) + 5), str(memory_bytes)]
     with tempfile.TemporaryFile() as given, tempfile.TemporaryFile() as answer:
         given.write(data)
         given.seek(0)
@@ -404,6 +408,7 @@ def read_file(
             + "; give its link, or fewer words",
             kind="not_found",
         )
+    max_bytes = min(max_bytes, MAX_BYTES)  # the channel fetches no more than that
     one, others = found[0], found[1:]
     about = {"fit": len(found), "unseen": unseen}
     if not all(one.same_as(f) for f in others):
@@ -436,8 +441,34 @@ def read_file(
     }
 
 
-def _convert_stdin(extension: str, max_chars: str) -> None:
+def _limit_this_process(seconds: int, memory_bytes: int) -> None:
+    """Limits this process keeps by itself, for when the one that watches it is killed.
+
+    The clock ends it on macOS and Linux; Linux also bounds its memory (address space,
+    which runs well above what it holds, hence the margin).
+    """
+    if hasattr(signal, "alarm"):
+        signal.alarm(seconds)
+    if sys.platform == "linux":
+        import resource
+
+        most = 4 * memory_bytes
+        resource.setrlimit(resource.RLIMIT_AS, (most, most))
+
+    def leave_with_the_parent(parent: int = os.getppid()) -> None:
+        while os.getppid() == parent:
+            time.sleep(0.25)
+        os._exit(1)
+
+    if os.name == "posix":
+        threading.Thread(target=leave_with_the_parent, daemon=True).start()
+
+
+def _convert_stdin(
+    extension: str, max_chars: str, seconds: str, memory_bytes: str
+) -> None:
     """What :func:`convert_apart` runs: bytes on stdin, the text or the reason as JSON on stdout."""
+    _limit_this_process(int(seconds), int(memory_bytes))
     try:
         said = {"text": to_text(sys.stdin.buffer.read(), extension)[: int(max_chars)]}
     except MissingRequirement as error:

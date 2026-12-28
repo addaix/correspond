@@ -325,7 +325,7 @@ _MESSAGE_PATH_RE = re.compile(
     r"^/archives/([CGD][A-Z0-9]{8,20})/p([0-9]{10})([0-9]{6})/?$"
 )
 #: How many pages of ``files.list`` a search reads, of :data:`FILES_PAGE` each.
-FILES_PAGE, MAX_FILES_PAGES = 100, 5
+FILES_PAGE, MAX_FILES_PAGES = 200, 5
 #: A user's id as Slack writes it (``U...`` or ``W...``), the only ids ``users.info`` is asked about.
 USER_ID_RE = re.compile(r"^[UW][A-Z0-9]{2,20}$")
 #: How long a channel name's id is trusted before ``conversations.list`` is asked again (a rename shows within it).
@@ -1543,7 +1543,12 @@ class Slack:
         ``team`` is what stands before the file's id in its link: a user, or the workspace's id.
         """
         token = self._require_token("read a file")
-        self._ask_account(token)  # raises when Slack will not say whose the token is
+        if self._account(token) is None:
+            raise ChannelError(
+                "Slack does not say which workspace this account belongs to, so the link cannot be checked; try again, or give the file's name",
+                kind="unavailable",
+                retryable=True,
+            )
         known = self._workspace(token)
         mine = (urlsplit(known.team_url or "").hostname or "").lower()
         if host in ("files.slack.com", "files.slack-gov.com", "app.slack.com"):
