@@ -1158,6 +1158,11 @@ def draft_mark(
             "; settled with it, the same text held for approval: "
             f"{', '.join(marked['held_settled'])}"
         )
+    if marked.get("held_not_settled"):
+        summary += (
+            "; still held, as their records could not be written: "
+            f"{', '.join(marked['held_not_settled'])}"
+        )
     if marked.get("unreadable"):
         summary += (
             "; not compared with the records that cannot be read: "

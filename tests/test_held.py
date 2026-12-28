@@ -1307,13 +1307,15 @@ def test_a_draft_marked_sent_that_was_never_held_is_named_on_a_later_card(world,
 class WithMessageIds(Unreadable):
     """A channel that saves drafts under a Message-ID, as email does."""
 
+    own = "<own@mail.example.org>"
+
     @property
     def capabilities(self):
         return dataclasses.replace(self.inner.capabilities, draft_fields=("message_id",))
 
     def save_draft(self, ref, draft):
         saved = self.inner.send(ref, draft, dry_run=True)
-        return dataclasses.replace(saved, message_id="<own@mail.example.org>", plan={})
+        return dataclasses.replace(saved, message_id=self.own, plan={})
 
 
 def test_a_draft_s_own_message_id_does_not_hide_that_its_text_may_have_gone(world, approvals):
@@ -1411,6 +1413,125 @@ def test_a_stuck_write_without_a_card_is_retried(world):
     assert "key_hash" not in world.store[draft_id]["held"]
     _mark(world, draft_id, retry=True)
     assert _mark(world, draft_id, retry=True)["ok"]
+
+
+def test_a_card_that_does_not_name_a_send_of_its_text_tried_since_posts_nothing(world, approvals):
+    """Two cards for one text are shown; the first one's release stops after its post."""
+    _send(world, runner=(first := Runner()), rests_on="msg-1")
+    _send(world, runner=(second := Runner()), rests_on="msg-2")
+    [other] = [i for i, r in world.store.items() if r["rests_on"] == "msg-2"]
+    world.registry["fake"] = Unreadable(KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        _release(world, first.key)
+    said = _release(world, second.key).error
+    assert "tried since it was shown, and may have gone out" in said and f"send-draft {other}" in said
+    assert len(world.registry["fake"].sent) == 1
+    assert _release(world, second.key).error == said, "its key is withdrawn"
+    _send_draft(world, other, before_send=hold)
+    assert "may already have been sent here" in world.runner.card
+    assert f"approve the newer card for {other}" in _release(world, second.key).error
+    assert _release(world, world.runner.key).ok, "approved with the warning"
+    assert len(world.registry["fake"].sent) == 2
+
+
+def test_a_hold_with_news_shows_a_new_card_and_one_without_shows_none(world, approvals):
+    _send(world, runner=(first := Runner()), rests_on="msg-1")
+    _send(world, runner=(second := Runner()), rests_on="msg-2")
+    _send(world, runner=(same := Runner()), rests_on="msg-2")
+    assert not same.calls, "shown already"
+    world.registry["fake"] = Unreadable(KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        _release(world, first.key)
+    _send(world, runner=(again := Runner()), rests_on="msg-2")
+    assert "may already have been sent here" in again.card
+    assert not _release(world, second.key).ok and _release(world, again.key).ok
+
+
+def test_a_draft_with_a_copy_of_its_own_stays_held_when_its_text_goes_and_its_card_posts_nothing(world, approvals):
+    """Its copy is still in Drafts, under its own Message-ID: correspond must go on knowing it."""
+    world.registry["fake"] = channel = WithMessageIds(None)
+    made = [
+        drafts.draft(REF, "Hello Ada.", store=world.store, registry=world.registry)["draft"]["id"]
+        for channel.own in ("<one@mail.example.org>", "<two@mail.example.org>")
+    ]
+    keys = []
+    for draft_id in made:
+        _send_draft(world, draft_id, before_send=hold)
+        keys.append(world.runner.key)
+    assert _release(world, keys[0]).ok
+    kept = world.store[made[1]]
+    assert (kept["state"], kept["message_id"], kept["text"]) == ("held", "<two@mail.example.org>", "Hello Ada.")
+    said = _release(world, keys[1])
+    assert "the same text was sent since it was shown" in said.error and len(channel.sent) == 1
+
+
+def test_a_send_settles_only_the_held_records_of_its_own_text(world, approvals):
+    _send(world, runner=Runner(), rests_on="msg-1")
+    _send(world, "Another text.", runner=(other := Runner()))
+    [another] = [i for i, r in world.store.items() if r["text"] == "Another text."]
+    assert _send(world, before_send=allow).ok
+    assert sorted(r["state"] for r in world.store.values()) == ["held", "sent"]
+    assert world.store[another]["text"] == "Another text." and _release(world, other.key).ok
+
+
+def test_marking_sent_names_a_held_record_it_could_not_settle(world, approvals):
+    _, draft_id = _stuck(world)
+    _send(world, runner=(second := Runner()), rests_on="msg-1")
+    [other] = [i for i in world.store if i != draft_id]
+
+    class Full(dict):
+        def __setitem__(self, key, value):
+            if key == other and value["state"] == "sent":
+                raise OSError("no space left")
+            super().__setitem__(key, value)
+
+    world.store = Full(world.store)
+    marked = _mark(world, draft_id, sent=True)
+    assert marked["ok"] and marked["held_not_settled"] == [other] and "unreadable" not in marked
+    assert "was sent since it was shown" in _release(world, second.key).error
+    assert len(world.registry["fake"].sent) == 1
+
+
+def test_a_key_entry_with_a_damaged_result_never_loses_a_held_write(world, approvals):
+    _stuck(world)
+    [send_key] = world.sends
+    world.sends[send_key] = {**world.sends[send_key], "state": "sent", "result": "oops"}
+    result = _send(world, runner=(second := Runner()), rests_on="msg-1")
+    assert "held_draft_error" not in result.plan and "Same text already sent here" in second.card
+
+
+@pytest.mark.parametrize("then", ["abandon", "stops"])
+def test_the_card_of_a_retried_write_says_what_can_be_done_now(world, approvals, then):
+    key, draft_id = _stuck(world)
+    _mark(world, draft_id, retry=True)
+    _mark(world, draft_id, retry=True)
+    if then == "abandon":
+        _mark(world, draft_id, abandon=True)
+        assert f"{draft_id} was abandoned since" in _release(world, key).error
+    else:
+        world.registry["fake"].dies = KeyboardInterrupt()
+        with pytest.raises(KeyboardInterrupt):
+            _send_draft(world, draft_id, before_send=allow)
+        said = _release(world, key).error
+        assert f"draft-mark {draft_id} --sent <" in said and "asks the check again" not in said
+
+
+def test_an_abandoned_write_that_may_have_gone_is_not_said_unsent(world, approvals):
+    key, draft_id = _stuck(world)
+    _mark(world, draft_id, abandon=True)
+    said = _release(world, key).error
+    assert "may have gone out" in said and "nothing was sent" not in said
+
+
+def test_a_stuck_write_whose_send_turns_out_refused_is_no_longer_called_unconfirmed(world, approvals):
+    key, draft_id = _stuck(world)
+    _release(world, key)
+    assert world.store[draft_id]["held"]["unconfirmed"]
+    [send_key] = world.sends
+    world.sends[send_key] = {**world.sends[send_key], "state": "failed"}
+    world.registry["fake"] = Unreadable(ChannelError("no such channel", kind="not_found"))
+    assert _release(world, key).error_kind == "not_found"
+    assert "unconfirmed" not in world.store[draft_id]["held"]
 
 
 def test_the_cli_settles_a_stuck_held_write(approvals, fake, monkeypatch, capsys):

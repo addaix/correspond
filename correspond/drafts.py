@@ -66,7 +66,7 @@ adds ``priority``, ``native``, ``notify``, ``audience``, ``idempotency_key``, ``
 :data:`RULEBOOK_NONE` or :data:`RULEBOOK_GIVEN`; :func:`release` applies it) and
 ``held`` (``{reason, details, by, at}``, the check's answer; ``already_sent`` when its text
 went to the conversation lately; ``may_have_gone``, when a send of its text was tried that was
-never confirmed; ``unconfirmed``, when its own was, as its last send found; ``unreadable``, the records it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``approval``
+never confirmed; ``unconfirmed``, when its own was, as its last send found; ``unreadable``, the records it could not be compared with; ``key_hash`` and ``binding`` when it was shown; ``revoked`` and ``withdrawn``, the keys that no longer work, and why; ``approval``
 or ``approval_error`` from the ``held_command``; ``settled_by`` once it went); a released one
 adds ``released``.
 
@@ -834,12 +834,14 @@ def mark(
     named under ``unreadable`` in the answer (a damaged one whose ``Message-ID`` can be
     read is compared all the same). The other ``held`` records of the same text to the same
     conversation are settled with it, as by any send that goes out (``held_settled``): no card
-    of theirs posts it again. Off email, what is no ``Message-ID`` settles only a record whose
+    of theirs posts it again (``held_not_settled``: those whose record could not be written).
+    One with a copy of its own in Drafts stays held. Off email, what is no ``Message-ID`` settles only a record whose
     send was tried.
     """
     records = _store(store)
     unreadable: list[str] = []
     others_settled: list[str] = []
+    not_settled: list[str] = []
     if draft_id not in records:
         return _failure(
             f"no draft {draft_id!r} (`correspond drafts` lists them)", "not_found"
@@ -922,7 +924,8 @@ def mark(
             record["attempt"] = int(record.get("attempt") or 0) + 1
             for name in ("approval", "approval_error", "retry_asked", "unconfirmed"):
                 held.pop(name, None)
-            record["held"] = {**_withdrawn(held), "at": current.isoformat()}  # waits anew
+            held = _withdrawn(held, "the write was retried since")
+            record["held"] = {**held, "at": current.isoformat()}  # waits anew
             _set_state(record, HELD, current, note=note)
         else:  # nothing was tried yet: the same draft, with its key and what it waits for
             _set_state(record, record["state"], current, note=note)
@@ -949,9 +952,8 @@ def mark(
                     "that is not a message's id (one word): give the one the platform shows, or `true` when it is not known",
                     "validation",
                 )
-        if not MESSAGE_ID_LIKE.match(message_id or "") and not any(
-            _attempts(record, sends)
-        ):
+        named = by_message_id or MESSAGE_ID_LIKE.match(message_id or "")
+        if not named and not any(_attempts(record, sends)):
             return _failure(
                 f"no send of {draft_id} was tried, so there is none to settle (`draft-mark {draft_id} --abandon` ends it)",
                 "validation",
@@ -1036,9 +1038,8 @@ def mark(
         _set_state(record, SENT, current, note="marked sent by the operator")
         records[draft_id] = record
         others_settled, not_settled = _settle_same(
-            records, record, record, by="operator", note=SAME_MARKED_SENT, now=current
+            records, record, by="operator", note=SAME_MARKED_SENT, now=current
         )
-        unreadable += [i for i in not_settled if i not in unreadable]
     elif abandon:
         _set_state(record, ABANDONED, current, note="abandoned")
     else:
@@ -1046,7 +1047,11 @@ def mark(
         if isinstance(recomputed, dict):
             return recomputed
     records[draft_id] = record
-    beside = {"unreadable": unreadable, "held_settled": others_settled}
+    beside = {
+        "unreadable": unreadable,
+        "held_settled": others_settled,
+        "held_not_settled": not_settled,
+    }
     return {
         "ok": True,
         "draft": _shown(record),
@@ -1058,23 +1063,40 @@ def _held_attempt(
     record: Mapping[str, Any], sends: Mapping[str, Any] | None
 ) -> dict | None:
     """What the idempotency key of a held write did, when its send was tried and went or may have; ``None`` for one never tried, and for any other record."""
-    if record.get("state") != HELD:
-        return None
+    return _open_attempt(record, sends) if record.get("state") == HELD else None
+
+
+def _open_attempt(
+    record: Mapping[str, Any], sends: Mapping[str, Any] | None
+) -> dict | None:
+    """What the idempotency key ``record`` is to be sent with did already, when that send went or may have."""
     attempt, entry = next(_attempts(record, sends), (None, None))
     return entry if attempt == (record.get("attempt") or 0) else None
 
 
-def _held_ways_out(record: Mapping[str, Any]) -> str:
-    """How the operator settles a held write whose send was never confirmed."""
+def _mark_it_sent(record: Mapping[str, Any]) -> str:
+    """What the operator does to find a send that was never confirmed, and to say that it went."""
     from correspond.ops import _channel_names
 
-    mark_it = f"`draft-mark {record['id']}"
     where, its_id = record["ref"], "its id, or true"
     if "email" in _channel_names(ConversationRef.parse(record["ref"])):
         where, its_id = "Sent", "the Message-ID of the sent copy"
+    return f"the operator looks in {where}, then `draft-mark {record['id']} --sent <{its_id}>` if it is there"
+
+
+def _held_ways_out(record: Mapping[str, Any]) -> str:
+    """How the operator settles a held write whose send was never confirmed."""
+    return f"{_mark_it_sent(record)}, or `draft-mark {record['id']} --retry` if it is not"
+
+
+def _nothing_sent(record: Mapping[str, Any], sends: Mapping[str, Any] | None) -> str:
+    """ "Nothing was sent", or what can be said of a record whose send was tried."""
+    tried = next((_attempted_at(e) for _, e in _attempts(record, sends)), None)
+    if tried is None:
+        return "nothing was sent"
     return (
-        f"the operator looks in {where}, then {mark_it} --sent <{its_id}>` if it is there, "
-        f"or {mark_it} --retry` if it is not"
+        f"a send of it was tried ({tried}) and may have gone out; nothing was posted by this call; "
+        f"{_mark_it_sent(record)}"
     )
 
 
@@ -1418,11 +1440,13 @@ def _send(
             error=f"{result.error}; once you have checked it did not go out, `draft-mark {draft_id} --retry` sends it again",
         )
     elif not result.ok and record.get("state") == HELD:
+        record["held"] = {
+            k: v for k, v in (record.get("held") or {}).items() if k != "unconfirmed"
+        }
         if approval:
             _set_state(record, HELD, current, note=f"not released: {result.error_kind}")
         if result.error_kind == "unconfirmed":
-            held = record.get("held") or {}
-            record["held"] = {**held, "unconfirmed": current.isoformat()}
+            record["held"]["unconfirmed"] = current.isoformat()
             why = result.plan.get("unconfirmed") or result.error
             result = dataclasses.replace(
                 result,
@@ -1888,9 +1912,12 @@ def _expire_held(records: MutableMapping[str, Any], now: datetime) -> list[str]:
     return expired
 
 
-def _withdrawn(held: Mapping[str, Any]) -> dict:
-    """``held`` with its key withdrawn (the command that was given it failed, or the operator had the write retried): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""
-    kept = {k: v for k, v in held.items() if k not in ("key_hash", "binding")}
+def _withdrawn(held: Mapping[str, Any], why: str = "") -> dict:
+    """``held`` with its key withdrawn (the command that was given it failed, or ``why``): its hash moves to ``revoked`` (the last :data:`REVOKED_MAX`), so a release with it says why it cannot work."""
+    dropped = ("key_hash", "binding", "withdrawn")
+    kept = {k: v for k, v in held.items() if k not in dropped}
+    if why:
+        kept["withdrawn"] = why
     if held.get("key_hash"):
         kept["revoked"] = [*held.get("revoked", ()), held["key_hash"]][-REVOKED_MAX:]
     return kept
@@ -1921,14 +1948,16 @@ def _recently_sent(
     records: Mapping[str, Any], conversation: str, content: str, now: datetime
 ) -> dict | None:
     """A held write with this text, to this conversation, that went out (released, sent once the check let it, or found sent by the operator) within :data:`HELD_RESEND_DAYS`."""
+    latest, latest_at = None, None
     for found in _same_write(records, conversation, content, (SENT,)):
         settled = (found.get("held") or {}).get("settled_by") or (
             found.get("sent_via") == "operator"
         )
         at = parse_time(found.get("state_at"))
-        if settled and at and now - at <= timedelta(days=HELD_RESEND_DAYS):
-            return found
-    return None
+        recent = settled and at and now - at <= timedelta(days=HELD_RESEND_DAYS)
+        if recent and (latest is None or at > latest_at):
+            latest, latest_at = found, at
+    return latest
 
 
 def _sent_before(
@@ -1936,8 +1965,10 @@ def _sent_before(
     record: Mapping[str, Any],
     sends: Mapping[str, Any] | None,
     now: datetime,
+    *,
+    by_others: bool = False,
 ) -> dict:
-    """What a card says of the earlier sends of ``record``'s text, by ``record`` or by any other: ``already_sent`` for one that went (its record says so, or only its key), ``may_have_gone`` (when) for one that was tried and never confirmed.
+    """What a card says of the earlier sends of ``record``'s text, by ``record`` or by any other (only those, ``by_others``): ``already_sent`` for one that went (its record says so, or only its key), ``may_have_gone`` (when) for one that was tried and never confirmed.
 
     An unconfirmed one that was abandoned since counts for :data:`HELD_RESEND_DAYS` after it was tried, any
     other until the operator settles it.
@@ -1947,13 +1978,15 @@ def _sent_before(
     said: dict[str, Any] = {}
     unsettled = [s for s in DRAFT_STATES if s != SENT]
     same = _same_write(records, record["ref"], _content_hash(record), unsettled)
-    for found in (record, *same):
+    others = [found for found in same if found["id"] != record["id"]]
+    for found in others if by_others else (record, *others):
         for _, entry in _attempts(found, sends):
             at = _attempted_at(entry)
             if found.get("state") == ABANDONED and _long_ago(at, now):
                 continue
             if entry.get("state") == WENT:
-                result = entry.get("result") or {}
+                result = entry.get("result")
+                result = result if isinstance(result, Mapping) else {}
                 where = result.get("url") or result.get("message_id") or found["id"]
                 said["already_sent"] = {"at": at[:10], "where": str(where)}
             else:
@@ -1962,6 +1995,24 @@ def _sent_before(
         at = str(went.get("state_at") or "")[:10]
         said["already_sent"] = {"at": at, "where": _where(went)}
     return said
+
+
+def _not_on_card(
+    records: Mapping[str, Any],
+    record: Mapping[str, Any],
+    sends: Mapping[str, Any] | None,
+    now: datetime,
+) -> str:
+    """Why the card that was shown for ``record`` no longer says enough: another record's send of the same text went, or may have, that it does not name. ``""`` when it does."""
+    shown = record.get("held") or {}
+    said = _sent_before(records, record, sends, now, by_others=True)
+    if said.get("already_sent") not in (None, shown.get("already_sent")):
+        return "the same text was sent since it was shown"
+    if said.get("may_have_gone", "") > (shown.get("may_have_gone") or ""):
+        return (
+            "a send of the same text was tried since it was shown, and may have gone out"
+        )
+    return ""
 
 
 def _long_ago(at: str, now: datetime) -> bool:
@@ -2081,17 +2132,22 @@ def _keep_held(
             else:
                 while kept["id"] in records:  # never overwrite another record
                     kept["id"] = "d" + secrets.token_hex(6)
-        stale = ("already_sent", "may_have_gone")
-        kept["held"] = {
-            **{k: v for k, v in kept["held"].items() if k not in stale},
-            **_sent_before(records, kept, sends, current),
-        }
+        if kept["held"].get("key_hash") and (
+            why := _not_on_card(records, kept, sends, current)
+        ):
+            kept["held"] = _withdrawn(kept["held"], why)
+        if not kept["held"].get("key_hash"):  # what its card is to say; else as it said
+            stale = ("already_sent", "may_have_gone", "unconfirmed")
+            kept["held"] = {
+                **{k: v for k, v in kept["held"].items() if k not in stale},
+                **_sent_before(records, kept, sends, current),
+            }
         records[kept["id"]] = kept
     except Exception as error:  # noqa: BLE001 - the write is held either way; keeping it is extra
         return {"held_draft_error": _one_line(f"{type(error).__name__}: {error}")}
     if kept["held"].get(
         "key_hash"
-    ):  # shown before: never a second key, never a second card
+    ):  # its card says enough: no second key, no second card
         return _held_plan(kept)
     try:
         command = held_command(config=config)
@@ -2180,7 +2236,7 @@ def _settle_held(
             waiting.append(dict(found))
     if not waiting:  # the common case: nothing held here, and no file read again
         return [], unreadable
-    content = _sent_hash(ref, _unnamed(the_draft))
+    text_hash = _sent_hash(ref, _unnamed(the_draft))
     went = {
         "sent": result.plan.get("sent_record"),
         "message_id": result.message_id,
@@ -2188,7 +2244,7 @@ def _settle_held(
     }
     note = "sent by a send the check let through"
     settled, failed = _settle_each(
-        records, waiting, content, went, by="send", note=note, now=current
+        records, waiting, text_hash, went, by="send", note=note, now=current
     )
     return settled, unreadable + failed
 
@@ -2196,33 +2252,37 @@ def _settle_held(
 def _settle_same(
     records: MutableMapping[str, Any],
     record: Mapping[str, Any],
-    went: Mapping[str, Any],
     *,
     by: str,
     note: str,
     now: datetime,
 ) -> tuple[list[str], list[str]]:
-    """Settle as ``sent`` the other ``held`` records of ``record``'s text to its conversation, as :func:`_settle_held` does for a send."""
-    content = _content_hash(record)
-    others = _same_write(records, record["ref"], content, (HELD,)) if content else ()
+    """Settle as ``sent``, like ``record``, the other ``held`` records of its text to its conversation, as :func:`_settle_held` does for a send."""
+    text_hash = _content_hash(record)
+    others = _same_write(records, record["ref"], text_hash, (HELD,)) if text_hash else ()
     waiting = [r for r in others if r["id"] != record["id"]]
-    return _settle_each(records, waiting, content, went, by=by, note=note, now=now)
+    return _settle_each(records, waiting, text_hash, record, by=by, note=note, now=now)
 
 
 def _settle_each(
     records: MutableMapping[str, Any],
     waiting: Iterable[dict],
-    content: str | None,
+    text_hash: str | None,
     went: Mapping[str, Any],
     *,
     by: str,
     note: str,
     now: datetime,
 ) -> tuple[list[str], list[str]]:
-    """``(ids settled, ids not written)`` of the ``waiting`` records whose words are ``content``: their text dropped, pointing at the send that ``went``."""
+    """``(ids settled, ids not written)`` of the ``waiting`` records whose ``body_hash`` is ``text_hash``: their text dropped, pointing at the send that ``went``.
+
+    One with a ``Message-ID`` of its own has another ``body_hash``, and stays held: its copy
+    is still in Drafts, where it can be sent by hand, and its card says what went
+    (:func:`_not_on_card`).
+    """
     settled, unreadable = [], []
     for found in waiting:
-        if _content_hash(found) != content:
+        if found.get("body_hash") != text_hash:
             continue
         found.pop("text", None)
         found.update({k: went.get(k) for k in ("sent", "message_id", "url")})
@@ -2299,6 +2359,23 @@ def _already_sent(
     )
 
 
+def _withdrawn_card(
+    record: Mapping[str, Any], why: str | None, sends: Mapping[str, Any] | None
+) -> str:
+    """What a release with a withdrawn key answers: why, and what the operator can do now."""
+    draft_id, state = record["id"], record.get("state")
+    if state == ABANDONED:
+        now_what = f"{draft_id} was abandoned since"
+    elif _open_attempt(record, sends) is not None:
+        now_what = _held_ways_out(record)
+    elif (record.get("held") or {}).get("key_hash"):
+        now_what = f"approve the newer card for {draft_id}"
+    else:
+        now_what = f"`send-draft {draft_id}` asks the check again, which shows a new card if it holds the write"
+    why = why or "the approval command failed after showing it"
+    return f"this card was withdrawn: {why}; nothing was posted by this call; {now_what}"
+
+
 def release(
     key: str,
     *,
@@ -2332,7 +2409,8 @@ def release(
     Refused, nothing sent: a key that does not parse or names no record (raise
     :class:`CorrespondError`); a nonce whose hash is not the record's; a record not ``held``
     (``failed`` only after a release of its own, its send possibly out); one past
-    :data:`HELD_DAYS` (expired first, here); a record changed since it was shown (its binding, computed
+    :data:`HELD_DAYS` (expired first, here); one whose text another record sent, or may have,
+    since its card was shown (the key is withdrawn: the next card says so); a record changed since it was shown (its binding, computed
     again from its text and files as they are now, differs).
 
     The send is :func:`send_draft`'s, with one difference: the ``before_send`` check is not
@@ -2367,14 +2445,10 @@ def release(
         raise CorrespondError(f"no held write {draft_id!r}: nothing was sent")
     record = dict(records[draft_id])
     if _expired(record):
-        tried = next((_attempted_at(e) for _, e in _attempts(record, sends)), None)
-        said = f"{draft_id} expired after {HELD_DAYS} days unreleased: nothing was sent"
-        if tried is not None:
-            said = (
-                f"{draft_id} expired after {HELD_DAYS} days; a send of it was tried ({tried}) and may have gone out. "
-                f"Nothing was posted by this call; `draft-mark {draft_id} --sent` if the operator finds it"
-            )
-        return _not_sent(record, said)
+        return _not_sent(
+            record,
+            f"{draft_id} expired after {HELD_DAYS} days unreleased: {_nothing_sent(record, sends)}",
+        )
     key_hash = (record.get("held") or {}).get("key_hash")
     if not key_hash or not hmac.compare_digest(_key_hash(nonce), str(key_hash)):
         given = _key_hash(nonce)
@@ -2384,14 +2458,9 @@ def release(
         ):
             if record.get("state") == SENT:
                 return _already_sent(record, sent_log)
-            if record.get("attempt"):
-                now_what = f"`send-draft {draft_id}` asks the check again"
-                if key_hash:
-                    now_what = f"approve the newer card for {draft_id}"
-                return _not_sent(
-                    record,
-                    f"this card was withdrawn: the write was retried since; nothing was posted by this call; {now_what}",
-                )
+            why = (record.get("held") or {}).get("withdrawn")
+            if why or record.get("state") != HELD:
+                return _not_sent(record, _withdrawn_card(record, why, sends))
             return _not_sent(
                 record,
                 "this card was withdrawn because the approval command failed after showing it: "
@@ -2402,7 +2471,9 @@ def release(
     if state == SENT:
         return _already_sent(record, sent_log)
     if not (state == HELD or (state == "failed" and record.get("released"))):
-        return _not_sent(record, f"{draft_id} is {state}, not held: nothing was sent")
+        return _not_sent(
+            record, f"{draft_id} is {state}, not held: {_nothing_sent(record, sends)}"
+        )
     adapter, parsed = ops._adapter_for(record["ref"], "send", registry)
     now_hash = fingerprint(parsed.encoded, _as_sent(record, adapter))
     expected = str((record.get("held") or {}).get("binding") or "")
@@ -2410,6 +2481,12 @@ def release(
         return _not_sent(
             record, "the held write changed since it was shown: nothing was sent"
         )
+    if _open_attempt(record, sends) is None and (
+        why := _not_on_card(records, record, sends, current)
+    ):  # what was approved is not what the operator would now be shown
+        record["held"] = _withdrawn(record["held"], why)
+        records[draft_id] = record
+        return _not_sent(record, _withdrawn_card(record, why, sends))
     record["released"] = {"at": current.isoformat()}
     records[draft_id] = record  # the release is on the record before anything is posted
     choice = record.get("rulebook") if rulebook is None else None
