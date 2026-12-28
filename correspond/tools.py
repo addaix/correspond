@@ -2161,8 +2161,26 @@ def release(key: str) -> dict:
     return {**result.to_dict(), "summary": line, "text": line}
 
 
+@_as_result
+def rewrite_copies(*, write: bool = False, data_dir: str | None = None) -> dict:
+    """De-identify what an earlier version (up to 0.0.123) left as it came in the local copies and the work items it had de-identified: a message's HTML form and a Drive file's path. A one-off, for a config file with a `deidentify`. Says what it would rewrite; `--write` rewrites it, which cannot be undone (the message is still where it was read from). It reads and changes only what is under the data root, waits for a sync that is running, and may be run again: what is done is not done twice."""
+    from correspond.stores import arrival_stamps
+
+    with arrival_stamps("subscriptions", data_dir=data_dir).hold():
+        found = _subs().rewrite_copies(write=write, stores=_local(data_dir))
+    total = found["copies"] + found["work_items"]
+    summary = (
+        f"{'rewrote' if write else 'would rewrite'} {found['copies']} copies and {found['work_items']} work items"
+        + "".join(f"; {name}: {n}" for name, n in found["fields"].items())
+        + ("" if write or not total else "; `--write` rewrites them")
+    )
+    if found["unreadable"]:
+        summary += f"; not read: {', '.join(found['unreadable'])}"
+    return {"ok": True, **found, "summary": summary, "text": summary}
+
+
 #: Commands only the operator runs: the command line has them, no tool list (and so no MCP server) does.
-OPERATOR_TOOLS = [release]
+OPERATOR_TOOLS = [release, rewrite_copies]
 
 #: Every tool, in the order surfaces list them.
 TOOLS = [

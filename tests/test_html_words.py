@@ -1,10 +1,12 @@
-"""The words of an HTML email (``correspond.channels.mail._html_text``): what is kept, what is not, and that no form is slow or fails."""
+"""The words of an HTML email (``correspond.markup.html_words``): what is kept, what is not, and that no form is slow or fails."""
 
 import time
 
 import pytest
 
-from correspond.channels.mail import _html_text
+from correspond import Draft
+from correspond.markup import html_words
+from correspond.rulebook import check, html_text
 
 
 @pytest.mark.parametrize(
@@ -58,7 +60,7 @@ from correspond.channels.mail import _html_text
     ],
 )
 def test_the_words_a_reader_sees(html, words):
-    assert _html_text(html) == words
+    assert html_words(html) == words
 
 
 @pytest.mark.parametrize(
@@ -82,7 +84,7 @@ def test_the_words_a_reader_sees(html, words):
     ids=str.split("style comment script tag quote section value number hexadecimal second cut last unended quoted"),
 )
 def test_html_that_is_cut_off_or_odd_hides_no_words(html):
-    assert "words" in _html_text(html)
+    assert "words" in html_words(html)
 
 
 @pytest.mark.parametrize(
@@ -97,6 +99,38 @@ def test_html_that_is_cut_off_or_odd_hides_no_words(html):
 def test_the_time_grows_with_the_size_alone(piece):
     html = piece * (400_000 // len(piece))
     start = time.process_time()
-    _html_text(html)
-    _html_text("<p>" + html + ">")
+    html_words(html)
+    html_words("<p>" + html + ">")
     assert time.process_time() - start < 5  # seconds
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<!--" * 50_000, "<a b='" * 50_000, "</a" * 50_000, "<![CDATA[" * 50_000, "<![endif]" * 50_000,
+        "<title>" + "</titl" * 50_000, "<div style='" + "border-top:" * 50_000 + "'>",
+        "<blockquote style='" + "border-left:" * 50_000 + "'>",
+        "<img src=cid:a width='1" + " " * 100_000 + "x'>", "<a " + "b='c\" " * 50_000 + ">",
+        "<div style='border-top:solid'>" + " <b></b>" * 50_000, "x" * 400_000 + "<img src=cid:a>" * 20_000,
+    ],
+    ids=lambda html: html[:24],
+)  # fmt: skip
+def test_the_rulebook_reads_no_html_slowly(html):
+    began = time.perf_counter()
+    html_text(html, quoted=False, signature=False, links=[])
+    assert time.perf_counter() - began < 5  # a few tenths; the square of the size takes minutes
+
+
+@pytest.mark.parametrize("odd", ["&#" + "9" * 5000 + ";", "<![foo]>", "<![foo[x]]>", "<a b='x>"])
+def test_the_rulebook_reads_what_odd_html_says_beside_it(odd):
+    found = check(Draft(text="", native={"html": f"<p>Dear [Name],</p>{odd}<p>Bye</p>"}), when="send")
+    assert found.blocking and "[Name]" in str(found)
+
+
+def test_a_tag_s_first_attribute_counts_as_in_a_browser():
+    assert html_text("<div class=gmail_quote class=x>old</div>new", quoted=False) == "new"
+    assert html_text("<div class='a>b' class=gmail_quote>mine</div>", quoted=False) == "mine"
+
+
+def test_a_script_that_is_never_closed_hides_the_rest_as_in_a_browser():
+    assert html_text("<p>one</p><script>var a = '[Name]'") == "one"

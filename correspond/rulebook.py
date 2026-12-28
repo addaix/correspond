@@ -391,7 +391,7 @@ _HTML_QUOTE_STARTS = frozenset(
 #: Outlook desktop's reply header: a ``div`` drawn with a solid top border whose first text is
 #: "From:" (in the reader's language). All that follows it is quoted; a bordered box that
 #: starts with anything else is the sender's own.
-_OUTLOOK_HEADER = re.compile(r"(?i)border-top\s*:[^;]*\bsolid\b")
+_BORDER_TOP, _SOLID = re.compile(r"(?i)border-top\s*:"), re.compile(r"(?i)\bsolid\b")
 #: "de\s+la" is Romanian's "De la:". Zero-width characters in front of or inside the label are
 #: ignored, and the label is read up to its first colon, whatever tags split it (``<b>From</b>:``).
 _OUTLOOK_FROM = re.compile(
@@ -462,11 +462,11 @@ def html_text(
     'Dear [Name],'
     """
     from collections import Counter
-    from html.parser import HTMLParser
 
-    class Text(HTMLParser):
+    from correspond.markup import html_pieces, tag_of
+
+    class Text:
         def __init__(self):
-            super().__init__(convert_charrefs=True)
             self.parts: list[str] = []
             self.skipping: list[str] = []  # the open elements whose content is dropped
             self.open = (
@@ -504,10 +504,9 @@ def html_text(
                 return True
             return not code and tag in _HTML_CODE
 
-        def handle_starttag(self, tag, attrs):
+        def start(self, tag, values):
             if self.rest_quoted:
                 return
-            values = {k.lower(): (v or "") for k, v in attrs}
             if not quoted and values.get("id", "").lower() in _HTML_QUOTE_STARTS:
                 self.rest_quoted = True
                 return
@@ -515,7 +514,7 @@ def html_text(
                 not quoted
                 and not self.skipping
                 and tag == "div"
-                and _OUTLOOK_HEADER.search(values.get("style", ""))
+                and _has_solid_top(values.get("style", ""))
             ):
                 self.header_at = len(self.parts)  # decided by its first text inside it
                 self.label = ""
@@ -536,7 +535,9 @@ def html_text(
                     and values.get("src", "").lower().startswith("cid:")
                     and not _is_decoration(
                         values,
-                        "".join(self.parts[-_TAIL_PARTS:])[-SIGN_OFF_WINDOW:],
+                        "".join(p[-SIGN_OFF_WINDOW:] for p in self.parts[-_TAIL_PARTS:])[
+                            -SIGN_OFF_WINDOW:
+                        ],
                         linked=bool(self.in_link),
                     )
                 ):
@@ -553,10 +554,7 @@ def html_text(
                 self.skipping.append(tag)
                 self.open[tag] += 1
 
-        def handle_startendtag(self, tag, attrs):
-            self.handle_starttag(tag, attrs)
-
-        def handle_endtag(self, tag):
+        def end(self, tag):
             if tag == "a" and self.in_link:
                 self.in_link -= 1
             if tag == "div" and self.divs:
@@ -574,15 +572,15 @@ def html_text(
             elif tag in _HTML_BREAKS and not self.rest_quoted:
                 self.parts.append("\n")
 
-        def handle_data(self, data):
+        def read(self, data):
             if self.skipping or self.rest_quoted:
                 return
             if not quoted and _HTML_ORIGINAL.match(data.strip()):
                 self.rest_quoted = True  # all that follows is the earlier message
                 return
             if self.header_at is not None:
-                self.label += data.translate(_ZERO_WIDTH)
-                label = self.label.strip()
+                self.label = (self.label + data.translate(_ZERO_WIDTH)).lstrip()
+                label = self.label.rstrip()
                 if label:
                     if _OUTLOOK_FROM.match(label):  # Outlook's header: the rest is quoted
                         del self.parts[self.header_at :]
@@ -594,11 +592,26 @@ def html_text(
                         self.header_at = None  # not a "From:" label: the sender's own box
             self.parts.append(data)
 
-    parser = Text()
-    parser.feed(html)
-    parser.close()
-    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
+    text = Text()
+    for words, markup in html_pieces(html):
+        if words:
+            text.read(words)
+        if tag := tag_of(markup):
+            if tag.closes:
+                text.end(tag.name)
+            else:
+                text.start(tag.name, tag.attributes)
+    lines = (" ".join(line.split()) for line in "".join(text.parts).splitlines())
     return "\n".join(line for line in lines if line)
+
+
+def _has_solid_top(style: str) -> bool:
+    """Whether a style draws a solid top border, as Outlook does above the header of an earlier message."""
+    for declaration in style.split(";"):
+        border = _BORDER_TOP.search(declaration)
+        if border and _SOLID.search(declaration, border.end()):
+            return True
+    return False
 
 
 def _strip(text: str, strips: Iterable[str], *, title: bool = False) -> str:
@@ -769,7 +782,7 @@ _LINKED_FILE = re.compile(
 )
 
 
-_LENGTH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(px|pt)?\s*$", re.I)
+_LENGTH = re.compile(r"^\s*+(\d++(?:\.\d++)?+)\s*+(px|pt)?+\s*+$", re.I)
 
 
 def _pixels(values: Mapping[str, str], key: str) -> float | None:
