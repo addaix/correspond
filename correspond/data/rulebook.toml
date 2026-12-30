@@ -95,6 +95,44 @@ examples.pass = [
 ]
 
 [[rule]]
+id = "placeholder.note"
+version = 1
+description = "A note to the sender left in brackets: [ASK: which day], [paste the link here], [COLLER LE LIEN ICI], or [optional] / [optionnel] opening a paragraph."
+message = "{match!r} is a note to the sender, not text for the reader"
+check = { type = "regex", strip = ["quoted", "urls", "code", "references"], patterns = [
+    # a bracket that tells the sender what to do, wherever it stands
+    '''(?<![\w\]>\[\\!])\[\s*(?:ASK\s*:|(?i:(?:paste|fill in|to fill in|to complete|to be completed|choose one|pick one|delete if|remove if|keep if|coller|colle|insérer|insère|remplir|compléter|à compléter|à remplir|à coller|à adapter|à choisir|à supprimer|à vérifier|supprimer si|garder si)(?![^\W_])))[^\[\]\n]{0,80}\](?![(\[])''',
+    # [optional] only where it labels what follows: first on its line, before any list mark
+    # or emphasis. In a sentence it describes something ("This flag is [optional]").
+    '''(?im:^[ \t]*(?:[-+•][ \t]+|\d{1,2}[.)][ \t]+)?[*_]{0,3}\[[ \t]*(?:optional|optionnel|optionnelle|facultatif|facultative)(?![^\W_])[^\[\]\n]{0,60}\](?![(\[]))''',
+] }
+severity = "block"
+# On GitHub "[optional]" labels a task or a setting.
+channel_severity = { github = "warn" }
+when = "both"
+override = "send with the note as written"
+examples.fire = [
+    "The hall is free. [ASK: which day suits you]",
+    "Here is the link: [paste the link here]",
+    "Voici le lien : [COLLER LE LIEN ICI]",
+    "Le tarif : [à compléter]",
+    "Thanks for the call.\n\n[optional] The museum also runs a night tour.",
+    "Merci.\n\n*[optionnel]* Le musée propose aussi une visite de nuit.",
+    "- [facultatif] Une visite de nuit est possible.",
+    { html = "<p>Merci.</p><p>[optionnel] Le musée propose aussi une visite de nuit.</p>" },
+]
+examples.pass = [
+    "This flag is [optional] and has a default.",
+    "The night tour is optional.",
+    "See [optional extras](https://example.org/extras) for the rest.",
+    "> [optionnel] Une phrase du message précédent.",
+    "Il a dit « [...] je viens demain ».",
+    "Please paste the link here when you have it.",
+    "As noted in [1] and [2], it holds.",
+    "- [ ] paste the figures\n- [x] send the plan",
+]
+
+[[rule]]
 id = "placeholder.marker"
 version = 2
 description = "A drafting marker left in the text: TODO: or FIXME:, a line that is only TODO, XXX, lorem ipsum, Firstname Lastname."

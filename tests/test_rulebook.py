@@ -41,6 +41,7 @@ def test_every_shipped_rules_examples(rule, kind, example):
 def test_the_shipped_rules_are_the_issue_s_table():
     expected = {
         "placeholder.slot": ("both", "block"),
+        "placeholder.note": ("both", "block"),
         "placeholder.marker": ("both", "block"),
         "placeholder.undecided": ("both", "warn"),
         "placeholder.unfilled": ("both", "block"),
