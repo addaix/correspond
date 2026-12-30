@@ -97,39 +97,98 @@ examples.pass = [
 [[rule]]
 id = "placeholder.note"
 version = 1
-description = "A note to the sender left in brackets: [ASK: which day], [paste the link here], [COLLER LE LIEN ICI], or [optional] / [optionnel] opening a paragraph."
+description = "A note to the sender left in brackets: [ASK: which day], [paste the link here], [COLLER LE LIEN ICI], [TODO], or [à compléter] where a value should stand."
 message = "{match!r} is a note to the sender, not text for the reader"
-check = { type = "regex", strip = ["quoted", "urls", "code", "references"], patterns = [
-    # a bracket that tells the sender what to do, wherever it stands
-    '''(?<![\w\]>\[\\!])\[\s*(?:ASK\s*:|(?i:(?:paste|fill in|to fill in|to complete|to be completed|choose one|pick one|delete if|remove if|keep if|coller|colle|insérer|insère|remplir|compléter|à compléter|à remplir|à coller|à adapter|à choisir|à supprimer|à vérifier|supprimer si|garder si)(?![^\W_])))[^\[\]\n]{0,80}\](?![(\[])''',
-    # [optional] only where it labels what follows: first on its line, before any list mark
-    # or emphasis. In a sentence it describes something ("This flag is [optional]").
-    '''(?im:^[ \t]*(?:[-+•][ \t]+|\d{1,2}[.)][ \t]+)?[*_]{0,3}\[[ \t]*(?:optional|optionnel|optionnelle|facultatif|facultative)(?![^\W_])[^\[\]\n]{0,60}\](?![(\[]))''',
+# Not "urls": stripping one would take the closing bracket of "[ASK: is https://… right]".
+# A bracket is a note only by what it says: a button ([Paste], [Add link], [Remplir le
+# formulaire]) and a form's own words ("the form [à compléter]") are text for the reader.
+check = { type = "regex", strip = ["quoted", "code", "references"], patterns = [
+    # [ASK: which day], [ask Ada: which day], [ASK which day]; it may run over a line end
+    '''(?<![\w\]>\[\\!/=])\\?\[\s*(?:ASK[^\S\n]+(?=[a-zà-ÿ])|(?i:ask)(?:[^\S\n]+[^\W\d_]+)?[^\S\n]*[:：])(?:[^\[\]\n]|\n(?!\s*\n)){0,300}\](?![(\[])''',
+    # [paste the link here], [LIEN ICI]: what to put, and "here"
+    '''(?i:(?<![\w\]>\[\\!/=])\\?\[\s*(?:paste|put|add|insert|attach|fill\s+in|coller|collez|colle|mettre|mettez|mets|ajouter|ajoutez|ajoute|insérer|insérez|insère|link|lien|url)(?![^\W_])[^\[\]\n]{0,60}(?<![^\W_])(?:here|ici)\s*\\?\](?![(\[]))''',
+    # [add the link], [insérez le lien]: with its article; a button says [Add link]
+    '''(?i:(?<![\w\]>\[\\!/=])\\?\[\s*(?:paste|put|add|insert|coller|collez|colle|mettre|mettez|mets|ajouter|ajoutez|ajoute|insérer|insérez|insère)\s+(?:the|your|le|votre|ton)\s+(?:link|url|lien)(?![^\W_])[^\[\]\n]{0,60}\](?![(\[]))''',
+    # [lien à insérer], [à adapter], [à vérifier]
+    '''(?i:(?<![\w\]>\[\\!/=])\\?\[(?:[^\[\]\n]{1,60}\s)?\s*à\s+(?:insérer|coller|adapter|choisir|supprimer|vérifier)\s*\\?\](?![(\[]))''',
+    # [delete this line], [supprimer si inutile], [choose one], [TODO]
+    '''(?i:(?<![\w\]>\[\\!/=])\\?\[\s*(?:choose\s+one|pick\s+one|(?:delete|remove|keep)\s+(?:if|this)|(?:supprimer|garder)\s+(?:si|cette|ce))(?![^\W_])[^\[\]\n]{0,80}\](?![(\[]))''',
+    '''(?<![\w\]>\[\\!/=])\\?\[\s*TODO\s*\\?\](?![(\[])''',
+    # [à compléter] in the place of a value: after a colon, or alone on its line
+    '''(?im:(?:[:：]\s*|^[^\S\n]*)\\?\[\s*(?:à\s+(?:compléter|remplir|préciser)|to\s+(?:be\s+completed|be\s+filled\s+in|complete|fill\s+in))\s*\\?\][^\S\n]*[.,;]?[^\S\n]*$)''',
 ] }
 severity = "block"
-# On GitHub "[optional]" labels a task or a setting.
 channel_severity = { github = "warn" }
 when = "both"
 override = "send with the note as written"
 examples.fire = [
     "The hall is free. [ASK: which day suits you]",
+    "The hall is free. [ask Ada: which day,\nMonday or Tuesday?]",
+    "The hall is free. [ASK which day suits you]",
+    "Here is the page. [ASK: is https://example.org/page right]",
+    "[ASK: is https://example.org/page]",
+    "The hall is free. [ASK: which day suits you best, since the hall is only free on Monday and Thursday afternoon?]",
     "Here is the link: [paste the link here]",
+    "Here is the link: [add the link here]",
     "Voici le lien : [COLLER LE LIEN ICI]",
+    "Voici : [LIEN ICI]",
+    "Voici : [ajouter le lien]",
+    "Voici : [insérez le lien]",
+    "Voici : [lien à insérer]",
+    "Une visite est possible. [supprimer cette ligne]",
+    "The figures: [TODO]",
     "Le tarif : [à compléter]",
+    { html = "<table><tr><td>Tarif</td><td>[à&nbsp;compléter]</td></tr></table>" },
+]
+examples.pass = [
+    "Il a dit « [...] je viens demain ».",
+    "Please paste the link here when you have it.",
+    "As noted in [1] and [2], it holds.",
+    "- [ ] paste the figures\n- [x] send the plan",
+    "The menu shows [Paste] and [Paste special].",
+    "Press [Add link], then [Save].",
+    "Cliquez sur [Remplir le formulaire] puis sur [Envoyer].",
+    "To unsubscribe, [click here].",
+    "Merci de renvoyer le formulaire [à compléter] avant vendredi.",
+    "Section B [to be completed by the landlord] must be signed.",
+    { text = "Merci.", title = "[À compléter] Fiche d'inscription" },
+    "See [the link here](https://example.org/a).",
+    "> [ASK: which day suits you]",
+]
+
+[[rule]]
+id = "placeholder.optional-label"
+version = 1
+description = "A passage still labelled as optional for the sender: \"[optional] The museum also runs a night tour.\", [optionnel], [facultatif]."
+message = "{match!r} tells the sender the passage may go: keep it or cut it, and drop the label"
+# The label opens a sentence: it stands at the start of a line or after a full stop, and a
+# capital follows. In a sentence it describes something ("This flag is [optional]"), and in
+# a subject or a list item it is for the reader ("- [optional] Drinks at 6pm").
+check = { type = "regex", fields = ["text"], strip = ["quoted", "urls", "code", "references"], patterns = [
+    '''(?:\A|\n|[!?…»]|(?<!(?m:^)\d)(?<!(?m:^)\d\d)(?<!\s\d)\.)\s*[*_]{0,3}\\?\[\s*(?i:optional|optionnel|optionnelle|facultatif|facultative)(?![^\W_])[^\[\]\n]{0,60}\](?![(\[])[*_]{0,3}\s*[:：]?\s*(?=[«"“]?\s*[A-ZÀ-ÖØ-Þ])''',
+] }
+severity = "block"
+# On GitHub "[optional]" labels a task or a setting.
+channel_severity = { github = "warn" }
+when = "both"
+override = "send with the optional label"
+examples.fire = [
     "Thanks for the call.\n\n[optional] The museum also runs a night tour.",
     "Merci.\n\n*[optionnel]* Le musée propose aussi une visite de nuit.",
-    "- [facultatif] Une visite de nuit est possible.",
-    { html = "<p>Merci.</p><p>[optionnel] Le musée propose aussi une visite de nuit.</p>" },
+    "Merci. [optionnel] Le musée propose aussi une visite de nuit.",
+    "\\[optionnel\\] Le musée propose aussi une visite de nuit.",
+    "Bonjour Ada,\n[facultatif]\nUne visite de nuit est possible.",
+    { html = "<p>Merci.</p><p>&nbsp;[optionnel] Le musée propose aussi une visite de nuit.</p>" },
 ]
 examples.pass = [
     "This flag is [optional] and has a default.",
     "The night tour is optional.",
     "See [optional extras](https://example.org/extras) for the rest.",
     "> [optionnel] Une phrase du message précédent.",
-    "Il a dit « [...] je viens demain ».",
-    "Please paste the link here when you have it.",
-    "As noted in [1] and [2], it holds.",
-    "- [ ] paste the figures\n- [x] send the plan",
+    "Agenda for Monday:\n- Budget\n- [optional] Drinks at 6pm",
+    "Agenda:\n1. Budget\n2. [optional] Drinks at 6pm",
+    { html = "<p>The night tour is\n[optional] and free.</p>" },
+    { text = "See you there.", title = "[Optional] Team lunch on Friday" },
 ]
 
 [[rule]]

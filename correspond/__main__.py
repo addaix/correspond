@@ -244,6 +244,7 @@ HELP = {
     "check": {
         "ref": _REF,
         "text": {"help": "the draft's text, or - to read it from stdin"},
+        "html": {"help": "the text is an HTML body: check what its reader sees"},
         "attached": {
             "help": "comma-separated names of files already attached where this machine cannot read them (a mailbox draft's)"
         },

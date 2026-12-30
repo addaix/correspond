@@ -42,6 +42,7 @@ def test_the_shipped_rules_are_the_issue_s_table():
     expected = {
         "placeholder.slot": ("both", "block"),
         "placeholder.note": ("both", "block"),
+        "placeholder.optional-label": ("both", "block"),
         "placeholder.marker": ("both", "block"),
         "placeholder.undecided": ("both", "warn"),
         "placeholder.unfilled": ("both", "block"),
@@ -1337,3 +1338,21 @@ def test_the_check_command_reads_the_text_from_stdin(isolated):
         found.returncode != 0
         and "attachment.mentioned-missing" in found.stdout + found.stderr
     )
+
+
+@pytest.mark.parametrize(
+    "body,outcome",
+    [
+        ("<p>Tarif</p><p>[à&nbsp;compléter]</p>", "block"),
+        ("<style>/* [name] */</style><p>Merci.</p>", "pass"),
+        (
+            '<p>Merci.</p><div class="gmail_quote"><blockquote>Hi [name],</blockquote></div>',
+            "pass",
+        ),
+    ],
+)
+def test_check_reads_an_html_body_as_its_reader_sees_it(body, outcome):
+    from correspond import tools
+
+    found = tools.check("email:ada@example.org", body, html=True, when="draft")
+    assert found["outcome"] == outcome
