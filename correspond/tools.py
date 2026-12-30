@@ -979,24 +979,25 @@ def check(
     title: str | None = None,
     attach: str | None = None,
     attached: str | None = None,
+    html: bool = False,
     include_hidden: bool = False,
     when: str = "send",
     record: str | None = None,
     override: str | None = None,
     reason: str | None = None,
 ) -> dict:
-    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft's, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
+    """Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft's, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `html` says that `text` is an HTML body, read as its reader sees it, without the earlier messages it quotes; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("<rule id>: <the rule's override phrase>", several joined by `;`) with a `reason`."""
     from correspond import rulebook as rules
     from correspond.ops import _channel_names
 
     channel = ConversationRef.parse(ref).channel
-    draft = Draft(
-        text=text,
-        title=title,
-        attachments=_attachments(
-            channel, attach, include_hidden=include_hidden, for_upload=False
-        )
-        + _named_attachments(attached),
+    files = _attachments(
+        channel, attach, include_hidden=include_hidden, for_upload=False
+    ) + _named_attachments(attached)
+    draft = (
+        {"html": text, "title": title, "attachments": files}
+        if html
+        else Draft(text=text, title=title, attachments=files)
     )
     try:
         verdict = rules.check(
