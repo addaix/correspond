@@ -1,4 +1,4 @@
-> built 2026-12-28 16:57 UTC from 894cda6 (main) · correspond 0.0.132. Details: build_info.json
+> built 2026-12-30 11:50 UTC from 3911207 (main) · correspond 0.0.133. Details: build_info.json
 
 # index.html.md
 
@@ -153,7 +153,7 @@ scope: public
 - `--cc` and `--bcc` (comma-separated) copy further recipients on channels that grade `cc` (email); elsewhere they are refused by name. Bcc addresses go on the envelope only, never in a header, and they count in the audience.
 - `--notify` (comma-separated, `notify=` in Python) names who must be notified, and the writer guarantees it: on GitHub (and Telegram, for a member of the chat with a public username) a mention (`@octocat`) the text lacks is added on a closing `cc` line; on email an address that is neither To nor Cc goes in Cc, and so counts in the audience. The plan shows what was added (`mentions_added`, `cc_added`). A channel that cannot guarantee it refuses the draft with `NotSupported("notify")` rather than sending without it.
 - **Files.** `correspond upload <ref> <path>` sends one file; `correspond send <ref> "text" --attach a.pdf,b.csv` sends files with the text (email: each attached; Telegram: one, the text its caption). Paths are read only when they are regular files outside hidden folders (`--include-hidden` to allow one), and the plan names each file’s real path. `--idempotency-key` keeps a retried upload from posting twice, and on Telegram `--native '{"as_document": true}'` sends an image as the file it is. An upload is recorded as a send is, so `correspond sent` lists it (`operation` `upload`), without the file’s name.
-- **`send`, `edit` and `upload` pass the outbound rulebook first** (`correspond.rulebook`): declarative rules, the shipped ones plus the operator’s `rulebook.toml` beside the config (or `rulebook = "<path>"` at its top), that stop a draft with an unfilled slot (`[name]`, `{{date}}`, `<first name>`), a drafting marker (`TODO:`, lorem ipsum), a value left as its pattern (`XX €`, `DD/MM/YYYY`), or an attachment it mentions and lacks (“please find attached”, “ci-joint”, “en PJ”); `TBD` and “see below” at the very end only warn. The operator’s file adds rules, replaces a shipped one by its `id`, or changes only its `severity` (`"off"`), `channel_severity` (`{ github = "warn" }`: “TODO:” and “YYYY-MM-DD” only warn on GitHub as shipped), `when`, `scope` or `override` with an entry holding just those keys; an HTML body is checked as its reader sees it, without the reply it quotes (a pasted screenshot, `<img src="cid:…">` whose part the message carries and that is larger than a pixel, counts as attached; a signature logo or a tracking pixel does not); `[keywords.attachment] en = [...]` adds words and `remove = [...]` takes them out. A `block` stops the write with `error_kind` `rulebook` (exit status 4; `check` exits 3 when the only block is `conversation.moved` because others wrote since, as `send --seen-through` does); the plan’s `rulebook` line gives the verdict on the dry run too. A rulebook that does not load (the operator’s file, or the config naming it) stops every write with `rulebook_unavailable` (exit status 2): the operator fixes it, a retry cannot. `--override "<rule id>: <the rule's phrase>" --reason "<why>"` lifts one finding, and the sent record keeps both; a rule with no phrase cannot be lifted. `correspond check <ref> "text" [--attach …] [--when draft]` runs the same rules without writing, for a message drafted or sent with another tool. Each rule carries examples that must fire and must pass, run whenever the rulebook loads.
+- **`send`, `edit` and `upload` pass the outbound rulebook first** (`correspond.rulebook`): declarative rules, the shipped ones plus the operator’s `rulebook.toml` beside the config (or `rulebook = "<path>"` at its top), that stop a draft with an unfilled slot (`[name]`, `{{date}}`, `<first name>`), a note to the sender (`[ASK: which day]`, `[paste the link here]`, a sentence labelled `[optional]`), a drafting marker (`TODO:`, lorem ipsum), a value left as its pattern (`XX €`, `DD/MM/YYYY`), or an attachment it mentions and lacks (“please find attached”, “ci-joint”, “en PJ”); `TBD` and “see below” at the very end only warn. The operator’s file adds rules, replaces a shipped one by its `id`, or changes only its `severity` (`"off"`), `channel_severity` (`{ github = "warn" }`: “TODO:” and “YYYY-MM-DD” only warn on GitHub as shipped), `when`, `scope` or `override` with an entry holding just those keys; an HTML body is checked as its reader sees it, without the reply it quotes (a pasted screenshot, `<img src="cid:…">` whose part the message carries and that is larger than a pixel, counts as attached; a signature logo or a tracking pixel does not); `[keywords.attachment] en = [...]` adds words and `remove = [...]` takes them out. A `block` stops the write with `error_kind` `rulebook` (exit status 4; `check` exits 3 when the only block is `conversation.moved` because others wrote since, as `send --seen-through` does); the plan’s `rulebook` line gives the verdict on the dry run too. A rulebook that does not load (the operator’s file, or the config naming it) stops every write with `rulebook_unavailable` (exit status 2): the operator fixes it, a retry cannot. `--override "<rule id>: <the rule's phrase>" --reason "<why>"` lifts one finding, and the sent record keeps both; a rule with no phrase cannot be lifted. `correspond check <ref> "text" [--attach …] [--html] [--when draft]` runs the same rules without writing, for a message drafted or sent with another tool. Each rule carries examples that must fire and must pass, run whenever the rulebook loads.
 - **Every write (`send`, `edit`, `react`, `upload`, `label`, `unlabel`, `close`, `reopen`) passes the `before_send` check** (after the rulebook, on the writes it covers) (an upload’s check sees only the file name), on the dry run too. The plan shows `audience` (who can read it, in words), `audience_hash`, `before_send` (the verdict) and `before_send_check` (the `module:attr` of the check that ran, on real writes too, so a log of results shows which went out unchecked). With nothing configured the check lets the write go ahead, so the audience line is all it adds; a caller that must not write unchecked passes `--require-check` (or sets `CORRESPOND_REQUIRE_CHECK=1`), and then a write with no real check configured stops with `before_send_unavailable`. A check can stop the write: `refused` (not as written, not here) or `needs_approval` (wait for the operator), with any details it attached in `before_send_details`. A configured check that does not load stops every write (`before_send_unavailable`), and one that crashes stops that write (`before_send_failed`). Nothing is sent in any of these cases, and `--allow-send` on the MCP server does not skip the check.
 - The check guards drafts, not the process running correspond: whoever sets its environment or edits the config file (`$CORRESPOND_CONFIG` can point at another file) chooses the check. Commands that write without correspond (`gh issue comment`, say) are covered by liaise’s hook, not by this check.
 - A write that fails is a result, not an exception: `ok: false`, an `error_kind` (`auth`, `permission`, `not_found`, `rate_limited`, `network`, `validation`, `unavailable`, `unconfirmed`, one of the four check kinds above, `rulebook` or `rulebook_unavailable` (the outbound rulebook), or `conversation_moved`), and whether a retry can help (`retryable`, `retry_after`).
@@ -10177,9 +10177,9 @@ List the channels correspond knows: available, missing a module, planned (with i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### correspond.tools.check(ref, text, `*`, title=None, attach=None, attached=None, include_hidden=False, when='send', record=None, override=None, reason=None)
+### correspond.tools.check(ref, text, `*`, title=None, attach=None, attached=None, html=False, include_hidden=False, when='send', record=None, override=None, reason=None)
 
-Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft’s, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
+Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft’s, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `html` says that `text` is an HTML body, read as its reader sees it, without the earlier messages it quotes; `record` is the draft’s outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result’s `outcome` is `block`, `warn`, `note` or `pass`, with each finding’s rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` (“<rule id>: <the rule’s override phrase>”, several joined by `;`) with a `reason`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -10477,16 +10477,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 16:57 UTC** from commit 894cda6 on branch main, for **correspond 0.0.132** (from pyproject.toml).
+This documentation was built on **2026-12-30 11:50 UTC** from commit 3911207 on branch main, for **correspond 0.0.133** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.133) is behind the latest release on PyPI (0.0.134): `pip install correspond` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 894cda6784c14e8363693776ae994cd701812a9b |
+| Commit              | 3911207ff3b2fc64d691eb561c3e3b00f35a2173 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -10497,9 +10499,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/correspond                                                             |
-| Run          | 52341436602                                                                   |
+| Run          | 52743360264                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 894cda6784c14e8363693776ae994cd701812a9b (in the history of the built commit) |
+| Event commit | 3911207ff3b2fc64d691eb561c3e3b00f35a2173 (in the history of the built commit) |
 
 ## Tools
 
@@ -10524,13 +10526,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.132, the same as the documented version.
+Latest release: 0.0.134, newer than the documented version (0.0.133).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/correspond && cd correspond
-git checkout 894cda6784c14e8363693776ae994cd701812a9b
+git checkout 3911207ff3b2fc64d691eb561c3e3b00f35a2173
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=9efdc3d6"></script>
+    <script src="../../_static/documentation_options.js?v=3a8547cf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.132" />
+  <meta name="docsearch:version" content="0.0.133" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1735,24 +1735,25 @@ window.runMermaid = runMermaid;</script>
     <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">attach</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">attached</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">include_hidden</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">when</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"send"</span><span class="p">,</span>
     <span class="n">record</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">override</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft's, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("&lt;rule id&gt;: &lt;the rule's override phrase&gt;", several joined by `;`) with a `reason`."""</span>
+<span class="w">    </span><span class="sd">"""Run the outbound rulebook on a draft for a conversation, without contacting anything: the same rules `send`, `edit` and `upload` run (and `draft`, at draft time), so a message written or sent with another tool meets them too. `when` is `draft` or `send` (some rules run only at send). `attach` (comma-separated paths) are the files that will go with it; `attached` (comma-separated file names) are files already attached where this machine cannot read them, such as a mailbox draft's, known by name only (a pinned version cannot be confirmed from a name, so `attachment.wrong-version` blocks); `html` says that `text` is an HTML body, read as its reader sees it, without the earlier messages it quotes; `record` is the draft's outbound record as a JSON object, when there is one (its pinned `attachments`, `send_by`, `preconditions`). The result's `outcome` is `block`, `warn`, `note` or `pass`, with each finding's rule, message and matches. On `block` (`ok` false, `error_kind` `rulebook`, exit status 4; `conversation_moved`, exit status 3, when the record says others wrote since and no other rule blocks), do not send: fix the draft, or, only when the operator says the text is right as it is, pass `override` ("&lt;rule id&gt;: &lt;the rule's override phrase&gt;", several joined by `;`) with a `reason`."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond</span><span class="w"> </span><span class="kn">import</span> <span class="n">rulebook</span> <span class="k">as</span> <span class="n">rules</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">correspond.ops</span><span class="w"> </span><span class="kn">import</span> <span class="n">_channel_names</span>
 
     <span class="n">channel</span> <span class="o">=</span> <span class="n">ConversationRef</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span><span class="o">.</span><span class="n">channel</span>
-    <span class="n">draft</span> <span class="o">=</span> <span class="n">Draft</span><span class="p">(</span>
-        <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span>
-        <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
-        <span class="n">attachments</span><span class="o">=</span><span class="n">_attachments</span><span class="p">(</span>
-            <span class="n">channel</span><span class="p">,</span> <span class="n">attach</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">,</span> <span class="n">for_upload</span><span class="o">=</span><span class="kc">False</span>
-        <span class="p">)</span>
-        <span class="o">+</span> <span class="n">_named_attachments</span><span class="p">(</span><span class="n">attached</span><span class="p">),</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="n">_attachments</span><span class="p">(</span>
+        <span class="n">channel</span><span class="p">,</span> <span class="n">attach</span><span class="p">,</span> <span class="n">include_hidden</span><span class="o">=</span><span class="n">include_hidden</span><span class="p">,</span> <span class="n">for_upload</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span> <span class="o">+</span> <span class="n">_named_attachments</span><span class="p">(</span><span class="n">attached</span><span class="p">)</span>
+    <span class="n">draft</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">{</span><span class="s2">"html"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span> <span class="s2">"attachments"</span><span class="p">:</span> <span class="n">files</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">html</span>
+        <span class="k">else</span> <span class="n">Draft</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span> <span class="n">attachments</span><span class="o">=</span><span class="n">files</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">verdict</span> <span class="o">=</span> <span class="n">rules</span><span class="o">.</span><span class="n">check</span><span class="p">(</span>
